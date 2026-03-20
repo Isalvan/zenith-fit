@@ -1,0 +1,60 @@
+@import "tailwindcss";
+
+@theme {
+  --color-background: #0A0A0B;
+  --color-accent: #00EEFF;
+  --color-accent-dark: #0088FF;
+  --color-card: rgba(255, 255, 255, 0.03);
+  --color-stroke: rgba(255, 255, 255, 0.08);
+  
+  --font-sans: 'Inter', sans-serif;
+  --font-display: 'Space Grotesk', sans-serif;
+  
+  --background-image-zenith-gradient: linear-gradient(180deg, #FFFFFF 0%, #FFFFFF 45%, #00EEFF 100%);
+}
+
+@layer base {
+  body {
+    @apply bg-background text-white antialiased font-sans selection:bg-accent/30;
+  }
+
+  /* Mejora de visibilidad de foco para navegación por teclado */
+  :focus-visible {
+    @apply outline-none ring-2 ring-accent ring-offset-2 ring-offset-background;
+  }
+}
+
+@layer components {
+  .glass-card {
+    @apply bg-white/5 backdrop-blur-xl border border-white/10 rounded-xl p-6 transition-all duration-300;
+  }
+  
+  .glass-card:hover {
+    @apply border-accent/30 shadow-2xl shadow-accent/5;
+  }
+
+  .zenith-input {
+    @apply bg-white/5 border border-white/10 p-3 rounded-lg text-white focus:outline-none focus:border-accent focus:bg-white/10 transition-all min-h-[44px];
+  }
+
+  .nav-link {
+    @apply text-white/60 font-semibold text-xs flex items-center gap-2 uppercase tracking-widest transition-all hover:text-white cursor-pointer px-3 py-2 rounded-lg hover:bg-white/5 focus-visible:ring-1 focus-visible:ring-accent;
+  }
+
+  .nav-link.active {
+    @apply text-accent;
+  }
+}
+
+/* Custom scrollbar */
+::-webkit-scrollbar {
+  width: 6px;
+}
+
+::-webkit-scrollbar-track {
+  @apply bg-background;
+}
+
+::-webkit-scrollbar-thumb {
+  @apply bg-white/10 rounded-full hover:bg-accent/50 transition-colors;
+}
