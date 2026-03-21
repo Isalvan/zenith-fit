@@ -22,6 +22,7 @@ const ExportView = () => {
   const [weeklyTarget, setWeeklyTarget] = useState(4);
   const [notificationEnabled, setNotificationEnabled] = useState(false);
   const [notificationTime, setNotificationTime] = useState('18:00');
+  const [notificationDays, setNotificationDays] = useState([1, 2, 3, 4, 5, 6, 0]); // 0=Sun, 1=Mon...
   const [savingPrefs, setSavingPrefs] = useState(false);
 
   const [dateRange, setDateRange] = useState('all');
@@ -59,6 +60,7 @@ const ExportView = () => {
             if (data.weeklyTarget) setWeeklyTarget(data.weeklyTarget);
             if (data.notificationEnabled !== undefined) setNotificationEnabled(data.notificationEnabled);
             if (data.notificationTime) setNotificationTime(data.notificationTime);
+            if (data.notificationDays) setNotificationDays(data.notificationDays);
         }
       } catch (err) {
         console.error(err);
@@ -78,6 +80,7 @@ const ExportView = () => {
               weeklyTarget: Number(weeklyTarget) || 4,
               notificationEnabled,
               notificationTime,
+              notificationDays,
               updatedAt: new Date()
           }, { merge: true });
           alert('Preferencias guardadas.');
@@ -242,6 +245,8 @@ const ExportView = () => {
                 setNotificationEnabled={setNotificationEnabled}
                 notificationTime={notificationTime}
                 setNotificationTime={setNotificationTime}
+                notificationDays={notificationDays}
+                setNotificationDays={setNotificationDays}
                 onSave={savePreferences} 
                 isSaving={savingPrefs} 
             />

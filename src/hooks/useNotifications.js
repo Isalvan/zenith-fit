@@ -6,39 +6,36 @@ export const useNotifications = () => {
     useEffect(() => {
         if (!auth.currentUser) return;
 
-        let notificationShownToday = false;
+        let lastCheckMinute = -1;
         
         const checkNotification = (settings) => {
             if (!settings.notificationEnabled || !settings.notificationTime) return;
 
             const now = new Date();
-            const [hours, minutes] = settings.notificationTime.split(':').map(Number);
-            
-            const targetTime = new Date();
-            targetTime.setHours(hours, minutes, 0, 0);
+            const currentDay = now.getDay(); // 0=Sun, 1=Mon...
+            const currentMinute = now.getHours() * 60 + now.getMinutes();
 
-            // Si ya pasó la hora hoy y no se ha mostrado, marcamos para mañana
-            // o simplemente comprobamos si estamos en el minuto exacto
-            const diff = now - targetTime;
-            
-            // Si estamos dentro del mismo minuto del target time
-            if (diff >= 0 && diff < 60000 && !notificationShownToday) {
+            // Evitar múltiples disparos en el mismo minuto
+            if (currentMinute === lastCheckMinute) return;
+
+            const [hours, minutes] = settings.notificationTime.split(':').map(Number);
+            const targetMinute = hours * 60 + minutes;
+
+            // Verificar si el día actual está en los días seleccionados
+            const daysToNotify = settings.notificationDays || [1,2,3,4,5,6,0];
+            const isWorkoutDay = daysToNotify.includes(currentDay);
+
+            if (isWorkoutDay && currentMinute === targetMinute) {
                 if (Notification.permission === 'granted') {
                     new Notification('🚀 ZENITH FIT: HORA DE ENTRENAR', {
                         body: 'Tu sesión programada empieza ahora. ¡No te detengas!',
                         icon: '/zenithfit-logo.png',
                         badge: '/zenithfit-logo.png',
-                        vibrate: [200, 100, 200]
+                        vibrate: [200, 100, 200],
+                        requireInteraction: true
                     });
-                    notificationShownToday = true;
-                    
-                    // Resetear el flag después de 1 minuto para evitar duplicados
-                    setTimeout(() => {
-                        notificationShownToday = false;
-                    }, 61000);
+                    lastCheckMinute = currentMinute;
                 }
-            } else if (diff < 0) {
-                notificationShownToday = false;
             }
         };
 
@@ -47,8 +44,10 @@ export const useNotifications = () => {
             if (snap.exists()) {
                 const settings = snap.data();
                 
-                // Chequeo inicial y luego cada minuto
+                // Chequeo inicial
                 checkNotification(settings);
+
+                // Intervalo de chequeo cada 30 segundos
                 const interval = setInterval(() => checkNotification(settings), 30000);
                 return () => clearInterval(interval);
             }
