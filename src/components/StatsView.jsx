@@ -1,9 +1,9 @@
 import React, { useState, useEffect, useMemo } from 'react';
 import { db, auth } from '../firebase';
-import { collection, query, where, getDocs, orderBy } from 'firebase/firestore';
+import { collection, query, where, onSnapshot, orderBy } from 'firebase/firestore';
 import { 
   AreaChart, Area, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, 
-  BarChart, Bar, Radar, RadarChart, PolarGrid, PolarAngleAxis
+  BarChart, Bar
 } from 'recharts';
 import { Activity, TrendingUp, Trophy, Target, Search, Dumbbell, ChevronRight } from 'lucide-react';
 import { motion, AnimatePresence } from 'framer-motion';
@@ -11,27 +11,9 @@ import { Card } from './ui/Card';
 import { Badge } from './ui/Badge';
 import { EXERCISES } from '../db/exercises';
 
-const CustomTooltip = ({ active, payload, label }) => {
-  if (active && payload && payload.length) {
-    return (
-      <div className="bg-background/95 border border-white/10 backdrop-blur-xl p-4 rounded-xl shadow-2xl">
-        <p className="text-[0.6rem] font-black text-white/40 mb-1 tracking-widest uppercase">{label}</p>
-        <div className="flex flex-col gap-1">
-          {payload.map((p, i) => (
-            <div key={i} className="flex items-center gap-2">
-              <div className="w-2 h-2 rounded-full" style={{ backgroundColor: p.color || p.fill }} />
-              <span className="text-sm font-bold text-white">
-                {p.value.toLocaleString()} 
-                <span className="text-[0.6rem] opacity-40 ml-1 uppercase">{p.name}</span>
-              </span>
-            </div>
-          ))}
-        </div>
-      </div>
-    );
-  }
-  return null;
-};
+// Modular Components
+import CustomTooltip from './stats/CustomTooltip';
+import MuscleHeatmap from './stats/MuscleHeatmap';
 
 const StatsView = ({ embed = false, type = "volume" }) => {
   const [workouts, setWorkouts] = useState([]);
@@ -42,30 +24,26 @@ const StatsView = ({ embed = false, type = "volume" }) => {
 
   useEffect(() => {
     setIsMounted(true);
-    const fetchStats = async () => {
-      if (!auth.currentUser) return;
-      try {
-        const q = query(
-          collection(db, 'workouts'),
-          where('userId', '==', auth.currentUser.uid),
-          orderBy('createdAt', 'asc')
-        );
-        const querySnapshot = await getDocs(q);
+    if (!auth.currentUser) return;
+    const q = query(
+        collection(db, 'workouts'),
+        where('userId', '==', auth.currentUser.uid),
+        orderBy('createdAt', 'asc')
+    );
+    const unsubscribe = onSnapshot(q, (querySnapshot) => {
         const data = querySnapshot.docs.map(doc => ({
             ...doc.data(),
             createdAt: doc.data().createdAt?.toDate() || new Date()
         }));
         setWorkouts(data);
-      } catch (err) {
-        console.error(err);
-      } finally {
         setLoading(false);
-      }
-    };
-    fetchStats();
+    }, (err) => {
+        console.error(err);
+        setLoading(false);
+    });
+    return unsubscribe;
   }, []);
 
-  // Extraer todos los ejercicios realizados y sus estadísticas
   const exerciseStats = useMemo(() => {
     const stats = {};
     workouts.forEach(w => {
@@ -110,7 +88,6 @@ const StatsView = ({ embed = false, type = "volume" }) => {
       .sort((a, b) => b.totalVolume - a.totalVolume);
   }, [exerciseStats, searchTerm]);
 
-  // Si no hay ejercicio seleccionado, seleccionar el primero por defecto cuando cargue
   useEffect(() => {
     if (!selectedExercise && uniqueExercisesList.length > 0) {
       setSelectedExercise(uniqueExercisesList[0].name.toUpperCase());
@@ -123,7 +100,7 @@ const StatsView = ({ embed = false, type = "volume" }) => {
     </div>
   );
 
-  // MANTENER COMPATIBILIDAD CON EMBED DEL DASHBOARD
+  // VISTA EMBEBIDA (DASHBOARD)
   if (embed) {
     if (type === "frequency") {
         const now = new Date();
@@ -135,15 +112,13 @@ const StatsView = ({ embed = false, type = "volume" }) => {
         const freqData = days.map((day, i) => {
             const dateAtDay = new Date(startOfWeek.getTime());
             dateAtDay.setDate(startOfWeek.getDate() + i);
-            const sessions = workouts.filter(w => 
-                w.createdAt.toDateString() === dateAtDay.toDateString()
-            ).length;
+            const sessions = workouts.filter(w => w.createdAt.toDateString() === dateAtDay.toDateString()).length;
             return { name: day, sesiones: sessions };
         });
 
         return (
             <div className="w-full h-full min-h-[280px]">
-              <ResponsiveContainer width="100%" height="100%">
+              <ResponsiveContainer width="100%" height="100%" minWidth={1} minHeight={1}>
                 <BarChart data={freqData} margin={{ top: 10, right: 10, left: -20, bottom: 0 }}>
                   <CartesianGrid strokeDasharray="3 3" stroke="rgba(255,255,255,0.03)" vertical={false} />
                   <XAxis dataKey="name" stroke="rgba(255,255,255,0.2)" fontSize={10} tickLine={false} axisLine={false} dy={10} />
@@ -163,7 +138,10 @@ const StatsView = ({ embed = false, type = "volume" }) => {
             exerciseToMuscle[ex.name.toUpperCase()] = ex.muscle;
         });
 
-        workouts.forEach(w => {
+        const thirtyDaysAgo = new Date();
+        thirtyDaysAgo.setDate(thirtyDaysAgo.getDate() - 30);
+        
+        workouts.filter(w => w.createdAt >= thirtyDaysAgo).forEach(w => {
             w.exercises?.forEach(ex => {
                 const muscle = exerciseToMuscle[ex.name.toUpperCase()] || 'OTROS';
                 const volume = ex.sets?.reduce((acc, s) => acc + (Number(s.weight) * Number(s.reps) || 0), 0) || 0;
@@ -171,42 +149,20 @@ const StatsView = ({ embed = false, type = "volume" }) => {
             });
         });
 
-        const radarData = Object.keys(EXERCISES).map(m => ({
-            subject: m,
-            A: muscleVolume[m] || 0
-        }));
+        const maxVolume = Math.max(...Object.values(muscleVolume).filter(v => typeof v === 'number'), 1);
 
         return (
-            <div className="w-full h-full min-h-[300px] flex items-center justify-center">
-              <ResponsiveContainer width="100%" height="100%">
-                <RadarChart 
-                    cx="50%" 
-                    cy="50%" 
-                    outerRadius="70%" 
-                    data={radarData}
-                    margin={{ top: 15, right: 30, bottom: 15, left: 30 }}
-                >
-                  <PolarGrid stroke="rgba(255,255,255,0.08)" />
-                  <PolarAngleAxis 
-                    dataKey="subject" 
-                    tick={{ fill: 'rgba(255,255,255,0.3)', fontSize: 9, fontWeight: 900, letterSpacing: '0.1em' }} 
-                  />
-                  <Radar 
-                    name="volumen" 
-                    dataKey="A" 
-                    stroke="#00EEFF" 
-                    fill="#00EEFF" 
-                    fillOpacity={0.4} 
-                    strokeWidth={2}
-                  />
-                  <Tooltip content={<CustomTooltip />} />
-                </RadarChart>
-              </ResponsiveContainer>
+            <div className="w-full h-full min-h-[300px] flex flex-col justify-center relative">
+              <MuscleHeatmap data={muscleVolume} maxVolume={maxVolume} />
+              <div className="absolute top-2 right-2 flex flex-col gap-1 items-end pointer-events-none">
+                <span className="text-[0.45rem] font-black text-white/20 uppercase">Intensidad</span>
+                <div className="w-16 h-1.5 rounded-full bg-gradient-to-r from-white/5 to-accent border border-white/10" />
+                <span className="text-[0.4rem] text-accent font-bold mt-1 uppercase">Últimos 30 días</span>
+              </div>
             </div>
         );
     }
 
-    // Default embed volume trend
     const chartData = workouts.map((w, i) => {
         const volume = w.exercises?.reduce((acc, ex) => {
             return acc + (ex.sets?.reduce((sAcc, s) => sAcc + (Number(s.weight) * Number(s.reps) || 0), 0) || 0);
@@ -216,7 +172,7 @@ const StatsView = ({ embed = false, type = "volume" }) => {
 
     return (
         <div className="w-full h-full min-h-[450px]">
-          <ResponsiveContainer width="100%" height="100%">
+          <ResponsiveContainer width="100%" height="100%" minWidth={1} minHeight={1}>
             <AreaChart data={chartData} margin={{ top: 10, right: 10, left: -20, bottom: 0 }}>
               <defs>
                 <linearGradient id="colorVolEmbed" x1="0" y1="0" x2="0" y2="1">
@@ -255,7 +211,7 @@ const StatsView = ({ embed = false, type = "volume" }) => {
       </motion.div>
 
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 md:gap-12">
-        {/* Selector de Ejercicios - Optimizado para Móvil (Sticky & Horizontal) */}
+        {/* Selector de Ejercicios */}
         <div className="lg:col-span-4 space-y-4 md:space-y-6">
             <div className="sticky top-[72px] md:top-24 z-30 bg-background/50 backdrop-blur-md pb-4 md:pb-0">
                 <div className="relative mb-4">
@@ -269,8 +225,7 @@ const StatsView = ({ embed = false, type = "volume" }) => {
                     />
                 </div>
                 
-                {/* Lista Horizontal en Móvil, Vertical en PC */}
-                <div className="flex lg:flex-col overflow-x-auto lg:overflow-y-auto lg:max-h-[600px] gap-2 pb-2 md:pb-0 md:pr-2 custom-scrollbar no-scrollbar">
+                <div className="flex lg:flex-col overflow-x-auto lg:overflow-y-auto lg:max-h-[600px] gap-2 pb-2 md:pb-0 md:pr-2 custom-scrollbar no-scrollbar text-left">
                     {uniqueExercisesList.map((ex) => (
                         <button
                             key={ex.name}
@@ -301,13 +256,13 @@ const StatsView = ({ embed = false, type = "volume" }) => {
                         exit={{ opacity: 0, x: -20 }}
                         className="space-y-6 md:space-y-10"
                     >
-                        {/* Cabecera del Ejercicio (Cards en paralelo en móvil) */}
+                        {/* Cabecera del Ejercicio */}
                         <div className="grid grid-cols-2 gap-4 md:gap-8">
                             <Card className="flex flex-col md:flex-row items-center md:items-center gap-4 md:gap-8 border-accent/20 bg-accent/[0.02] p-6 md:p-10 rounded-3xl md:rounded-[2.5rem] text-center md:text-left">
                                 <div className="p-4 bg-accent/10 rounded-2xl text-accent">
                                     <Trophy size={28} md:size={32} />
                                 </div>
-                                <div>
+                                <div className="text-left">
                                     <p className="text-[0.5rem] md:text-[0.65rem] font-black text-white/30 uppercase tracking-[0.2em] mb-1">Récord</p>
                                     <p className="text-3xl md:text-5xl font-display font-black leading-none italic">{currentEx.maxWeight}<span className="text-base md:text-xl text-white/20 ml-2 font-sans not-italic font-bold">KG</span></p>
                                 </div>
@@ -316,7 +271,7 @@ const StatsView = ({ embed = false, type = "volume" }) => {
                                 <div className="p-4 bg-white/5 rounded-2xl text-white/20">
                                     <TrendingUp size={28} md:size={32} />
                                 </div>
-                                <div>
+                                <div className="text-left">
                                     <p className="text-[0.5rem] md:text-[0.65rem] font-black text-white/30 uppercase tracking-[0.2em] mb-1">Volumen</p>
                                     <p className="text-3xl md:text-5xl font-display font-black leading-none italic">{(currentEx.totalVolume / 1000).toFixed(1)}<span className="text-base md:text-xl text-white/20 ml-2 font-sans not-italic font-bold">TON</span></p>
                                 </div>
@@ -325,7 +280,7 @@ const StatsView = ({ embed = false, type = "volume" }) => {
 
                         {/* Gráfico de Progresión de Peso */}
                         <Card className="p-0 overflow-hidden rounded-3xl md:rounded-[2.5rem] border-white/5">
-                            <div className="p-6 md:p-10 border-b border-white/5 bg-white/[0.02] flex justify-between items-center">
+                            <div className="p-6 md:p-10 border-b border-white/5 bg-white/[0.02] flex justify-between items-center text-left">
                                 <div className="flex items-center gap-4">
                                     <div className="p-2 bg-accent/10 rounded-xl">
                                         <Target size={16} className="text-accent" />
@@ -335,7 +290,7 @@ const StatsView = ({ embed = false, type = "volume" }) => {
                                 <Badge variant="primary" className="hidden md:block">Evolución de Fuerza</Badge>
                             </div>
                             <div className="p-4 md:p-10 h-[350px] md:h-[500px]">
-                                <ResponsiveContainer width="100%" height="100%">
+                                <ResponsiveContainer width="100%" height="100%" minWidth={1} minHeight={1}>
                                     <AreaChart data={currentEx.history} margin={{ top: 10, right: 10, left: -25, bottom: 0 }}>
                                         <defs>
                                             <linearGradient id="colorEx" x1="0" y1="0" x2="0" y2="1">
@@ -355,7 +310,7 @@ const StatsView = ({ embed = false, type = "volume" }) => {
 
                         {/* Comparativa de Volumen por Sesión */}
                         <Card className="p-0 overflow-hidden rounded-3xl md:rounded-[2.5rem] border-white/5">
-                            <div className="p-6 md:p-10 border-b border-white/5 bg-white/[0.02]">
+                            <div className="p-6 md:p-10 border-b border-white/5 bg-white/[0.02] text-left">
                                 <div className="flex items-center gap-4">
                                     <div className="p-2 bg-white/5 rounded-xl">
                                         <Activity size={16} className="text-white/40" />
@@ -364,7 +319,7 @@ const StatsView = ({ embed = false, type = "volume" }) => {
                                 </div>
                             </div>
                             <div className="p-4 md:p-10 h-[220px] md:h-[280px]">
-                                <ResponsiveContainer width="100%" height="100%">
+                                <ResponsiveContainer width="100%" height="100%" minWidth={1} minHeight={1}>
                                     <BarChart data={currentEx.history} margin={{ top: 0, right: 0, left: -30, bottom: 0 }}>
                                         <CartesianGrid strokeDasharray="3 3" stroke="rgba(255,255,255,0.03)" vertical={false} />
                                         <XAxis dataKey="date" hide />
@@ -378,7 +333,7 @@ const StatsView = ({ embed = false, type = "volume" }) => {
                     </motion.div>
                 </AnimatePresence>
             ) : (
-                <div className="h-full flex flex-col items-center justify-center text-white/5 py-32 md:py-48">
+                <div className="h-full flex flex-col items-center justify-center text-white/5 py-32 md:py-48 text-left">
                     <Dumbbell size={80} md:size={120} className="mb-8 opacity-10" />
                     <p className="text-[0.7rem] md:text-sm font-black uppercase tracking-[0.4em] text-center px-6">Selecciona inteligencia para analizar</p>
                 </div>

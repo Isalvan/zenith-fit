@@ -1,6 +1,6 @@
 import { initializeApp, getApps, getApp } from "firebase/app";
 import { getAuth, GoogleAuthProvider } from "firebase/auth";
-import { initializeFirestore } from "firebase/firestore";
+import { initializeFirestore, persistentLocalCache, persistentMultipleTabManager } from "firebase/firestore";
 
 const firebaseConfig = {
   apiKey: "AIzaSyAmEpD_ViF1o09_HKYInclTV4BRmhy6Hg0",
@@ -17,12 +17,11 @@ const app = getApps().length === 0 ? initializeApp(firebaseConfig) : getApp();
 export const auth = getAuth(app);
 export const googleProvider = new GoogleAuthProvider();
 
-// FORZAMOS LONG POLLING: 
-// Esto hace que Firebase use peticiones HTTP normales en lugar de WebSockets.
-// Es la solución "mágica" cuando hay bloqueos de red o antivirus.
+// FORZAMOS LONG POLLING y HABILITAMOS OFFLINE CACHE: 
 export const db = initializeFirestore(app, {
   experimentalForceLongPolling: true,
   useFetchStreams: false,
+  localCache: persistentLocalCache({ tabManager: persistentMultipleTabManager() })
 });
 
 export default app;

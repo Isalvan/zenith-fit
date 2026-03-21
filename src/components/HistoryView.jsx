@@ -1,12 +1,16 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useMemo } from 'react';
 import { db, auth } from '../firebase';
-import { collection, query, where, getDocs, orderBy, deleteDoc, doc } from 'firebase/firestore';
-import { Trash2, Edit3, Calendar, Dumbbell, ChevronRight, AlertCircle, Clock, X, Check } from 'lucide-react';
+import { collection, query, where, onSnapshot, orderBy, deleteDoc, doc } from 'firebase/firestore';
+import { Trash2, Edit3, Calendar, Clock, X } from 'lucide-react';
 import { motion, AnimatePresence } from 'framer-motion';
+
+// UI Components
 import { Card } from './ui/Card';
-import { Button } from './ui/Button';
 import { Badge } from './ui/Badge';
 import WorkoutLogger from './WorkoutLogger';
+
+// Modular Components
+import DeleteConfirmOverlay from './history/DeleteConfirmOverlay';
 
 const HistoryView = () => {
   const [workouts, setWorkouts] = useState([]);
@@ -14,36 +18,31 @@ const HistoryView = () => {
   const [editingWorkout, setEditingWorkout] = useState(null);
   const [deleteConfirm, setDeleteConfirm] = useState(null);
 
-  const fetchWorkouts = async () => {
+  useEffect(() => {
     if (!auth.currentUser) return;
     setLoading(true);
-    try {
-      const q = query(
-        collection(db, 'workouts'),
-        where('userId', '==', auth.currentUser.uid),
-        orderBy('createdAt', 'desc')
-      );
-      const querySnapshot = await getDocs(q);
-      setWorkouts(querySnapshot.docs.map(doc => ({
-        id: doc.id,
-        ...doc.data(),
-        createdAt: doc.data().createdAt?.toDate() || new Date()
+    const q = query(
+      collection(db, 'workouts'),
+      where('userId', '==', auth.currentUser.uid),
+      orderBy('createdAt', 'desc')
+    );
+    const unsubscribe = onSnapshot(q, (querySnapshot) => {
+      setWorkouts(querySnapshot.docs.map(d => ({
+        id: d.id,
+        ...d.data(),
+        createdAt: d.data().createdAt?.toDate() || new Date()
       })));
-    } catch (err) {
-      console.error(err);
-    } finally {
       setLoading(false);
-    }
-  };
-
-  useEffect(() => {
-    fetchWorkouts();
+    }, (err) => {
+      console.error(err);
+      setLoading(false);
+    });
+    return () => unsubscribe();
   }, []);
 
   const handleDelete = async (id) => {
     try {
       await deleteDoc(doc(db, 'workouts', id));
-      setWorkouts(workouts.filter(w => w.id !== id));
       setDeleteConfirm(null);
     } catch (err) {
       console.error("Error al eliminar:", err);
@@ -57,14 +56,13 @@ const HistoryView = () => {
         editData={editingWorkout} 
         onBack={() => {
           setEditingWorkout(null);
-          fetchWorkouts();
         }} 
       />
     );
   }
 
   return (
-    <div className="max-w-[1000px] mx-auto px-4 md:px-[5%] py-8 md:py-12 select-none">
+    <div className="max-w-[1000px] mx-auto px-4 md:px-[5%] py-8 md:py-12 select-none text-left">
       <motion.div 
         initial={{ opacity: 0, y: 10 }}
         animate={{ opacity: 1, y: 0 }}
@@ -72,7 +70,7 @@ const HistoryView = () => {
       >
         <div className="flex items-center justify-center md:justify-start gap-2 mb-4">
             <Clock size={14} className="text-accent" />
-            <Badge variant="muted" className="text-[0.55rem] md:text-xs tracking-[0.2em]">ARCHIVO DE SESIONES</Badge>
+            <Badge variant="muted" className="text-[0.55rem] md:text-xs tracking-[0.2em] uppercase font-black">Archivo de Sesiones</Badge>
         </div>
         <h1 className="text-4xl md:text-7xl font-display font-black leading-[0.85] tracking-tighter bg-zenith-gradient bg-clip-text text-transparent uppercase py-1">
           HISTORIAL DE<br/>ENTRENAMIENTO.
@@ -120,7 +118,7 @@ const HistoryView = () => {
                   <Card className={`p-0 overflow-hidden group transition-all duration-500 rounded-3xl md:rounded-2xl border-white/5 ${isConfirming ? 'border-red-500/50 scale-[0.98] blur-[2px] grayscale opacity-40' : 'hover:border-accent/30'}`}>
                     <div className="flex flex-col md:flex-row">
                       {/* Info principal */}
-                      <div className="flex-1 p-6 md:p-8 border-r border-white/5 bg-white/[0.01]">
+                      <div className="flex-1 p-6 md:p-8 border-r border-white/5 bg-white/[0.01] text-left">
                         <div className="flex items-center gap-3 mb-4">
                           <div className="p-2 bg-accent/10 rounded-lg">
                             <Calendar size={12} className="text-accent" />
@@ -133,14 +131,14 @@ const HistoryView = () => {
                           {workout.name}
                         </h3>
                         <div className="grid grid-cols-2 gap-4 md:flex md:gap-10">
-                          <div className="flex flex-col gap-1">
+                          <div className="flex flex-col gap-1 text-left">
                             <span className="text-[0.55rem] font-black text-white/20 uppercase tracking-[0.2em]">Ejercicios</span>
                             <div className="flex items-baseline gap-1">
                                 <span className="text-xl font-black text-white italic">{workout.exercises?.length || 0}</span>
-                                <span className="text-[0.6rem] font-bold text-white/20 uppercase">mov</span>
+                                <span className="text-[0.6rem] font-bold text-white/20 uppercase tracking-tighter">mov</span>
                             </div>
                           </div>
-                          <div className="flex flex-col gap-1">
+                          <div className="flex flex-col gap-1 text-left">
                             <span className="text-[0.55rem] font-black text-white/20 uppercase tracking-[0.2em]">Carga Total</span>
                             <div className="flex items-baseline gap-1">
                                 <span className="text-xl font-black text-accent italic">{(totalVolume / 1000).toFixed(1)}</span>
@@ -172,41 +170,11 @@ const HistoryView = () => {
                     </div>
                   </Card>
 
-                  {/* Overlay de Confirmación de Borrado - Rediseñado para Móvil */}
-                  <AnimatePresence>
-                    {isConfirming && (
-                      <motion.div 
-                        initial={{ opacity: 0, scale: 0.9 }}
-                        animate={{ opacity: 1, scale: 1 }}
-                        exit={{ opacity: 0, scale: 0.9 }}
-                        className="absolute inset-0 z-20 flex items-center justify-center p-4 md:p-6"
-                      >
-                        <div className="flex flex-col items-center gap-6 text-center w-full max-w-sm bg-[#0A0A0B] p-8 md:p-10 rounded-[2rem] border border-red-500/20 shadow-[0_20px_60px_rgba(0,0,0,0.8)]">
-                          <div className="p-4 bg-red-500 shadow-[0_0_40px_rgba(239,68,68,0.4)] rounded-2xl text-black">
-                            <AlertCircle size={32} strokeWidth={3} />
-                          </div>
-                          <div className="space-y-2">
-                            <p className="text-xl md:text-2xl font-display font-black text-white uppercase tracking-tight leading-none">¿Eliminar sesión?</p>
-                            <p className="text-[0.65rem] md:text-xs font-bold text-white/40 uppercase tracking-widest">Esta acción es irreversible</p>
-                          </div>
-                          <div className="flex flex-col gap-3 w-full mt-2">
-                            <button 
-                              onClick={() => handleDelete(workout.id)}
-                              className="w-full py-4 md:py-5 bg-red-500 text-black rounded-2xl font-black text-[0.7rem] md:text-xs uppercase tracking-widest hover:bg-red-400 transition-colors cursor-pointer flex items-center justify-center gap-3 shadow-[0_10px_30px_rgba(239,68,68,0.3)] active:scale-95"
-                            >
-                              <Trash2 size={18} /> CONFIRMAR BORRADO
-                            </button>
-                            <button 
-                              onClick={() => setDeleteConfirm(null)}
-                              className="w-full py-4 md:py-5 bg-white/5 text-white/60 rounded-2xl font-black text-[0.7rem] md:text-xs uppercase tracking-widest hover:bg-white/10 hover:text-white transition-colors cursor-pointer flex items-center justify-center gap-3 active:scale-95"
-                            >
-                              <X size={18} /> CANCELAR
-                            </button>
-                          </div>
-                        </div>
-                      </motion.div>
-                    )}
-                  </AnimatePresence>
+                  <DeleteConfirmOverlay 
+                    isVisible={isConfirming}
+                    onConfirm={() => handleDelete(workout.id)}
+                    onCancel={() => setDeleteConfirm(null)}
+                  />
                 </motion.div>
               );
             })}

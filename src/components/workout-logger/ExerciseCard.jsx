@@ -1,0 +1,246 @@
+import React, { useState } from 'react';
+import { Info, GripVertical, Trash2, History, X, Plus } from 'lucide-react';
+import { motion, AnimatePresence, Reorder, useDragControls } from 'framer-motion';
+import { Card } from '../ui/Card';
+import { Badge } from '../ui/Badge';
+import { Input } from '../ui/Input';
+import { Button } from '../ui/Button';
+
+export const RPETooltip = () => (
+  <div className="absolute bottom-full left-0 mb-4 w-64 md:w-72 bg-black border-2 border-accent/40 p-4 md:p-5 rounded-2xl shadow-[0_20px_80px_rgba(0,0,0,1)] z-[100] text-left ring-1 ring-white/10 opacity-[0.98]">
+    <div className="flex items-center gap-2 mb-4">
+        <div className="p-1.5 bg-accent/20 rounded-lg text-accent">
+            <Info size={14} />
+        </div>
+        <p className="text-[0.7rem] font-black text-white tracking-[0.2em] uppercase">¿Cuánto te ha costado?</p>
+    </div>
+    <div className="space-y-1.5">
+      {[
+        { val: '10', title: 'AL LÍMITE', color: 'text-red-500', desc: 'Fallo total' },
+        { val: '8-9', title: 'MUY DURO', color: 'text-orange-500', desc: '1 rep en reserva' },
+        { val: '5-7', title: 'MODERADO', color: 'text-accent', desc: 'Controlado' },
+        { val: '1-4', title: 'SUAVE', color: 'text-white/40', desc: 'Calentamiento' }
+      ].map((item) => (
+        <div key={item.val} className="flex items-center justify-between p-2.5 rounded-xl bg-white/[0.07] border border-white/5">
+          <div className="flex items-center gap-3">
+            <span className={`font-black text-xs ${item.color} w-6`}>{item.val}</span>
+            <span className="text-[0.6rem] font-bold text-white uppercase">{item.title}</span>
+          </div>
+          <span className="text-[0.55rem] text-white/20 italic">{item.desc}</span>
+        </div>
+      ))}
+    </div>
+  </div>
+);
+
+export const SetTypeBadge = ({ type, onClick }) => {
+  const configs = {
+    'W': { label: 'W', color: 'text-white/40 bg-white/5 border-white/10', title: 'Calentamiento' },
+    'R': { label: 'R', color: 'text-accent bg-accent/10 border-accent/20', title: 'Serie Efectiva' },
+    'F': { label: 'F', color: 'text-red-500 bg-red-500/10 border-red-500/20', title: 'Al Fallo' }
+  };
+  const config = configs[type] || configs['R'];
+
+  return (
+    <button 
+      onClick={onClick}
+      className={`w-8 h-8 md:w-10 md:h-10 flex items-center justify-center rounded-xl border text-[0.65rem] font-black transition-colors cursor-pointer active:scale-95 ${config.color}`}
+      title={config.title}
+    >
+      {config.label}
+    </button>
+  );
+};
+
+export const ExerciseCard = ({ 
+  exercise, 
+  onAddSet, 
+  onUpdateSet, 
+  onRemoveSet, 
+  onRemoveExercise,
+  dragControls,
+  historyData
+}) => {
+  const [showRPEInfo, setShowRPEInfo] = useState(false);
+
+  const cycleSetType = (idx, currentType) => {
+    const nextType = { 'W': 'R', 'R': 'F', 'F': 'W' }[currentType] || 'R';
+    onUpdateSet(exercise.id, idx, 'setType', nextType);
+  };
+
+  return (
+    <Card className="border-l-2 border-accent group text-left relative pl-10 md:pl-12 select-none overflow-hidden mb-4 md:mb-6">
+      {/* Zona de Arrastre */}
+      <div 
+        className="absolute left-0 top-0 bottom-0 w-8 md:w-10 flex items-center justify-center cursor-grab active:cursor-grabbing hover:bg-white/5 transition-colors border-r border-white/5 touch-none"
+        onPointerDown={(e) => dragControls.start(e)}
+      >
+        <GripVertical size={16} className="text-white/10 group-hover:text-accent/40 transition-colors" />
+      </div>
+
+      <div className="flex justify-between items-start mb-2 pr-2">
+        <div>
+          <h3 className="text-lg md:text-xl font-bold tracking-tight group-hover:text-accent transition-colors uppercase leading-tight">
+            {exercise.name}
+          </h3>
+          <div className="flex gap-2 mt-2">
+            <Badge variant="primary" className="text-[0.5rem] md:text-[0.6rem]">{exercise.muscle}</Badge>
+            <Badge variant="muted" className="text-[0.5rem] md:text-[0.6rem]">{exercise.type}</Badge>
+          </div>
+        </div>
+        <button 
+          onClick={() => onRemoveExercise(exercise.id)} 
+          className="p-2 text-red-500/40 hover:text-red-500 hover:bg-red-500/10 rounded-lg transition-all cursor-pointer shrink-0"
+        >
+          <Trash2 size={18} />
+        </button>
+      </div>
+
+      {/* Ghost Data (Historial) */}
+      {historyData && (
+        <div className="mb-4 flex items-center gap-2 text-white/30 text-[0.6rem] font-bold tracking-widest uppercase bg-white/5 p-2 rounded-lg w-fit">
+          <History size={12} className="text-accent/60" />
+          <span>Última vez: {historyData.sets.length} series (Máx: {Math.max(...historyData.sets.map(s => Number(s.weight) || 0))}kg)</span>
+        </div>
+      )}
+      {!historyData && <div className="mb-4"></div>}
+
+      {/* Cabeceras - Adaptativas */}
+      <div className="flex items-center md:grid md:grid-cols-[40px_1fr_1fr_1fr_80px_40px] gap-2 md:gap-4 mb-2 md:mb-3 text-[0.55rem] md:text-[0.6rem] font-black tracking-widest uppercase items-center text-center px-2 md:px-0">
+        <span className="text-center text-white/30 w-8 md:w-10 flex-shrink-0">Tipo</span>
+        <span className="text-white/30 px-1 flex-1">KG</span>
+        <span className="text-white/30 px-1 flex-1">Reps</span>
+        <div className="relative hidden md:block">
+          <button 
+            onMouseEnter={() => setShowRPEInfo(true)}
+            onMouseLeave={() => setShowRPEInfo(false)}
+            onClick={() => setShowRPEInfo(!showRPEInfo)}
+            className="flex items-center justify-center gap-1.5 text-white/30 hover:text-accent transition-colors cursor-help group/rpe w-full"
+          >
+            <span>RPE</span>
+            <Info size={10} className="group-hover/rpe:scale-110 transition-transform" />
+          </button>
+          <AnimatePresence>
+            {showRPEInfo && (
+              <motion.div initial={{ opacity: 0, y: 10, scale: 0.95 }} animate={{ opacity: 1, y: 0, scale: 1 }} exit={{ opacity: 0, y: 10, scale: 0.95 }} className="absolute bottom-full left-0 z-[100] pointer-events-none">
+                <RPETooltip />
+              </motion.div>
+            )}
+          </AnimatePresence>
+        </div>
+        <span className="text-center text-white/30 hidden md:block">Serie</span>
+        <span className="w-10 flex-shrink-0 md:hidden"></span>
+        <span className="sr-only hidden md:block">Borrar</span>
+      </div>
+
+      {/* Listado de Series */}
+      <div className="space-y-3 md:space-y-2">
+        <AnimatePresence initial={false}>
+          {exercise.sets.map((set, idx) => (
+            <motion.div 
+              key={idx}
+              initial={{ opacity: 0, height: 0 }}
+              animate={{ opacity: 1, height: 'auto' }}
+              exit={{ opacity: 0, x: 20 }}
+              className="flex flex-col md:grid md:grid-cols-[40px_1fr_1fr_1fr_80px_40px] gap-2 md:gap-4 items-start md:items-center bg-white/[0.03] md:bg-transparent p-3 md:p-0 rounded-2xl border border-white/5 md:border-none relative"
+            >
+              <div className="flex items-center md:grid md:grid-cols-[40px_1fr_1fr_1fr_80px_40px] gap-2 md:gap-4 w-full">
+                {/* Tipo de Serie */}
+                <div className="flex justify-center flex-shrink-0 w-8 md:w-10">
+                    <SetTypeBadge type={set.setType || 'R'} onClick={() => cycleSetType(idx, set.setType || 'R')} />
+                </div>
+                
+                {/* Peso (KG) */}
+                <div className="flex-1 min-w-0">
+                    <Input 
+                        type="number" 
+                        inputMode="decimal"
+                        placeholder="0" 
+                        value={set.weight} 
+                        onChange={(e) => onUpdateSet(exercise.id, idx, 'weight', e.target.value)} 
+                        className="select-text h-11 md:h-10 text-base md:text-sm text-center px-1 font-bold bg-white/[0.03] md:bg-transparent"
+                    />
+                </div>
+                
+                {/* Repeticiones */}
+                <div className="flex-1 min-w-0">
+                    <Input 
+                        type="number" 
+                        inputMode="numeric"
+                        placeholder="0" 
+                        value={set.reps} 
+                        onChange={(e) => onUpdateSet(exercise.id, idx, 'reps', e.target.value)} 
+                        className="select-text h-11 md:h-10 text-base md:text-sm text-center px-1 font-bold bg-white/[0.03] md:bg-transparent"
+                    />
+                </div>
+                
+                {/* RPE (Oculto en móvil) */}
+                <div className="hidden md:block flex-1 min-w-0">
+                    <Input 
+                        type="number" 
+                        inputMode="decimal"
+                        placeholder="-" 
+                        value={set.rpe} 
+                        onChange={(e) => onUpdateSet(exercise.id, idx, 'rpe', e.target.value)} 
+                        className="select-text h-10 text-sm border-accent/10 focus:border-accent/40 text-center bg-transparent"
+                    />
+                </div>
+
+                {/* Número de Serie (Oculto en móvil) */}
+                <div className="hidden md:flex items-center justify-center">
+                  <div className="text-center text-[0.7rem] font-black text-white/30 uppercase tracking-widest bg-white/5 py-2 rounded-xl border border-white/5 w-full">
+                      #{idx + 1}
+                  </div>
+                </div>
+
+                {/* Botón Borrar */}
+                <button 
+                    onClick={() => onRemoveSet(exercise.id, idx)}
+                    className="flex justify-center items-center w-10 h-10 text-white/10 hover:text-red-500 hover:bg-red-500/10 rounded-xl transition-all cursor-pointer group/del shrink-0 active:scale-95"
+                >
+                    <X size={18} className="group-hover/del:scale-125 transition-transform" />
+                </button>
+              </div>
+            </motion.div>
+          ))}
+        </AnimatePresence>
+      </div>
+
+      <Button 
+        variant="ghost" 
+        onClick={() => onAddSet(exercise.id)} 
+        className="w-full mt-4 border border-dashed border-white/10 hover:border-accent/40 rounded-2xl py-3.5 md:py-3 active:bg-accent/5 transition-colors"
+        icon={Plus}
+      >
+        Añadir serie
+      </Button>
+    </Card>
+  );
+};
+
+export const DraggableExercise = ({ exercise, onAddSet, onUpdateSet, onRemoveSet, onRemoveExercise, historyData }) => {
+    const dragControls = useDragControls();
+    
+    return (
+        <Reorder.Item
+            value={exercise}
+            id={exercise.id}
+            dragListener={false}
+            dragControls={dragControls}
+            initial={{ opacity: 0, y: 20 }}
+            animate={{ opacity: 1, y: 0 }}
+            exit={{ opacity: 0, scale: 0.95 }}
+            className="mb-4 md:mb-6 list-none select-none"
+        >
+            <ExerciseCard 
+                exercise={exercise}
+                onAddSet={onAddSet}
+                onUpdateSet={onUpdateSet}
+                onRemoveSet={onRemoveSet}
+                onRemoveExercise={onRemoveExercise}
+                dragControls={dragControls}
+                historyData={historyData}
+            />
+        </Reorder.Item>
+    );
+};
