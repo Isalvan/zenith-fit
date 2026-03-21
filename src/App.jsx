@@ -11,9 +11,11 @@ import Auth from './components/Auth';
 import Dashboard from './components/Dashboard';
 import { Navbar, BottomBar } from './components/layout/Navigation';
 import { useAuth } from './hooks/useAuth';
+import { useNotifications } from './hooks/useNotifications';
 
 function App() {
   const { user, loading } = useAuth();
+  useNotifications();
   const [currentView, setCurrentView] = useState('dashboard');
 
   if (loading) {

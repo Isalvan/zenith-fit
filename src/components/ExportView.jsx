@@ -20,6 +20,8 @@ const ExportView = () => {
   const [copied, setCopied] = useState(false);
   
   const [weeklyTarget, setWeeklyTarget] = useState(4);
+  const [notificationEnabled, setNotificationEnabled] = useState(false);
+  const [notificationTime, setNotificationTime] = useState('18:00');
   const [savingPrefs, setSavingPrefs] = useState(false);
 
   const [dateRange, setDateRange] = useState('all');
@@ -36,10 +38,6 @@ const ExportView = () => {
       try {
         const settingsRef = doc(db, 'user_settings', auth.currentUser.uid);
         const settingsSnap = await getDoc(settingsRef);
-        if (settingsSnap.exists()) {
-            const data = settingsSnap.data();
-            if (data.weeklyTarget) setWeeklyTarget(data.weeklyTarget);
-        }
 
         const q = query(collection(db, 'workouts'), where('userId', '==', auth.currentUser.uid), orderBy('createdAt', 'desc'));
         const querySnapshot = await getDocs(q);
@@ -56,6 +54,12 @@ const ExportView = () => {
         
         const savedPresets = JSON.parse(localStorage.getItem('zenith_export_presets') || '[]');
         setPresets(savedPresets);
+        if (settingsSnap.exists()) {
+            const data = settingsSnap.data();
+            if (data.weeklyTarget) setWeeklyTarget(data.weeklyTarget);
+            if (data.notificationEnabled !== undefined) setNotificationEnabled(data.notificationEnabled);
+            if (data.notificationTime) setNotificationTime(data.notificationTime);
+        }
       } catch (err) {
         console.error(err);
       } finally {
@@ -72,6 +76,8 @@ const ExportView = () => {
           const settingsRef = doc(db, 'user_settings', auth.currentUser.uid);
           await setDoc(settingsRef, {
               weeklyTarget: Number(weeklyTarget) || 4,
+              notificationEnabled,
+              notificationTime,
               updatedAt: new Date()
           }, { merge: true });
           alert('Preferencias guardadas.');
@@ -232,6 +238,10 @@ const ExportView = () => {
             <UserProfileSettings 
                 weeklyTarget={weeklyTarget} 
                 setWeeklyTarget={setWeeklyTarget} 
+                notificationEnabled={notificationEnabled}
+                setNotificationEnabled={setNotificationEnabled}
+                notificationTime={notificationTime}
+                setNotificationTime={setNotificationTime}
                 onSave={savePreferences} 
                 isSaving={savingPrefs} 
             />
