@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { Zap, PieChart, TrendingUp, BarChart3, Flame } from 'lucide-react';
+import { Zap, PieChart, TrendingUp, BarChart3, Flame, Plus } from 'lucide-react';
 import { motion } from 'framer-motion';
 import { doc, getDoc, collection, query, where, getDocs } from 'firebase/firestore';
 import { db, auth } from '../firebase';
@@ -53,13 +53,23 @@ const DashboardHero = ({ onNavigate }) => {
                     ESTADO DE<br/>PROGRESO.
                 </h1>
             </div>
-            <div className="hidden md:block flex-shrink-0">
+            <div className="hidden md:flex flex-shrink-0 gap-4">
+                {todaysRoutine && (
+                    <Button 
+                        onClick={() => onNavigate({ routine: todaysRoutine })} 
+                        className="px-12 py-8 text-lg font-black italic shadow-[0_20px_50px_rgba(var(--accent-rgb),0.3)] bg-accent text-black border-none" 
+                        icon={Zap}
+                    >
+                        EMPEZAR: {todaysRoutine.name}
+                    </Button>
+                )}
                 <Button 
-                    onClick={() => todaysRoutine ? onNavigate({ routine: todaysRoutine }) : onNavigate()} 
-                    className="px-16 py-8 text-lg font-black italic shadow-[0_20px_50px_rgba(var(--accent-rgb),0.3)] bg-accent text-black border-none" 
-                    icon={Zap}
+                    onClick={() => onNavigate()} 
+                    variant={todaysRoutine ? "secondary" : "primary"}
+                    className={`px-12 py-8 text-lg font-black italic ${!todaysRoutine ? 'shadow-[0_20px_50px_rgba(var(--accent-rgb),0.3)] bg-accent text-black border-none' : 'bg-white/5 text-white/60 border-white/10 hover:bg-white/10 hover:text-white'}`} 
+                    icon={todaysRoutine ? null : Zap}
                 >
-                    {todaysRoutine ? `EMPEZAR: ${todaysRoutine.name}` : 'NUEVA SESIÓN'}
+                    {todaysRoutine ? 'SESIÓN LIBRE' : 'NUEVA SESIÓN'}
                 </Button>
             </div>
         </motion.header>
@@ -162,10 +172,21 @@ const Dashboard = ({ onNavigate }) => {
     <div className="max-w-[1600px] mx-auto px-4 md:px-[5%] py-8 md:py-16 select-none">
       <DashboardHero onNavigate={onNavigate} />
 
-      <div className="md:hidden fixed bottom-28 right-6 z-[160] flex flex-col gap-4">
-        <button onClick={() => todaysRoutine ? onNavigate({ routine: todaysRoutine }) : onNavigate()} className="w-auto px-6 h-16 rounded-2xl bg-accent text-black flex items-center justify-center gap-2 shadow-[0_15px_40px_rgba(var(--accent-rgb),0.5)] active:scale-90 transition-transform">
-          <Zap size={24} fill="currentColor" />
-          {todaysRoutine && <span className="font-black text-xs uppercase">{todaysRoutine.name}</span>}
+      <div className="md:hidden fixed bottom-28 right-6 z-[160] flex flex-col items-end gap-3">
+        {todaysRoutine && (
+          <button 
+            onClick={() => onNavigate({ routine: todaysRoutine })} 
+            className="w-auto px-6 h-16 rounded-2xl bg-accent text-black flex items-center justify-center gap-2 shadow-[0_15px_40px_rgba(var(--accent-rgb),0.5)] active:scale-90 transition-transform"
+          >
+            <Zap size={24} fill="currentColor" />
+            <span className="font-black text-[0.65rem] uppercase tracking-tighter">HOY: {todaysRoutine.name}</span>
+          </button>
+        )}
+        <button 
+          onClick={() => onNavigate()} 
+          className={`w-14 h-14 rounded-2xl flex items-center justify-center shadow-2xl active:scale-90 transition-transform ${todaysRoutine ? 'bg-white/10 text-white/40 border border-white/10' : 'bg-accent text-black'}`}
+        >
+          {todaysRoutine ? <Plus size={24} /> : <Zap size={24} fill="currentColor" />}
         </button>
       </div>
 

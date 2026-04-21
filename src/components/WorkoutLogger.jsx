@@ -19,6 +19,7 @@ import ActiveSession from './workout-logger/ActiveSession';
 
 const WorkoutLogger = ({ onBack, editData = null, config = null }) => {
   const [exercises, setExercises] = useState([]);
+  const [isRestored, setIsRestored] = useState(false);
   const [isSaving, setIsSaving] = useState(false);
   const [showLibrary, setShowLibrary] = useState(false);
   const [searchQuery, setSearchQuery] = useState('');
@@ -95,8 +96,27 @@ const WorkoutLogger = ({ onBack, editData = null, config = null }) => {
         }
         if (actualEditData.duration) setDuration(actualEditData.duration.toString());
         if (actualEditData.notes) setNotes(actualEditData.notes);
+        setIsRestored(true);
     } else if (routineData && !isEditingRoutine) {
-        // We are starting a workout FROM a routine
+        // Check if there is a draft for this specific routine or a general one
+        const draft = localStorage.getItem('zenith_workout_draft');
+        if (draft) {
+            try {
+                const parsed = JSON.parse(draft);
+                // Only restore if it's not a routine edit or if it's the same routine
+                if (!isEditingRoutine && parsed.exercises?.length > 0) {
+                    setExercises(parsed.exercises);
+                    if (parsed.duration) setDuration(parsed.duration);
+                    if (parsed.notes) setNotes(parsed.notes);
+                    setIsRestored(true);
+                    return;
+                }
+            } catch (e) {
+                console.error("Error restoring draft", e);
+            }
+        }
+
+        // We are starting a workout FROM a routine (no draft found)
         if (routineData.exercises) {
             setExercises(routineData.exercises.map((ex, i) => ({
                 id: Date.now() + i,
@@ -107,8 +127,67 @@ const WorkoutLogger = ({ onBack, editData = null, config = null }) => {
                     : [{ weight: '', reps: '', rpe: '', targetRpe: '', setType: 'R' }]
             })));
         }
+        setIsRestored(true);
+    } else {
+        // Normal workout or new routine - check draft
+        const draft = localStorage.getItem('zenith_workout_draft');
+        if (draft) {
+            try {
+                const parsed = JSON.parse(draft);
+                if (parsed.exercises?.length > 0) {
+                    setExercises(parsed.exercises);
+                    if (parsed.duration) setDuration(parsed.duration);
+                    if (parsed.notes) setNotes(parsed.notes);
+                }
+            } catch (e) {
+                console.error("Error restoring draft", e);
+            }
+        }
+        setIsRestored(true);
     }
   }, [actualEditData, routineData, isEditingRoutine]);
+
+  // Auto-save to localStorage
+  useEffect(() => {
+    if (!isRestored || isEditingRoutine) return;
+
+    const saveDraft = () => {
+        if (exercises.length > 0) {
+            const draft = {
+                exercises,
+                duration,
+                notes,
+                lastUpdated: Date.now()
+            };
+            localStorage.setItem('zenith_workout_draft', JSON.stringify(draft));
+        } else {
+            localStorage.removeItem('zenith_workout_draft');
+        }
+    };
+
+    const timeoutId = setTimeout(saveDraft, 1000);
+    return () => clearTimeout(timeoutId);
+  }, [exercises, duration, notes, isRestored, isEditingRoutine]);
+
+  // Emergency save on visibility change
+  useEffect(() => {
+    if (isEditingRoutine) return;
+
+    const handleVisibilityChange = () => {
+        if (document.visibilityState === 'hidden' && exercises.length > 0) {
+            const draft = {
+                exercises,
+                duration,
+                notes,
+                lastUpdated: Date.now()
+            };
+            localStorage.setItem('zenith_workout_draft', JSON.stringify(draft));
+        }
+    };
+
+    document.addEventListener('visibilitychange', handleVisibilityChange);
+    return () => document.removeEventListener('visibilitychange', handleVisibilityChange);
+  }, [exercises, duration, notes, isEditingRoutine]);
 
   const fullLibrary = useMemo(() => {
     const lib = { ...STATIC_EXERCISES };
@@ -222,6 +301,7 @@ const WorkoutLogger = ({ onBack, editData = null, config = null }) => {
           dataToSave.createdAt = serverTimestamp();
           await addDoc(collection(db, 'workouts'), dataToSave);
       }
+      localStorage.removeItem('zenith_workout_draft');
       setIsSaving(false);
       setExercises([]);
       if (onBack) onBack();

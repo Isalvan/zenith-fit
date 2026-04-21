@@ -136,35 +136,39 @@ export const ExerciseCard = ({
       {(!historyData || isEditingRoutine) && <div className="mb-4"></div>}
 
       {/* Cabeceras - Adaptativas */}
-      <div className={`flex items-center md:grid ${gridColsClass} gap-2 md:gap-4 mb-2 md:mb-3 text-[0.55rem] md:text-[0.6rem] font-black tracking-widest uppercase items-center text-center px-2 md:px-0`}>
-        <span className="text-center text-white/30 w-8 md:w-10 flex-shrink-0">Tipo</span>
+      <div className={`flex items-center md:grid ${gridColsClass} gap-2 md:gap-4 mb-2 md:mb-3 text-[0.55rem] md:text-[0.6rem] font-black tracking-widest uppercase text-center px-2 md:px-0`}>
+        <span className="w-8 md:w-10 shrink-0 text-white/30">Tipo</span>
         {!isEditingRoutine && (
           <>
-            <span className="text-white/30 px-1 flex-1">KG</span>
-            <span className="text-white/30 px-1 flex-1">Reps</span>
+            <span className="flex-1 md:flex-none text-white/30">KG</span>
+            <span className="flex-1 md:flex-none text-white/30">Reps</span>
           </>
         )}
-        <div className="relative flex-1 md:block">
+        <div className="relative flex-1">
           <button 
             onMouseEnter={() => setShowRPEInfo(true)}
             onMouseLeave={() => setShowRPEInfo(false)}
             onClick={() => setShowRPEInfo(!showRPEInfo)}
-            className="flex items-center justify-center gap-1.5 text-white/30 hover:text-accent transition-colors cursor-help group/rpe w-full"
+            className="flex items-center justify-center gap-1 text-white/30 hover:text-accent transition-colors cursor-help group/rpe w-full"
           >
-            <span>{isEditingRoutine ? 'RPE Objetivo' : 'RPE'}</span>
-            <Info size={10} className="group-hover/rpe:scale-110 transition-transform" />
+            <span className="truncate">{isEditingRoutine ? 'RPE Obj.' : 'RPE'}</span>
+            <Info size={10} className="group-hover/rpe:scale-110 transition-transform shrink-0" />
           </button>
           <AnimatePresence>
             {showRPEInfo && (
-              <motion.div initial={{ opacity: 0, y: 10, scale: 0.95 }} animate={{ opacity: 1, y: 0, scale: 1 }} exit={{ opacity: 0, y: 10, scale: 0.95 }} className="absolute bottom-full left-0 z-[100] pointer-events-none">
+              <motion.div 
+                initial={{ opacity: 0, y: 10, scale: 0.95 }} 
+                animate={{ opacity: 1, y: 0, scale: 1 }} 
+                exit={{ opacity: 0, y: 10, scale: 0.95 }} 
+                className="absolute bottom-full left-1/2 -translate-x-1/2 md:left-0 md:translate-x-0 z-[100] pointer-events-none mb-2"
+              >
                 <RPETooltip />
               </motion.div>
             )}
           </AnimatePresence>
         </div>
-        <span className="text-center text-white/30 hidden md:block">Serie</span>
-        <span className="w-10 flex-shrink-0 md:hidden"></span>
-        <span className="sr-only hidden md:block">Borrar</span>
+        <span className="hidden md:block text-white/30">Serie</span>
+        <span className="hidden md:block"></span> {/* Spacer para el botón borrar */}
       </div>
 
       {/* Listado de Series */}
@@ -176,18 +180,17 @@ export const ExerciseCard = ({
               initial={{ opacity: 0, height: 0 }}
               animate={{ opacity: 1, height: 'auto' }}
               exit={{ opacity: 0, x: 20 }}
-              className={`flex flex-col md:grid ${gridColsClass} gap-2 md:gap-4 items-start md:items-center bg-white/[0.03] md:bg-transparent p-3 md:p-0 rounded-2xl border border-white/5 md:border-none relative`}
+              className={`flex items-center md:grid ${gridColsClass} gap-2 md:gap-4 bg-white/[0.03] md:bg-transparent p-3 md:p-0 rounded-2xl border border-white/5 md:border-none relative mb-3 md:mb-0`}
             >
-              <div className={`flex items-center md:grid ${gridColsClass} gap-2 md:gap-4 w-full`}>
                 {/* Tipo de Serie */}
-                <div className="flex justify-center flex-shrink-0 w-8 md:w-10">
+                <div className="flex justify-center shrink-0 w-8 md:w-10">
                     <SetTypeBadge type={set.setType || 'R'} onClick={() => cycleSetType(idx, set.setType || 'R')} />
                 </div>
                 
                 {!isEditingRoutine && (
                   <>
                     {/* Peso (KG) */}
-                    <div className="flex-1 min-w-0">
+                    <div className="flex-1 md:flex-none min-w-0">
                         <Input 
                             id={`input-weight-${exercise.id}-${idx}`}
                             type="number" 
@@ -201,7 +204,7 @@ export const ExerciseCard = ({
                     </div>
                     
                     {/* Repeticiones */}
-                    <div className="flex-1 min-w-0">
+                    <div className="flex-1 md:flex-none min-w-0">
                         <Input 
                             id={`input-reps-${exercise.id}-${idx}`}
                             type="number" 
@@ -217,16 +220,16 @@ export const ExerciseCard = ({
                 )}
                 
                 {/* RPE */}
-                <div className="flex-1 min-w-0">
+                <div className="flex-1 md:flex-none min-w-0">
                     <Input 
                         id={`input-rpe-${exercise.id}-${idx}`}
                         type="number" 
                         inputMode="decimal"
-                        placeholder={isEditingRoutine ? "Opcional (Ej. 8)" : "-"} 
+                        placeholder={isEditingRoutine ? "Obj" : "-"} 
                         value={set.rpe} 
                         onChange={(e) => onUpdateSet(exercise.id, idx, 'rpe', e.target.value)} 
                         onKeyDown={(e) => handleKeyDown(e, 'rpe', idx)}
-                        className={`select-text h-11 md:h-10 ${isEditingRoutine ? 'text-base bg-white/[0.03]' : 'text-sm border-accent/10 bg-transparent hidden md:block'} text-center px-1 font-bold md:bg-transparent focus:border-accent/40 w-full`}
+                        className={`select-text h-11 md:h-10 ${isEditingRoutine ? 'text-base bg-white/[0.03]' : 'text-sm border-accent/10 bg-transparent'} text-center px-1 font-bold md:bg-transparent focus:border-accent/40 w-full`}
                     />
                 </div>
 
@@ -244,7 +247,6 @@ export const ExerciseCard = ({
                 >
                     <X size={18} className="group-hover/del:scale-125 transition-transform" />
                 </button>
-              </div>
             </motion.div>
           ))}
         </AnimatePresence>
