@@ -1,15 +1,17 @@
 import React, { useState, useEffect, useMemo } from 'react';
-import { Plus, Save, ChevronLeft, Dumbbell, Calendar, ClipboardList, Focus } from 'lucide-react';
+import { Plus, Save, Dumbbell } from 'lucide-react';
 import { motion, AnimatePresence, Reorder } from 'framer-motion';
 import { EXERCISES as STATIC_EXERCISES } from '../db/exercises';
 import { db, auth } from '../firebase';
-import { collection, addDoc, serverTimestamp, doc, updateDoc, onSnapshot, query, where, orderBy, limit } from 'firebase/firestore';
+import { collection, addDoc, serverTimestamp, doc, updateDoc } from 'firebase/firestore';
 import { checkAchievements } from '../utils/achievementTracker';
+
+// Hooks
+import { useWorkoutLogger } from '../hooks/useWorkoutLogger';
 
 // UI Components
 import { Card } from './ui/Card';
 import { Button } from './ui/Button';
-import { Badge } from './ui/Badge';
 
 // Modular Logger Components
 import { DraggableExercise } from './workout-logger/ExerciseCard';
@@ -17,160 +19,29 @@ import ExerciseLibrary from './workout-logger/ExerciseLibrary';
 import CreateExerciseModal from './workout-logger/CreateExerciseModal';
 import SessionSummary from './workout-logger/SessionSummary';
 import ActiveSession from './workout-logger/ActiveSession';
+import LoggerHeader from './workout-logger/LoggerHeader';
 
 const WorkoutLogger = ({ onBack, editData = null, config = null }) => {
-  const [exercises, setExercises] = useState([]);
-  const [isRestored, setIsRestored] = useState(false);
-  const [isSaving, setIsSaving] = useState(false);
+  const isEditingRoutine = config?.isEditingRoutine || false;
+  const routineData = config?.routine || null;
+
+  const {
+    exercises, setExercises,
+    duration, setDuration,
+    notes, setNotes,
+    isSaving, setIsSaving,
+    customExercises,
+    historyMap,
+    displayDate,
+    actualEditData
+  } = useWorkoutLogger(editData, config, routineData, isEditingRoutine);
+
   const [showLibrary, setShowLibrary] = useState(false);
   const [searchQuery, setSearchQuery] = useState('');
   const [isCreatingExercise, setIsCreatingExercise] = useState(false);
-  
-  const [duration, setDuration] = useState('');
-  const [notes, setNotes] = useState('');
-  
-  const [customExercises, setCustomExercises] = useState([]);
   const [newEx, setNewEx] = useState({ name: '', muscle: 'PECHO', type: 'MANCUERNA' });
-  const [historyMap, setHistoryMap] = useState({});
-
-  const isEditingRoutine = config?.isEditingRoutine || false;
-  const routineData = config?.routine || null;
-  const actualEditData = editData || (isEditingRoutine ? routineData : null);
-
   const [isFocusMode, setIsFocusMode] = useState(!!routineData && !isEditingRoutine);
 
-  const displayDate = useMemo(() => {
-    if (isEditingRoutine) return routineData.name;
-    if (actualEditData && actualEditData.name && !actualEditData.createdAt) return actualEditData.name; // In case of older data or specific names
-    const date = actualEditData?.createdAt ? (actualEditData.createdAt instanceof Date ? actualEditData.createdAt : actualEditData.createdAt.toDate()) : new Date();
-    return date.toLocaleDateString('es-ES', { weekday: 'long', day: 'numeric', month: 'long' }).toUpperCase();
-  }, [actualEditData, isEditingRoutine, routineData]);
-
-  useEffect(() => {
-    if (!auth.currentUser) return;
-    
-    // Fetch Custom Exercises
-    const qCustom = query(collection(db, 'custom_exercises'), where('userId', '==', auth.currentUser.uid));
-    const unsubCustom = onSnapshot(qCustom, (snap) => {
-        setCustomExercises(snap.docs.map(doc => doc.data()));
-    }, (err) => console.error(err));
-
-    // Fetch History for Ghost Data
-    let unsubHistory = () => {};
-    if (!actualEditData && !isEditingRoutine) {
-        const qHistory = query(
-            collection(db, 'workouts'),
-            where('userId', '==', auth.currentUser.uid),
-            orderBy('createdAt', 'desc'),
-            limit(10)
-        );
-        unsubHistory = onSnapshot(qHistory, (snapHistory) => {
-            const map = {};
-            snapHistory.docs.forEach(doc => {
-                const data = doc.data();
-                if (data.exercises) {
-                    data.exercises.forEach(ex => {
-                        if (!map[ex.name]) {
-                            map[ex.name] = { date: data.createdAt, sets: ex.sets };
-                        }
-                    });
-                }
-            });
-            setHistoryMap(map);
-        }, (err) => console.error(err));
-    }
-
-    return () => {
-        unsubCustom();
-        unsubHistory();
-    };
-  }, [actualEditData, isEditingRoutine]);
-
-  useEffect(() => {
-    if (actualEditData) {
-        if (actualEditData.exercises) {
-            setExercises(actualEditData.exercises.map((ex, i) => ({
-                id: Date.now() + i,
-                ...ex,
-                sets: Array.isArray(ex.sets) ? ex.sets : []
-            })));
-        }
-        if (actualEditData.duration) setDuration(actualEditData.duration.toString());
-        if (actualEditData.notes) setNotes(actualEditData.notes);
-        setIsRestored(true);
-    } else if (routineData && !isEditingRoutine) {
-        // Check if there is a draft for this specific routine or a general one
-        const draft = localStorage.getItem('zenith_workout_draft');
-        if (draft) {
-            try {
-                const parsed = JSON.parse(draft);
-                // Only restore if it's not a routine edit or if it's the same routine
-                if (!isEditingRoutine && parsed.exercises?.length > 0) {
-                    setExercises(parsed.exercises);
-                    if (parsed.duration) setDuration(parsed.duration);
-                    if (parsed.notes) setNotes(parsed.notes);
-                    setIsRestored(true);
-                    return;
-                }
-            } catch (e) {
-                console.error("Error restoring draft", e);
-            }
-        }
-
-        // We are starting a workout FROM a routine (no draft found)
-        if (routineData.exercises) {
-            setExercises(routineData.exercises.map((ex, i) => ({
-                id: Date.now() + i,
-                ...ex,
-                // Si la rutina tiene series, las copiamos, si no, ponemos una vacía
-                sets: (Array.isArray(ex.sets) && ex.sets.length > 0) 
-                    ? ex.sets.map(s => ({ ...s, weight: s.weight || '', reps: s.reps || '', rpe: '', targetRpe: s.rpe || '', setType: s.setType || 'R' })) 
-                    : [{ weight: '', reps: '', rpe: '', targetRpe: '', setType: 'R' }]
-            })));
-        }
-        setIsRestored(true);
-    } else {
-        // Normal workout or new routine - check draft
-        const draft = localStorage.getItem('zenith_workout_draft');
-        if (draft) {
-            try {
-                const parsed = JSON.parse(draft);
-                if (parsed.exercises?.length > 0) {
-                    setExercises(parsed.exercises);
-                    if (parsed.duration) setDuration(parsed.duration);
-                    if (parsed.notes) setNotes(parsed.notes);
-                }
-            } catch (e) {
-                console.error("Error restoring draft", e);
-            }
-        }
-        setIsRestored(true);
-    }
-  }, [actualEditData, routineData, isEditingRoutine]);
-
-  // Auto-save to localStorage
-  useEffect(() => {
-    if (!isRestored || isEditingRoutine) return;
-
-    const saveDraft = () => {
-        if (exercises.length > 0) {
-            const draft = {
-                exercises,
-                duration,
-                notes,
-                lastUpdated: Date.now()
-            };
-            localStorage.setItem('zenith_workout_draft', JSON.stringify(draft));
-        } else {
-            localStorage.removeItem('zenith_workout_draft');
-        }
-    };
-
-    const timeoutId = setTimeout(saveDraft, 1000);
-    return () => clearTimeout(timeoutId);
-  }, [exercises, duration, notes, isRestored, isEditingRoutine]);
-
-  // Emergency save on visibility change
   useEffect(() => {
     if (isEditingRoutine) return;
 
@@ -218,7 +89,6 @@ const WorkoutLogger = ({ onBack, editData = null, config = null }) => {
     const exercise = { ...newEx, name: newEx.name.toUpperCase(), id: `custom-${Date.now()}`, userId: auth.currentUser.uid };
     try {
         addDoc(collection(db, 'custom_exercises'), exercise).catch(console.error);
-        setCustomExercises([...customExercises, exercise]);
         setIsCreatingExercise(false);
         setNewEx({ name: '', muscle: 'PECHO', type: 'MANCUERNA' });
     } catch (err) {
@@ -273,7 +143,6 @@ const WorkoutLogger = ({ onBack, editData = null, config = null }) => {
   const handleInjectWarmup = (exerciseId) => {
     setExercises(exercises.map(ex => {
       if (ex.id === exerciseId) {
-        // Encontrar peso objetivo (primera serie no vacía o history)
         const targetSet = ex.sets.find(s => Number(s.weight) > 0) || (historyMap[ex.name]?.sets[0]);
         const targetWeight = Number(targetSet?.weight) || 0;
 
@@ -288,7 +157,6 @@ const WorkoutLogger = ({ onBack, editData = null, config = null }) => {
           { weight: Math.round(targetWeight * 0.8 / 1.25) * 1.25, reps: 2, setType: 'W', rpe: '' }
         ];
 
-        // Evitar duplicados (opcional, pero mejor inyectar al principio)
         return { ...ex, sets: [...warmups, ...ex.sets] };
       }
       return ex;
@@ -360,38 +228,14 @@ const WorkoutLogger = ({ onBack, editData = null, config = null }) => {
 
   return (
     <div className="max-w-[850px] mx-auto px-4 md:px-[5%] py-4 md:py-12 select-none">
-      <div className="flex items-center justify-between mb-6 md:mb-12">
-        <Button variant="ghost" onClick={onBack} className="px-3 md:px-0 text-white/40 hover:text-white" icon={ChevronLeft}>
-            <span className="text-[0.65rem] font-black tracking-widest uppercase">{actualEditData || isEditingRoutine ? 'CANCELAR' : 'VOLVER'}</span>
-        </Button>
-        <div className="flex items-center gap-2">
-            {!isEditingRoutine && exercises.length > 0 && (
-                <button 
-                    onClick={() => setIsFocusMode(true)}
-                    className="md:hidden p-1.5 px-3 bg-accent/10 text-accent rounded-lg border border-accent/20 flex items-center gap-1.5 active:scale-95 transition-transform"
-                >
-                    <Focus size={12} />
-                    <span className="text-[0.55rem] font-black tracking-widest uppercase">Focus</span>
-                </button>
-            )}
-            <div className="flex flex-col items-end md:hidden">
-                <Badge variant="muted" className="text-[0.5rem] font-black tracking-[0.15em] border-accent/20 text-accent/80">
-                    {isEditingRoutine ? 'EDITANDO RUTINA' : (actualEditData ? 'MODO EDICIÓN' : 'ENTRENAMIENTO')}
-                </Badge>
-            </div>
-        </div>
-      </div>
-
-      <motion.div initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} className="mb-8 md:mb-16 text-center relative">
-        <div className="hidden md:flex items-center justify-center gap-2 mb-4">
-            {isEditingRoutine ? <ClipboardList size={14} className="text-accent" /> : <Calendar size={14} className="text-accent" />}
-            <Badge variant="muted" className="text-[0.55rem] md:text-xs tracking-widest">{isEditingRoutine ? 'EDITANDO PLANTILLA' : (actualEditData ? 'MODO EDICIÓN' : 'NUEVO PROTOCOLO')}</Badge>
-        </div>
-        <h1 className="text-4xl md:text-7xl font-display font-black bg-zenith-gradient bg-clip-text text-transparent uppercase tracking-tighter py-1 leading-[0.9] min-h-[1.1em]">
-            {displayDate}
-        </h1>
-        <p className="md:hidden text-[0.6rem] font-bold text-white/20 tracking-[0.3em] uppercase mt-3 italic">{isEditingRoutine ? 'Edición de Rutina' : 'Registro de actividad'}</p>
-      </motion.div>
+      <LoggerHeader 
+        onBack={onBack}
+        actualEditData={actualEditData}
+        isEditingRoutine={isEditingRoutine}
+        exercises={exercises}
+        setIsFocusMode={setIsFocusMode}
+        displayDate={displayDate}
+      />
 
       <div className="flex flex-col pb-24 md:pb-0">
         <Reorder.Group axis="y" values={exercises} onReorder={setExercises}>
@@ -433,7 +277,6 @@ const WorkoutLogger = ({ onBack, editData = null, config = null }) => {
           />
         )}
 
-        {/* Botones Flotantes o Fijos en móvil */}
         <div className="fixed bottom-0 left-0 right-0 p-4 bg-black/80 backdrop-blur-xl border-t border-white/5 md:relative md:bg-transparent md:border-none md:p-0 z-[100] md:z-auto">
             <div className="grid grid-cols-2 gap-3 max-w-[850px] mx-auto">
               <Button variant="secondary" className="w-full py-4 md:py-6 rounded-2xl md:rounded-3xl border-white/10" onClick={() => setShowLibrary(true)} icon={Plus}>
