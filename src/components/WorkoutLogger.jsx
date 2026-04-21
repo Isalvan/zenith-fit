@@ -191,7 +191,10 @@ const WorkoutLogger = ({ onBack, editData = null, config = null }) => {
   }, [exercises, duration, notes, isEditingRoutine]);
 
   const fullLibrary = useMemo(() => {
-    const lib = { ...STATIC_EXERCISES };
+    const lib = {};
+    Object.keys(STATIC_EXERCISES).forEach(key => {
+        lib[key] = [...STATIC_EXERCISES[key]];
+    });
     customExercises.forEach(ex => {
         if (!lib[ex.muscle]) lib[ex.muscle] = [];
         if (!lib[ex.muscle].find(e => e.name === ex.name)) {
