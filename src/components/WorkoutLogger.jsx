@@ -4,6 +4,7 @@ import { motion, AnimatePresence, Reorder } from 'framer-motion';
 import { EXERCISES as STATIC_EXERCISES } from '../db/exercises';
 import { db, auth } from '../firebase';
 import { collection, addDoc, serverTimestamp, doc, updateDoc, onSnapshot, query, where, orderBy, limit } from 'firebase/firestore';
+import { checkAchievements } from '../utils/achievementTracker';
 
 // UI Components
 import { Card } from './ui/Card';
@@ -325,6 +326,9 @@ const WorkoutLogger = ({ onBack, editData = null, config = null }) => {
       } else {
           dataToSave.createdAt = serverTimestamp();
           await addDoc(collection(db, 'workouts'), dataToSave);
+          if (!isEditingRoutine) {
+              await checkAchievements(auth.currentUser.uid, dataToSave);
+          }
       }
       localStorage.removeItem('zenith_workout_draft');
       setIsSaving(false);
@@ -348,6 +352,8 @@ const WorkoutLogger = ({ onBack, editData = null, config = null }) => {
         setDuration={setDuration}
         notes={notes}
         setNotes={setNotes}
+        onInjectWarmup={handleInjectWarmup}
+        historyMap={historyMap}
       />
     );
   }

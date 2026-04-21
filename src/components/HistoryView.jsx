@@ -1,11 +1,9 @@
 import React, { useState, useEffect, useMemo, useRef } from 'react';
 import { db, auth } from '../firebase';
 import { collection, query, where, onSnapshot, orderBy, deleteDoc, doc } from 'firebase/firestore';
-import { Trash2, Edit3, Calendar, Clock, X, Share2 } from 'lucide-react';
+import { Trash2, Edit3, Calendar, Clock, X } from 'lucide-react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { List } from 'react-window';
-import { toPng } from 'html-to-image';
-import { ShareCard } from './ui/ShareCard';
 
 // UI Components
 import { Card } from './ui/Card';
@@ -21,7 +19,6 @@ const HistoryView = () => {
   const [editingWorkout, setEditingWorkout] = useState(null);
   const [deleteConfirm, setDeleteConfirm] = useState(null);
   const [listSize, setListSize] = useState({ height: 0, width: 0 });
-  const [sharingWorkout, setSharingWorkout] = useState(null);
   const containerRef = useRef(null);
 
   useEffect(() => {
@@ -71,27 +68,6 @@ const HistoryView = () => {
       console.error("Error al eliminar:", err);
       alert("No se pudo eliminar el entrenamiento.");
     }
-  };
-
-  const handleShare = async (workout) => {
-    setSharingWorkout(workout);
-    // Esperar a que el componente se renderice (fuera del viewport)
-    setTimeout(async () => {
-      const node = document.getElementById('zenith-share-card');
-      if (node) {
-        try {
-          const dataUrl = await toPng(node, { quality: 0.95, pixelRatio: 2 });
-          const link = document.createElement('a');
-          link.download = `zenith-workout-${workout.name.toLowerCase().replace(/\s+/g, '-')}.png`;
-          link.href = dataUrl;
-          link.click();
-        } catch (err) {
-          console.error('Error generating image', err);
-        } finally {
-          setSharingWorkout(null);
-        }
-      }
-    }, 100);
   };
 
   if (editingWorkout) {
@@ -202,14 +178,6 @@ const HistoryView = () => {
                           {/* Acciones */}
                           <div className="flex md:flex-col items-stretch justify-center p-3 md:p-4 gap-2 bg-white/[0.03] md:w-36 border-t md:border-t-0 md:border-l border-white/5">
                             <button 
-                                onClick={() => handleShare(workout)}
-                                className="flex-1 md:flex-none p-4 md:p-4 text-accent/40 hover:text-accent hover:bg-accent/10 rounded-2xl md:rounded-xl transition-all flex items-center justify-center cursor-pointer bg-accent/5 md:bg-transparent active:scale-95"
-                                title="Compartir sesión"
-                            >
-                                <Share2 size={20} className="md:size-[18px]" />
-                                <span className="md:hidden text-[0.6rem] font-black uppercase ml-3 tracking-widest text-accent/60">Share</span>
-                            </button>
-                            <button 
                                 onClick={() => setEditingWorkout(workout)}
                                 className="flex-1 md:flex-none p-4 md:p-4 text-white/40 hover:text-white hover:bg-white/10 rounded-2xl md:rounded-xl transition-all flex items-center justify-center cursor-pointer bg-white/5 md:bg-transparent active:scale-95"
                                 title="Editar sesión"
@@ -242,13 +210,6 @@ const HistoryView = () => {
           )}
         </div>
       )}
-
-      {/* Hidden Share Card for Export */}
-      <div className="fixed left-[-9999px] top-[-9999px]">
-        {sharingWorkout && (
-          <ShareCard workout={sharingWorkout} />
-        )}
-      </div>
     </div>
   );
 };

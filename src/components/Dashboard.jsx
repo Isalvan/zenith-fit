@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { Zap, PieChart, TrendingUp, BarChart3, Flame, Plus } from 'lucide-react';
+import { Zap, PieChart, TrendingUp, BarChart3, Flame, Plus, Trophy, ChevronRight, Lock } from 'lucide-react';
 import { motion } from 'framer-motion';
 import { doc, getDoc, collection, query, where, getDocs } from 'firebase/firestore';
 import { db, auth } from '../firebase';
@@ -136,7 +136,39 @@ const WeeklySummaryCard = ({ metrics }) => (
     </Card>
 );
 
-const Dashboard = ({ onNavigate }) => {
+const AchievementsPreview = ({ onViewChange }) => (
+    <Card 
+        onClick={() => onViewChange('achievements')}
+        className="p-8 md:p-10 rounded-3xl md:rounded-[2.5rem] border-accent/10 bg-accent/[0.02] cursor-pointer hover:bg-accent/[0.05] transition-all group"
+    >
+        <div className="flex justify-between items-center mb-6">
+            <div className="flex items-center gap-3">
+                <div className="p-3 bg-accent/10 rounded-xl text-accent">
+                    <Trophy size={20} />
+                </div>
+                <h2 className="text-[0.65rem] font-black text-white/30 tracking-[0.3em] uppercase">TUS LOGROS</h2>
+            </div>
+            <ChevronRight size={16} className="text-white/20 group-hover:text-accent transition-colors" />
+        </div>
+        
+        <div className="flex items-center gap-4">
+            <div className="flex -space-x-3">
+                {[1, 2, 3].map(i => (
+                    <div key={i} className="w-10 h-10 rounded-full border-2 border-background bg-white/5 flex items-center justify-center overflow-hidden">
+                        <div className="w-full h-full bg-white/5 flex items-center justify-center">
+                            <Lock size={14} className="text-white/10" />
+                        </div>
+                    </div>
+                ))}
+            </div>
+            <p className="text-[0.6rem] font-black text-accent uppercase tracking-widest leading-tight">
+                Ver sala de trofeos
+            </p>
+        </div>
+    </Card>
+);
+
+const Dashboard = ({ onNavigate, onViewChange }) => {
   const { metrics, loading } = useDashboardMetrics();
   const [todaysRoutine, setTodaysRoutine] = useState(null);
 
@@ -193,6 +225,7 @@ const Dashboard = ({ onNavigate }) => {
       <div className="grid grid-cols-1 xl:grid-cols-12 gap-6 md:gap-12 pb-24 md:pb-0" role="main">
         <aside className="xl:col-span-4 space-y-6 md:space-y-12 order-first md:order-last">
             <WeeklySummaryCard metrics={metrics} />
+            <AchievementsPreview onViewChange={onViewChange} />
 
             <Card className="p-0 overflow-hidden min-h-[350px] md:min-h-[450px] rounded-3xl md:rounded-[2.5rem] border-white/5 bg-white/[0.01]">
                 <div className="p-6 md:p-8 flex items-center gap-4 border-b border-white/5 bg-white/[0.02]">

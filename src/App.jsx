@@ -11,6 +11,7 @@ import Auth from './components/Auth';
 import Dashboard from './components/Dashboard';
 import RoutinesView from './components/RoutinesView';
 import ProfileView from './components/ProfileView';
+import AchievementsView from './components/AchievementsView';
 import { Navbar, BottomBar } from './components/layout/Navigation';
 import { useAuth } from './hooks/useAuth';
 import { useNotifications } from './hooks/useNotifications';
@@ -70,13 +71,14 @@ function App() {
             exit={{ opacity: 0, y: -10 }}
             transition={{ duration: 0.3 }}
           >
-            {currentView === 'dashboard' && <Dashboard onNavigate={startLogger} />}
+            {currentView === 'dashboard' && <Dashboard onNavigate={startLogger} onViewChange={setCurrentView} />}
             {currentView === 'logger' && <WorkoutLogger onBack={closeLogger} config={loggerConfig} />}
             {currentView === 'history' && <HistoryView />}
             {currentView === 'routines' && <RoutinesView onStartRoutine={(routine) => startLogger({ routine })} onEditRoutine={(routine) => startLogger({ isEditingRoutine: true, routine })} />}
             {currentView === 'stats' && <StatsView />}
             {currentView === 'export' && <ExportView />}
             {currentView === 'profile' && <ProfileView />}
+            {currentView === 'achievements' && <AchievementsView />}
           </motion.div>
         </AnimatePresence>
       </main>
