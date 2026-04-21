@@ -256,12 +256,15 @@ const WorkoutLogger = ({ onBack, editData = null, config = null }) => {
     ));
   };
 
-  const updateSet = (exerciseId, setIndex, field, value) => {
+  const updateSet = (exerciseId, setIndex, fieldOrObj, value) => {
     setExercises(exercises.map(ex => 
       ex.id === exerciseId 
-        ? { ...ex, sets: ex.sets.map((set, idx) => 
-            idx === setIndex ? { ...set, [field]: value } : set
-          )}
+        ? { ...ex, sets: ex.sets.map((set, idx) => {
+            if (idx === setIndex) {
+              return typeof fieldOrObj === 'object' ? { ...set, ...fieldOrObj } : { ...set, [fieldOrObj]: value };
+            }
+            return set;
+          })}
         : ex
     ));
   };
