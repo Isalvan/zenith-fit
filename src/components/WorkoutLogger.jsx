@@ -319,6 +319,10 @@ const WorkoutLogger = ({ onBack, editData = null, config = null }) => {
         onAddSet={addSet}
         onComplete={saveWorkout}
         onExitFocus={() => setIsFocusMode(false)}
+        duration={duration}
+        setDuration={setDuration}
+        notes={notes}
+        setNotes={setNotes}
       />
     );
   }

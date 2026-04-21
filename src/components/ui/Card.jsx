@@ -5,8 +5,9 @@ import { twMerge } from 'tailwind-merge';
 
 const cn = (...inputs) => twMerge(clsx(inputs));
 
-export const Card = ({ children, className, delay = 0 }) => (
+export const Card = ({ children, className, delay = 0, ...props }) => (
   <motion.div
+    {...props}
     initial={{ opacity: 0, y: 20 }}
     animate={{ opacity: 1, y: 0 }}
     transition={{ duration: 0.5, delay, ease: [0.16, 1, 0.3, 1] }}

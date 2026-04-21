@@ -1,211 +1,301 @@
 import React, { useState, useEffect } from 'react';
-import { ChevronRight, Save, Dumbbell, Info, CheckCircle2, ChevronLeft, FastForward } from 'lucide-react';
+import { ChevronRight, Save, Dumbbell, Info, CheckCircle2, ChevronLeft, List, Clock, MessageSquare } from 'lucide-react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { Card } from '../ui/Card';
 import { Button } from '../ui/Button';
 import { Input } from '../ui/Input';
 import { Badge } from '../ui/Badge';
 
-const ActiveSession = ({ exercises, onUpdateSet, onComplete, onAddSet, onExitFocus }) => {
-  const [currentExIdx, setCurrentExIdx] = useState(0);
+const ActiveSession = ({ 
+    exercises, 
+    onUpdateSet, 
+    onComplete, 
+    onAddSet, 
+    onExitFocus,
+    duration,
+    setDuration,
+    notes,
+    setNotes
+}) => {
+  const [selectedExIdx, setSelectedExIdx] = useState(null);
   const [currentSetIdx, setCurrentSetIdx] = useState(0);
-  const [isFinished, setIsFinished] = useState(false);
+  const [isViewingSummary, setIsViewingSummary] = useState(false);
 
   // Auto-scroll to top when advancing
   useEffect(() => {
     window.scrollTo(0, 0);
-  }, [currentExIdx, currentSetIdx]);
+  }, [selectedExIdx, currentSetIdx, isViewingSummary]);
 
   if (!exercises || exercises.length === 0) return null;
 
-  const currentEx = exercises[currentExIdx];
+  // --- LOGIC ---
+  
+  const currentEx = selectedExIdx !== null ? exercises[selectedExIdx] : null;
   const currentSet = currentEx?.sets[currentSetIdx];
   const totalSetsInEx = currentEx?.sets.length || 0;
 
   const isLastSet = currentSetIdx === totalSetsInEx - 1;
-  const isLastEx = currentExIdx === exercises.length - 1;
 
-  const handleNext = () => {
+  const handleNextSet = () => {
     if (isLastSet) {
-      if (!isLastEx) {
-        setCurrentExIdx(currentExIdx + 1);
-        setCurrentSetIdx(0);
-      } else {
-        setIsFinished(true);
-      }
+      setSelectedExIdx(null); // Return to list
+      setCurrentSetIdx(0);
     } else {
       setCurrentSetIdx(currentSetIdx + 1);
     }
   };
 
-  const handlePrev = () => {
+  const handlePrevSet = () => {
     if (currentSetIdx > 0) {
       setCurrentSetIdx(currentSetIdx - 1);
-    } else if (currentExIdx > 0) {
-      setCurrentExIdx(currentExIdx - 1);
-      setCurrentSetIdx(exercises[currentExIdx - 1].sets.length - 1);
+    } else {
+      setSelectedExIdx(null); // Return to list
     }
   };
 
-  if (isFinished) {
-    return (
-      <div className="flex flex-col items-center justify-center min-h-[60vh] text-center space-y-6 animate-in fade-in zoom-in duration-500">
-        <div className="w-24 h-24 bg-accent/20 rounded-full flex items-center justify-center text-accent mb-4 shadow-[0_0_50px_rgba(var(--accent-rgb),0.4)]">
-          <CheckCircle2 size={48} />
-        </div>
-        <h2 className="text-4xl font-display font-black uppercase tracking-tighter">¡ENTRENO COMPLETADO!</h2>
-        <p className="text-white/40 font-bold uppercase tracking-widest text-sm">Todas las series finalizadas</p>
-        <div className="flex gap-4 w-full max-w-xs mt-8">
-            <Button variant="secondary" onClick={() => setIsFinished(false)} className="flex-1">Revisar</Button>
-            <Button onClick={onComplete} className="flex-1 bg-accent text-black font-black" icon={Save}>Guardar</Button>
-        </div>
-      </div>
-    );
-  }
-
-  const progressPct = (((currentExIdx) / exercises.length) + ((currentSetIdx) / (totalSetsInEx * exercises.length))) * 100;
+  const getExerciseStatus = (ex) => {
+    const completedSets = ex.sets.filter(s => s.weight !== '' && s.reps !== '').length;
+    return { completed: completedSets, total: ex.sets.length, isDone: completedSets === ex.sets.length };
+  };
 
   const setTypeLabels = {
     'W': { label: 'Calentamiento', color: 'text-white/40 bg-white/5 border-white/10' },
     'R': { label: 'Efectiva', color: 'text-accent bg-accent/10 border-accent/20' },
     'F': { label: 'Al Fallo', color: 'text-red-500 bg-red-500/10 border-red-500/20' }
   };
-  const setConfig = setTypeLabels[currentSet?.setType || 'R'];
 
-  return (
-    <div className="flex flex-col h-full max-w-md mx-auto relative pt-4 pb-24">
-      {/* Header / Progress */}
-      <div className="flex items-center justify-between mb-8 px-2">
-        <button onClick={onExitFocus} className="text-white/40 hover:text-white p-2 text-xs font-black uppercase tracking-widest flex items-center gap-1">
-          <ChevronLeft size={16} /> Salir
-        </button>
-        <div className="text-[0.6rem] font-black tracking-[0.2em] text-accent uppercase">
-          {currentExIdx + 1} / {exercises.length}
+  // --- VIEWS ---
+
+  // 1. SUMMARY VIEW
+  if (isViewingSummary) {
+    return (
+        <div className="flex flex-col h-full max-w-md mx-auto pt-8 px-4 pb-24">
+            <div className="text-center mb-12">
+                <div className="w-20 h-20 bg-accent/10 rounded-full flex items-center justify-center text-accent mx-auto mb-6 shadow-[0_0_40px_rgba(var(--accent-rgb),0.2)]">
+                    <CheckCircle2 size={40} />
+                </div>
+                <h2 className="text-4xl font-display font-black uppercase tracking-tighter mb-2">Resumen Final</h2>
+                <p className="text-white/30 text-[0.6rem] font-bold uppercase tracking-[0.3em]">Casi hemos terminado</p>
+            </div>
+
+            <div className="space-y-6 mb-12">
+                <div className="bg-white/[0.02] border border-white/5 p-6 rounded-[2rem]">
+                    <div className="flex items-center gap-3 mb-4 text-accent">
+                        <Clock size={16} />
+                        <span className="text-[0.65rem] font-black uppercase tracking-widest">Duración (Minutos)</span>
+                    </div>
+                    <Input 
+                        type="number" 
+                        inputMode="numeric"
+                        placeholder="Ej: 60"
+                        value={duration}
+                        onChange={(e) => setDuration(e.target.value)}
+                        className="bg-transparent border-none text-4xl font-display font-black p-0 h-auto focus:ring-0"
+                    />
+                </div>
+
+                <div className="bg-white/[0.02] border border-white/5 p-6 rounded-[2rem]">
+                    <div className="flex items-center gap-3 mb-4 text-white/40">
+                        <MessageSquare size={16} />
+                        <span className="text-[0.65rem] font-black uppercase tracking-widest">Notas del entrenamiento</span>
+                    </div>
+                    <textarea 
+                        className="w-full bg-transparent border-none text-sm font-medium text-white/60 placeholder:text-white/10 focus:ring-0 min-h-[120px] resize-none"
+                        placeholder="¿Cómo te has sentido hoy?"
+                        value={notes}
+                        onChange={(e) => setNotes(e.target.value)}
+                    />
+                </div>
+            </div>
+
+            <div className="flex gap-4">
+                <Button variant="secondary" onClick={() => setIsViewingSummary(false)} className="flex-1 py-6 rounded-2xl">Volver</Button>
+                <Button onClick={onComplete} className="flex-1 py-6 bg-accent text-black font-black rounded-2xl" icon={Save}>Guardar</Button>
+            </div>
         </div>
-      </div>
+    );
+  }
 
-      <div className="w-full h-1 bg-white/5 rounded-full mb-8 overflow-hidden">
-        <motion.div 
-            className="h-full bg-accent shadow-[0_0_10px_rgba(var(--accent-rgb),0.8)]"
-            initial={{ width: 0 }}
-            animate={{ width: `${progressPct}%` }}
-        />
-      </div>
+  // 2. FOCUS VIEW (Individual Exercise)
+  if (selectedExIdx !== null) {
+    const setConfig = setTypeLabels[currentSet?.setType || 'R'];
+    const progressPct = ((currentSetIdx + 1) / totalSetsInEx) * 100;
 
-      {/* Exercise Info */}
-      <div className="text-center mb-10 px-2">
-        <Badge variant="muted" className="mb-4 text-[0.55rem] tracking-widest">{currentEx.muscle} • {currentEx.type}</Badge>
-        <h2 className="text-3xl md:text-4xl font-display font-black uppercase tracking-tight leading-tight text-white mb-2">
-          {currentEx.name}
-        </h2>
-        <p className="text-xs font-black text-white/30 uppercase tracking-[0.2em]">
-          Serie {currentSetIdx + 1} de {totalSetsInEx}
-        </p>
-      </div>
-
-      {/* Inputs Card */}
-      <AnimatePresence mode="wait">
-        <motion.div
-          key={`${currentExIdx}-${currentSetIdx}`}
-          initial={{ opacity: 0, x: 20 }}
-          animate={{ opacity: 1, x: 0 }}
-          exit={{ opacity: 0, x: -20 }}
-          transition={{ duration: 0.2 }}
-        >
-          <Card className="p-6 md:p-8 border-accent/20 bg-gradient-to-b from-white/[0.05] to-transparent shadow-xl relative overflow-hidden">
-            <div className="absolute top-0 right-0 p-4 opacity-10 pointer-events-none">
-              <Dumbbell size={80} />
+    return (
+        <div className="flex flex-col h-full max-w-md mx-auto relative pt-4 pb-24">
+          <div className="flex items-center justify-between mb-8 px-2">
+            <button onClick={() => setSelectedExIdx(null)} className="text-white/40 hover:text-white p-2 text-xs font-black uppercase tracking-widest flex items-center gap-1">
+              <ChevronLeft size={16} /> Lista
+            </button>
+            <div className="text-[0.6rem] font-black tracking-[0.2em] text-accent uppercase">
+              Serie {currentSetIdx + 1} / {totalSetsInEx}
             </div>
-
-            <div className="flex justify-between items-center mb-8 relative z-10">
-              <div className="flex flex-col gap-1.5">
-                <span className="text-[0.6rem] font-black text-white/40 uppercase tracking-widest">Tipo</span>
-                <div className={`px-3 py-1.5 rounded-lg border text-[0.65rem] font-black uppercase tracking-widest w-fit ${setConfig.color}`}>
-                  {setConfig.label}
+          </div>
+    
+          <div className="w-full h-1 bg-white/5 rounded-full mb-8 overflow-hidden">
+            <motion.div 
+                className="h-full bg-accent shadow-[0_0_10px_rgba(var(--accent-rgb),0.8)]"
+                initial={{ width: 0 }}
+                animate={{ width: `${progressPct}%` }}
+            />
+          </div>
+    
+          <div className="text-center mb-10 px-2">
+            <Badge variant="muted" className="mb-4 text-[0.55rem] tracking-widest">{currentEx.muscle} • {currentEx.type}</Badge>
+            <h2 className="text-3xl md:text-4xl font-display font-black uppercase tracking-tight leading-tight text-white mb-2">
+              {currentEx.name}
+            </h2>
+          </div>
+    
+          <AnimatePresence mode="wait">
+            <motion.div
+              key={`${selectedExIdx}-${currentSetIdx}`}
+              initial={{ opacity: 0, x: 20 }}
+              animate={{ opacity: 1, x: 0 }}
+              exit={{ opacity: 0, x: -20 }}
+              transition={{ duration: 0.2 }}
+            >
+              <Card className="p-6 md:p-8 border-accent/20 bg-gradient-to-b from-white/[0.05] to-transparent shadow-xl relative overflow-hidden">
+                <div className="absolute top-0 right-0 p-4 opacity-10 pointer-events-none">
+                  <Dumbbell size={80} />
                 </div>
-              </div>
-              <div className="flex flex-col gap-1 items-end">
-                <span className="text-[0.6rem] font-black text-white/40 uppercase tracking-widest">Target RPE</span>
-                <div className="text-xl font-display font-black text-accent">{currentSet?.targetRpe || '-'}</div>
-              </div>
-            </div>
-
-            <div className="space-y-6 relative z-10">
-              {/* KG & Reps */}
-              <div className="grid grid-cols-2 gap-4">
-                <div className="bg-black/50 p-4 rounded-2xl border border-white/10 focus-within:border-accent/50 transition-colors">
-                  <label className="block text-[0.55rem] font-black text-white/40 uppercase tracking-widest mb-2 text-center">Peso (KG)</label>
-                  <Input 
-                    type="tel" 
-                    inputMode="decimal"
-                    pattern="[0-9.,]*"
-                    autoFocus
-                    placeholder="0" 
-                    className="text-center text-3xl font-display font-black bg-transparent border-none focus:ring-0 p-0 h-12"
-                    value={currentSet?.weight || ''}
-                    onChange={(e) => onUpdateSet(currentEx.id, currentSetIdx, 'weight', e.target.value)}
-                    onKeyDown={(e) => e.key === 'Enter' && document.getElementById('focus-reps').focus()}
-                  />
+    
+                <div className="flex justify-between items-center mb-8 relative z-10">
+                  <div className="flex flex-col gap-1.5">
+                    <span className="text-[0.6rem] font-black text-white/40 uppercase tracking-widest">Tipo</span>
+                    <div className={`px-3 py-1.5 rounded-lg border text-[0.65rem] font-black uppercase tracking-widest w-fit ${setConfig.color}`}>
+                      {setConfig.label}
+                    </div>
+                  </div>
+                  <div className="flex flex-col gap-1 items-end">
+                    <span className="text-[0.6rem] font-black text-white/40 uppercase tracking-widest">Target RPE</span>
+                    <div className="text-xl font-display font-black text-accent">{currentSet?.targetRpe || '-'}</div>
+                  </div>
                 </div>
-                <div className="bg-black/50 p-4 rounded-2xl border border-white/10 focus-within:border-accent/50 transition-colors">
-                  <label className="block text-[0.55rem] font-black text-white/40 uppercase tracking-widest mb-2 text-center">Repeticiones</label>
-                  <Input 
-                    id="focus-reps"
-                    type="tel" 
-                    inputMode="numeric"
-                    pattern="[0-9]*"
-                    placeholder="0" 
-                    className="text-center text-3xl font-display font-black bg-transparent border-none focus:ring-0 p-0 h-12"
-                    value={currentSet?.reps || ''}
-                    onChange={(e) => onUpdateSet(currentEx.id, currentSetIdx, 'reps', e.target.value)}
-                    onKeyDown={(e) => e.key === 'Enter' && document.getElementById('focus-rpe').focus()}
-                  />
+    
+                <div className="space-y-6 relative z-10">
+                  <div className="grid grid-cols-2 gap-4">
+                    <div className="bg-black/50 p-4 rounded-2xl border border-white/10 focus-within:border-accent/50 transition-colors">
+                      <label className="block text-[0.55rem] font-black text-white/40 uppercase tracking-widest mb-2 text-center">Peso (KG)</label>
+                      <Input 
+                        type="tel" 
+                        inputMode="decimal"
+                        pattern="[0-9.,]*"
+                        autoFocus
+                        placeholder="0" 
+                        className="text-center text-3xl font-display font-black bg-transparent border-none focus:ring-0 p-0 h-12"
+                        value={currentSet?.weight || ''}
+                        onChange={(e) => onUpdateSet(currentEx.id, currentSetIdx, 'weight', e.target.value)}
+                        onKeyDown={(e) => e.key === 'Enter' && document.getElementById('focus-reps').focus()}
+                      />
+                    </div>
+                    <div className="bg-black/50 p-4 rounded-2xl border border-white/10 focus-within:border-accent/50 transition-colors">
+                      <label className="block text-[0.55rem] font-black text-white/40 uppercase tracking-widest mb-2 text-center">Reps</label>
+                      <Input 
+                        id="focus-reps"
+                        type="tel" 
+                        inputMode="numeric"
+                        pattern="[0-9]*"
+                        placeholder="0" 
+                        className="text-center text-3xl font-display font-black bg-transparent border-none focus:ring-0 p-0 h-12"
+                        value={currentSet?.reps || ''}
+                        onChange={(e) => onUpdateSet(currentEx.id, currentSetIdx, 'reps', e.target.value)}
+                        onKeyDown={(e) => e.key === 'Enter' && document.getElementById('focus-rpe').focus()}
+                      />
+                    </div>
+                  </div>
+    
+                  <div className="bg-black/50 p-4 rounded-2xl border border-white/10 focus-within:border-accent/50 transition-colors">
+                    <label className="block text-[0.55rem] font-black text-white/40 uppercase tracking-widest mb-2 text-center">Tu RPE Real</label>
+                    <Input 
+                      id="focus-rpe"
+                      type="tel" 
+                      inputMode="decimal"
+                      pattern="[0-9.,]*"
+                      placeholder="Ej: 8" 
+                      className="text-center text-2xl font-display font-black bg-transparent border-none focus:ring-0 p-0 h-10 text-accent"
+                      value={currentSet?.rpe || ''}
+                      onChange={(e) => onUpdateSet(currentEx.id, currentSetIdx, 'rpe', e.target.value)}
+                      onKeyDown={(e) => e.key === 'Enter' && handleNextSet()}
+                    />
+                  </div>
                 </div>
-              </div>
+              </Card>
+            </motion.div>
+          </AnimatePresence>
+    
+          <div className="mt-8 flex gap-3">
+            <Button variant="secondary" onClick={handlePrevSet} className="aspect-square p-0 flex items-center justify-center flex-shrink-0 opacity-50 hover:opacity-100">
+              <ChevronLeft size={24} />
+            </Button>
+            <Button onClick={handleNextSet} className="flex-1 py-6 bg-accent text-black font-black text-sm uppercase tracking-widest rounded-3xl shadow-[0_10px_30px_rgba(var(--accent-rgb),0.3)] active:scale-95 transition-transform">
+              {isLastSet ? 'TERMINAR EJERCICIO' : 'SIGUIENTE SERIE'} <ChevronRight size={18} className="ml-2 inline" />
+            </Button>
+          </div>
+        </div>
+    );
+  }
 
-              {/* Actual RPE */}
-              <div className="bg-black/50 p-4 rounded-2xl border border-white/10 focus-within:border-accent/50 transition-colors">
-                <label className="block text-[0.55rem] font-black text-white/40 uppercase tracking-widest mb-2 text-center">Tu RPE Real</label>
-                <Input 
-                  id="focus-rpe"
-                  type="tel" 
-                  inputMode="decimal"
-                  pattern="[0-9.,]*"
-                  placeholder="Ej: 8" 
-                  className="text-center text-2xl font-display font-black bg-transparent border-none focus:ring-0 p-0 h-10 text-accent"
-                  value={currentSet?.rpe || ''}
-                  onChange={(e) => onUpdateSet(currentEx.id, currentSetIdx, 'rpe', e.target.value)}
-                  onKeyDown={(e) => e.key === 'Enter' && handleNext()}
-                />
-              </div>
-            </div>
-          </Card>
-        </motion.div>
-      </AnimatePresence>
+  // 3. SELECTION VIEW (Main List)
+  return (
+    <div className="flex flex-col h-full max-w-md mx-auto pt-4 px-2 pb-32">
+        <div className="flex items-center justify-between mb-10">
+            <button onClick={onExitFocus} className="text-white/40 hover:text-white p-2 text-[0.65rem] font-black uppercase tracking-widest flex items-center gap-2">
+                <ChevronLeft size={16} /> Salir
+            </button>
+            <Badge variant="primary" className="text-[0.6rem] font-black tracking-widest">EN CURSO</Badge>
+        </div>
 
-      {/* Controls */}
-      <div className="mt-8 flex gap-3">
-        <Button 
-          variant="secondary" 
-          onClick={handlePrev} 
-          disabled={currentExIdx === 0 && currentSetIdx === 0}
-          className="aspect-square p-0 flex items-center justify-center flex-shrink-0 opacity-50 hover:opacity-100 disabled:opacity-20"
-        >
-          <ChevronLeft size={24} />
-        </Button>
-        <Button 
-          onClick={handleNext} 
-          className="flex-1 py-6 bg-accent text-black font-black text-sm uppercase tracking-widest rounded-3xl shadow-[0_10px_30px_rgba(var(--accent-rgb),0.3)] active:scale-95 transition-transform"
-        >
-          {isLastSet && isLastEx ? 'FINALIZAR' : 'SIGUIENTE'} <ChevronRight size={18} className="ml-2 inline" />
-        </Button>
-      </div>
-      
-      {isLastSet && !isLastEx && (
-         <p className="text-center text-white/20 text-[0.6rem] font-bold uppercase tracking-widest mt-4">
-             Siguiente Ejercicio: {exercises[currentExIdx + 1]?.name}
-         </p>
-      )}
+        <div className="mb-10 text-center">
+            <h2 className="text-4xl font-display font-black uppercase tracking-tighter mb-4 leading-none italic">ELIGE TU<br/>PROXIMO PASO</h2>
+            <p className="text-white/20 text-[0.65rem] font-bold uppercase tracking-[0.3em]">Selecciona el ejercicio disponible</p>
+        </div>
+
+        <div className="space-y-4">
+            {exercises.map((ex, idx) => {
+                const status = getExerciseStatus(ex);
+                return (
+                    <Card 
+                        key={idx} 
+                        onClick={() => { setSelectedExIdx(idx); setCurrentSetIdx(0); }}
+                        className={`p-6 border-white/5 hover:border-accent/40 cursor-pointer transition-all active:scale-[0.98] group relative overflow-hidden ${status.isDone ? 'bg-accent/5 border-accent/20' : 'bg-white/[0.02]'}`}
+                    >
+                        {status.isDone && (
+                            <div className="absolute top-0 right-0 p-3 text-accent opacity-40">
+                                <CheckCircle2 size={16} />
+                            </div>
+                        )}
+                        <div className="flex items-center gap-5">
+                            <div className={`w-12 h-12 rounded-xl flex items-center justify-center font-display font-black text-xl italic ${status.isDone ? 'bg-accent text-black' : 'bg-white/5 text-white/20'}`}>
+                                {idx + 1}
+                            </div>
+                            <div className="flex-1">
+                                <h3 className={`text-lg font-bold uppercase tracking-tight leading-tight mb-1 group-hover:text-accent transition-colors ${status.isDone ? 'text-white/60 line-through' : 'text-white'}`}>
+                                    {ex.name}
+                                </h3>
+                                <div className="flex items-center gap-3">
+                                    <span className="text-[0.55rem] font-black text-white/30 uppercase tracking-[0.15em]">{ex.muscle}</span>
+                                    <div className="h-1 w-1 bg-white/10 rounded-full" />
+                                    <span className={`text-[0.55rem] font-black uppercase tracking-[0.15em] ${status.isDone ? 'text-accent' : 'text-white/20'}`}>
+                                        {status.completed} / {status.total} SERIES
+                                    </span>
+                                </div>
+                            </div>
+                            <ChevronRight size={20} className="text-white/10 group-hover:text-accent transition-colors" />
+                        </div>
+                    </Card>
+                );
+            })}
+        </div>
+
+        <div className="fixed bottom-0 left-0 right-0 p-4 md:p-6 bg-background/80 backdrop-blur-xl border-t border-white/5 z-[200]">
+            <Button 
+                onClick={() => setIsViewingSummary(true)} 
+                className="w-full max-w-md mx-auto py-6 bg-accent text-black font-black text-xs uppercase tracking-widest rounded-2xl shadow-[0_10px_40px_rgba(var(--accent-rgb),0.3)] flex items-center justify-center gap-3"
+            >
+                <Save size={18} /> Finalizar Entrenamiento
+            </Button>
+        </div>
     </div>
   );
 };

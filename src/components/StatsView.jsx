@@ -61,12 +61,23 @@ const StatsView = ({ embed = false, type = "volume" }) => {
         }
         
         let sessionMax = 0;
+        let sessionMax1RM = 0;
         let sessionVolume = 0;
         ex.sets?.forEach(s => {
           const w_val = Number(s.weight) || 0;
           const r_val = Number(s.reps) || 0;
+          
+          // Epley Formula: 1RM = w * (1 + r/30)
+          const theoretical1RM = r_val > 1 ? w_val * (1 + r_val / 30) : w_val;
+          
           if (w_val > sessionMax) sessionMax = w_val;
+          if (theoretical1RM > sessionMax1RM) sessionMax1RM = theoretical1RM;
+          
           if (w_val > stats[name].maxWeight) stats[name].maxWeight = w_val;
+          if (!stats[name].max1RM || theoretical1RM > stats[name].max1RM) {
+            stats[name].max1RM = theoretical1RM;
+          }
+          
           sessionVolume += (w_val * r_val);
           stats[name].totalReps += r_val;
         });
@@ -75,6 +86,7 @@ const StatsView = ({ embed = false, type = "volume" }) => {
         stats[name].history.push({
           date: w.createdAt.toLocaleDateString('es-ES', { day: '2-digit', month: '2-digit' }),
           weight: sessionMax,
+          theoretical1RM: Math.round(sessionMax1RM * 10) / 10,
           volume: sessionVolume
         });
       });
@@ -257,23 +269,32 @@ const StatsView = ({ embed = false, type = "volume" }) => {
                         className="space-y-6 md:space-y-10"
                     >
                         {/* Cabecera del Ejercicio */}
-                        <div className="grid grid-cols-2 gap-4 md:gap-8">
-                            <Card className="flex flex-col md:flex-row items-center md:items-center gap-4 md:gap-8 border-accent/20 bg-accent/[0.02] p-6 md:p-10 rounded-3xl md:rounded-[2.5rem] text-center md:text-left">
+                        <div className="grid grid-cols-1 md:grid-cols-3 gap-4 md:gap-8">
+                            <Card className="flex flex-col md:flex-row items-center md:items-center gap-4 md:gap-8 border-accent/20 bg-accent/[0.02] p-6 md:p-8 rounded-3xl md:rounded-[2rem] text-center md:text-left">
                                 <div className="p-4 bg-accent/10 rounded-2xl text-accent">
-                                    <Trophy size={28} md:size={32} />
+                                    <Trophy size={28} />
                                 </div>
                                 <div className="text-left">
-                                    <p className="text-[0.5rem] md:text-[0.65rem] font-black text-white/30 uppercase tracking-[0.2em] mb-1">Récord</p>
-                                    <p className="text-3xl md:text-5xl font-display font-black leading-none italic">{currentEx.maxWeight}<span className="text-base md:text-xl text-white/20 ml-2 font-sans not-italic font-bold">KG</span></p>
+                                    <p className="text-[0.5rem] md:text-[0.65rem] font-black text-white/30 uppercase tracking-[0.2em] mb-1">Récord Absoluto</p>
+                                    <p className="text-3xl md:text-4xl font-display font-black leading-none italic">{currentEx.maxWeight}<span className="text-base text-white/20 ml-2 font-sans not-italic font-bold">KG</span></p>
                                 </div>
                             </Card>
-                            <Card className="flex flex-col md:flex-row items-center md:items-center gap-4 md:gap-8 border-white/5 bg-white/[0.01] p-6 md:p-10 rounded-3xl md:rounded-[2.5rem] text-center md:text-left">
-                                <div className="p-4 bg-white/5 rounded-2xl text-white/20">
-                                    <TrendingUp size={28} md:size={32} />
+                            <Card className="flex flex-col md:flex-row items-center md:items-center gap-4 md:gap-8 border-accent/40 bg-accent/[0.05] p-6 md:p-8 rounded-3xl md:rounded-[2rem] text-center md:text-left shadow-[0_0_20px_rgba(var(--accent-rgb),0.1)]">
+                                <div className="p-4 bg-accent/20 rounded-2xl text-accent">
+                                    <TrendingUp size={28} />
                                 </div>
                                 <div className="text-left">
-                                    <p className="text-[0.5rem] md:text-[0.65rem] font-black text-white/30 uppercase tracking-[0.2em] mb-1">Volumen</p>
-                                    <p className="text-3xl md:text-5xl font-display font-black leading-none italic">{(currentEx.totalVolume / 1000).toFixed(1)}<span className="text-base md:text-xl text-white/20 ml-2 font-sans not-italic font-bold">TON</span></p>
+                                    <p className="text-[0.5rem] md:text-[0.65rem] font-black text-accent/50 uppercase tracking-[0.2em] mb-1">1RM Estimado</p>
+                                    <p className="text-3xl md:text-4xl font-display font-black leading-none italic">{Math.round(currentEx.max1RM)}<span className="text-base text-accent/30 ml-2 font-sans not-italic font-bold">KG</span></p>
+                                </div>
+                            </Card>
+                            <Card className="flex flex-col md:flex-row items-center md:items-center gap-4 md:gap-8 border-white/5 bg-white/[0.01] p-6 md:p-8 rounded-3xl md:rounded-[2rem] text-center md:text-left">
+                                <div className="p-4 bg-white/5 rounded-2xl text-white/20">
+                                    <Activity size={28} />
+                                </div>
+                                <div className="text-left">
+                                    <p className="text-[0.5rem] md:text-[0.65rem] font-black text-white/30 uppercase tracking-[0.2em] mb-1">Volumen Total</p>
+                                    <p className="text-3xl md:text-4xl font-display font-black leading-none italic">{(currentEx.totalVolume / 1000).toFixed(1)}<span className="text-base text-white/20 ml-2 font-sans not-italic font-bold">TON</span></p>
                                 </div>
                             </Card>
                         </div>
@@ -293,16 +314,21 @@ const StatsView = ({ embed = false, type = "volume" }) => {
                                 <ResponsiveContainer width="100%" height="100%" minWidth={1} minHeight={1}>
                                     <AreaChart data={currentEx.history} margin={{ top: 10, right: 10, left: -25, bottom: 0 }}>
                                         <defs>
-                                            <linearGradient id="colorEx" x1="0" y1="0" x2="0" y2="1">
+                                            <linearGradient id="colorWeight" x1="0" y1="0" x2="0" y2="1">
+                                                <stop offset="5%" stopColor="#ffffff" stopOpacity={0.1}/>
+                                                <stop offset="95%" stopColor="#ffffff" stopOpacity={0}/>
+                                            </linearGradient>
+                                            <linearGradient id="color1RM" x1="0" y1="0" x2="0" y2="1">
                                                 <stop offset="5%" stopColor="#00EEFF" stopOpacity={0.3}/>
                                                 <stop offset="95%" stopColor="#00EEFF" stopOpacity={0}/>
                                             </linearGradient>
                                         </defs>
                                         <CartesianGrid strokeDasharray="3 3" stroke="rgba(255,255,255,0.03)" vertical={false} />
                                         <XAxis dataKey="date" stroke="rgba(255,255,255,0.2)" fontSize={9} tickLine={false} axisLine={false} dy={10} />
-                                        <YAxis stroke="rgba(255,255,255,0.2)" fontSize={9} tickLine={false} axisLine={false} domain={['dataMin - 5', 'dataMax + 5']} />
+                                        <YAxis stroke="rgba(255,255,255,0.2)" fontSize={9} tickLine={false} axisLine={false} domain={['dataMin - 10', 'dataMax + 10']} />
                                         <Tooltip content={<CustomTooltip />} />
-                                        <Area type="monotone" dataKey="weight" name="peso max" stroke="#00EEFF" fillOpacity={1} fill="url(#colorEx)" strokeWidth={3} />
+                                        <Area type="monotone" dataKey="theoretical1RM" name="1RM Estimado" stroke="#00EEFF" fillOpacity={1} fill="url(#color1RM)" strokeWidth={3} />
+                                        <Area type="monotone" dataKey="weight" name="Peso Máx" stroke="rgba(255,255,255,0.2)" fillOpacity={1} fill="url(#colorWeight)" strokeWidth={2} strokeDasharray="5 5" />
                                     </AreaChart>
                                 </ResponsiveContainer>
                             </div>

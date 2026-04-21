@@ -18,6 +18,7 @@ const ExportView = () => {
   const [loading, setLoading] = useState(true);
   const [exporting, setIsExporting] = useState(false);
   const [copied, setCopied] = useState(false);
+  const [copiedMarkdown, setCopiedMarkdown] = useState(false);
   
   const [weeklyTarget, setWeeklyTarget] = useState(4);
   const [notificationEnabled, setNotificationEnabled] = useState(false);
@@ -173,6 +174,53 @@ const ExportView = () => {
     return exportObject;
   };
 
+  const generateMarkdownExport = () => {
+    const exportObject = generateExportData();
+    let md = `# ZenithFit - Reporte de Entrenamiento\n\n`;
+    md += `Generado el: ${new Date(exportObject.meta.generado_el).toLocaleDateString()}\n`;
+    md += `Sesiones analizadas: ${exportObject.resumen_historico.total_sesiones_analizadas}\n`;
+    md += `Rango: ${exportObject.meta.filtros_aplicados.rango}\n\n`;
+
+    md += `## Récords (PRs)\n`;
+    md += `| Ejercicio | Peso Máx | 1RM Est. | Última Vez |\n`;
+    md += `| :--- | :--- | :--- | :--- |\n`;
+    Object.entries(exportObject.resumen_historico.prs_historicos).forEach(([name, pr]) => {
+      md += `| ${name} | ${pr.peso_max_kg}kg | ${pr["1rm_max_kg"]}kg | ${pr.ultima_vez} |\n`;
+    });
+    md += `\n`;
+
+    md += `## Detalle de Sesiones\n\n`;
+    exportObject.sesiones_detalle.forEach(s => {
+      md += `### ${s.fecha} - ${s.etiqueta_temporal}\n`;
+      if (s.contexto.notas_atleta) md += `*Notas: ${s.contexto.notas_atleta}*\n`;
+      md += `Volumen: ${s.contexto.volumen_sesion_kg}kg\n\n`;
+      
+      md += `| Ejercicio | Series (Peso x Reps @RPE) | 1RM Est. |\n`;
+      md += `| :--- | :--- | :--- |\n`;
+      s.ejercicios.forEach(ex => {
+        const seriesStr = ex.series.map(ser => `${ser.peso_kg}x${ser.repeticiones_completadas}${ser.esfuerzo_rpe ? '@' + ser.esfuerzo_rpe : ''}`).join(', ');
+        const max1RM = Math.max(...ex.series.map(ser => ser["1rm_estimado_kg"] || 0));
+        md += `| ${ex.nombre_ejercicio} | ${seriesStr} | ${max1RM}kg |\n`;
+      });
+      md += `\n---\n\n`;
+    });
+
+    return md;
+  };
+
+  const handleExportMarkdown = () => {
+    setIsExporting(true);
+    const md = generateMarkdownExport();
+    const dataStr = "data:text/markdown;charset=utf-8," + encodeURIComponent(md);
+    const downloadAnchorNode = document.createElement('a');
+    downloadAnchorNode.setAttribute("href", dataStr);
+    downloadAnchorNode.setAttribute("download", `zenith_ai_export_${new Date().getTime()}.md`);
+    document.body.appendChild(downloadAnchorNode);
+    downloadAnchorNode.click();
+    downloadAnchorNode.remove();
+    setIsExporting(false);
+  };
+
   const handleExport = () => {
     setIsExporting(true);
     const exportObject = generateExportData();
@@ -193,6 +241,18 @@ const ExportView = () => {
         await navigator.clipboard.writeText(JSON.stringify(exportObject, null, 2));
         setCopied(true);
         setTimeout(() => setCopied(false), 2000);
+    } catch (err) {
+        console.error(err);
+    } finally { setIsExporting(false); }
+  };
+
+  const handleCopyMarkdown = async () => {
+    setIsExporting(true);
+    const md = generateMarkdownExport();
+    try {
+        await navigator.clipboard.writeText(md);
+        setCopiedMarkdown(true);
+        setTimeout(() => setCopiedMarkdown(false), 2000);
     } catch (err) {
         console.error(err);
     } finally { setIsExporting(false); }
@@ -262,7 +322,13 @@ const ExportView = () => {
                 selectedMuscles={selectedMuscles} toggleMuscle={(m) => toggleSelection(selectedMuscles, setSelectedMuscles, m)}
                 uniqueExercises={getAllUniqueExercises()} 
                 selectedExercises={selectedExercises} toggleExercise={(e) => toggleSelection(selectedExercises, setSelectedExercises, e)}
-                onExport={handleExport} onCopy={handleCopy} exporting={exporting} copied={copied}
+                onExport={handleExport} 
+                onExportMarkdown={handleExportMarkdown}
+                onCopy={handleCopy} 
+                onCopyMarkdown={handleCopyMarkdown}
+                exporting={exporting} 
+                copied={copied} 
+                copiedMarkdown={copiedMarkdown}
                 activePresetName={activePresetName} setActivePresetName={setActivePresetName} onSavePreset={savePreset}
                 presets={presets} onLoadPreset={loadPreset} 
                 onRemovePreset={(n) => {

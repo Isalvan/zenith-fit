@@ -10,7 +10,7 @@ const DataLab = ({
   selectedStats, toggleStat, 
   selectedMuscles, toggleMuscle, 
   uniqueExercises, selectedExercises, toggleExercise, 
-  onExport, onCopy, exporting, copied,
+  onExport, onExportMarkdown, onCopy, onCopyMarkdown, exporting, copied, copiedMarkdown,
   activePresetName, setActivePresetName, onSavePreset, presets, onLoadPreset, onRemovePreset,
   exercisesMap
 }) => {
@@ -121,23 +121,40 @@ const DataLab = ({
             </div>
             <h2 className="text-3xl md:text-4xl font-display font-black mb-4 uppercase italic leading-none">Neural Ready</h2>
             <p className="text-white/40 text-sm md:text-base mb-10 leading-relaxed font-medium">Dataset optimizado para modelos de lenguaje. Análisis predictivo desbloqueado.</p>
-            <div className="flex flex-col gap-4">
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
               <Button 
                 onClick={onExport} 
                 disabled={exporting || selectedExercises.length === 0}
-                className="w-full py-5 md:py-6 text-[0.7rem] md:text-sm font-black uppercase tracking-widest bg-accent text-black shadow-[0_15px_40px_rgba(var(--accent-rgb),0.4)]"
+                className="w-full py-5 md:py-6 text-[0.7rem] md:text-[0.8rem] font-black uppercase tracking-widest bg-accent text-black shadow-[0_15px_40px_rgba(var(--accent-rgb),0.4)]"
                 icon={Download}
               >
-                {exporting ? 'Procesando...' : 'Descargar Archivo'}
+                {exporting ? '...' : 'Descargar JSON'}
+              </Button>
+              <Button 
+                onClick={onExportMarkdown} 
+                disabled={exporting || selectedExercises.length === 0}
+                className="w-full py-5 md:py-6 text-[0.7rem] md:text-[0.8rem] font-black uppercase tracking-widest bg-white/10 text-white border-white/20 hover:border-accent shadow-[0_15px_40px_rgba(0,0,0,0.2)]"
+                icon={Download}
+              >
+                {exporting ? '...' : 'Descargar MD'}
               </Button>
               <Button 
                 variant="secondary"
                 onClick={onCopy} 
                 disabled={exporting || selectedExercises.length === 0}
-                className="w-full py-5 md:py-6 text-[0.7rem] md:text-sm font-black uppercase tracking-widest border-white/10 text-white hover:border-accent/40"
+                className="w-full py-5 md:py-6 text-[0.65rem] md:text-[0.75rem] font-black uppercase tracking-widest border-white/10 text-white hover:border-accent/40"
                 icon={copied ? Check : Copy}
               >
-                {copied ? '¡Copiado al portapapeles!' : 'Copiar JSON'}
+                {copied ? '¡Copiado!' : 'Copiar JSON'}
+              </Button>
+              <Button 
+                variant="secondary"
+                onClick={onCopyMarkdown} 
+                disabled={exporting || selectedExercises.length === 0}
+                className="w-full py-5 md:py-6 text-[0.65rem] md:text-[0.75rem] font-black uppercase tracking-widest border-white/10 text-white hover:border-accent/40"
+                icon={copiedMarkdown ? Check : Copy}
+              >
+                {copiedMarkdown ? '¡Copiado!' : 'Copiar MD'}
               </Button>
             </div>
           </div>
