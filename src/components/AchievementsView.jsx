@@ -87,6 +87,19 @@ const AchievementsView = () => {
 
   React.useEffect(() => {
     if (!auth.currentUser) return;
+
+    // AUTO-SYNC ON ENTRY
+    const performSync = async () => {
+      setIsSyncing(true);
+      try {
+        await syncRetroactiveAchievements(auth.currentUser.uid);
+      } catch (err) {
+        console.error("Auto-sync error:", err);
+      } finally {
+        setIsSyncing(false);
+      }
+    };
+    performSync();
     
     // REAL-TIME REACTIVITY
     const statsRef = doc(db, 'users', auth.currentUser.uid, 'stats', 'achievements');
@@ -100,17 +113,7 @@ const AchievementsView = () => {
     return () => unsubscribe();
   }, []);
 
-  const handleSync = async () => {
-    if (!auth.currentUser) return;
-    setIsSyncing(true);
-    try {
-      await syncRetroactiveAchievements(auth.currentUser.uid);
-    } catch (err) {
-      console.error(err);
-    } finally {
-      setIsSyncing(false);
-    }
-  };
+
 
   const { 
     sessions_total = 0, 
@@ -192,14 +195,10 @@ const AchievementsView = () => {
             </div>
         </div>
         <div className="flex gap-4">
-            <button 
-                onClick={handleSync}
-                disabled={isSyncing}
-                className="px-6 py-4 bg-white/5 hover:bg-white/10 border border-white/10 rounded-3xl backdrop-blur-md flex items-center gap-3 transition-all active:scale-95 disabled:opacity-50"
-            >
-                <RefreshCw size={16} className={isSyncing ? "animate-spin text-accent" : "text-white/40"} />
-                <span className="text-[0.6rem] font-black uppercase tracking-[0.2em]">{isSyncing ? 'Sincronizando...' : 'Sincronizar Historial'}</span>
-            </button>
+            <div className={`px-6 py-4 bg-white/5 border border-white/10 rounded-3xl backdrop-blur-md flex items-center gap-3 transition-all ${isSyncing ? 'opacity-100' : 'opacity-40'}`}>
+                <RefreshCw size={14} className={isSyncing ? "animate-spin text-accent" : "text-white/20"} />
+                <span className="text-[0.6rem] font-black uppercase tracking-[0.2em]">{isSyncing ? 'Actualizando...' : 'Archivo Sincronizado'}</span>
+            </div>
             <div className="px-8 py-4 bg-white/[0.03] border border-white/5 rounded-3xl backdrop-blur-md">
                 <span className="block text-[0.55rem] font-black text-white/20 uppercase tracking-[0.2em] mb-1">Logros Completados</span>
                 <span className="text-3xl font-display font-black text-accent italic">{(userStats.unlocked_ids?.length || 0)} <span className="text-xs font-sans text-white/20 not-italic">/ 12</span></span>
