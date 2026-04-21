@@ -1,5 +1,5 @@
 import React from 'react';
-import { Layout, List, PieChart, Download, Power } from 'lucide-react';
+import { Layout, List, PieChart, Download, Power, ClipboardList, User } from 'lucide-react';
 
 export const Navbar = ({ onNavigate, currentView, onLogout }) => (
   <nav className="flex justify-between items-center px-6 py-4 md:py-6 sticky top-0 z-[100] bg-background/80 backdrop-blur-xl border-b border-white/5" role="navigation" aria-label="Navegación principal">
@@ -20,6 +20,8 @@ export const Navbar = ({ onNavigate, currentView, onLogout }) => (
     <div className="hidden md:flex gap-2 items-center text-white/40">
       {[
         { id: 'dashboard', label: 'Panel', icon: Layout },
+        { id: 'profile', label: 'Perfil', icon: User },
+        { id: 'routines', label: 'Rutinas', icon: ClipboardList },
         { id: 'history', label: 'Historial', icon: List },
         { id: 'stats', label: 'Análisis', icon: PieChart },
         { id: 'export', label: 'Ajustes', icon: Download },
@@ -56,21 +58,24 @@ export const Navbar = ({ onNavigate, currentView, onLogout }) => (
 );
 
 export const BottomBar = ({ onNavigate, currentView }) => (
-    <div className="md:hidden fixed bottom-0 left-0 right-0 z-[150] bg-black/80 backdrop-blur-2xl border-t border-white/5 px-6 pb-8 pt-4 flex justify-between items-center shadow-[0_-20px_50px_rgba(0,0,0,0.5)]">
+    <div className="md:hidden fixed bottom-0 left-0 right-0 z-[150] bg-black/80 backdrop-blur-2xl border-t border-white/5 px-4 pb-8 pt-4 flex justify-start items-center shadow-[0_-20px_50px_rgba(0,0,0,0.5)] overflow-x-auto gap-2 hide-scrollbar">
       {[
         { id: 'dashboard', label: 'INICIO', icon: Layout },
+        { id: 'profile', label: 'PERFIL', icon: User },
+        { id: 'routines', label: 'RUTINAS', icon: ClipboardList },
         { id: 'history', label: 'HISTORIAL', icon: List },
         { id: 'stats', label: 'MÉTRICAS', icon: PieChart },
         { id: 'export', label: 'DATA', icon: Download },
       ].map((item) => (
         <button 
           key={item.id}
-          className={`flex flex-col items-center gap-1.5 transition-all active:scale-90 ${currentView === item.id ? 'text-accent' : 'text-white/20'}`} 
+          className={`flex flex-col items-center gap-1.5 transition-all active:scale-90 min-w-[65px] px-1 ${currentView === item.id ? 'text-accent' : 'text-white/20'}`} 
           onClick={() => onNavigate(item.id)}
         >
-          <item.icon size={22} strokeWidth={currentView === item.id ? 2.5 : 2} /> 
-          <span className="text-[0.5rem] font-black tracking-widest leading-none">{item.label}</span>
+          <item.icon size={20} strokeWidth={currentView === item.id ? 2.5 : 2} /> 
+          <span className="text-[0.45rem] font-black tracking-widest leading-none">{item.label}</span>
         </button>
       ))}
+      <div className="min-w-[20px] h-4" aria-hidden="true"></div> {/* Espaciador final para el scroll */}
     </div>
 );

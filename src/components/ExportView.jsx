@@ -23,6 +23,7 @@ const ExportView = () => {
   const [notificationEnabled, setNotificationEnabled] = useState(false);
   const [notificationTime, setNotificationTime] = useState('18:00');
   const [notificationDays, setNotificationDays] = useState([1, 2, 3, 4, 5, 6, 0]); // 0=Sun, 1=Mon...
+  const [mcpKey, setMcpKey] = useState('');
   const [savingPrefs, setSavingPrefs] = useState(false);
 
   const [dateRange, setDateRange] = useState('all');
@@ -61,6 +62,7 @@ const ExportView = () => {
             if (data.notificationEnabled !== undefined) setNotificationEnabled(data.notificationEnabled);
             if (data.notificationTime) setNotificationTime(data.notificationTime);
             if (data.notificationDays) setNotificationDays(data.notificationDays);
+            if (data.mcpKey) setMcpKey(data.mcpKey);
         }
       } catch (err) {
         console.error(err);
@@ -81,6 +83,7 @@ const ExportView = () => {
               notificationEnabled,
               notificationTime,
               notificationDays,
+              mcpKey,
               updatedAt: new Date()
           }, { merge: true });
           alert('Preferencias guardadas.');
@@ -220,7 +223,7 @@ const ExportView = () => {
   if (loading) return null;
 
   return (
-    <div className="max-w-[1200px] mx-auto px-4 md:px-[5%] py-8 md:py-16 select-none text-left">
+    <div className="max-w-[1200px] mx-auto px-4 md:px-[5%] py-8 md:py-16 pb-32 select-none text-left">
       <motion.div initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} className="mb-8 md:mb-12 text-center md:text-left">
         <div className="flex items-center justify-center md:justify-start gap-2 mb-4">
             <Settings2 size={14} className="text-accent" />
@@ -247,6 +250,8 @@ const ExportView = () => {
                 setNotificationTime={setNotificationTime}
                 notificationDays={notificationDays}
                 setNotificationDays={setNotificationDays}
+                mcpKey={mcpKey}
+                setMcpKey={setMcpKey}
                 onSave={savePreferences} 
                 isSaving={savingPrefs} 
             />

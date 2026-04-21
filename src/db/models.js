@@ -11,6 +11,33 @@
  *     theme: 'dark'
  *   }
  * 
+ * Routines Collection:
+ * - id: string
+ * - userId: string
+ * - name: string
+ * - createdAt: timestamp
+ * - exercises: Array<{
+ *     name: string,
+ *     muscle: string,
+ *     type: string,
+ *     sets: Array<{
+ *       weight: number | string,
+ *       reps: number | string,
+ *       rpe: number | string,
+ *       setType: string
+ *     }>
+ *   }>
+ * 
+ * Weekly Plans Collection:
+ * - id: string (Firebase Auth UID)
+ * - 0: string | null (routineId for Sunday)
+ * - 1: string | null (routineId for Monday)
+ * - 2: string | null (routineId for Tuesday)
+ * - 3: string | null (routineId for Wednesday)
+ * - 4: string | null (routineId for Thursday)
+ * - 5: string | null (routineId for Friday)
+ * - 6: string | null (routineId for Saturday)
+ * 
  * Workouts Collection:
  * - id: string
  * - userId: string
@@ -39,6 +66,8 @@
 
 export const COLLECTIONS = {
   USERS: 'users',
+  ROUTINES: 'routines',
+  WEEKLY_PLANS: 'weekly_plans',
   WORKOUTS: 'workouts',
   PBS: 'personalBests'
 };

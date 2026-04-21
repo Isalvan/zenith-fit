@@ -4,7 +4,7 @@ import { collection, query, where, onSnapshot, orderBy, doc, limit } from 'fireb
 
 export const useDashboardMetrics = () => {
     const [metrics, setMetrics] = useState({ 
-        totalVolumeWeek: 0, 
+        effectiveSetsWeek: 0, 
         sessionsWeek: 0,
         consistencyScore: 0,
         targetSessions: 4,
@@ -27,9 +27,11 @@ export const useDashboardMetrics = () => {
             firstDayOfWeek.setHours(0, 0, 0, 0);
             
             const weekWorkouts = workoutsData.filter(w => w.createdAt >= firstDayOfWeek);
-            const weekVolume = weekWorkouts.reduce((acc, w) => {
+            const effectiveSets = weekWorkouts.reduce((acc, w) => {
                 return acc + (w.exercises?.reduce((eAcc, ex) => {
-                    return eAcc + (ex.sets?.reduce((sAcc, s) => sAcc + (Number(s.weight) * Number(s.reps) || 0), 0) || 0);
+                    return eAcc + (ex.sets?.filter(s => 
+                        (s.setType === 'R' || !s.setType) && Number(s.rpe) >= 8
+                    ).length || 0);
                 }, 0) || 0);
             }, 0);
 
@@ -56,7 +58,7 @@ export const useDashboardMetrics = () => {
             }
 
             setMetrics({ 
-                totalVolumeWeek: (weekVolume / 1000).toFixed(1), 
+                effectiveSetsWeek: effectiveSets, 
                 sessionsWeek: weekWorkouts.length,
                 consistencyScore: Math.round(consistency),
                 targetSessions: weeklyTarget,

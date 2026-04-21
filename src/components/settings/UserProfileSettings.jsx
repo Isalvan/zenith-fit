@@ -1,5 +1,5 @@
 import React from 'react';
-import { User, Save, Bell, BellOff, Clock, Calendar } from 'lucide-react';
+import { User, Save, Bell, BellOff, Clock, Calendar, Key, Copy, RefreshCw, Check } from 'lucide-react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { Card } from '../ui/Card';
 import { Button } from '../ui/Button';
@@ -20,9 +20,12 @@ const UserProfileSettings = ({
   notificationEnabled, setNotificationEnabled,
   notificationTime, setNotificationTime,
   notificationDays = [], setNotificationDays,
+  mcpKey, setMcpKey,
   onSave, isSaving 
 }) => {
   
+  const [copiedKey, setCopiedKey] = React.useState(false);
+
   const handleToggleNotifications = async () => {
     if (!notificationEnabled) {
       if ('Notification' in window) {
@@ -46,6 +49,18 @@ const UserProfileSettings = ({
     } else {
         setNotificationDays([...notificationDays, dayId]);
     }
+  };
+
+  const generateNewKey = () => {
+    const newKey = 'zf_sk_' + window.crypto.randomUUID().replace(/-/g, '');
+    setMcpKey(newKey);
+  };
+
+  const copyKey = () => {
+    if (!mcpKey) return;
+    navigator.clipboard.writeText(mcpKey);
+    setCopiedKey(true);
+    setTimeout(() => setCopiedKey(false), 2000);
   };
 
   return (
@@ -77,6 +92,55 @@ const UserProfileSettings = ({
               className="text-xl md:text-2xl font-black h-16 bg-white/[0.02] border-white/10 focus:border-accent"
             />
           </div>
+        </div>
+      </Card>
+
+      <Card className="p-6 md:p-10 rounded-3xl md:rounded-[2.5rem] border-white/5 bg-white/[0.01]">
+        <div className="flex items-center gap-4 mb-8">
+          <div className="p-2 bg-accent/10 rounded-xl">
+            <Key size={18} className="text-accent" />
+          </div>
+          <div className="flex flex-col">
+            <h2 className="text-sm md:text-lg font-black tracking-[0.2em] uppercase text-white/60">Zenith AI Sync (MCP)</h2>
+            <p className="text-[0.6rem] text-accent uppercase tracking-widest font-black mt-1">Conecta con Claude / Cursor</p>
+          </div>
+        </div>
+
+        <div className="space-y-4">
+          <p className="text-xs text-white/50 mb-4 leading-relaxed">
+            Genera una API Key para que tu servidor MCP local pueda acceder de forma segura a tu historial de entrenamientos y hacer de Coach Personal con IA.
+          </p>
+          
+          <div className="flex items-center gap-2">
+            <div className="relative flex-1">
+              <Input 
+                type="text" 
+                value={mcpKey || 'No hay clave generada...'} 
+                readOnly
+                className="font-mono text-sm h-14 bg-black/40 border-white/10 text-white/70 pr-12"
+              />
+              {mcpKey && (
+                <button 
+                  onClick={copyKey}
+                  className="absolute right-3 top-1/2 -translate-y-1/2 p-2 text-white/40 hover:text-accent transition-colors"
+                >
+                  {copiedKey ? <Check size={16} className="text-green-400" /> : <Copy size={16} />}
+                </button>
+              )}
+            </div>
+            <button 
+              onClick={generateNewKey}
+              className="h-14 aspect-square flex items-center justify-center bg-white/5 hover:bg-white/10 border border-white/10 rounded-xl transition-all text-white/60 hover:text-white"
+              title="Generar Nueva API Key"
+            >
+              <RefreshCw size={18} />
+            </button>
+          </div>
+          {!mcpKey && (
+            <p className="text-[0.65rem] text-orange-400/80 uppercase font-bold tracking-wider mt-2">
+              ⚠️ Necesitas generar una clave y guardar los ajustes.
+            </p>
+          )}
         </div>
       </Card>
 

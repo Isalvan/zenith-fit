@@ -59,7 +59,8 @@ export const ExerciseCard = ({
   onRemoveSet, 
   onRemoveExercise,
   dragControls,
-  historyData
+  historyData,
+  isEditingRoutine
 }) => {
   const [showRPEInfo, setShowRPEInfo] = useState(false);
 
@@ -67,6 +68,35 @@ export const ExerciseCard = ({
     const nextType = { 'W': 'R', 'R': 'F', 'F': 'W' }[currentType] || 'R';
     onUpdateSet(exercise.id, idx, 'setType', nextType);
   };
+
+  const handleKeyDown = (e, field, idx) => {
+    if (e.key === 'Enter') {
+      e.preventDefault();
+      let nextId = '';
+      if (field === 'weight') {
+        nextId = `input-reps-${exercise.id}-${idx}`;
+      } else if (field === 'reps' || field === 'rpe') {
+        if (idx < exercise.sets.length - 1) {
+          nextId = isEditingRoutine ? `input-rpe-${exercise.id}-${idx + 1}` : `input-weight-${exercise.id}-${idx + 1}`;
+        } else {
+          onAddSet(exercise.id);
+          setTimeout(() => {
+              const el = document.getElementById(isEditingRoutine ? `input-rpe-${exercise.id}-${idx + 1}` : `input-weight-${exercise.id}-${idx + 1}`);
+              if (el) el.focus();
+          }, 50);
+          return;
+        }
+      }
+      if (nextId) {
+        const nextEl = document.getElementById(nextId);
+        if (nextEl) nextEl.focus();
+      }
+    }
+  };
+
+  const gridColsClass = isEditingRoutine 
+    ? "md:grid-cols-[40px_1fr_80px_40px]" 
+    : "md:grid-cols-[40px_1fr_1fr_1fr_80px_40px]";
 
   return (
     <Card className="border-l-2 border-accent group text-left relative pl-10 md:pl-12 select-none overflow-hidden mb-4 md:mb-6">
@@ -97,27 +127,31 @@ export const ExerciseCard = ({
       </div>
 
       {/* Ghost Data (Historial) */}
-      {historyData && (
+      {historyData && !isEditingRoutine && (
         <div className="mb-4 flex items-center gap-2 text-white/30 text-[0.6rem] font-bold tracking-widest uppercase bg-white/5 p-2 rounded-lg w-fit">
           <History size={12} className="text-accent/60" />
           <span>Última vez: {historyData.sets.length} series (Máx: {Math.max(...historyData.sets.map(s => Number(s.weight) || 0))}kg)</span>
         </div>
       )}
-      {!historyData && <div className="mb-4"></div>}
+      {(!historyData || isEditingRoutine) && <div className="mb-4"></div>}
 
       {/* Cabeceras - Adaptativas */}
-      <div className="flex items-center md:grid md:grid-cols-[40px_1fr_1fr_1fr_80px_40px] gap-2 md:gap-4 mb-2 md:mb-3 text-[0.55rem] md:text-[0.6rem] font-black tracking-widest uppercase items-center text-center px-2 md:px-0">
+      <div className={`flex items-center md:grid ${gridColsClass} gap-2 md:gap-4 mb-2 md:mb-3 text-[0.55rem] md:text-[0.6rem] font-black tracking-widest uppercase items-center text-center px-2 md:px-0`}>
         <span className="text-center text-white/30 w-8 md:w-10 flex-shrink-0">Tipo</span>
-        <span className="text-white/30 px-1 flex-1">KG</span>
-        <span className="text-white/30 px-1 flex-1">Reps</span>
-        <div className="relative hidden md:block">
+        {!isEditingRoutine && (
+          <>
+            <span className="text-white/30 px-1 flex-1">KG</span>
+            <span className="text-white/30 px-1 flex-1">Reps</span>
+          </>
+        )}
+        <div className="relative flex-1 md:block">
           <button 
             onMouseEnter={() => setShowRPEInfo(true)}
             onMouseLeave={() => setShowRPEInfo(false)}
             onClick={() => setShowRPEInfo(!showRPEInfo)}
             className="flex items-center justify-center gap-1.5 text-white/30 hover:text-accent transition-colors cursor-help group/rpe w-full"
           >
-            <span>RPE</span>
+            <span>{isEditingRoutine ? 'RPE Objetivo' : 'RPE'}</span>
             <Info size={10} className="group-hover/rpe:scale-110 transition-transform" />
           </button>
           <AnimatePresence>
@@ -142,47 +176,57 @@ export const ExerciseCard = ({
               initial={{ opacity: 0, height: 0 }}
               animate={{ opacity: 1, height: 'auto' }}
               exit={{ opacity: 0, x: 20 }}
-              className="flex flex-col md:grid md:grid-cols-[40px_1fr_1fr_1fr_80px_40px] gap-2 md:gap-4 items-start md:items-center bg-white/[0.03] md:bg-transparent p-3 md:p-0 rounded-2xl border border-white/5 md:border-none relative"
+              className={`flex flex-col md:grid ${gridColsClass} gap-2 md:gap-4 items-start md:items-center bg-white/[0.03] md:bg-transparent p-3 md:p-0 rounded-2xl border border-white/5 md:border-none relative`}
             >
-              <div className="flex items-center md:grid md:grid-cols-[40px_1fr_1fr_1fr_80px_40px] gap-2 md:gap-4 w-full">
+              <div className={`flex items-center md:grid ${gridColsClass} gap-2 md:gap-4 w-full`}>
                 {/* Tipo de Serie */}
                 <div className="flex justify-center flex-shrink-0 w-8 md:w-10">
                     <SetTypeBadge type={set.setType || 'R'} onClick={() => cycleSetType(idx, set.setType || 'R')} />
                 </div>
                 
-                {/* Peso (KG) */}
+                {!isEditingRoutine && (
+                  <>
+                    {/* Peso (KG) */}
+                    <div className="flex-1 min-w-0">
+                        <Input 
+                            id={`input-weight-${exercise.id}-${idx}`}
+                            type="number" 
+                            inputMode="decimal"
+                            placeholder="0" 
+                            value={set.weight} 
+                            onChange={(e) => onUpdateSet(exercise.id, idx, 'weight', e.target.value)} 
+                            onKeyDown={(e) => handleKeyDown(e, 'weight', idx)}
+                            className="select-text h-11 md:h-10 text-base md:text-sm text-center px-1 font-bold bg-white/[0.03] md:bg-transparent"
+                        />
+                    </div>
+                    
+                    {/* Repeticiones */}
+                    <div className="flex-1 min-w-0">
+                        <Input 
+                            id={`input-reps-${exercise.id}-${idx}`}
+                            type="number" 
+                            inputMode="numeric"
+                            placeholder="0" 
+                            value={set.reps} 
+                            onChange={(e) => onUpdateSet(exercise.id, idx, 'reps', e.target.value)} 
+                            onKeyDown={(e) => handleKeyDown(e, 'reps', idx)}
+                            className="select-text h-11 md:h-10 text-base md:text-sm text-center px-1 font-bold bg-white/[0.03] md:bg-transparent"
+                        />
+                    </div>
+                  </>
+                )}
+                
+                {/* RPE */}
                 <div className="flex-1 min-w-0">
                     <Input 
+                        id={`input-rpe-${exercise.id}-${idx}`}
                         type="number" 
                         inputMode="decimal"
-                        placeholder="0" 
-                        value={set.weight} 
-                        onChange={(e) => onUpdateSet(exercise.id, idx, 'weight', e.target.value)} 
-                        className="select-text h-11 md:h-10 text-base md:text-sm text-center px-1 font-bold bg-white/[0.03] md:bg-transparent"
-                    />
-                </div>
-                
-                {/* Repeticiones */}
-                <div className="flex-1 min-w-0">
-                    <Input 
-                        type="number" 
-                        inputMode="numeric"
-                        placeholder="0" 
-                        value={set.reps} 
-                        onChange={(e) => onUpdateSet(exercise.id, idx, 'reps', e.target.value)} 
-                        className="select-text h-11 md:h-10 text-base md:text-sm text-center px-1 font-bold bg-white/[0.03] md:bg-transparent"
-                    />
-                </div>
-                
-                {/* RPE (Oculto en móvil) */}
-                <div className="hidden md:block flex-1 min-w-0">
-                    <Input 
-                        type="number" 
-                        inputMode="decimal"
-                        placeholder="-" 
+                        placeholder={isEditingRoutine ? "Opcional (Ej. 8)" : "-"} 
                         value={set.rpe} 
                         onChange={(e) => onUpdateSet(exercise.id, idx, 'rpe', e.target.value)} 
-                        className="select-text h-10 text-sm border-accent/10 focus:border-accent/40 text-center bg-transparent"
+                        onKeyDown={(e) => handleKeyDown(e, 'rpe', idx)}
+                        className={`select-text h-11 md:h-10 ${isEditingRoutine ? 'text-base bg-white/[0.03]' : 'text-sm border-accent/10 bg-transparent hidden md:block'} text-center px-1 font-bold md:bg-transparent focus:border-accent/40 w-full`}
                     />
                 </div>
 
@@ -218,7 +262,7 @@ export const ExerciseCard = ({
   );
 };
 
-export const DraggableExercise = ({ exercise, onAddSet, onUpdateSet, onRemoveSet, onRemoveExercise, historyData }) => {
+export const DraggableExercise = ({ exercise, onAddSet, onUpdateSet, onRemoveSet, onRemoveExercise, historyData, isEditingRoutine }) => {
     const dragControls = useDragControls();
     
     return (
@@ -240,6 +284,7 @@ export const DraggableExercise = ({ exercise, onAddSet, onUpdateSet, onRemoveSet
                 onRemoveExercise={onRemoveExercise}
                 dragControls={dragControls}
                 historyData={historyData}
+                isEditingRoutine={isEditingRoutine}
             />
         </Reorder.Item>
     );

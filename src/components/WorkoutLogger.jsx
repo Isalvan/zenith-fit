@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useMemo } from 'react';
-import { Plus, Save, ChevronLeft, Dumbbell, Calendar } from 'lucide-react';
+import { Plus, Save, ChevronLeft, Dumbbell, Calendar, ClipboardList, Focus } from 'lucide-react';
 import { motion, AnimatePresence, Reorder } from 'framer-motion';
 import { EXERCISES as STATIC_EXERCISES } from '../db/exercises';
 import { db, auth } from '../firebase';
@@ -15,8 +15,9 @@ import { DraggableExercise } from './workout-logger/ExerciseCard';
 import ExerciseLibrary from './workout-logger/ExerciseLibrary';
 import CreateExerciseModal from './workout-logger/CreateExerciseModal';
 import SessionSummary from './workout-logger/SessionSummary';
+import ActiveSession from './workout-logger/ActiveSession';
 
-const WorkoutLogger = ({ onBack, editData = null }) => {
+const WorkoutLogger = ({ onBack, editData = null, config = null }) => {
   const [exercises, setExercises] = useState([]);
   const [isSaving, setIsSaving] = useState(false);
   const [showLibrary, setShowLibrary] = useState(false);
@@ -30,10 +31,18 @@ const WorkoutLogger = ({ onBack, editData = null }) => {
   const [newEx, setNewEx] = useState({ name: '', muscle: 'PECHO', type: 'MANCUERNA' });
   const [historyMap, setHistoryMap] = useState({});
 
+  const isEditingRoutine = config?.isEditingRoutine || false;
+  const routineData = config?.routine || null;
+  const actualEditData = editData || (isEditingRoutine ? routineData : null);
+
+  const [isFocusMode, setIsFocusMode] = useState(!!routineData && !isEditingRoutine);
+
   const displayDate = useMemo(() => {
-    const date = editData?.createdAt ? (editData.createdAt instanceof Date ? editData.createdAt : editData.createdAt.toDate()) : new Date();
+    if (isEditingRoutine) return routineData.name;
+    if (actualEditData && actualEditData.name && !actualEditData.createdAt) return actualEditData.name; // In case of older data or specific names
+    const date = actualEditData?.createdAt ? (actualEditData.createdAt instanceof Date ? actualEditData.createdAt : actualEditData.createdAt.toDate()) : new Date();
     return date.toLocaleDateString('es-ES', { weekday: 'long', day: 'numeric', month: 'long' }).toUpperCase();
-  }, [editData]);
+  }, [actualEditData, isEditingRoutine, routineData]);
 
   useEffect(() => {
     if (!auth.currentUser) return;
@@ -46,7 +55,7 @@ const WorkoutLogger = ({ onBack, editData = null }) => {
 
     // Fetch History for Ghost Data
     let unsubHistory = () => {};
-    if (!editData) {
+    if (!actualEditData && !isEditingRoutine) {
         const qHistory = query(
             collection(db, 'workouts'),
             where('userId', '==', auth.currentUser.uid),
@@ -73,20 +82,33 @@ const WorkoutLogger = ({ onBack, editData = null }) => {
         unsubCustom();
         unsubHistory();
     };
-  }, [editData]);
+  }, [actualEditData, isEditingRoutine]);
 
   useEffect(() => {
-    if (editData) {
-        if (editData.exercises) {
-            setExercises(editData.exercises.map((ex, i) => ({
+    if (actualEditData) {
+        if (actualEditData.exercises) {
+            setExercises(actualEditData.exercises.map((ex, i) => ({
                 id: Date.now() + i,
-                ...ex
+                ...ex,
+                sets: Array.isArray(ex.sets) ? ex.sets : []
             })));
         }
-        if (editData.duration) setDuration(editData.duration.toString());
-        if (editData.notes) setNotes(editData.notes);
+        if (actualEditData.duration) setDuration(actualEditData.duration.toString());
+        if (actualEditData.notes) setNotes(actualEditData.notes);
+    } else if (routineData && !isEditingRoutine) {
+        // We are starting a workout FROM a routine
+        if (routineData.exercises) {
+            setExercises(routineData.exercises.map((ex, i) => ({
+                id: Date.now() + i,
+                ...ex,
+                // Si la rutina tiene series, las copiamos, si no, ponemos una vacía
+                sets: (Array.isArray(ex.sets) && ex.sets.length > 0) 
+                    ? ex.sets.map(s => ({ ...s, weight: s.weight || '', reps: s.reps || '', rpe: '', targetRpe: s.rpe || '', setType: s.setType || 'R' })) 
+                    : [{ weight: '', reps: '', rpe: '', targetRpe: '', setType: 'R' }]
+            })));
+        }
     }
-  }, [editData]);
+  }, [actualEditData, routineData, isEditingRoutine]);
 
   const fullLibrary = useMemo(() => {
     const lib = { ...STATIC_EXERCISES };
@@ -130,7 +152,7 @@ const WorkoutLogger = ({ onBack, editData = null }) => {
       name: exercise.name,
       muscle: exercise.muscle,
       type: exercise.type || 'FUERZA',
-      sets: [{ weight: '', reps: '', rpe: '', setType: 'R' }] 
+      sets: [{ weight: '', reps: '', rpe: '', targetRpe: '', setType: 'R' }] 
     }]);
     setShowLibrary(false);
     setSearchQuery('');
@@ -139,8 +161,8 @@ const WorkoutLogger = ({ onBack, editData = null }) => {
   const addSet = (exerciseId) => {
     setExercises(exercises.map(ex => {
       if (ex.id === exerciseId) {
-        const lastSet = ex.sets.length > 0 ? ex.sets[ex.sets.length - 1] : { weight: '', reps: '', rpe: '', setType: 'R' };
-        return { ...ex, sets: [...ex.sets, { ...lastSet }] };
+        const lastSet = ex.sets.length > 0 ? ex.sets[ex.sets.length - 1] : { weight: '', reps: '', rpe: '', targetRpe: '', setType: 'R' };
+        return { ...ex, sets: [...ex.sets, { ...lastSet, weight: lastSet.weight, reps: lastSet.reps }] };
       }
       return ex;
     }));
@@ -172,19 +194,19 @@ const WorkoutLogger = ({ onBack, editData = null }) => {
     if (!auth.currentUser || exercises.length === 0 || isSaving) return;
     setIsSaving(true);
     
-    const workoutData = {
+    const dataToSave = {
       userId: auth.currentUser.uid,
-      name: displayDate,
-      duration: Number(duration) || null,
-      notes: notes || null,
+      name: isEditingRoutine ? routineData.name : displayDate,
+      duration: isEditingRoutine ? null : (Number(duration) || null),
+      notes: isEditingRoutine ? null : (notes || null),
       exercises: exercises.map(ex => ({
         name: ex.name,
         muscle: ex.muscle,
         type: ex.type,
         sets: ex.sets.map(s => ({
-          weight: Number(s.weight) || 0,
-          reps: Number(s.reps) || 0,
-          rpe: Number(s.rpe) || 0,
+          weight: isEditingRoutine ? s.weight : (Number(s.weight) || 0),
+          reps: isEditingRoutine ? s.reps : (Number(s.reps) || 0),
+          rpe: isEditingRoutine ? s.rpe : (Number(s.rpe) || 0),
           setType: s.setType || 'R'
         }))
       })),
@@ -192,11 +214,13 @@ const WorkoutLogger = ({ onBack, editData = null }) => {
     };
 
     try {
-      if (editData?.id) {
-          updateDoc(doc(db, 'workouts', editData.id), workoutData).catch(console.error);
+      if (isEditingRoutine) {
+          await updateDoc(doc(db, 'routines', routineData.id), dataToSave);
+      } else if (actualEditData?.id) {
+          await updateDoc(doc(db, 'workouts', actualEditData.id), dataToSave);
       } else {
-          workoutData.createdAt = serverTimestamp();
-          addDoc(collection(db, 'workouts'), workoutData).catch(console.error);
+          dataToSave.createdAt = serverTimestamp();
+          await addDoc(collection(db, 'workouts'), dataToSave);
       }
       setIsSaving(false);
       setExercises([]);
@@ -207,28 +231,51 @@ const WorkoutLogger = ({ onBack, editData = null }) => {
     }
   };
 
+  if (isFocusMode && !isEditingRoutine) {
+    return (
+      <ActiveSession 
+        exercises={exercises}
+        onUpdateSet={updateSet}
+        onAddSet={addSet}
+        onComplete={saveWorkout}
+        onExitFocus={() => setIsFocusMode(false)}
+      />
+    );
+  }
+
   return (
     <div className="max-w-[850px] mx-auto px-4 md:px-[5%] py-4 md:py-12 select-none">
       <div className="flex items-center justify-between mb-6 md:mb-12">
         <Button variant="ghost" onClick={onBack} className="px-3 md:px-0 text-white/40 hover:text-white" icon={ChevronLeft}>
-            <span className="text-[0.65rem] font-black tracking-widest uppercase">{editData ? 'CANCELAR' : 'VOLVER'}</span>
+            <span className="text-[0.65rem] font-black tracking-widest uppercase">{actualEditData || isEditingRoutine ? 'CANCELAR' : 'VOLVER'}</span>
         </Button>
-        <div className="flex flex-col items-end md:hidden">
-            <Badge variant="muted" className="text-[0.5rem] font-black tracking-[0.15em] border-accent/20 text-accent/80">
-                {editData ? 'MODO EDICIÓN' : 'ENTRENAMIENTO'}
-            </Badge>
+        <div className="flex items-center gap-2">
+            {!isEditingRoutine && exercises.length > 0 && (
+                <button 
+                    onClick={() => setIsFocusMode(true)}
+                    className="md:hidden p-1.5 px-3 bg-accent/10 text-accent rounded-lg border border-accent/20 flex items-center gap-1.5 active:scale-95 transition-transform"
+                >
+                    <Focus size={12} />
+                    <span className="text-[0.55rem] font-black tracking-widest uppercase">Focus</span>
+                </button>
+            )}
+            <div className="flex flex-col items-end md:hidden">
+                <Badge variant="muted" className="text-[0.5rem] font-black tracking-[0.15em] border-accent/20 text-accent/80">
+                    {isEditingRoutine ? 'EDITANDO RUTINA' : (actualEditData ? 'MODO EDICIÓN' : 'ENTRENAMIENTO')}
+                </Badge>
+            </div>
         </div>
       </div>
 
-      <motion.div initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} className="mb-8 md:mb-16 text-center">
+      <motion.div initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} className="mb-8 md:mb-16 text-center relative">
         <div className="hidden md:flex items-center justify-center gap-2 mb-4">
-            <Calendar size={14} className="text-accent" />
-            <Badge variant="muted" className="text-[0.55rem] md:text-xs tracking-widest">{editData ? 'MODO EDICIÓN' : 'NUEVO PROTOCOLO'}</Badge>
+            {isEditingRoutine ? <ClipboardList size={14} className="text-accent" /> : <Calendar size={14} className="text-accent" />}
+            <Badge variant="muted" className="text-[0.55rem] md:text-xs tracking-widest">{isEditingRoutine ? 'EDITANDO PLANTILLA' : (actualEditData ? 'MODO EDICIÓN' : 'NUEVO PROTOCOLO')}</Badge>
         </div>
         <h1 className="text-4xl md:text-7xl font-display font-black bg-zenith-gradient bg-clip-text text-transparent uppercase tracking-tighter py-1 leading-[0.9] min-h-[1.1em]">
             {displayDate}
         </h1>
-        <p className="md:hidden text-[0.6rem] font-bold text-white/20 tracking-[0.3em] uppercase mt-3 italic">Registro de actividad</p>
+        <p className="md:hidden text-[0.6rem] font-bold text-white/20 tracking-[0.3em] uppercase mt-3 italic">{isEditingRoutine ? 'Edición de Rutina' : 'Registro de actividad'}</p>
       </motion.div>
 
       <div className="flex flex-col pb-24 md:pb-0">
@@ -243,6 +290,7 @@ const WorkoutLogger = ({ onBack, editData = null }) => {
                         onRemoveSet={removeSet}
                         onRemoveExercise={removeExercise}
                         historyData={historyMap[ex.name]}
+                        isEditingRoutine={isEditingRoutine}
                     />
                 ))}
             </AnimatePresence>
@@ -253,14 +301,14 @@ const WorkoutLogger = ({ onBack, editData = null }) => {
             <div className="flex flex-col items-center gap-6 text-white/10">
               <Dumbbell size={56} className="md:size-64 opacity-20" />
               <div className="space-y-2">
-                <p className="text-[0.7rem] md:text-xs font-black tracking-[0.3em] uppercase px-4 text-white/40">Protocolo vacío</p>
+                <p className="text-[0.7rem] md:text-xs font-black tracking-[0.3em] uppercase px-4 text-white/40">{isEditingRoutine ? 'Rutina vacía' : 'Protocolo vacío'}</p>
                 <p className="text-[0.55rem] font-bold text-white/10 uppercase tracking-widest">Añade un ejercicio para comenzar</p>
               </div>
             </div>
           </Card>
         )}
 
-        {exercises.length > 0 && (
+        {exercises.length > 0 && !isEditingRoutine && (
           <SessionSummary 
             duration={duration} 
             setDuration={setDuration} 
@@ -276,8 +324,8 @@ const WorkoutLogger = ({ onBack, editData = null }) => {
                 <span className="text-[0.65rem] md:text-xs font-black tracking-widest uppercase">Ejercicio</span>
               </Button>
               
-              <Button onClick={saveWorkout} disabled={isSaving || (exercises.length === 0 && !editData)} className="py-4 md:py-6 rounded-2xl md:rounded-3xl font-black bg-accent text-black shadow-[0_10px_40px_rgba(var(--accent-rgb),0.2)]" icon={Save}>
-                <span className="text-[0.65rem] md:text-xs font-black tracking-widest uppercase">{isSaving ? '...' : (editData ? 'ACTUALIZAR' : 'GUARDAR')}</span>
+              <Button onClick={saveWorkout} disabled={isSaving || (exercises.length === 0 && !actualEditData && !isEditingRoutine)} className="py-4 md:py-6 rounded-2xl md:rounded-3xl font-black bg-accent text-black shadow-[0_10px_40px_rgba(var(--accent-rgb),0.2)]" icon={Save}>
+                <span className="text-[0.65rem] md:text-xs font-black tracking-widest uppercase">{isSaving ? '...' : (actualEditData || isEditingRoutine ? 'ACTUALIZAR' : 'GUARDAR')}</span>
               </Button>
             </div>
         </div>

@@ -1,0 +1,482 @@
+import React, { useState, useEffect } from 'react';
+import { collection, query, where, onSnapshot, addDoc, deleteDoc, doc, updateDoc, getDoc, setDoc, getDocs } from 'firebase/firestore';
+import { db, auth } from '../firebase';
+import { Card } from './ui/Card';
+import { Button } from './ui/Button';
+import { Badge } from './ui/Badge';
+import { ClipboardList, Plus, Play, Trash2, Dumbbell, Edit2, CalendarDays, FileJson, Copy, UploadCloud, Download, BookOpen } from 'lucide-react';
+import { motion, AnimatePresence } from 'framer-motion';
+import { EXERCISES as STATIC_EXERCISES } from '../db/exercises';
+
+const DAYS_OF_WEEK = [
+  { id: 1, label: 'Lunes', short: 'L' },
+  { id: 2, label: 'Martes', short: 'M' },
+  { id: 3, label: 'Miércoles', short: 'X' },
+  { id: 4, label: 'Jueves', short: 'J' },
+  { id: 5, label: 'Viernes', short: 'V' },
+  { id: 6, label: 'Sábado', short: 'S' },
+  { id: 0, label: 'Domingo', short: 'D' }
+];
+
+const EXAMPLE_ROUTINE = [
+  {
+    "name": "EJEMPLO: PUSH DAY",
+    "exercises": [
+      {
+        "name": "PRESS DE BANCA",
+        "muscle": "PECHO",
+        "type": "BARRA",
+        "sets": [
+          { "setType": "W", "rpe": "5" },
+          { "setType": "R", "rpe": "8" },
+          { "setType": "F", "rpe": "10" }
+        ]
+      }
+    ]
+  }
+];
+
+const JsonImportExportModal = ({ isOpen, onClose, routines, onImport }) => {
+  const [jsonInput, setJsonInput] = useState('');
+  const [error, setError] = useState('');
+
+  if (!isOpen) return null;
+
+  const handleExport = () => {
+    // Solo exportamos los campos relevantes (name, exercises)
+    const exportData = routines.map(r => ({
+      name: r.name,
+      exercises: r.exercises || []
+    }));
+    setJsonInput(JSON.stringify(exportData, null, 2));
+    setError('');
+  };
+
+  const handleExample = () => {
+    setJsonInput(JSON.stringify(EXAMPLE_ROUTINE, null, 2));
+    setError('');
+  };
+
+  const handleDictionary = async () => {
+    try {
+      const qCustom = query(collection(db, 'custom_exercises'), where('userId', '==', auth.currentUser.uid));
+      const snap = await getDocs(qCustom);
+      const customEx = snap.docs.map(d => d.data());
+
+      const staticExList = Object.values(STATIC_EXERCISES).flat().map(ex => ({
+        name: ex.name,
+        muscle: ex.muscle,
+        type: ex.type
+      }));
+
+      const customExList = customEx.map(ex => ({
+        name: ex.name,
+        muscle: ex.muscle,
+        type: ex.type,
+        isCustom: true
+      }));
+
+      const fullDictionary = [...staticExList, ...customExList];
+      setJsonInput(JSON.stringify(fullDictionary, null, 2));
+      setError('');
+    } catch (err) {
+      console.error(err);
+      setError('Error cargando el diccionario de ejercicios.');
+    }
+  };
+
+  const handleImport = async () => {
+    setError('');
+    try {
+      const parsed = JSON.parse(jsonInput);
+      if (!Array.isArray(parsed)) {
+        throw new Error("El JSON debe ser una lista/array de rutinas.");
+      }
+      await onImport(parsed);
+      onClose();
+      setJsonInput('');
+    } catch (err) {
+      setError(err.message);
+    }
+  };
+
+  const copyToClipboard = async () => {
+    try {
+      await navigator.clipboard.writeText(jsonInput);
+      alert("Copiado al portapapeles");
+    } catch (e) {
+      console.error(e);
+    }
+  };
+
+  return (
+    <div className="fixed inset-0 z-[200] flex items-center justify-center p-4 bg-black/80 backdrop-blur-sm">
+      <Card className="w-full max-w-2xl bg-black border-accent/30 p-6 max-h-[90vh] flex flex-col">
+        <div className="flex justify-between items-center mb-4">
+          <h2 className="text-xl font-display font-black uppercase tracking-widest text-white">Importar / Exportar JSON</h2>
+          <button onClick={onClose} className="text-white/40 hover:text-white p-2">✕</button>
+        </div>
+        
+        <div className="flex gap-2 mb-4 overflow-x-auto pb-2 custom-scrollbar">
+          <Button variant="secondary" onClick={handleExport} icon={Download} className="text-[0.65rem] flex-shrink-0">Mis Rutinas</Button>
+          <Button variant="secondary" onClick={handleExample} icon={FileJson} className="text-[0.65rem] flex-shrink-0">Ver Ejemplo</Button>
+          <Button variant="secondary" onClick={handleDictionary} icon={BookOpen} className="text-[0.65rem] flex-shrink-0 text-accent/80 border-accent/20">Diccionario Ejercicios</Button>
+          <Button variant="secondary" onClick={copyToClipboard} icon={Copy} className="text-[0.65rem] flex-shrink-0 ml-auto">Copiar</Button>
+        </div>
+
+        <textarea
+          className="flex-1 w-full bg-white/5 border border-white/10 rounded-xl p-4 text-white font-mono text-sm focus:outline-none focus:border-accent resize-none min-h-[300px]"
+          value={jsonInput}
+          onChange={(e) => setJsonInput(e.target.value)}
+          placeholder="Pega aquí tu JSON de rutinas..."
+        />
+        
+        {error && <p className="text-red-500 text-xs mt-2 font-bold">{error}</p>}
+
+        <div className="mt-4 flex gap-3">
+          <Button onClick={handleImport} className="flex-1 bg-accent text-black font-black uppercase" icon={UploadCloud}>
+            Importar Rutinas
+          </Button>
+        </div>
+      </Card>
+    </div>
+  );
+};
+
+const WeeklyPlanner = ({ routines }) => {
+  const [weeklyPlan, setWeeklyPlan] = useState({ 0: null, 1: null, 2: null, 3: null, 4: null, 5: null, 6: null });
+  const [editingDay, setEditingDay] = useState(null);
+
+  useEffect(() => {
+    if (!auth.currentUser) return;
+    
+    const fetchPlan = async () => {
+      const planRef = doc(db, 'weekly_plans', auth.currentUser.uid);
+      const planSnap = await getDoc(planRef);
+      if (planSnap.exists()) {
+        setWeeklyPlan(planSnap.data());
+      }
+    };
+    
+    fetchPlan();
+
+    const unsub = onSnapshot(doc(db, 'weekly_plans', auth.currentUser.uid), (doc) => {
+      if (doc.exists()) {
+        setWeeklyPlan(doc.data());
+      }
+    });
+    return () => unsub();
+  }, []);
+
+  const assignRoutineToDay = async (dayId, routineId) => {
+    if (!auth.currentUser) return;
+    const planRef = doc(db, 'weekly_plans', auth.currentUser.uid);
+    const updatedPlan = { ...weeklyPlan, [dayId]: routineId };
+    
+    try {
+      await setDoc(planRef, updatedPlan, { merge: true });
+      setEditingDay(null);
+    } catch (err) {
+      console.error("Error updating weekly plan:", err);
+    }
+  };
+
+  return (
+    <div className="mb-12 md:mb-16">
+      <div className="flex items-center gap-3 mb-6">
+        <div className="p-2 bg-accent/10 rounded-xl">
+          <CalendarDays size={20} className="text-accent" />
+        </div>
+        <h2 className="text-xl font-display font-black tracking-tight uppercase">Plan Semanal</h2>
+      </div>
+
+      <div className="grid grid-cols-2 md:grid-cols-7 gap-2 md:gap-4">
+        {DAYS_OF_WEEK.map((day) => {
+          const assignedRoutineId = weeklyPlan[day.id];
+          const assignedRoutine = routines.find(r => r.id === assignedRoutineId);
+          const isEditing = editingDay === day.id;
+
+          return (
+            <div key={day.id} className="flex flex-col gap-2">
+              <div className="text-[0.6rem] font-black text-white/40 uppercase tracking-widest text-center">{day.label}</div>
+              
+              {!isEditing ? (
+                <button 
+                  onClick={() => setEditingDay(day.id)}
+                  className={`w-full aspect-[2/1] md:aspect-square flex flex-col items-center justify-center rounded-2xl border transition-all duration-300 p-2 text-center cursor-pointer ${assignedRoutine ? 'bg-accent/10 border-accent/30 text-accent hover:bg-accent/20' : 'bg-white/5 border-white/10 text-white/20 hover:bg-white/10 hover:text-white/40 border-dashed'}`}
+                >
+                  {assignedRoutine ? (
+                    <span className="text-[0.65rem] md:text-xs font-black uppercase tracking-tight leading-tight line-clamp-2">{assignedRoutine.name}</span>
+                  ) : (
+                    <Plus size={16} />
+                  )}
+                </button>
+              ) : (
+                <div className="w-full relative z-[120]">
+                  <Card className="absolute top-0 left-0 w-full min-w-[200px] p-2 bg-black/95 border-accent/40 shadow-[0_20px_50px_rgba(0,0,0,0.8)] backdrop-blur-xl">
+                    <p className="text-[0.55rem] font-black text-white/40 uppercase tracking-widest mb-2 px-2">Selecciona rutina</p>
+                    <div className="space-y-1 max-h-[200px] overflow-y-auto pr-1 custom-scrollbar">
+                      <button 
+                        onClick={() => assignRoutineToDay(day.id, null)}
+                        className="w-full text-left px-3 py-2 rounded-xl text-[0.65rem] font-bold text-red-400 hover:bg-red-500/10 uppercase transition-colors"
+                      >
+                        DESCANSO (Ninguna)
+                      </button>
+                      {routines.map(r => (
+                        <button 
+                          key={r.id}
+                          onClick={() => assignRoutineToDay(day.id, r.id)}
+                          className="w-full text-left px-3 py-2 rounded-xl text-[0.65rem] font-bold text-white hover:bg-white/10 hover:text-accent uppercase transition-colors line-clamp-1"
+                        >
+                          {r.name}
+                        </button>
+                      ))}
+                    </div>
+                    <button onClick={() => setEditingDay(null)} className="w-full mt-2 py-1.5 text-[0.55rem] font-black text-white/30 hover:text-white uppercase tracking-widest">Cerrar</button>
+                  </Card>
+                </div>
+              )}
+            </div>
+          );
+        })}
+      </div>
+    </div>
+  );
+};
+
+const RoutinesView = ({ onStartRoutine, onEditRoutine }) => {
+  const [routines, setRoutines] = useState([]);
+  const [loading, setLoading] = useState(true);
+  const [isCreating, setIsCreating] = useState(false);
+  const [newRoutineName, setNewRoutineName] = useState('');
+  const [showJsonModal, setShowJsonModal] = useState(false);
+
+  useEffect(() => {
+    if (!auth.currentUser) return;
+    
+    const q = query(
+      collection(db, 'routines'),
+      where('userId', '==', auth.currentUser.uid)
+    );
+    
+    const unsubscribe = onSnapshot(q, (snapshot) => {
+      setRoutines(snapshot.docs.map(d => ({ id: d.id, ...d.data() })));
+      setLoading(false);
+    });
+
+    return () => unsubscribe();
+  }, []);
+
+  const createRoutine = async () => {
+    if (!newRoutineName.trim()) return;
+    
+    try {
+      const docRef = await addDoc(collection(db, 'routines'), {
+        userId: auth.currentUser.uid,
+        name: newRoutineName,
+        exercises: [],
+        createdAt: new Date()
+      });
+      setNewRoutineName('');
+      setIsCreating(false);
+      onEditRoutine({ id: docRef.id, name: newRoutineName, exercises: [] });
+    } catch (error) {
+      console.error("Error creating routine:", error);
+    }
+  };
+
+  const importRoutinesFromJson = async (parsedRoutines) => {
+    if (!auth.currentUser) return;
+    
+    try {
+      // 1. Fetch current custom exercises
+      const qCustom = query(collection(db, 'custom_exercises'), where('userId', '==', auth.currentUser.uid));
+      const snap = await getDocs(qCustom);
+      const customEx = snap.docs.map(d => d.data());
+
+      // 2. Build a Set of all known exercise names (uppercase for normalization)
+      const knownExerciseNames = new Set();
+      
+      // Add static exercises
+      Object.values(STATIC_EXERCISES).flat().forEach(ex => {
+        knownExerciseNames.add(ex.name.toUpperCase());
+      });
+      
+      // Add custom exercises
+      customEx.forEach(ex => {
+        if (ex.name) knownExerciseNames.add(ex.name.toUpperCase());
+      });
+
+      // 3. Find and create missing exercises
+      for (const r of parsedRoutines) {
+        if (!r.exercises) continue;
+        for (const ex of r.exercises) {
+          if (!ex.name) continue;
+          
+          const normalizedName = ex.name.toUpperCase();
+          if (!knownExerciseNames.has(normalizedName)) {
+            // It's a new exercise, let's create it
+            const newExData = {
+              name: normalizedName,
+              muscle: ex.muscle || 'OTROS',
+              type: ex.type || 'FUERZA',
+              userId: auth.currentUser.uid,
+              id: `custom-${Date.now()}-${Math.floor(Math.random() * 1000)}`
+            };
+            
+            await addDoc(collection(db, 'custom_exercises'), newExData);
+            knownExerciseNames.add(normalizedName); // Add to set so we don't duplicate it if it appears again
+          }
+        }
+      }
+
+      // 4. Import the routines
+      for (const r of parsedRoutines) {
+        if (!r.name) continue;
+        
+        // Ensure exercise names are stored uppercase to match dictionary
+        const processedExercises = (r.exercises || []).map(ex => ({
+          ...ex,
+          name: ex.name ? ex.name.toUpperCase() : 'UNKNOWN'
+        }));
+
+        await addDoc(collection(db, 'routines'), {
+          userId: auth.currentUser.uid,
+          name: r.name,
+          exercises: processedExercises,
+          createdAt: new Date()
+        });
+      }
+      alert("Rutinas y ejercicios nuevos importados con éxito.");
+    } catch (err) {
+      console.error("Error importando rutinas:", err);
+      alert("Hubo un error importando las rutinas.");
+    }
+  };
+
+  const deleteRoutine = async (id) => {
+    if(window.confirm('¿Seguro que quieres eliminar esta rutina?')) {
+        await deleteDoc(doc(db, 'routines', id));
+    }
+  };
+
+  if (loading) return null;
+
+  return (
+    <div className="max-w-[850px] mx-auto px-4 md:px-[5%] py-8 md:py-16 select-none pb-24 md:pb-8">
+      <motion.header 
+        initial={{ opacity: 0, y: -10 }}
+        animate={{ opacity: 1, y: 0 }}
+        className="mb-8 md:mb-12"
+      >
+        <div className="flex items-center gap-2 mb-4">
+            <ClipboardList size={14} className="text-accent" />
+            <Badge variant="muted" className="text-[0.55rem] md:text-xs tracking-[0.2em] font-black uppercase">Organización</Badge>
+        </div>
+        <div className="flex flex-col md:flex-row md:items-end justify-between gap-4">
+          <h1 className="text-5xl md:text-7xl font-display font-black leading-[0.85] tracking-tighter bg-zenith-gradient bg-clip-text text-transparent uppercase py-1">
+              PLAN Y RUTINAS
+          </h1>
+          <Button variant="ghost" onClick={() => setShowJsonModal(true)} icon={FileJson} className="w-fit text-xs border border-white/10 hover:border-accent/40">
+            JSON IMPORT/EXPORT
+          </Button>
+        </div>
+      </motion.header>
+
+      <WeeklyPlanner routines={routines} />
+
+      <div className="flex items-center gap-3 mb-6">
+        <div className="p-2 bg-accent/10 rounded-xl">
+          <Dumbbell size={20} className="text-accent" />
+        </div>
+        <h2 className="text-xl font-display font-black tracking-tight uppercase">Inventario de Rutinas</h2>
+      </div>
+
+      <div className="space-y-4">
+        {routines.map(routine => (
+          <Card key={routine.id} className="p-5 flex flex-col md:flex-row justify-between items-start md:items-center gap-4 group">
+            <div className="w-full md:w-auto">
+              <h3 className="text-xl font-bold tracking-tight uppercase group-hover:text-accent transition-colors">{routine.name}</h3>
+              <p className="text-xs text-white/40 font-bold uppercase tracking-widest mt-1">
+                {routine.exercises?.length || 0} Ejercicios
+              </p>
+            </div>
+            <div className="flex gap-2 w-full md:w-auto mt-4 md:mt-0">
+              <Button 
+                variant="secondary" 
+                onClick={() => onStartRoutine(routine)} 
+                className="flex-1 md:flex-none border-white/10"
+                icon={Play}
+              >
+                INICIAR
+              </Button>
+              <Button 
+                variant="ghost" 
+                onClick={() => onEditRoutine(routine)}
+                className="text-white/50 hover:bg-white/10 hover:text-white transition-colors flex-shrink-0"
+                icon={Edit2}
+              />
+              <Button 
+                variant="ghost" 
+                onClick={() => deleteRoutine(routine.id)}
+                className="text-red-500/50 hover:bg-red-500/10 hover:text-red-500 transition-colors flex-shrink-0"
+                icon={Trash2}
+              />
+            </div>
+          </Card>
+        ))}
+
+        {routines.length === 0 && !isCreating && (
+          <Card className="py-16 text-center border-dashed border-white/5 bg-white/[0.01]">
+            <Dumbbell size={48} className="mx-auto mb-4 opacity-20" />
+            <p className="text-xs font-black tracking-[0.2em] uppercase text-white/40">No tienes rutinas</p>
+            <p className="text-[0.6rem] font-bold text-white/20 uppercase tracking-widest mt-2">Crea una plantilla para empezar más rápido</p>
+          </Card>
+        )}
+
+        <AnimatePresence>
+          {isCreating && (
+            <motion.div initial={{ opacity: 0, height: 0 }} animate={{ opacity: 1, height: 'auto' }} exit={{ opacity: 0, height: 0 }}>
+              <Card className="p-4 border-accent/20 bg-accent/5">
+                <input
+                  autoFocus
+                  type="text"
+                  placeholder="Nombre de la rutina (ej. PUSH DAY)"
+                  className="w-full bg-black/50 border border-white/10 p-3 rounded-xl text-white outline-none focus:border-accent mb-3 uppercase tracking-widest font-bold text-sm"
+                  value={newRoutineName}
+                  onChange={(e) => setNewRoutineName(e.target.value)}
+                  onKeyDown={(e) => e.key === 'Enter' && createRoutine()}
+                />
+                
+                <div className="flex gap-2">
+                  <Button onClick={createRoutine} className="flex-1 bg-accent text-black font-black uppercase text-xs">Guardar</Button>
+                  <Button onClick={() => { setIsCreating(false); setNewRoutineName(''); }} variant="ghost" className="flex-1 uppercase text-xs font-black text-white/40">Cancelar</Button>
+                </div>
+              </Card>
+            </motion.div>
+          )}
+        </AnimatePresence>
+
+        {!isCreating && (
+          <Button 
+            onClick={() => setIsCreating(true)} 
+            className="w-full py-4 border-dashed border-white/10 text-white/40 hover:text-white hover:border-accent/40" 
+            variant="ghost" 
+            icon={Plus}
+          >
+            NUEVA RUTINA
+          </Button>
+        )}
+      </div>
+
+      <JsonImportExportModal 
+        isOpen={showJsonModal} 
+        onClose={() => setShowJsonModal(false)} 
+        routines={routines} 
+        onImport={importRoutinesFromJson}
+      />
+    </div>
+  );
+};
+
+export default RoutinesView;

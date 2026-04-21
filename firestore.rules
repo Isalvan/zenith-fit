@@ -1,18 +1,77 @@
-rules_version='2'
+rules_version = '2';
 
 service cloud.firestore {
   match /databases/{database}/documents {
+    
+    // ==========================================
+    // HELPER FUNCTIONS
+    // ==========================================
+
+    // Check if the user is signed in
+    function isAuthenticated() {
+      return request.auth != null;
+    }
+
+    // Check if the document belongs to the authenticated user (via Document ID)
+    function isDocOwner(userId) {
+      return isAuthenticated() && request.auth.uid == userId;
+    }
+
+    // Check if the document belongs to the authenticated user (via userId field)
+    function isDataOwner() {
+      return isAuthenticated() && resource.data.userId == request.auth.uid;
+    }
+
+    // Validate that the new data belongs to the authenticated user
+    function willBeDataOwner() {
+      return isAuthenticated() && request.resource.data.userId == request.auth.uid;
+    }
+
+    // ==========================================
+    // COLLECTION RULES
+    // ==========================================
+
+    // User Settings & Weekly Plans (Keyed by UID)
+    match /user_settings/{uid} {
+      allow read, write: if isDocOwner(uid);
+    }
+    
+    match /weekly_plans/{uid} {
+      allow read, write: if isDocOwner(uid);
+    }
+
+    match /users/{uid} {
+      allow read, write: if isDocOwner(uid);
+    }
+
+    // Workouts, Routines, Custom Exercises, and Personal Bests (Keyed by ID, contain userId)
+    match /workouts/{workoutId} {
+      allow read, delete: if isDataOwner();
+      allow create: if willBeDataOwner();
+      allow update: if isDataOwner() && willBeDataOwner();
+    }
+
+    match /routines/{routineId} {
+      allow read, delete: if isDataOwner();
+      allow create: if willBeDataOwner();
+      allow update: if isDataOwner() && willBeDataOwner();
+    }
+
+    match /custom_exercises/{exerciseId} {
+      allow read, delete: if isDataOwner();
+      allow create: if willBeDataOwner();
+      allow update: if isDataOwner() && willBeDataOwner();
+    }
+
+    match /personalBests/{pbId} {
+      allow read, delete: if isDataOwner();
+      allow create: if willBeDataOwner();
+      allow update: if isDataOwner() && willBeDataOwner();
+    }
+
+    // Default: Deny everything else
     match /{document=**} {
-      // This rule allows anyone with your database reference to view, edit,
-      // and delete all data in your database. It is useful for getting
-      // started, but it is configured to expire after 30 days because it
-      // leaves your app open to attackers. At that time, all client
-      // requests to your database will be denied.
-      //
-      // Make sure to write security rules for your app before that time, or
-      // else all client requests to your database will be denied until you
-      // update your rules.
-      allow read, write: if request.time < timestamp.date(2026, 4, 18);
+      allow read, write: if false;
     }
   }
 }

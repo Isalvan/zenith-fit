@@ -9,6 +9,8 @@ import HistoryView from './components/HistoryView';
 import ExportView from './components/ExportView';
 import Auth from './components/Auth';
 import Dashboard from './components/Dashboard';
+import RoutinesView from './components/RoutinesView';
+import ProfileView from './components/ProfileView';
 import { Navbar, BottomBar } from './components/layout/Navigation';
 import { useAuth } from './hooks/useAuth';
 import { useNotifications } from './hooks/useNotifications';
@@ -17,6 +19,7 @@ function App() {
   const { user, loading } = useAuth();
   useNotifications();
   const [currentView, setCurrentView] = useState('dashboard');
+  const [loggerConfig, setLoggerConfig] = useState(null);
 
   if (loading) {
     return (
@@ -39,6 +42,16 @@ function App() {
 
   const isLoggerView = currentView === 'logger';
 
+  const startLogger = (config = null) => {
+    setLoggerConfig(config);
+    setCurrentView('logger');
+  };
+
+  const closeLogger = () => {
+    setLoggerConfig(null);
+    setCurrentView('dashboard');
+  };
+
   return (
     <div className="min-h-screen bg-background text-white selection:bg-accent/30 font-sans overflow-x-hidden">
       {!isLoggerView && (
@@ -57,11 +70,13 @@ function App() {
             exit={{ opacity: 0, y: -10 }}
             transition={{ duration: 0.3 }}
           >
-            {currentView === 'dashboard' && <Dashboard onNavigate={setCurrentView} />}
-            {currentView === 'logger' && <WorkoutLogger onBack={() => setCurrentView('dashboard')} />}
+            {currentView === 'dashboard' && <Dashboard onNavigate={startLogger} />}
+            {currentView === 'logger' && <WorkoutLogger onBack={closeLogger} config={loggerConfig} />}
             {currentView === 'history' && <HistoryView />}
+            {currentView === 'routines' && <RoutinesView onStartRoutine={(routine) => startLogger({ routine })} onEditRoutine={(routine) => startLogger({ isEditingRoutine: true, routine })} />}
             {currentView === 'stats' && <StatsView />}
             {currentView === 'export' && <ExportView />}
+            {currentView === 'profile' && <ProfileView />}
           </motion.div>
         </AnimatePresence>
       </main>
