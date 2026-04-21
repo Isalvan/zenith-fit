@@ -11,6 +11,7 @@ import { EXERCISES } from '../db/exercises';
 // Modular Components
 import UserProfileSettings from './settings/UserProfileSettings';
 import DataLab from './settings/DataLab';
+import LibraryManager from './settings/LibraryManager';
 
 const ExportView = () => {
   const [activeTab, setActiveTab] = useState('preferences'); 
@@ -28,7 +29,7 @@ const ExportView = () => {
   const [savingPrefs, setSavingPrefs] = useState(false);
 
   const [dateRange, setDateRange] = useState('all');
-  const [selectedMuscles, setSelectedMuscles] = useState(Object.keys(EXERCISES));
+  const [selectedMuscles, setSelectedMuscles] = useState([...Object.keys(EXERCISES), 'OTROS']);
   const [selectedStats, setSelectedStats] = useState(['volumen_total', 'repeticiones_totales', 'rpe_promedio', 'frecuencia_semanal']);
   const [selectedExercises, setSelectedExercises] = useState([]);
   
@@ -52,8 +53,20 @@ const ExportView = () => {
         setWorkouts(data);
         
         const uniqueEx = new Set();
-        data.forEach(w => w.exercises?.forEach(ex => uniqueEx.add(ex.name)));
+        const uniqueMuscles = new Set(Object.keys(EXERCISES));
+        
+        // Pre-map for fallback
+        const exerciseToMuscleMap = {};
+        Object.values(EXERCISES).flat().forEach(ex => exerciseToMuscleMap[ex.name.toUpperCase()] = ex.muscle);
+
+        data.forEach(w => w.exercises?.forEach(ex => {
+            uniqueEx.add(ex.name);
+            const m = ex.muscle || ex.muscleGroup || exerciseToMuscleMap[ex.name.toUpperCase()] || 'OTROS';
+            uniqueMuscles.add(m);
+        }));
+        
         setSelectedExercises(Array.from(uniqueEx));
+        setSelectedMuscles(Array.from(uniqueMuscles));
         
         const savedPresets = JSON.parse(localStorage.getItem('zenith_export_presets') || '[]');
         setPresets(savedPresets);
@@ -125,7 +138,7 @@ const ExportView = () => {
         const fechaIsoStr = w.createdAt.toISOString().split('T')[0];
 
         const exercises = w.exercises?.filter(ex => {
-            const muscle = exerciseToMuscle[ex.name.toUpperCase()] || 'OTROS';
+            const muscle = ex.muscle || ex.muscleGroup || exerciseToMuscle[ex.name.toUpperCase()] || 'OTROS';
             return selectedMuscles.includes(muscle) && selectedExercises.includes(ex.name);
         }) || [];
 
@@ -277,6 +290,18 @@ const ExportView = () => {
   const getAllUniqueExercises = () => {
     const set = new Set();
     workouts.forEach(w => w.exercises?.forEach(ex => set.add(ex.name)));
+    return Array.from(set).sort();
+  };
+
+  const getAllUniqueMuscles = () => {
+    const set = new Set(Object.keys(EXERCISES));
+    const exerciseToMuscleMap = {};
+    Object.values(EXERCISES).flat().forEach(ex => exerciseToMuscleMap[ex.name.toUpperCase()] = ex.muscle);
+    
+    workouts.forEach(w => w.exercises?.forEach(ex => {
+        const m = ex.muscle || ex.muscleGroup || exerciseToMuscleMap[ex.name.toUpperCase()] || 'OTROS';
+        set.add(m);
+    }));
     return Array.from(set);
   };
 
@@ -294,8 +319,9 @@ const ExportView = () => {
         </h1>
       </motion.div>
 
-      <div className="flex bg-white/5 p-1.5 rounded-2xl mb-8 md:mb-12 max-w-sm mx-auto md:mx-0">
+      <div className="flex bg-white/5 p-1.5 rounded-2xl mb-8 md:mb-12 max-w-lg mx-auto md:mx-0">
         <button onClick={() => setActiveTab('preferences')} className={`flex-1 py-3 text-[0.65rem] md:text-xs font-black uppercase tracking-widest rounded-xl transition-all ${activeTab === 'preferences' ? 'bg-accent text-black shadow-[0_0_20px_rgba(var(--accent-rgb),0.3)]' : 'text-white/40 hover:text-white'}`}>Atleta</button>
+        <button onClick={() => setActiveTab('library')} className={`flex-1 py-3 text-[0.65rem] md:text-xs font-black uppercase tracking-widest rounded-xl transition-all ${activeTab === 'library' ? 'bg-accent text-black shadow-[0_0_20px_rgba(var(--accent-rgb),0.3)]' : 'text-white/40 hover:text-white'}`}>Biblioteca</button>
         <button onClick={() => setActiveTab('export')} className={`flex-1 py-3 text-[0.65rem] md:text-xs font-black uppercase tracking-widest rounded-xl transition-all ${activeTab === 'export' ? 'bg-accent text-black shadow-[0_0_20px_rgba(var(--accent-rgb),0.3)]' : 'text-white/40 hover:text-white'}`}>Data Lab</button>
       </div>
 
@@ -315,10 +341,13 @@ const ExportView = () => {
                 onSave={savePreferences} 
                 isSaving={savingPrefs} 
             />
+        ) : activeTab === 'library' ? (
+            <LibraryManager />
         ) : (
             <DataLab 
                 dateRange={dateRange} setDateRange={setDateRange}
                 selectedStats={selectedStats} toggleStat={(s) => toggleSelection(selectedStats, setSelectedStats, s)}
+                availableMuscles={getAllUniqueMuscles()}
                 selectedMuscles={selectedMuscles} toggleMuscle={(m) => toggleSelection(selectedMuscles, setSelectedMuscles, m)}
                 uniqueExercises={getAllUniqueExercises()} 
                 selectedExercises={selectedExercises} toggleExercise={(e) => toggleSelection(selectedExercises, setSelectedExercises, e)}

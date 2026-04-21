@@ -8,6 +8,7 @@ import { Badge } from '../ui/Badge';
 const DataLab = ({ 
   dateRange, setDateRange, 
   selectedStats, toggleStat, 
+  availableMuscles,
   selectedMuscles, toggleMuscle, 
   uniqueExercises, selectedExercises, toggleExercise, 
   onExport, onExportMarkdown, onCopy, onCopyMarkdown, exporting, copied, copiedMarkdown,
@@ -76,7 +77,7 @@ const DataLab = ({
             <h2 className="text-sm md:text-lg font-black tracking-[0.2em] uppercase text-white/60">Filtro por Músculo</h2>
           </div>
           <div className="flex flex-wrap gap-2 md:gap-3">
-            {Object.keys(exercisesMap).map(muscle => (
+            {availableMuscles.map(muscle => (
               <button 
                 key={muscle}
                 onClick={() => toggleMuscle(muscle)}
