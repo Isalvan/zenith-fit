@@ -1,7 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { db, auth } from '../../firebase';
-import { collection, query, where, onSnapshot, doc, deleteDoc, updateDoc, addDoc } from 'firebase/firestore';
+import { collection, query, where, onSnapshot, doc, deleteDoc, updateDoc, addDoc, setDoc } from 'firebase/firestore';
 import { Search, Plus, Trash2, Edit2, Dumbbell, Save, X, Info } from 'lucide-react';
 import { Card } from '../ui/Card';
 import { Button } from '../ui/Button';
@@ -38,26 +38,30 @@ const LibraryManager = () => {
     }, []);
 
     const handleDelete = async (id) => {
+        if (!auth.currentUser) return alert('Debes iniciar sesión');
         if (!window.confirm('¿Eliminar este ejercicio permanentemente?')) return;
         try {
             await deleteDoc(doc(db, 'custom_exercises', id));
         } catch (err) {
-            console.error(err);
+            console.error("Error al eliminar:", err);
+            alert(`Error de permisos: ${err.message}`);
         }
     };
 
     const handleSave = async () => {
+        if (!auth.currentUser) return alert('Debes iniciar sesión');
         if (!formData.name) return alert('Nombre obligatorio');
         
         try {
             const data = {
                 ...formData,
                 name: formData.name.toUpperCase(),
-                userId: auth.currentUser.uid
+                userId: auth.currentUser.uid,
+                updatedAt: new Date()
             };
 
             if (editingEx) {
-                await updateDoc(doc(db, 'custom_exercises', editingEx.id), data);
+                await setDoc(doc(db, 'custom_exercises', editingEx.id), data, { merge: true });
             } else {
                 await addDoc(collection(db, 'custom_exercises'), data);
             }
@@ -66,7 +70,8 @@ const LibraryManager = () => {
             setIsCreating(false);
             setFormData({ name: '', muscle: 'PECHO', type: 'BARRA' });
         } catch (err) {
-            console.error(err);
+            console.error("Error al guardar:", err);
+            alert(`Error de permisos: ${err.message}. Revisa si tu bloqueador de anuncios está interfiriendo.`);
         }
     };
 

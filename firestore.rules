@@ -29,10 +29,9 @@ service cloud.firestore {
 
     // Security: Prevent Privilege Escalation & Denial of Wallet
     function isSafeWrite() {
-      return request.resource.data.keys().size() < 100 
-          && !('role' in request.resource.data) 
-          && !('isAdmin' in request.resource.data) 
-          && !('premium' in request.resource.data);
+      let data = request.resource.data;
+      return data.keys().size() < 100 
+          && !data.keys().hasAny(['role', 'isAdmin', 'premium']);
     }
 
     // ==========================================
@@ -74,9 +73,10 @@ service cloud.firestore {
     }
 
     match /custom_exercises/{exerciseId} {
-      allow read, delete: if isDataOwner();
-      allow create: if willBeDataOwner() && isSafeWrite();
-      allow update: if isDataOwner() && willBeDataOwner() && isSafeWrite();
+      allow read: if request.auth != null && resource.data.userId == request.auth.uid;
+      allow create: if request.auth != null && request.resource.data.userId == request.auth.uid;
+      allow update: if request.auth != null && resource.data.userId == request.auth.uid && request.resource.data.userId == request.auth.uid;
+      allow delete: if request.auth != null && resource.data.userId == request.auth.uid;
     }
 
     match /personalBests/{pbId} {
