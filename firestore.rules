@@ -42,6 +42,10 @@ service cloud.firestore {
 
     match /users/{uid} {
       allow read, write: if isDocOwner(uid);
+      
+      match /stats/{document=**} {
+        allow read, write: if isDocOwner(uid);
+      }
     }
 
     // Workouts, Routines, Custom Exercises, and Personal Bests (Keyed by ID, contain userId)
