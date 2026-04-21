@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { Info, GripVertical, Trash2, History, X, Plus } from 'lucide-react';
+import { Info, GripVertical, Trash2, History, X, Plus, Zap } from 'lucide-react';
 import { motion, AnimatePresence, Reorder, useDragControls } from 'framer-motion';
 import { Card } from '../ui/Card';
 import { Badge } from '../ui/Badge';
@@ -57,10 +57,10 @@ export const ExerciseCard = ({
   onAddSet, 
   onUpdateSet, 
   onRemoveSet, 
-  onRemoveExercise,
   dragControls,
   historyData,
-  isEditingRoutine
+  isEditingRoutine,
+  onInjectWarmup
 }) => {
   const [showRPEInfo, setShowRPEInfo] = useState(false);
 
@@ -118,12 +118,23 @@ export const ExerciseCard = ({
             <Badge variant="muted" className="text-[0.5rem] md:text-[0.6rem]">{exercise.type}</Badge>
           </div>
         </div>
-        <button 
-          onClick={() => onRemoveExercise(exercise.id)} 
-          className="p-2 text-red-500/40 hover:text-red-500 hover:bg-red-500/10 rounded-lg transition-all cursor-pointer shrink-0"
-        >
-          <Trash2 size={18} />
-        </button>
+        <div className="flex items-center gap-2">
+          {!isEditingRoutine && (
+            <button 
+              onClick={() => onInjectWarmup(exercise.id)} 
+              className="p-2 text-accent/40 hover:text-accent hover:bg-accent/10 rounded-lg transition-all cursor-pointer shrink-0 active:scale-95"
+              title="Calcular series de aproximación (Smart Warm-up)"
+            >
+              <Zap size={18} />
+            </button>
+          )}
+          <button 
+            onClick={() => onRemoveExercise(exercise.id)} 
+            className="p-2 text-red-500/40 hover:text-red-500 hover:bg-red-500/10 rounded-lg transition-all cursor-pointer shrink-0"
+          >
+            <Trash2 size={18} />
+          </button>
+        </div>
       </div>
 
       {/* Ghost Data (Historial) */}

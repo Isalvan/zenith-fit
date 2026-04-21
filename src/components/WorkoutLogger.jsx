@@ -269,6 +269,31 @@ const WorkoutLogger = ({ onBack, editData = null, config = null }) => {
     setExercises(exercises.filter(ex => ex.id !== id));
   };
 
+  const handleInjectWarmup = (exerciseId) => {
+    setExercises(exercises.map(ex => {
+      if (ex.id === exerciseId) {
+        // Encontrar peso objetivo (primera serie no vacía o history)
+        const targetSet = ex.sets.find(s => Number(s.weight) > 0) || (historyMap[ex.name]?.sets[0]);
+        const targetWeight = Number(targetSet?.weight) || 0;
+
+        if (targetWeight <= 0) {
+          alert("Indica el peso de tu primera serie efectiva para calcular el calentamiento.");
+          return ex;
+        }
+
+        const warmups = [
+          { weight: Math.round(targetWeight * 0.4 / 1.25) * 1.25, reps: 10, setType: 'W', rpe: '' },
+          { weight: Math.round(targetWeight * 0.6 / 1.25) * 1.25, reps: 6, setType: 'W', rpe: '' },
+          { weight: Math.round(targetWeight * 0.8 / 1.25) * 1.25, reps: 2, setType: 'W', rpe: '' }
+        ];
+
+        // Evitar duplicados (opcional, pero mejor inyectar al principio)
+        return { ...ex, sets: [...warmups, ...ex.sets] };
+      }
+      return ex;
+    }));
+  };
+
   const saveWorkout = async () => {
     if (!auth.currentUser || exercises.length === 0 || isSaving) return;
     setIsSaving(true);
@@ -375,6 +400,7 @@ const WorkoutLogger = ({ onBack, editData = null, config = null }) => {
                         onRemoveExercise={removeExercise}
                         historyData={historyMap[ex.name]}
                         isEditingRoutine={isEditingRoutine}
+                        onInjectWarmup={handleInjectWarmup}
                     />
                 ))}
             </AnimatePresence>
