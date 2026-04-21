@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { Info, GripVertical, Trash2, History, X, Plus, Zap } from 'lucide-react';
+import { Info, GripVertical, Trash2, History, X, Plus } from 'lucide-react';
 import { motion, AnimatePresence, Reorder, useDragControls } from 'framer-motion';
 import { Card } from '../ui/Card';
 import { Badge } from '../ui/Badge';
@@ -57,6 +57,7 @@ export const ExerciseCard = ({
   onAddSet, 
   onUpdateSet, 
   onRemoveSet, 
+  onRemoveExercise,
   dragControls,
   historyData,
   isEditingRoutine,
@@ -119,15 +120,6 @@ export const ExerciseCard = ({
           </div>
         </div>
         <div className="flex items-center gap-2">
-          {!isEditingRoutine && (
-            <button 
-              onClick={() => onInjectWarmup(exercise.id)} 
-              className="p-2 text-accent/40 hover:text-accent hover:bg-accent/10 rounded-lg transition-all cursor-pointer shrink-0 active:scale-95"
-              title="Calcular series de aproximación (Smart Warm-up)"
-            >
-              <Zap size={18} />
-            </button>
-          )}
           <button 
             onClick={() => onRemoveExercise(exercise.id)} 
             className="p-2 text-red-500/40 hover:text-red-500 hover:bg-red-500/10 rounded-lg transition-all cursor-pointer shrink-0"
@@ -275,7 +267,7 @@ export const ExerciseCard = ({
   );
 };
 
-export const DraggableExercise = ({ exercise, onAddSet, onUpdateSet, onRemoveSet, onRemoveExercise, historyData, isEditingRoutine }) => {
+export const DraggableExercise = ({ exercise, onAddSet, onUpdateSet, onRemoveSet, onRemoveExercise, historyData, isEditingRoutine, onInjectWarmup }) => {
     const dragControls = useDragControls();
     
     return (
@@ -298,6 +290,7 @@ export const DraggableExercise = ({ exercise, onAddSet, onUpdateSet, onRemoveSet
                 dragControls={dragControls}
                 historyData={historyData}
                 isEditingRoutine={isEditingRoutine}
+                onInjectWarmup={onInjectWarmup}
             />
         </Reorder.Item>
     );

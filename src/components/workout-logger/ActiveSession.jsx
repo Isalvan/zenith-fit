@@ -1,7 +1,6 @@
-import { ChevronRight, Save, Dumbbell, Info, CheckCircle2, ChevronLeft, List, Clock, MessageSquare, Share2 } from 'lucide-react';
+import React, { useState, useEffect } from 'react';
+import { ChevronRight, Save, Dumbbell, Info, CheckCircle2, ChevronLeft, List, Clock, MessageSquare, Zap } from 'lucide-react';
 import { motion, AnimatePresence } from 'framer-motion';
-import { toPng } from 'html-to-image';
-import { ShareCard } from './ui/ShareCard';
 import { Card } from '../ui/Card';
 import { Button } from '../ui/Button';
 import { Input } from '../ui/Input';
@@ -16,12 +15,13 @@ const ActiveSession = ({
     duration,
     setDuration,
     notes,
-    setNotes
+    setNotes,
+    onInjectWarmup,
+    historyMap
 }) => {
   const [selectedExIdx, setSelectedExIdx] = useState(null);
   const [currentSetIdx, setCurrentSetIdx] = useState(0);
   const [isViewingSummary, setIsViewingSummary] = useState(false);
-  const [sharingWorkout, setSharingWorkout] = useState(null);
 
   // Auto-scroll to top when advancing
   useEffect(() => {
@@ -33,6 +33,7 @@ const ActiveSession = ({
   // --- LOGIC ---
   
   const currentEx = selectedExIdx !== null ? exercises[selectedExIdx] : null;
+  const historyData = currentEx ? historyMap[currentEx.name] : null;
   const currentSet = currentEx?.sets[currentSetIdx];
   const totalSetsInEx = currentEx?.sets.length || 0;
 
@@ -58,30 +59,6 @@ const ActiveSession = ({
   const getExerciseStatus = (ex) => {
     const completedSets = ex.sets.filter(s => s.weight !== '' && s.reps !== '').length;
     return { completed: completedSets, total: ex.sets.length, isDone: completedSets === ex.sets.length };
-  };
-
-  const handleShare = async () => {
-    const workoutToShare = {
-      name: "SESIÓN COMPLETADA",
-      exercises: exercises
-    };
-    setSharingWorkout(workoutToShare);
-    setTimeout(async () => {
-      const node = document.getElementById('zenith-share-card');
-      if (node) {
-        try {
-          const dataUrl = await toPng(node, { quality: 0.95, pixelRatio: 2 });
-          const link = document.createElement('a');
-          link.download = `zenith-workout-${new Date().getTime()}.png`;
-          link.href = dataUrl;
-          link.click();
-        } catch (err) {
-          console.error('Error generating image', err);
-        } finally {
-          setSharingWorkout(null);
-        }
-      }
-    }, 100);
   };
 
   const setTypeLabels = {
@@ -134,21 +111,9 @@ const ActiveSession = ({
                 </div>
             </div>
 
-            <div className="flex flex-col gap-4">
-                <div className="flex gap-4">
-                    <Button variant="secondary" onClick={() => setIsViewingSummary(false)} className="flex-1 py-6 rounded-2xl">Volver</Button>
-                    <Button onClick={onComplete} className="flex-1 py-6 bg-accent text-black font-black rounded-2xl" icon={Save}>Guardar</Button>
-                </div>
-                <Button variant="outline" onClick={handleShare} className="w-full py-6 border-accent/20 text-accent font-black rounded-2xl flex items-center justify-center gap-3 bg-accent/5 hover:bg-accent/10" icon={Share2}>
-                    Compartir Logros
-                </Button>
-            </div>
-
-            {/* Hidden Share Card */}
-            <div className="fixed left-[-9999px] top-[-9999px]">
-                {sharingWorkout && (
-                    <ShareCard workout={sharingWorkout} />
-                )}
+            <div className="flex gap-4">
+                <Button variant="secondary" onClick={() => setIsViewingSummary(false)} className="flex-1 py-6 rounded-2xl">Volver</Button>
+                <Button onClick={onComplete} className="flex-1 py-6 bg-accent text-black font-black rounded-2xl" icon={Save}>Guardar</Button>
             </div>
         </div>
     );
@@ -205,6 +170,15 @@ const ActiveSession = ({
                       {setConfig.label}
                     </div>
                   </div>
+                  {currentSetIdx === 0 && historyData && currentSet?.weight === '' && (
+                    <button 
+                        onClick={() => onInjectWarmup(currentEx.id)}
+                        className="flex items-center gap-2 px-4 py-2 bg-accent/10 border border-accent/20 text-accent rounded-xl active:scale-95 transition-all animate-pulse hover:animate-none"
+                    >
+                        <Zap size={14} fill="currentColor" />
+                        <span className="text-[0.6rem] font-black uppercase tracking-widest">Sugerir Calentamiento</span>
+                    </button>
+                  )}
                   <div className="flex flex-col gap-1 items-end">
                     <span className="text-[0.6rem] font-black text-white/40 uppercase tracking-widest">Target RPE</span>
                     <div className="text-xl font-display font-black text-accent">{currentSet?.targetRpe || '-'}</div>
