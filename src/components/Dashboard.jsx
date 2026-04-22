@@ -9,35 +9,7 @@ import { Button } from './ui/Button';
 import { Badge } from './ui/Badge';
 import { useDashboardMetrics } from '../hooks/useDashboardMetrics';
 
-const DashboardHero = ({ onNavigate }) => {
-    const [todaysRoutine, setTodaysRoutine] = useState(null);
-
-    useEffect(() => {
-        const fetchTodaysRoutine = async () => {
-            if (!auth.currentUser) return;
-            try {
-                const planRef = doc(db, 'weekly_plans', auth.currentUser.uid);
-                const planSnap = await getDoc(planRef);
-                if (planSnap.exists()) {
-                    const planData = planSnap.data();
-                    const todayIndex = new Date().getDay(); // 0 is Sunday, 1 is Monday...
-                    const routineId = planData[todayIndex];
-                    
-                    if (routineId) {
-                        const routineRef = doc(db, 'routines', routineId);
-                        const routineSnap = await getDoc(routineRef);
-                        if (routineSnap.exists()) {
-                            setTodaysRoutine({ id: routineSnap.id, ...routineSnap.data() });
-                        }
-                    }
-                }
-            } catch (err) {
-                console.error("Error fetching today's routine:", err);
-            }
-        };
-        fetchTodaysRoutine();
-    }, []);
-
+const DashboardHero = ({ onNavigate, todaysRoutine }) => {
     return (
         <motion.header 
             initial={{ opacity: 0, y: -10 }}
@@ -202,7 +174,7 @@ const Dashboard = ({ onNavigate, onViewChange }) => {
 
   return (
     <div className="max-w-[1600px] mx-auto px-4 md:px-[5%] py-8 md:py-16 select-none">
-      <DashboardHero onNavigate={onNavigate} />
+      <DashboardHero onNavigate={onNavigate} todaysRoutine={todaysRoutine} />
 
       <div className="md:hidden fixed bottom-28 right-6 z-[160] flex flex-col items-end gap-3">
         {todaysRoutine && (

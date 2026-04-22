@@ -15,6 +15,9 @@ import AchievementsView from './components/AchievementsView';
 import { Navbar, BottomBar } from './components/layout/Navigation';
 import { useAuth } from './hooks/useAuth';
 import { useNotifications } from './hooks/useNotifications';
+import ErrorBoundary from './components/ErrorBoundary';
+import { ToastProvider } from './components/ui/Toast';
+import { OfflineBanner } from './components/ui/OfflineBanner';
 
 function App() {
   const { user, loading } = useAuth();
@@ -54,35 +57,40 @@ function App() {
   };
 
   return (
-    <div className="min-h-screen bg-background text-white selection:bg-accent/30 font-sans overflow-x-hidden">
-      {!isLoggerView && (
-        <>
-            <Navbar onNavigate={setCurrentView} currentView={currentView} onLogout={() => signOut(auth)} />
-            <BottomBar onNavigate={setCurrentView} currentView={currentView} />
-        </>
-      )}
-      
-      <main id="main-content">
-        <AnimatePresence mode="wait">
-          <motion.div
-            key={currentView}
-            initial={{ opacity: 0, y: 10 }}
-            animate={{ opacity: 1, y: 0 }}
-            exit={{ opacity: 0, y: -10 }}
-            transition={{ duration: 0.3 }}
-          >
-            {currentView === 'dashboard' && <Dashboard onNavigate={startLogger} onViewChange={setCurrentView} />}
-            {currentView === 'logger' && <WorkoutLogger onBack={closeLogger} config={loggerConfig} />}
-            {currentView === 'history' && <HistoryView />}
-            {currentView === 'routines' && <RoutinesView onStartRoutine={(routine) => startLogger({ routine })} onEditRoutine={(routine) => startLogger({ isEditingRoutine: true, routine })} />}
-            {currentView === 'stats' && <StatsView />}
-            {currentView === 'export' && <ExportView />}
-            {currentView === 'profile' && <ProfileView />}
-            {currentView === 'achievements' && <AchievementsView />}
-          </motion.div>
-        </AnimatePresence>
-      </main>
-    </div>
+    <ToastProvider>
+      <div className="min-h-screen bg-background text-white selection:bg-accent/30 font-sans overflow-x-hidden">
+        <OfflineBanner />
+        {!isLoggerView && (
+          <>
+              <Navbar onNavigate={setCurrentView} currentView={currentView} onLogout={() => signOut(auth)} />
+              <BottomBar onNavigate={setCurrentView} currentView={currentView} />
+          </>
+        )}
+
+        <main id="main-content">
+          <AnimatePresence mode="wait">
+            <motion.div
+              key={currentView}
+              initial={{ opacity: 0, y: 10 }}
+              animate={{ opacity: 1, y: 0 }}
+              exit={{ opacity: 0, y: -10 }}
+              transition={{ duration: 0.3 }}
+            >
+              <ErrorBoundary>
+                {currentView === 'dashboard' && <Dashboard onNavigate={startLogger} onViewChange={setCurrentView} />}
+                {currentView === 'logger' && <WorkoutLogger onBack={closeLogger} config={loggerConfig} />}
+                {currentView === 'history' && <HistoryView />}
+                {currentView === 'routines' && <RoutinesView onStartRoutine={(routine) => startLogger({ routine })} onEditRoutine={(routine) => startLogger({ isEditingRoutine: true, routine })} />}
+                {currentView === 'stats' && <StatsView />}
+                {currentView === 'export' && <ExportView />}
+                {currentView === 'profile' && <ProfileView />}
+                {currentView === 'achievements' && <AchievementsView />}
+              </ErrorBoundary>
+            </motion.div>
+          </AnimatePresence>
+        </main>
+      </div>
+    </ToastProvider>
   );
 }
 
