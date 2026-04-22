@@ -7,6 +7,7 @@ import { Card } from './ui/Card';
 import { Button } from './ui/Button';
 import { Input } from './ui/Input';
 import { Badge } from './ui/Badge';
+import { useToast } from './ui/Toast';
 
 const DAYS = [
     { id: 1, label: 'L' },
@@ -19,6 +20,7 @@ const DAYS = [
 ];
 
 const ProfileView = () => {
+  const toast = useToast();
   const [loading, setLoading] = useState(true);
   const [isSaving, setIsSaving] = useState(false);
   
@@ -75,10 +77,10 @@ const ProfileView = () => {
         description,
         updatedAt: new Date()
       }, { merge: true });
-      alert('¡Perfil actualizado con éxito! La IA ahora tiene tu contexto actualizado.');
+      toast('¡Perfil actualizado con éxito!', 'success');
     } catch (err) {
       console.error("Error al guardar perfil:", err);
-      alert('Error al guardar los cambios.');
+      toast('Error al guardar los cambios.', 'error');
     } finally {
       setIsSaving(false);
     }

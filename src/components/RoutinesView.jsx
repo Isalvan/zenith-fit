@@ -7,6 +7,7 @@ import { Badge } from './ui/Badge';
 import { ClipboardList, Plus, Play, Trash2, Dumbbell, Edit2, CalendarDays, FileJson, Copy, UploadCloud, Download, BookOpen } from 'lucide-react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { EXERCISES as STATIC_EXERCISES } from '../db/exercises';
+import { useToast } from './ui/Toast';
 
 const DAYS_OF_WEEK = [
   { id: 1, label: 'Lunes', short: 'L' },
@@ -103,7 +104,7 @@ const JsonImportExportModal = ({ isOpen, onClose, routines, onImport }) => {
   const copyToClipboard = async () => {
     try {
       await navigator.clipboard.writeText(jsonInput);
-      alert("Copiado al portapapeles");
+      toast("Copiado al portapapeles", 'success');
     } catch (e) {
       console.error(e);
     }
@@ -245,6 +246,7 @@ const WeeklyPlanner = ({ routines }) => {
 };
 
 const RoutinesView = ({ onStartRoutine, onEditRoutine }) => {
+  const toast = useToast();
   const [routines, setRoutines] = useState([]);
   const [loading, setLoading] = useState(true);
   const [isCreating, setIsCreating] = useState(false);
@@ -347,10 +349,10 @@ const RoutinesView = ({ onStartRoutine, onEditRoutine }) => {
           createdAt: new Date()
         });
       }
-      alert("Rutinas y ejercicios nuevos importados con éxito.");
+      toast("Rutinas y ejercicios nuevos importados con éxito.", 'success');
     } catch (err) {
       console.error("Error importando rutinas:", err);
-      alert("Hubo un error importando las rutinas.");
+      toast("Hubo un error importando las rutinas.", 'error');
     }
   };
 
