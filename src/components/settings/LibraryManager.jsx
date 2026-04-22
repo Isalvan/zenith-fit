@@ -8,8 +8,10 @@ import { Button } from '../ui/Button';
 import { Input } from '../ui/Input';
 import { Badge } from '../ui/Badge';
 import { EXERCISES as STATIC_EXERCISES } from '../../db/exercises';
+import { useToast } from '../ui/Toast';
 
 const LibraryManager = () => {
+    const toast = useToast();
     const [customExercises, setCustomExercises] = useState([]);
     const [searchQuery, setSearchQuery] = useState('');
     const [editingEx, setEditingEx] = useState(null);
@@ -38,19 +40,20 @@ const LibraryManager = () => {
     }, []);
 
     const handleDelete = async (id) => {
-        if (!auth.currentUser) return alert('Debes iniciar sesión');
+        if (!auth.currentUser) return toast('Debes iniciar sesión', 'error');
         if (!window.confirm('¿Eliminar este ejercicio permanentemente?')) return;
         try {
             await deleteDoc(doc(db, 'custom_exercises', id));
+            toast('Ejercicio eliminado', 'success');
         } catch (err) {
             console.error("Error al eliminar:", err);
-            alert(`Error de permisos: ${err.message}`);
+            toast('No se pudo eliminar el ejercicio.', 'error');
         }
     };
 
     const handleSave = async () => {
-        if (!auth.currentUser) return alert('Debes iniciar sesión');
-        if (!formData.name) return alert('Nombre obligatorio');
+        if (!auth.currentUser) return toast('Debes iniciar sesión', 'error');
+        if (!formData.name.trim()) return toast('El nombre es obligatorio', 'warning');
         
         try {
             const data = {
@@ -69,9 +72,10 @@ const LibraryManager = () => {
             setEditingEx(null);
             setIsCreating(false);
             setFormData({ name: '', muscle: 'PECHO', type: 'BARRA' });
+            toast(editingEx ? 'Ejercicio actualizado' : 'Ejercicio guardado', 'success');
         } catch (err) {
             console.error("Error al guardar:", err);
-            alert(`Error de permisos: ${err.message}. Revisa si tu bloqueador de anuncios está interfiriendo.`);
+            toast('No se pudo guardar. Revisa tu conexión o si el bloqueador de anuncios interfiere.', 'error');
         }
     };
 

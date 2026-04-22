@@ -4,6 +4,7 @@ import { motion, AnimatePresence } from 'framer-motion';
 import { Card } from '../ui/Card';
 import { Button } from '../ui/Button';
 import { Input } from '../ui/Input';
+import { useToast } from '../ui/Toast';
 
 const DAYS = [
     { id: 1, label: 'L' },
@@ -24,6 +25,7 @@ const UserProfileSettings = ({
   onSave, isSaving 
 }) => {
   
+  const toast = useToast();
   const [copiedKey, setCopiedKey] = React.useState(false);
 
   const handleToggleNotifications = async () => {
@@ -33,10 +35,10 @@ const UserProfileSettings = ({
         if (permission === 'granted') {
           setNotificationEnabled(true);
         } else {
-          alert('Se requiere permiso para las notificaciones.');
+          toast('Se requiere permiso para las notificaciones.', 'warning');
         }
       } else {
-        alert('Este navegador no soporta notificaciones.');
+        toast('Este navegador no soporta notificaciones.', 'warning');
       }
     } else {
       setNotificationEnabled(false);

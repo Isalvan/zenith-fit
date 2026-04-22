@@ -4,6 +4,7 @@ import { collection, query, where, onSnapshot, orderBy, deleteDoc, doc } from 'f
 import { Trash2, Edit3, Calendar, Clock, X } from 'lucide-react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { List } from 'react-window';
+import { useToast } from './ui/Toast';
 
 // UI Components
 import { Card } from './ui/Card';
@@ -14,6 +15,7 @@ import WorkoutLogger from './WorkoutLogger';
 import DeleteConfirmOverlay from './history/DeleteConfirmOverlay';
 
 const HistoryView = () => {
+  const toast = useToast();
   const [workouts, setWorkouts] = useState([]);
   const [loading, setLoading] = useState(true);
   const [editingWorkout, setEditingWorkout] = useState(null);
@@ -64,9 +66,10 @@ const HistoryView = () => {
     try {
       await deleteDoc(doc(db, 'workouts', id));
       setDeleteConfirm(null);
+      toast("Sesión eliminada", 'success');
     } catch (err) {
       console.error("Error al eliminar:", err);
-      alert("No se pudo eliminar el entrenamiento.");
+      toast("No se pudo eliminar el entrenamiento.", 'error');
     }
   };
 
@@ -177,18 +180,18 @@ const HistoryView = () => {
 
                           {/* Acciones */}
                           <div className="flex md:flex-col items-stretch justify-center p-3 md:p-4 gap-2 bg-white/[0.03] md:w-36 border-t md:border-t-0 md:border-l border-white/5">
-                            <button 
+                            <button
                                 onClick={() => setEditingWorkout(workout)}
                                 className="flex-1 md:flex-none p-4 md:p-4 text-white/40 hover:text-white hover:bg-white/10 rounded-2xl md:rounded-xl transition-all flex items-center justify-center cursor-pointer bg-white/5 md:bg-transparent active:scale-95"
-                                title="Editar sesión"
+                                aria-label={`Editar sesión: ${workout.name}`}
                             >
                                 <Edit3 size={20} className="md:size-[18px]" />
                                 <span className="md:hidden text-[0.6rem] font-black uppercase ml-3 tracking-widest">Revisar</span>
                             </button>
-                            <button 
+                            <button
                                 onClick={() => setDeleteConfirm(workout.id)}
                                 className="flex-1 md:flex-none p-4 md:p-4 text-red-500/20 hover:text-red-500 hover:bg-red-500/10 rounded-2xl md:rounded-xl transition-all flex items-center justify-center cursor-pointer bg-red-500/5 md:bg-transparent active:scale-95"
-                                title="Eliminar sesión"
+                                aria-label={`Eliminar sesión: ${workout.name}`}
                             >
                                 <Trash2 size={20} className="md:size-[18px]" />
                                 <span className="md:hidden text-[0.6rem] font-black uppercase ml-3 tracking-widest text-red-500/60">Borrar</span>

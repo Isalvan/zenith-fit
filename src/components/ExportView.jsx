@@ -12,9 +12,11 @@ import { EXERCISES } from '../db/exercises';
 import UserProfileSettings from './settings/UserProfileSettings';
 import DataLab from './settings/DataLab';
 import LibraryManager from './settings/LibraryManager';
+import { useToast } from './ui/Toast';
 
 const ExportView = () => {
-  const [activeTab, setActiveTab] = useState('preferences'); 
+  const toast = useToast();
+  const [activeTab, setActiveTab] = useState('preferences');
   const [workouts, setWorkouts] = useState([]);
   const [loading, setLoading] = useState(true);
   const [exporting, setIsExporting] = useState(false);
@@ -100,7 +102,7 @@ const ExportView = () => {
               mcpKey,
               updatedAt: new Date()
           }, { merge: true });
-          alert('Preferencias guardadas.');
+          toast('Preferencias guardadas.', 'success');
       } catch (e) {
           console.error(e);
       } finally {
@@ -272,7 +274,7 @@ const ExportView = () => {
   };
 
   const savePreset = () => {
-    if (!activePresetName) return alert("Nombre del preset?");
+    if (!activePresetName) return toast("Escribe un nombre para el preset.", 'warning');
     const newPreset = { name: activePresetName, dateRange, selectedMuscles, selectedStats, selectedExercises };
     const updatedPresets = [...presets.filter(p => p.name !== activePresetName), newPreset];
     setPresets(updatedPresets);

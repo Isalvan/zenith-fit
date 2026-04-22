@@ -5,6 +5,7 @@ import { EXERCISES as STATIC_EXERCISES } from '../db/exercises';
 import { db, auth } from '../firebase';
 import { collection, addDoc, serverTimestamp, doc, updateDoc, onSnapshot, query, where, orderBy, limit } from 'firebase/firestore';
 import { checkAchievements } from '../utils/achievementTracker';
+import { useToast } from './ui/Toast';
 
 // UI Components
 import { Card } from './ui/Card';
@@ -19,6 +20,7 @@ import SessionSummary from './workout-logger/SessionSummary';
 import ActiveSession from './workout-logger/ActiveSession';
 
 const WorkoutLogger = ({ onBack, editData = null, config = null }) => {
+  const toast = useToast();
   const [exercises, setExercises] = useState([]);
   const [isRestored, setIsRestored] = useState(false);
   const [isSaving, setIsSaving] = useState(false);
@@ -217,15 +219,23 @@ const WorkoutLogger = ({ onBack, editData = null, config = null }) => {
   }, [customExercises, searchQuery]);
 
   const createExercise = () => {
-    if (!newEx.name) return alert("Ponle un nombre al ejercicio");
-    const exercise = { ...newEx, name: newEx.name.toUpperCase(), id: `custom-${Date.now()}`, userId: auth.currentUser.uid };
+    const trimmedName = newEx.name.trim();
+    if (!trimmedName) return toast("Ponle un nombre al ejercicio", 'warning');
+    if (trimmedName.length > 60) return toast("El nombre es demasiado largo (máx. 60 caracteres)", 'warning');
+    const normalizedName = trimmedName.toUpperCase();
+    const alreadyExists = customExercises.some(e => e.name === normalizedName) ||
+      Object.values(STATIC_EXERCISES).flat().some(e => e.name === normalizedName);
+    if (alreadyExists) return toast("Ya existe un ejercicio con ese nombre", 'warning');
+    const exercise = { ...newEx, name: normalizedName, id: `custom-${Date.now()}`, userId: auth.currentUser.uid };
     try {
         addDoc(collection(db, 'custom_exercises'), exercise).catch(console.error);
         setCustomExercises([...customExercises, exercise]);
         setIsCreatingExercise(false);
         setNewEx({ name: '', muscle: 'PECHO', type: 'MANCUERNA' });
+        toast("Ejercicio creado", 'success');
     } catch (err) {
         console.error(err);
+        toast("No se pudo crear el ejercicio", 'error');
     }
   };
 
@@ -284,7 +294,7 @@ const WorkoutLogger = ({ onBack, editData = null, config = null }) => {
         const targetWeight = Number(targetSet?.weight) || 0;
 
         if (targetWeight <= 0) {
-          alert("Indica el peso de tu primera serie efectiva para calcular el calentamiento.");
+          toast("Indica el peso de tu primera serie efectiva para calcular el calentamiento.", 'warning');
           return ex;
         }
 
@@ -343,6 +353,7 @@ const WorkoutLogger = ({ onBack, editData = null, config = null }) => {
     } catch (err) {
       console.error(err);
       setIsSaving(false);
+      toast("No se pudo guardar el entrenamiento. Comprueba tu conexión.", 'error');
     }
   };
 
