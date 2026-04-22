@@ -18,13 +18,13 @@ const QuickStat = ({ label, value, unit, icon: Icon, color = 'accent' }) => {
     return (
         <div className="quick-stat-card md:gap-4 md:p-5">
             <div className={`p-2.5 rounded-xl flex-shrink-0 ${iconStyle[color] ?? iconStyle.accent}`}>
-                <Icon size={15} />
+                <Icon size={18} />
             </div>
             <div className="min-w-0">
-                <p className="text-[0.5rem] font-black text-white/25 uppercase tracking-widest mb-1 truncate">{label}</p>
-                <p className="text-xl md:text-2xl font-display font-black italic leading-none">
+                <p className="text-xs md:text-sm font-black text-white/25 uppercase tracking-widest mb-1 truncate">{label}</p>
+                <p className="text-2xl md:text-4xl font-display font-black italic leading-none">
                     {value}{' '}
-                    <span className="text-[0.6rem] font-sans text-white/20 not-italic">{unit}</span>
+                    <span className="text-xs md:text-sm font-sans text-white/20 not-italic">{unit}</span>
                 </p>
             </div>
         </div>
@@ -49,8 +49,8 @@ const DashboardHero = ({ onNavigate, metrics, todaysRoutine }) => {
             {/* Date + streak badge */}
             <div className="flex items-center justify-between mb-6">
                 <div className="flex items-center gap-2">
-                    <Zap size={11} className="text-accent" />
-                    <span className="text-[0.55rem] font-black tracking-[0.3em] uppercase text-white/30">{dateStr}</span>
+                    <Zap size={14} className="text-accent" />
+                    <span className="text-xs md:text-sm font-black tracking-[0.3em] uppercase text-white/30">{dateStr}</span>
                 </div>
                 {metrics.currentStreak > 0 && (
                     <motion.div
@@ -59,10 +59,10 @@ const DashboardHero = ({ onNavigate, metrics, todaysRoutine }) => {
                         className="flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-orange-500/10 border border-orange-500/20"
                     >
                         <Flame
-                            size={11}
+                            size={14}
                             className={`text-orange-500 ${metrics.currentStreak > 2 ? 'animate-pulse' : ''}`}
                         />
-                        <span className="text-[0.55rem] font-black text-orange-500 uppercase tracking-widest">
+                        <span className="text-xs md:text-sm font-black text-orange-500 uppercase tracking-widest">
                             {metrics.currentStreak} días de racha
                         </span>
                     </motion.div>
@@ -84,7 +84,7 @@ const DashboardHero = ({ onNavigate, metrics, todaysRoutine }) => {
                     {todaysRoutine && (
                         <Button
                             onClick={() => onNavigate({ routine: todaysRoutine })}
-                            className="px-10 py-8 text-sm font-black italic shadow-[0_15px_40px_rgba(var(--accent-rgb),0.3)] bg-accent text-black border-none"
+                            className="px-10 py-8 text-lg font-black italic shadow-[0_15px_40px_rgba(var(--accent-rgb),0.3)] bg-accent text-black border-none"
                             icon={Zap}
                         >
                             HOY: {todaysRoutine.name}
@@ -93,7 +93,7 @@ const DashboardHero = ({ onNavigate, metrics, todaysRoutine }) => {
                     <Button
                         onClick={() => onNavigate()}
                         variant={todaysRoutine ? 'secondary' : 'primary'}
-                        className={`px-10 py-8 text-sm font-black italic ${
+                        className={`px-10 py-8 text-lg font-black italic ${
                             !todaysRoutine
                                 ? 'shadow-[0_15px_40px_rgba(var(--accent-rgb),0.3)] bg-accent text-black border-none'
                                 : ''
@@ -120,13 +120,13 @@ const DashboardHero = ({ onNavigate, metrics, todaysRoutine }) => {
 const WeeklySummaryCard = ({ metrics }) => (
     <Card className="border-accent/10 bg-gradient-to-br from-white/[0.03] to-transparent p-8 md:p-10 rounded-3xl md:rounded-[2.5rem]">
         <div className="flex justify-between items-center mb-8">
-            <h2 className="text-[0.65rem] font-black text-white/30 tracking-[0.3em] uppercase">META SEMANAL</h2>
-            <Badge variant="primary" className="text-[0.5rem] font-black">EN CURSO</Badge>
+            <h2 className="text-xs md:text-sm font-black text-white/30 tracking-[0.3em] uppercase">META SEMANAL</h2>
+            <Badge variant="primary" className="text-xs font-black">EN CURSO</Badge>
         </div>
 
         <div className="space-y-8 md:space-y-10">
             <div role="progressbar" aria-valuenow={metrics.consistencyScore} aria-valuemin="0" aria-valuemax="100">
-                <div className="flex justify-between text-[0.65rem] font-black uppercase mb-4 tracking-widest">
+                <div className="flex justify-between text-xs md:text-sm font-black uppercase mb-4 tracking-widest">
                     <span className="text-white/30 font-bold italic">Progreso</span>
                     <span className="text-accent">{metrics.consistencyScore}%</span>
                 </div>
@@ -141,16 +141,16 @@ const WeeklySummaryCard = ({ metrics }) => (
 
             <div className="grid grid-cols-3 gap-4 border-t border-white/5 pt-8">
                 <div className="text-center">
-                    <p className="text-[0.55rem] font-black text-white/20 uppercase mb-2 tracking-widest">Hechas</p>
-                    <p className="text-2xl font-display font-black italic">{metrics.sessionsWeek}</p>
+                    <p className="text-xs font-black text-white/20 uppercase mb-2 tracking-widest">Hechas</p>
+                    <p className="text-3xl md:text-4xl font-display font-black italic">{metrics.sessionsWeek}</p>
                 </div>
                 <div className="text-center border-x border-white/5">
-                    <p className="text-[0.55rem] font-black text-white/20 uppercase mb-2 tracking-widest">Meta</p>
-                    <p className="text-2xl font-display font-black text-white/30 italic">{metrics.targetSessions}</p>
+                    <p className="text-xs font-black text-white/20 uppercase mb-2 tracking-widest">Meta</p>
+                    <p className="text-3xl md:text-4xl font-display font-black text-white/30 italic">{metrics.targetSessions}</p>
                 </div>
                 <div className="text-center">
-                    <p className="text-[0.55rem] font-black text-white/20 uppercase mb-2 tracking-widest">Restan</p>
-                    <p className="text-2xl font-display font-black text-accent italic">
+                    <p className="text-xs font-black text-white/20 uppercase mb-2 tracking-widest">Restan</p>
+                    <p className="text-3xl md:text-4xl font-display font-black text-accent italic">
                         {Math.max(metrics.targetSessions - metrics.sessionsWeek, 0)}
                     </p>
                 </div>
@@ -163,8 +163,8 @@ const WeeklySummaryCard = ({ metrics }) => (
                     <Flame size={20} className={metrics.currentStreak > 0 ? 'animate-pulse' : ''} />
                 </div>
                 <div>
-                    <p className="text-[0.6rem] font-black text-white/30 uppercase tracking-widest">Racha Actual</p>
-                    <p className="text-xl font-display font-black italic">
+                    <p className="text-xs font-black text-white/30 uppercase tracking-widest">Racha Actual</p>
+                    <p className="text-3xl font-display font-black italic">
                         {metrics.currentStreak}{' '}
                         <span className="text-sm font-sans text-white/20 not-italic">Días</span>
                     </p>
@@ -190,7 +190,7 @@ const AchievementsPreview = ({ onViewChange }) => (
                 <div className="p-3 bg-accent/10 rounded-xl text-accent">
                     <Trophy size={20} />
                 </div>
-                <h2 className="text-[0.65rem] font-black text-white/30 tracking-[0.3em] uppercase">TUS LOGROS</h2>
+                <h2 className="text-xs md:text-sm font-black text-white/30 tracking-[0.3em] uppercase">TUS LOGROS</h2>
             </div>
             <ChevronRight size={16} className="text-white/20 group-hover:text-accent transition-colors" />
         </div>
@@ -208,7 +208,7 @@ const AchievementsPreview = ({ onViewChange }) => (
                     </div>
                 ))}
             </div>
-            <p className="text-[0.6rem] font-black text-accent uppercase tracking-widest leading-tight">
+            <p className="text-xs md:text-sm font-black text-accent uppercase tracking-widest leading-tight">
                 Ver sala de trofeos
             </p>
         </div>
@@ -257,7 +257,7 @@ const Dashboard = ({ onNavigate, onViewChange }) => {
                         className="w-auto px-6 h-16 rounded-2xl bg-accent text-black flex items-center justify-center gap-2 shadow-[0_15px_40px_rgba(var(--accent-rgb),0.5)] active:scale-90 transition-transform"
                     >
                         <Zap size={24} fill="currentColor" />
-                        <span className="font-black text-[0.65rem] uppercase tracking-tighter">
+                        <span className="font-black text-sm uppercase tracking-tighter">
                             HOY: {todaysRoutine.name}
                         </span>
                     </button>
