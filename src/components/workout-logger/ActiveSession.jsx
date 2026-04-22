@@ -44,6 +44,17 @@ const ActiveSession = ({
       setSelectedExIdx(null); // Return to list
       setCurrentSetIdx(0);
     } else {
+      const nextSet = currentEx.sets[currentSetIdx + 1];
+      const updates = {};
+      if (currentSet.weight && (!nextSet.weight || nextSet.weight === '')) {
+         updates.weight = currentSet.weight;
+      }
+      if (currentSet.reps && (!nextSet.reps || nextSet.reps === '')) {
+         updates.reps = currentSet.reps;
+      }
+      if (Object.keys(updates).length > 0) {
+         onUpdateSet(currentEx.id, currentSetIdx + 1, updates);
+      }
       setCurrentSetIdx(currentSetIdx + 1);
     }
   };
@@ -236,13 +247,28 @@ const ActiveSession = ({
             </motion.div>
           </AnimatePresence>
     
-          <div className="mt-8 flex gap-3">
-            <Button variant="secondary" onClick={handlePrevSet} className="aspect-square p-0 flex items-center justify-center flex-shrink-0 opacity-50 hover:opacity-100">
-              <ChevronLeft size={24} />
-            </Button>
-            <Button onClick={handleNextSet} className="flex-1 py-6 bg-accent text-black font-black text-sm uppercase tracking-widest rounded-3xl shadow-[0_10px_30px_rgba(var(--accent-rgb),0.3)] active:scale-95 transition-transform">
-              {isLastSet ? 'TERMINAR EJERCICIO' : 'SIGUIENTE SERIE'} <ChevronRight size={18} className="ml-2 inline" />
-            </Button>
+          <div className="mt-8 flex flex-col gap-3">
+            <div className="flex gap-3">
+              <Button variant="secondary" onClick={handlePrevSet} className="aspect-square p-0 flex items-center justify-center flex-shrink-0 opacity-50 hover:opacity-100">
+                <ChevronLeft size={24} />
+              </Button>
+              <Button onClick={handleNextSet} className="flex-1 py-6 bg-accent text-black font-black text-sm uppercase tracking-widest rounded-3xl shadow-[0_10px_30px_rgba(var(--accent-rgb),0.3)] active:scale-95 transition-transform">
+                {isLastSet ? 'TERMINAR EJERCICIO' : 'SIGUIENTE SERIE'} <ChevronRight size={18} className="ml-2 inline" />
+              </Button>
+            </div>
+            
+            {isLastSet && (
+              <Button 
+                variant="ghost" 
+                onClick={() => { 
+                  onAddSet(currentEx.id); 
+                  setCurrentSetIdx(totalSetsInEx); 
+                }} 
+                className="w-full py-4 text-white/40 hover:text-white border border-dashed border-white/10 rounded-2xl text-[0.65rem] uppercase tracking-widest"
+              >
+                + Añadir serie adicional
+              </Button>
+            )}
           </div>
         </div>
     );
@@ -269,31 +295,38 @@ const ActiveSession = ({
                 return (
                     <Card 
                         key={idx} 
-                        onClick={() => { setSelectedExIdx(idx); setCurrentSetIdx(0); }}
-                        className={`p-6 border-white/5 hover:border-accent/40 cursor-pointer transition-all active:scale-[0.98] group relative overflow-hidden ${status.isDone ? 'bg-accent/5 border-accent/20' : 'bg-white/[0.02]'}`}
+                        onClick={() => { 
+                            if (status.isDone) {
+                                onExitFocus();
+                            } else {
+                                setSelectedExIdx(idx); 
+                                setCurrentSetIdx(0); 
+                            }
+                        }}
+                        className={`p-6 border-white/5 cursor-pointer transition-all active:scale-[0.98] group relative overflow-hidden ${status.isDone ? 'bg-black/40 border-white/5 opacity-40 grayscale' : 'bg-white/[0.02] hover:border-accent/40'}`}
                     >
                         {status.isDone && (
-                            <div className="absolute top-0 right-0 p-3 text-accent opacity-40">
+                            <div className="absolute top-0 right-0 p-3 text-white/40">
                                 <CheckCircle2 size={16} />
                             </div>
                         )}
                         <div className="flex items-center gap-5">
-                            <div className={`w-12 h-12 rounded-xl flex items-center justify-center font-display font-black text-xl italic ${status.isDone ? 'bg-accent text-black' : 'bg-white/5 text-white/20'}`}>
+                            <div className={`w-12 h-12 rounded-xl flex items-center justify-center font-display font-black text-xl italic ${status.isDone ? 'bg-white/5 text-white/20' : 'bg-white/5 text-white/20 group-hover:bg-accent group-hover:text-black transition-colors'}`}>
                                 {idx + 1}
                             </div>
                             <div className="flex-1">
-                                <h3 className={`text-lg font-bold uppercase tracking-tight leading-tight mb-1 group-hover:text-accent transition-colors ${status.isDone ? 'text-white/60 line-through' : 'text-white'}`}>
+                                <h3 className={`text-lg font-bold uppercase tracking-tight leading-tight mb-1 transition-colors ${status.isDone ? 'text-white/40 line-through' : 'text-white group-hover:text-accent'}`}>
                                     {ex.name}
                                 </h3>
                                 <div className="flex items-center gap-3">
-                                    <span className="text-[0.55rem] font-black text-white/30 uppercase tracking-[0.15em]">{ex.muscle}</span>
+                                    <span className={`text-[0.55rem] font-black uppercase tracking-[0.15em] ${status.isDone ? 'text-white/20 line-through' : 'text-white/30'}`}>{ex.muscle}</span>
                                     <div className="h-1 w-1 bg-white/10 rounded-full" />
-                                    <span className={`text-[0.55rem] font-black uppercase tracking-[0.15em] ${status.isDone ? 'text-accent' : 'text-white/20'}`}>
+                                    <span className={`text-[0.55rem] font-black uppercase tracking-[0.15em] ${status.isDone ? 'text-white/30' : 'text-accent'}`}>
                                         {status.completed} / {status.total} SERIES
                                     </span>
                                 </div>
                             </div>
-                            <ChevronRight size={20} className="text-white/10 group-hover:text-accent transition-colors" />
+                            <ChevronRight size={20} className={`transition-colors ${status.isDone ? 'text-white/10' : 'text-white/10 group-hover:text-accent'}`} />
                         </div>
                     </Card>
                 );

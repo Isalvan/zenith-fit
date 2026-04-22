@@ -27,50 +27,62 @@ service cloud.firestore {
       return isAuthenticated() && request.resource.data.userId == request.auth.uid;
     }
 
+    // Security: Prevent Privilege Escalation & Denial of Wallet
+    function isSafeWrite() {
+      let data = request.resource.data;
+      return data.keys().size() < 100 
+          && !data.keys().hasAny(['role', 'isAdmin', 'premium']);
+    }
+
     // ==========================================
     // COLLECTION RULES
     // ==========================================
 
     // User Settings & Weekly Plans (Keyed by UID)
     match /user_settings/{uid} {
-      allow read, write: if isDocOwner(uid);
+      allow read, delete: if isDocOwner(uid);
+      allow create, update: if isDocOwner(uid) && isSafeWrite();
     }
     
     match /weekly_plans/{uid} {
-      allow read, write: if isDocOwner(uid);
+      allow read, delete: if isDocOwner(uid);
+      allow create, update: if isDocOwner(uid) && isSafeWrite();
     }
 
     match /users/{uid} {
-      allow read, write: if isDocOwner(uid);
+      allow read, delete: if isDocOwner(uid);
+      allow create, update: if isDocOwner(uid) && isSafeWrite();
       
       match /stats/{document=**} {
-        allow read, write: if isDocOwner(uid);
+        allow read, delete: if isDocOwner(uid);
+        allow create, update: if isDocOwner(uid) && isSafeWrite();
       }
     }
 
     // Workouts, Routines, Custom Exercises, and Personal Bests (Keyed by ID, contain userId)
     match /workouts/{workoutId} {
       allow read, delete: if isDataOwner();
-      allow create: if willBeDataOwner();
-      allow update: if isDataOwner() && willBeDataOwner();
+      allow create: if willBeDataOwner() && isSafeWrite();
+      allow update: if isDataOwner() && willBeDataOwner() && isSafeWrite();
     }
 
     match /routines/{routineId} {
       allow read, delete: if isDataOwner();
-      allow create: if willBeDataOwner();
-      allow update: if isDataOwner() && willBeDataOwner();
+      allow create: if willBeDataOwner() && isSafeWrite();
+      allow update: if isDataOwner() && willBeDataOwner() && isSafeWrite();
     }
 
     match /custom_exercises/{exerciseId} {
-      allow read, delete: if isDataOwner();
-      allow create: if willBeDataOwner();
-      allow update: if isDataOwner() && willBeDataOwner();
+      allow read: if request.auth != null && resource.data.userId == request.auth.uid;
+      allow create: if request.auth != null && request.resource.data.userId == request.auth.uid;
+      allow update: if request.auth != null && resource.data.userId == request.auth.uid && request.resource.data.userId == request.auth.uid;
+      allow delete: if request.auth != null && resource.data.userId == request.auth.uid;
     }
 
     match /personalBests/{pbId} {
       allow read, delete: if isDataOwner();
-      allow create: if willBeDataOwner();
-      allow update: if isDataOwner() && willBeDataOwner();
+      allow create: if willBeDataOwner() && isSafeWrite();
+      allow update: if isDataOwner() && willBeDataOwner() && isSafeWrite();
     }
 
     // Default: Deny everything else

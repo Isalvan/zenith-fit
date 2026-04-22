@@ -27,7 +27,8 @@ export const EXERCISES = {
     { id: 'bicep-curl-db', name: 'CURL DE BICEPS', type: 'MANCUERNA', muscle: 'BRAZOS' },
     { id: 'tricep-pushdown', name: 'TRICEP PUSHDOWN', type: 'CABLE', muscle: 'BRAZOS' },
     { id: 'hammer-curl', name: 'CURL MARTILLO', type: 'MANCUERNA', muscle: 'BRAZOS' }
-  ]
+  ],
+  CORE: []
 };
 
 export const CATEGORIES = Object.keys(EXERCISES);

@@ -62,7 +62,10 @@ const WorkoutLogger = ({ onBack, editData = null, config = null }) => {
   }, [exercises, duration, notes, isEditingRoutine]);
 
   const fullLibrary = useMemo(() => {
-    const lib = { ...STATIC_EXERCISES };
+    const lib = {};
+    Object.keys(STATIC_EXERCISES).forEach(key => {
+        lib[key] = [...STATIC_EXERCISES[key]];
+    });
     customExercises.forEach(ex => {
         if (!lib[ex.muscle]) lib[ex.muscle] = [];
         if (!lib[ex.muscle].find(e => e.name === ex.name)) {
@@ -126,12 +129,15 @@ const WorkoutLogger = ({ onBack, editData = null, config = null }) => {
     ));
   };
 
-  const updateSet = (exerciseId, setIndex, field, value) => {
+  const updateSet = (exerciseId, setIndex, fieldOrObj, value) => {
     setExercises(exercises.map(ex => 
       ex.id === exerciseId 
-        ? { ...ex, sets: ex.sets.map((set, idx) => 
-            idx === setIndex ? { ...set, [field]: value } : set
-          )}
+        ? { ...ex, sets: ex.sets.map((set, idx) => {
+            if (idx === setIndex) {
+              return typeof fieldOrObj === 'object' ? { ...set, ...fieldOrObj } : { ...set, [fieldOrObj]: value };
+            }
+            return set;
+          })}
         : ex
     ));
   };
