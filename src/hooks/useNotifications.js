@@ -39,20 +39,24 @@ export const useNotifications = () => {
             }
         };
 
+        let interval = null;
+
         const settingsRef = doc(db, 'user_settings', auth.currentUser.uid);
         const unsub = onSnapshot(settingsRef, (snap) => {
+            clearInterval(interval);
+            interval = null;
+
             if (snap.exists()) {
                 const settings = snap.data();
-                
-                // Chequeo inicial
-                checkNotification(settings);
 
-                // Intervalo de chequeo cada 30 segundos
-                const interval = setInterval(() => checkNotification(settings), 30000);
-                return () => clearInterval(interval);
+                checkNotification(settings);
+                interval = setInterval(() => checkNotification(settings), 30000);
             }
         });
 
-        return () => unsub();
+        return () => {
+            unsub();
+            clearInterval(interval);
+        };
     }, []);
 };
