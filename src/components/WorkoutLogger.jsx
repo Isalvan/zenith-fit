@@ -347,6 +347,7 @@ const WorkoutLogger = ({ onBack, editData = null, config = null }) => {
           }
       }
       localStorage.removeItem('zenith_workout_draft');
+      localStorage.removeItem('zenith_active_session');
       setIsSaving(false);
       setExercises([]);
       if (onBack) onBack();
@@ -357,9 +358,15 @@ const WorkoutLogger = ({ onBack, editData = null, config = null }) => {
     }
   };
 
+  const handleRestoreActiveSession = (sessionData) => {
+    if (sessionData.exercises) setExercises(sessionData.exercises);
+    if (sessionData.duration) setDuration(sessionData.duration);
+    if (sessionData.notes) setNotes(sessionData.notes);
+  };
+
   if (isFocusMode && !isEditingRoutine) {
     return (
-      <ActiveSession 
+      <ActiveSession
         exercises={exercises}
         onUpdateSet={updateSet}
         onAddSet={addSet}
@@ -371,6 +378,7 @@ const WorkoutLogger = ({ onBack, editData = null, config = null }) => {
         setNotes={setNotes}
         onInjectWarmup={handleInjectWarmup}
         historyMap={historyMap}
+        onRestoreSession={handleRestoreActiveSession}
       />
     );
   }

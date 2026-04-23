@@ -6,27 +6,56 @@ import { Button } from '../ui/Button';
 import { Input } from '../ui/Input';
 import { Badge } from '../ui/Badge';
 
-const ActiveSession = ({ 
-    exercises, 
-    onUpdateSet, 
-    onComplete, 
-    onAddSet, 
+const ActiveSession = ({
+    exercises,
+    onUpdateSet,
+    onComplete,
+    onAddSet,
     onExitFocus,
     duration,
     setDuration,
     notes,
     setNotes,
     onInjectWarmup,
-    historyMap
+    historyMap,
+    onRestoreSession
 }) => {
   const [selectedExIdx, setSelectedExIdx] = useState(null);
   const [currentSetIdx, setCurrentSetIdx] = useState(0);
   const [isViewingSummary, setIsViewingSummary] = useState(false);
+  const [savedSession, setSavedSession] = useState(null);
 
   // Auto-scroll to top when advancing
   useEffect(() => {
     window.scrollTo(0, 0);
   }, [selectedExIdx, currentSetIdx, isViewingSummary]);
+
+  // Save active session to localStorage whenever exercises or summary fields change
+  useEffect(() => {
+    if (!exercises || exercises.length === 0) return;
+    localStorage.setItem('zenith_active_session', JSON.stringify({ exercises, duration, notes }));
+  }, [exercises, duration, notes]);
+
+  // On mount, check for a previously interrupted session and offer to resume
+  useEffect(() => {
+    const saved = localStorage.getItem('zenith_active_session');
+    if (!saved) return;
+    try {
+      const parsed = JSON.parse(saved);
+      const hasSavedProgress = parsed.exercises?.some(ex =>
+        ex.sets?.some(s => s.weight !== '' || s.reps !== '')
+      );
+      const hasCurrentProgress = exercises?.some(ex =>
+        ex.sets?.some(s => s.weight !== '' || s.reps !== '')
+      );
+      if (hasSavedProgress && !hasCurrentProgress && onRestoreSession) {
+        setSavedSession(parsed);
+      }
+    } catch {
+      localStorage.removeItem('zenith_active_session');
+    }
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   if (!exercises || exercises.length === 0) return null;
 
@@ -283,6 +312,31 @@ const ActiveSession = ({
             </button>
             <Badge variant="primary" className="text-[0.6rem] font-black tracking-widest">EN CURSO</Badge>
         </div>
+
+        {savedSession && (
+          <div className="mb-6 p-4 bg-accent/10 border border-accent/30 rounded-2xl">
+            <p className="text-accent text-[0.65rem] font-black uppercase tracking-widest text-center mb-2">
+              Sesión anterior detectada
+            </p>
+            <p className="text-white/40 text-[0.6rem] text-center mb-4">
+              Tienes series guardadas de un entrenamiento interrumpido. ¿Deseas reanudarlo?
+            </p>
+            <div className="flex gap-3">
+              <button
+                onClick={() => { onRestoreSession(savedSession); setSavedSession(null); }}
+                className="flex-1 bg-accent text-black py-3 rounded-xl text-[0.6rem] font-black uppercase tracking-widest"
+              >
+                Reanudar
+              </button>
+              <button
+                onClick={() => { localStorage.removeItem('zenith_active_session'); setSavedSession(null); }}
+                className="flex-1 bg-white/5 border border-white/10 text-white/40 py-3 rounded-xl text-[0.6rem] font-black uppercase tracking-widest"
+              >
+                Descartar
+              </button>
+            </div>
+          </div>
+        )}
 
         <div className="mb-10 text-center">
             <h2 className="text-4xl font-display font-black uppercase tracking-tighter mb-4 leading-none italic">ELIGE TU<br/>PROXIMO PASO</h2>
