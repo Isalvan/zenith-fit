@@ -1,5 +1,7 @@
 import { spawn } from 'child_process';
 import { writeFileSync } from 'fs';
+import { tmpdir } from 'os';
+import { join } from 'path';
 
 async function waitForEmulator(url, timeoutMs = 40000) {
   const start = Date.now();
@@ -23,11 +25,13 @@ export default async function globalSetup() {
       cwd: process.cwd(),
       stdio: 'pipe',
       detached: false,
+      shell: true,
     }
   );
 
   // Persist PID so globalTeardown can kill the process
-  writeFileSync('/tmp/zenithfit-emulator.pid', String(emulator.pid));
+  const pidFile = join(tmpdir(), 'zenithfit-emulator.pid');
+  writeFileSync(pidFile, String(emulator.pid));
 
   await waitForEmulator('http://127.0.0.1:9099');
 }

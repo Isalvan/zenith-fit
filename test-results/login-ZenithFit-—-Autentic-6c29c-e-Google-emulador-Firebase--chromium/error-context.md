@@ -1,0 +1,115 @@
+# Page snapshot
+
+```yaml
+- generic [active] [ref=e1]:
+  - generic [ref=e3]:
+    - navigation "Navegación principal" [ref=e4]:
+      - button "Zenith ZENITH" [ref=e5] [cursor=pointer]:
+        - img "Zenith" [ref=e7]
+        - generic [ref=e8]: ZENITH
+      - generic [ref=e9]:
+        - button "Panel" [ref=e10] [cursor=pointer]:
+          - img [ref=e11]
+          - generic [ref=e13]: Panel
+        - button "Perfil" [ref=e14] [cursor=pointer]:
+          - img [ref=e15]
+          - generic [ref=e18]: Perfil
+        - button "Rutinas" [ref=e19] [cursor=pointer]:
+          - img [ref=e20]
+          - generic [ref=e23]: Rutinas
+        - button "Historial" [ref=e24] [cursor=pointer]:
+          - img [ref=e25]
+          - generic [ref=e26]: Historial
+        - button "Análisis" [ref=e27] [cursor=pointer]:
+          - img [ref=e28]
+          - generic [ref=e31]: Análisis
+        - button "Ajustes" [ref=e32] [cursor=pointer]:
+          - img [ref=e33]
+          - generic [ref=e36]: Ajustes
+        - button "Cerrar sesión" [ref=e38] [cursor=pointer]:
+          - img [ref=e39]
+    - main [ref=e41]:
+      - generic [ref=e43]:
+        - generic [ref=e44]:
+          - generic [ref=e46]:
+            - img [ref=e47]
+            - generic [ref=e49]: Jueves 23 Abr
+          - generic [ref=e50]:
+            - generic [ref=e51]:
+              - paragraph [ref=e52]: Listo para entrenar,
+              - heading "Grass." [level=1] [ref=e53]
+            - button "NUEVA SESIÓN" [ref=e55] [cursor=pointer]:
+              - img [ref=e56]
+              - text: NUEVA SESIÓN
+          - generic [ref=e58]:
+            - generic [ref=e59]:
+              - img [ref=e61]
+              - generic [ref=e63]:
+                - paragraph [ref=e64]: Racha actual
+                - paragraph [ref=e65]: 0 días
+            - generic [ref=e66]:
+              - img [ref=e68]
+              - generic [ref=e74]:
+                - paragraph [ref=e75]: Sesiones
+                - paragraph [ref=e76]: 0 esta semana
+            - generic [ref=e77]:
+              - img [ref=e79]
+              - generic [ref=e82]:
+                - paragraph [ref=e83]: Series efectivas
+                - paragraph [ref=e84]: 0 RPE 8+
+            - generic [ref=e85]:
+              - img [ref=e87]
+              - generic [ref=e91]:
+                - paragraph [ref=e92]: Consistencia
+                - paragraph [ref=e93]: 0% meta
+        - main [ref=e94]:
+          - complementary [ref=e95]:
+            - generic [ref=e96]:
+              - generic [ref=e97]:
+                - heading "META SEMANAL" [level=2] [ref=e98]
+                - generic [ref=e99]: EN CURSO
+              - generic [ref=e100]:
+                - progressbar [ref=e101]:
+                  - generic [ref=e102]:
+                    - generic [ref=e103]: Progreso
+                    - generic [ref=e104]: 0%
+                - generic [ref=e106]:
+                  - generic [ref=e107]:
+                    - paragraph [ref=e108]: Hechas
+                    - paragraph [ref=e109]: "0"
+                  - generic [ref=e110]:
+                    - paragraph [ref=e111]: Meta
+                    - paragraph [ref=e112]: "4"
+                  - generic [ref=e113]:
+                    - paragraph [ref=e114]: Restan
+                    - paragraph [ref=e115]: "4"
+              - generic [ref=e117]:
+                - img [ref=e119]
+                - generic [ref=e121]:
+                  - paragraph [ref=e122]: Racha Actual
+                  - paragraph [ref=e123]: 0 Días
+            - generic [ref=e124] [cursor=pointer]:
+              - generic [ref=e125]:
+                - generic [ref=e126]:
+                  - img [ref=e128]
+                  - heading "TUS LOGROS" [level=2] [ref=e134]
+                - img [ref=e135]
+              - generic [ref=e137]:
+                - generic [ref=e138]:
+                  - img [ref=e141]
+                  - img [ref=e146]
+                  - img [ref=e151]
+                - paragraph [ref=e154]: Ver sala de trofeos
+            - generic [ref=e156]:
+              - img [ref=e158]
+              - heading "Equilibrio Muscular" [level=2] [ref=e161]
+          - generic [ref=e165]:
+            - generic [ref=e168]:
+              - img [ref=e170]
+              - heading "Tendencia de Carga Histórica" [level=2] [ref=e173]
+            - generic [ref=e178]:
+              - img [ref=e180]
+              - heading "Consistencia Semanal" [level=2] [ref=e182]
+  - iframe [ref=e186]:
+    
+```

@@ -9,7 +9,7 @@
     "lint": "eslint .",
     "preview": "vite preview",
     "deploy:rules": "firebase deploy --only firestore:rules",
-    "test:e2e": "PLAYWRIGHT_BROWSERS_PATH=/opt/pw-browsers npx playwright test"
+    "test:e2e": "npx playwright test"
   },
   "dependencies": {
     "clsx": "^2.1.1",

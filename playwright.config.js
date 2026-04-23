@@ -6,7 +6,7 @@ export default defineConfig({
   retries: 1,
   use: {
     baseURL: 'http://localhost:5173',
-    headless: true,
+    headless: false,
     trace: 'on-first-retry',
   },
   projects: [
@@ -16,10 +16,13 @@ export default defineConfig({
     },
   ],
   webServer: {
-    command: 'VITE_USE_FIREBASE_EMULATOR=true npm run dev',
+    command: 'npm run dev',
     url: 'http://localhost:5173',
     reuseExistingServer: !process.env.CI,
     timeout: 30000,
+    env: {
+      VITE_USE_FIREBASE_EMULATOR: 'true',
+    },
   },
   globalSetup: './tests/e2e/global-setup.js',
   globalTeardown: './tests/e2e/global-teardown.js',
