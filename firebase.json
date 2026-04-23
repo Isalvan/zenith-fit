@@ -1,4 +1,12 @@
 {
+  "emulators": {
+    "auth": {
+      "port": 9099
+    },
+    "ui": {
+      "enabled": false
+    }
+  },
   "firestore": {
     "database": "(default)",
     "location": "us-central1",
