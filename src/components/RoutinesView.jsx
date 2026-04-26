@@ -38,6 +38,7 @@ const EXAMPLE_ROUTINE = [
 ];
 
 const JsonImportExportModal = ({ isOpen, onClose, routines, onImport }) => {
+  const toast = useToast();
   const [jsonInput, setJsonInput] = useState('');
   const [error, setError] = useState('');
 
