@@ -1,13 +1,15 @@
 import React, { useState, useEffect } from 'react';
 import { db, auth } from '../firebase';
 import { doc, getDoc, setDoc } from 'firebase/firestore';
-import { User, Target, HeartPulse, Calendar, Info, Save, Activity, Ruler, Weight } from 'lucide-react';
+import { User, Target, HeartPulse, Calendar, Info, Save, Activity, Ruler, Weight, Plus, Scale, ChevronRight } from 'lucide-react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { Card } from './ui/Card';
 import { Button } from './ui/Button';
 import { Input } from './ui/Input';
 import { Badge } from './ui/Badge';
 import { useToast } from './ui/Toast';
+import { useWeightLog, toDateId } from '../hooks/useWeightLog';
+import LogWeightModal from './weight/LogWeightModal';
 
 const DAYS = [
     { id: 1, label: 'L' },
@@ -25,10 +27,15 @@ const ProfileView = () => {
   const [isSaving, setIsSaving] = useState(false);
   
   // Perfil Físico
-  const [weight, setWeight] = useState('');
+  const [legacyWeight, setLegacyWeight] = useState('');
   const [height, setHeight] = useState('');
   const [birthDate, setBirthDate] = useState('');
-  
+  const [targetWeight, setTargetWeight] = useState('');
+
+  // Weight log
+  const { latest: latestWeight, daysSinceLast, upsertEntry, totalEntries } = useWeightLog();
+  const [weightModalOpen, setWeightModalOpen] = useState(false);
+
   // Objetivos
   const [goal, setGoal] = useState('');
   const [availableDays, setAvailableDays] = useState([]);
@@ -45,9 +52,10 @@ const ProfileView = () => {
         const snap = await getDoc(docRef);
         if (snap.exists()) {
           const data = snap.data();
-          setWeight(data.weight || '');
+          setLegacyWeight(data.weight || '');
           setHeight(data.height || '');
           setBirthDate(data.birthDate || '');
+          setTargetWeight(data.targetWeight || '');
           setGoal(data.goal || '');
           setAvailableDays(data.availableDays || []);
           setInjuries(data.injuries || '');
@@ -68,9 +76,9 @@ const ProfileView = () => {
     try {
       const docRef = doc(db, 'user_settings', auth.currentUser.uid);
       await setDoc(docRef, {
-        weight,
         height,
         birthDate,
+        targetWeight: targetWeight === '' ? null : Number(targetWeight),
         goal,
         availableDays,
         injuries,
@@ -123,48 +131,127 @@ const ProfileView = () => {
             </div>
             
             <div className="space-y-6">
-              <div className="grid grid-cols-2 gap-4">
-                <div className="space-y-2">
-                  <label className="text-[0.65rem] font-black text-white/30 uppercase tracking-[0.2em] block flex items-center gap-2">
-                    <Weight size={10} /> Peso (kg)
-                  </label>
-                  <Input 
-                    type="number" 
-                    inputMode="decimal"
-                    value={weight} 
-                    onChange={(e) => setWeight(e.target.value)}
-                    className="text-lg font-bold bg-white/[0.02] border-white/10"
-                    placeholder="75.0"
-                  />
+              {/* Weight summary block (replaces input — value lives in WeightView) */}
+              <div className="space-y-2">
+                <label className="text-[0.65rem] font-black text-white/30 uppercase tracking-[0.2em] block flex items-center gap-2">
+                  <Weight size={10} /> Peso actual
+                </label>
+                <div className="rounded-2xl bg-white/[0.02] border border-white/10 p-5 flex items-center justify-between gap-4">
+                  <div className="min-w-0">
+                    {latestWeight ? (
+                      <>
+                        <p className="text-3xl md:text-4xl font-display font-black italic leading-none bg-zenith-gradient bg-clip-text text-transparent">
+                          {latestWeight.weight.toFixed(1)}
+                          <span className="text-base font-sans text-white/20 not-italic ml-1">kg</span>
+                        </p>
+                        <p className="text-[0.6rem] font-black text-white/30 uppercase tracking-widest mt-2">
+                          hace {daysSinceLast} {daysSinceLast === 1 ? 'día' : 'días'} · {totalEntries} {totalEntries === 1 ? 'registro' : 'registros'}
+                        </p>
+                      </>
+                    ) : legacyWeight ? (
+                      <>
+                        <p className="text-2xl md:text-3xl font-display font-black italic leading-none text-white/40">
+                          {legacyWeight}
+                          <span className="text-sm font-sans text-white/20 not-italic ml-1">kg</span>
+                        </p>
+                        <p className="text-[0.6rem] font-black text-orange-400 uppercase tracking-widest mt-2">
+                          Sin registros — importa el valor actual
+                        </p>
+                      </>
+                    ) : (
+                      <>
+                        <p className="text-2xl font-display font-black italic leading-none text-white/20">
+                          —
+                        </p>
+                        <p className="text-[0.6rem] font-black text-white/30 uppercase tracking-widest mt-2">
+                          Sin registros aún
+                        </p>
+                      </>
+                    )}
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => setWeightModalOpen(true)}
+                    className="flex-shrink-0 px-4 py-3 rounded-xl bg-accent/10 border border-accent/20 text-accent text-[0.6rem] font-black uppercase tracking-widest hover:bg-accent/20 transition-all flex items-center gap-2"
+                  >
+                    <Plus size={12} />
+                    {latestWeight ? 'Nuevo' : 'Registrar'}
+                  </button>
                 </div>
+                {!latestWeight && legacyWeight && (
+                  <button
+                    type="button"
+                    onClick={async () => {
+                      try {
+                        await upsertEntry({
+                          date: toDateId(new Date()),
+                          weight: Number(legacyWeight),
+                          note: 'Importado del perfil',
+                        });
+                        toast('Importado como primer registro', 'success');
+                      } catch (err) {
+                        console.error(err);
+                        toast('Error al importar', 'error');
+                      }
+                    }}
+                    className="w-full mt-2 py-3 rounded-xl bg-orange-500/10 border border-orange-500/20 text-orange-400 text-[0.6rem] font-black uppercase tracking-widest hover:bg-orange-500/20 transition-all flex items-center justify-center gap-2"
+                  >
+                    <Scale size={12} />
+                    Importar {legacyWeight} kg como primer registro
+                  </button>
+                )}
+              </div>
+
+              <div className="grid grid-cols-2 gap-4">
                 <div className="space-y-2">
                   <label className="text-[0.65rem] font-black text-white/30 uppercase tracking-[0.2em] block flex items-center gap-2">
                     <Ruler size={10} /> Altura (cm)
                   </label>
-                  <Input 
-                    type="number" 
+                  <Input
+                    type="number"
                     inputMode="numeric"
-                    value={height} 
+                    value={height}
                     onChange={(e) => setHeight(e.target.value)}
                     className="text-lg font-bold bg-white/[0.02] border-white/10"
                     placeholder="180"
                   />
                 </div>
+                <div className="space-y-2">
+                  <label className="text-[0.65rem] font-black text-white/30 uppercase tracking-[0.2em] block flex items-center gap-2">
+                    <Target size={10} /> Objetivo (kg)
+                  </label>
+                  <Input
+                    type="number"
+                    inputMode="decimal"
+                    step="0.1"
+                    value={targetWeight}
+                    onChange={(e) => setTargetWeight(e.target.value)}
+                    className="text-lg font-bold bg-white/[0.02] border-white/10"
+                    placeholder="—"
+                  />
+                </div>
               </div>
-              
+
               <div className="space-y-2">
                 <label className="text-[0.65rem] font-black text-white/30 uppercase tracking-[0.2em] block flex items-center gap-2">
                   <Calendar size={10} /> Fecha de Nacimiento
                 </label>
-                <Input 
-                  type="date" 
-                  value={birthDate} 
+                <Input
+                  type="date"
+                  value={birthDate}
                   onChange={(e) => setBirthDate(e.target.value)}
                   className="text-lg font-bold bg-white/[0.02] border-white/10"
                 />
               </div>
             </div>
           </Card>
+
+          <LogWeightModal
+            isOpen={weightModalOpen}
+            onClose={() => setWeightModalOpen(false)}
+            onSave={upsertEntry}
+            lastEntry={latestWeight}
+          />
 
           <Card className="p-6 md:p-10 rounded-3xl md:rounded-[2.5rem] border-white/5 bg-white/[0.01]">
             <div className="flex items-center gap-4 mb-8">

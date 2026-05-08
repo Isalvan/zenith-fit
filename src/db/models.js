@@ -62,6 +62,14 @@
  * - maxWeight: number
  * - maxVolume: number
  * - date: timestamp
+ *
+ * Weight Logs Collection (subcollection per user):
+ * Path: weight_logs/{uid}/entries/{YYYY-MM-DD}
+ * - date: string (YYYY-MM-DD, also doc id — one entry per day, upsert)
+ * - weight: number (kg, float with 1 decimal)
+ * - note: string (optional)
+ * - createdAt: timestamp
+ * - updatedAt: timestamp
  */
 
 export const COLLECTIONS = {
@@ -69,5 +77,6 @@ export const COLLECTIONS = {
   ROUTINES: 'routines',
   WEEKLY_PLANS: 'weekly_plans',
   WORKOUTS: 'workouts',
-  PBS: 'personalBests'
+  PBS: 'personalBests',
+  WEIGHT_LOGS: 'weight_logs'
 };

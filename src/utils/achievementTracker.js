@@ -59,23 +59,30 @@ export const syncRetroactiveAchievements = async (uid) => {
     where('userId', '==', uid),
     orderBy('createdAt', 'asc')
   );
-  
+
   const snap = await getDocs(workoutsQuery);
   const workouts = snap.docs.map(d => d.data());
 
-  if (workouts.length === 0) return;
+  let weight_entries_total = 0;
+  try {
+    const weightSnap = await getDocs(collection(db, 'weight_logs', uid, 'entries'));
+    weight_entries_total = weightSnap.size;
+  } catch (err) {
+    console.warn('weight_logs sync skipped:', err);
+  }
+
+  if (workouts.length === 0 && weight_entries_total === 0) return;
 
   let sessions_total = workouts.length;
   let max_session_volume = 0;
   let max_weight_lifted = 0;
   let total_sets_lifetime = 0;
-  let unlocked_ids = [];
 
   workouts.forEach(w => {
-    const volume = w.exercises?.reduce((acc, ex) => 
+    const volume = w.exercises?.reduce((acc, ex) =>
       acc + (ex.sets?.reduce((sAcc, s) => sAcc + (Number(s.weight) * Number(s.reps) || 0), 0) || 0), 0) || 0;
-    
-    const maxWeight = w.exercises?.reduce((acc, ex) => 
+
+    const maxWeight = w.exercises?.reduce((acc, ex) =>
       Math.max(acc, ex.sets?.reduce((sAcc, s) => Math.max(sAcc, Number(s.weight) || 0), 0) || 0), 0) || 0;
 
     const sessionSets = w.exercises?.reduce((acc, ex) => acc + (ex.sets?.length || 0), 0) || 0;
@@ -91,7 +98,8 @@ export const syncRetroactiveAchievements = async (uid) => {
     max_session_volume,
     max_weight_lifted,
     total_sets_lifetime,
-    prs_beaten_count: 0, 
+    weight_entries_total,
+    prs_beaten_count: 0,
     weekly_streak_current: 0,
     weekly_streak_best: 0,
     unlocked_ids: [] // Let the UI handle logic or populate based on new tiers

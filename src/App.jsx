@@ -11,6 +11,7 @@ import Auth from './components/Auth';
 import Dashboard from './components/Dashboard';
 import RoutinesView from './components/RoutinesView';
 import ProfileView from './components/ProfileView';
+import WeightView from './components/WeightView';
 import AchievementsView from './components/AchievementsView';
 import { Navbar, BottomBar } from './components/layout/Navigation';
 import { useAuth } from './hooks/useAuth';
@@ -112,6 +113,7 @@ function App() {
                 {currentView === 'stats' && <StatsView />}
                 {currentView === 'export' && <ExportView />}
                 {currentView === 'profile' && <ProfileView />}
+                {currentView === 'weight' && <WeightView />}
                 {currentView === 'achievements' && <AchievementsView />}
               </ErrorBoundary>
             </motion.div>

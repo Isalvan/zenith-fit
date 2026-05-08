@@ -37,6 +37,7 @@ const ExportView = () => {
   
   const [presets, setPresets] = useState([]);
   const [activePresetName, setActivePresetName] = useState('');
+  const [weightEntries, setWeightEntries] = useState([]);
 
   useEffect(() => {
     const fetchData = async () => {
@@ -53,6 +54,14 @@ const ExportView = () => {
           createdAt: document.data().createdAt?.toDate() || new Date()
         }));
         setWorkouts(data);
+
+        try {
+          const weightRef = collection(db, 'weight_logs', auth.currentUser.uid, 'entries');
+          const weightSnap = await getDocs(query(weightRef, orderBy('date', 'asc')));
+          setWeightEntries(weightSnap.docs.map(d => ({ id: d.id, ...d.data() })));
+        } catch (err) {
+          console.warn('No weight log entries:', err);
+        }
         
         const uniqueEx = new Set();
         const uniqueMuscles = new Set(Object.keys(EXERCISES));
@@ -177,10 +186,26 @@ const ExportView = () => {
         return { id_sesion: w.id, fecha: fechaIsoStr, etiqueta_temporal: `Semana ${weekNum}`, mesociclo_relativo: weekNum, contexto: { duracion_minutos: w.duration || null, notas_atleta: w.notes || null, volumen_sesion_kg: sessionVolume }, ejercicios: ejercicios_procesados };
     }).filter(w => w.ejercicios.length > 0);
 
+    const cutoffMs =
+        dateRange === '30d' ? 30 * 86400000 :
+        dateRange === '90d' ? 90 * 86400000 : null;
+    const filteredWeights = weightEntries.filter(e => {
+        if (!cutoffMs) return true;
+        const [y, m, d] = (e.date || '').split('-').map(Number);
+        if (!y) return false;
+        return (now - new Date(y, m - 1, d)) < cutoffMs;
+    }).map(e => ({ fecha: e.date, peso_kg: Number(e.weight) || null, nota: e.note || null }));
+
     const exportObject = {
         meta: { formato: "Zenith_AI_Context_V2", generado_el: new Date().toISOString(), filtros_aplicados: { rango: dateRange, musculos: selectedMuscles } },
         resumen_historico: { total_sesiones_analizadas: sesiones_detalle.length, fecha_inicio: sesiones_detalle.length > 0 ? sesiones_detalle[0].fecha : null, fecha_fin: sesiones_detalle.length > 0 ? sesiones_detalle[sesiones_detalle.length - 1].fecha : null, prs_historicos: prs_historicos },
-        sesiones_detalle: sesiones_detalle
+        sesiones_detalle: sesiones_detalle,
+        peso_corporal: {
+            total_registros: filteredWeights.length,
+            primer_registro: filteredWeights[0] || null,
+            ultimo_registro: filteredWeights[filteredWeights.length - 1] || null,
+            historial: filteredWeights,
+        }
     };
 
     if (selectedStats.includes('volumen_total')) exportObject.resumen_historico.volumen_acumulado_kg = totalVolumeGlobal;
@@ -195,6 +220,19 @@ const ExportView = () => {
     md += `Generado el: ${new Date(exportObject.meta.generado_el).toLocaleDateString()}\n`;
     md += `Sesiones analizadas: ${exportObject.resumen_historico.total_sesiones_analizadas}\n`;
     md += `Rango: ${exportObject.meta.filtros_aplicados.rango}\n\n`;
+
+    if (exportObject.peso_corporal?.historial?.length) {
+      md += `## Peso Corporal\n`;
+      md += `Registros: ${exportObject.peso_corporal.total_registros}\n`;
+      md += `Inicial: ${exportObject.peso_corporal.primer_registro?.peso_kg}kg (${exportObject.peso_corporal.primer_registro?.fecha})\n`;
+      md += `Último: ${exportObject.peso_corporal.ultimo_registro?.peso_kg}kg (${exportObject.peso_corporal.ultimo_registro?.fecha})\n\n`;
+      md += `| Fecha | Peso | Nota |\n`;
+      md += `| :--- | :--- | :--- |\n`;
+      exportObject.peso_corporal.historial.forEach(w => {
+        md += `| ${w.fecha} | ${w.peso_kg}kg | ${w.nota || ''} |\n`;
+      });
+      md += `\n`;
+    }
 
     md += `## Récords (PRs)\n`;
     md += `| Ejercicio | Peso Máx | 1RM Est. | Última Vez |\n`;

@@ -1,5 +1,5 @@
 import React from 'react';
-import { Layout, List, PieChart, Download, Power, ClipboardList, User } from 'lucide-react';
+import { Layout, List, PieChart, Download, Power, ClipboardList, User, Scale } from 'lucide-react';
 
 export const Navbar = ({ onNavigate, currentView, onLogout }) => (
   <nav className="flex justify-between items-center px-6 py-4 md:py-6 sticky top-0 z-[100] bg-background/80 backdrop-blur-xl border-b border-white/5" role="navigation" aria-label="Navegación principal">
@@ -21,6 +21,7 @@ export const Navbar = ({ onNavigate, currentView, onLogout }) => (
       {[
         { id: 'dashboard', label: 'Panel', icon: Layout },
         { id: 'profile', label: 'Perfil', icon: User },
+        { id: 'weight', label: 'Peso', icon: Scale },
         { id: 'routines', label: 'Rutinas', icon: ClipboardList },
         { id: 'history', label: 'Historial', icon: List },
         { id: 'stats', label: 'Análisis', icon: PieChart },
@@ -62,6 +63,7 @@ export const BottomBar = ({ onNavigate, currentView }) => (
       {[
         { id: 'dashboard', label: 'INICIO', icon: Layout },
         { id: 'profile', label: 'PERFIL', icon: User },
+        { id: 'weight', label: 'PESO', icon: Scale },
         { id: 'routines', label: 'RUTINAS', icon: ClipboardList },
         { id: 'history', label: 'HISTORIAL', icon: List },
         { id: 'stats', label: 'MÉTRICAS', icon: PieChart },

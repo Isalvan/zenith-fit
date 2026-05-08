@@ -4,6 +4,7 @@ import { motion } from 'framer-motion';
 import { doc, getDoc } from 'firebase/firestore';
 import { db, auth } from '../firebase';
 import StatsView from './StatsView';
+import DashboardWeightCard from './weight/DashboardWeightCard';
 import { Card } from './ui/Card';
 import { Button } from './ui/Button';
 import { Badge } from './ui/Badge';
@@ -277,6 +278,7 @@ const Dashboard = ({ onNavigate, onViewChange }) => {
             <div className="grid grid-cols-1 xl:grid-cols-12 gap-6 md:gap-12 pb-24 md:pb-0" role="main">
                 <aside className="xl:col-span-4 space-y-6 md:space-y-12 order-first md:order-last">
                     <WeeklySummaryCard metrics={metrics} />
+                    <DashboardWeightCard onNavigate={() => onViewChange('weight')} />
                     <AchievementsPreview onViewChange={onViewChange} />
 
                     <Card className="p-0 overflow-hidden min-h-[350px] md:min-h-[450px] rounded-3xl md:rounded-[2.5rem] border-white/5 bg-white/[0.01]">
