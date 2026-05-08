@@ -85,6 +85,17 @@ service cloud.firestore {
       allow update: if isDataOwner() && willBeDataOwner() && isSafeWrite();
     }
 
+    // Weight log entries (subcollection keyed by UID → entries → YYYY-MM-DD)
+    match /weight_logs/{uid} {
+      allow read, delete: if isDocOwner(uid);
+      allow create, update: if isDocOwner(uid) && isSafeWrite();
+
+      match /entries/{entryId} {
+        allow read, delete: if isDocOwner(uid);
+        allow create, update: if isDocOwner(uid) && isSafeWrite();
+      }
+    }
+
     // Default: Deny everything else
     match /{document=**} {
       allow read, write: if false;
