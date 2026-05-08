@@ -31,6 +31,7 @@ const ExportView = () => {
   const [savingPrefs, setSavingPrefs] = useState(false);
 
   const [dateRange, setDateRange] = useState('all');
+  const [lastNCount, setLastNCount] = useState(5);
   const [selectedMuscles, setSelectedMuscles] = useState([...Object.keys(EXERCISES), 'OTROS']);
   const [selectedStats, setSelectedStats] = useState(['volumen_total', 'repeticiones_totales', 'rpe_promedio', 'frecuencia_semanal']);
   const [selectedExercises, setSelectedExercises] = useState([]);
@@ -126,17 +127,50 @@ const ExportView = () => {
 
   const generateExportData = () => {
     const now = new Date();
-    let filtered = workouts.filter(w => {
-        if (dateRange === '30d') return (now - w.createdAt) < 30 * 24 * 60 * 60 * 1000;
-        if (dateRange === '90d') return (now - w.createdAt) < 90 * 24 * 60 * 60 * 1000;
-        return true;
-    });
+    const SET_TYPE_MAP = { W: 'calentamiento', R: 'efectiva', F: 'al_fallo' };
+
+    // Lunes 00:00 de la semana ISO actual (para 'this_week')
+    const isoMonday = new Date(now);
+    const dow = isoMonday.getDay();
+    const diffToMonday = dow === 0 ? 6 : dow - 1;
+    isoMonday.setDate(isoMonday.getDate() - diffToMonday);
+    isoMonday.setHours(0, 0, 0, 0);
+
+    // workouts viene desc por createdAt (ver fetchData)
+    let filtered = [...workouts];
+    if (dateRange === '30d') {
+        filtered = filtered.filter(w => (now - w.createdAt) < 30 * 86400000);
+    } else if (dateRange === '90d') {
+        filtered = filtered.filter(w => (now - w.createdAt) < 90 * 86400000);
+    } else if (dateRange === 'this_week') {
+        filtered = filtered.filter(w => w.createdAt >= isoMonday);
+    } else if (dateRange === 'lastN') {
+        const n = Math.max(1, Number(lastNCount) || 1);
+        filtered = filtered.slice(0, n);
+    }
 
     filtered.sort((a, b) => a.createdAt - b.createdAt);
     const firstWorkoutDate = filtered.length > 0 ? filtered[0].createdAt : now;
-    
+
     const exerciseToMuscle = {};
-    Object.values(EXERCISES).flat().forEach(ex => exerciseToMuscle[ex.name.toUpperCase()] = ex.muscle);
+    const exerciseToType = {};
+    Object.values(EXERCISES).flat().forEach(ex => {
+        exerciseToMuscle[ex.name.toUpperCase()] = ex.muscle;
+        exerciseToType[ex.name.toUpperCase()] = ex.type;
+    });
+
+    // Índice de pesos corporales ordenado asc por fecha (YYYY-MM-DD)
+    const weightsSorted = [...weightEntries]
+        .map(e => ({ date: e.date, kg: Number(e.weight) || null }))
+        .filter(e => e.date && e.kg)
+        .sort((a, b) => a.date.localeCompare(b.date));
+    const weightForDate = (isoDate) => {
+        let match = null;
+        for (const e of weightsSorted) {
+            if (e.date <= isoDate) match = e; else break;
+        }
+        return match ? match.kg : null;
+    };
 
     let totalVolumeGlobal = 0;
     let totalRepsGlobal = 0;
@@ -159,7 +193,8 @@ const ExportView = () => {
                 const peso = Number(s.weight) || 0;
                 const reps = Number(s.reps) || 0;
                 const rpe = Number(s.rpe) || null;
-                
+                const tipo_serie = SET_TYPE_MAP[s.setType] || 'efectiva';
+
                 let rm_estimado = null;
                 if (peso > 0 && reps > 0) {
                     let rir = 0;
@@ -176,28 +211,64 @@ const ExportView = () => {
                 sessionVolume += (peso * reps);
                 totalRepsGlobal += reps;
 
-                return { peso_kg: peso, repeticiones_completadas: reps, esfuerzo_rpe: rpe, "1rm_estimado_kg": rm_estimado };
+                return { tipo_serie, peso_kg: peso, repeticiones_completadas: reps, esfuerzo_rpe: rpe, "1rm_estimado_kg": rm_estimado };
             });
 
-            return { nombre_ejercicio: ex.name, grupo_muscular: exerciseToMuscle[ex.name.toUpperCase()] || 'OTROS', series: series_procesadas };
+            return {
+                nombre_ejercicio: ex.name,
+                grupo_muscular: exerciseToMuscle[ex.name.toUpperCase()] || 'OTROS',
+                etiqueta_equipo: ex.type || exerciseToType[ex.name.toUpperCase()] || null,
+                series: series_procesadas
+            };
         });
 
         totalVolumeGlobal += sessionVolume;
-        return { id_sesion: w.id, fecha: fechaIsoStr, etiqueta_temporal: `Semana ${weekNum}`, mesociclo_relativo: weekNum, contexto: { duracion_minutos: w.duration || null, notas_atleta: w.notes || null, volumen_sesion_kg: sessionVolume }, ejercicios: ejercicios_procesados };
+        return {
+            id_sesion: w.id,
+            fecha: fechaIsoStr,
+            etiqueta_temporal: `Semana ${weekNum}`,
+            mesociclo_relativo: weekNum,
+            contexto: {
+                duracion_minutos: w.duration || null,
+                notas_atleta: w.notes || null,
+                volumen_sesion_kg: sessionVolume,
+                peso_corporal_kg: weightForDate(fechaIsoStr)
+            },
+            ejercicios: ejercicios_procesados
+        };
     }).filter(w => w.ejercicios.length > 0);
 
-    const cutoffMs =
-        dateRange === '30d' ? 30 * 86400000 :
-        dateRange === '90d' ? 90 * 86400000 : null;
+    // Cutoff para weight_logs alineado con el rango
+    let weightCutoffDate = null;
+    if (dateRange === '30d') weightCutoffDate = new Date(now - 30 * 86400000);
+    else if (dateRange === '90d') weightCutoffDate = new Date(now - 90 * 86400000);
+    else if (dateRange === 'this_week') weightCutoffDate = isoMonday;
+    else if (dateRange === 'lastN') {
+        if (sesiones_detalle.length > 0) {
+            const [y, m, d] = sesiones_detalle[0].fecha.split('-').map(Number);
+            weightCutoffDate = new Date(y, m - 1, d);
+        } else {
+            weightCutoffDate = now;
+        }
+    }
+
     const filteredWeights = weightEntries.filter(e => {
-        if (!cutoffMs) return true;
+        if (!weightCutoffDate) return true;
         const [y, m, d] = (e.date || '').split('-').map(Number);
         if (!y) return false;
-        return (now - new Date(y, m - 1, d)) < cutoffMs;
+        return new Date(y, m - 1, d) >= weightCutoffDate;
     }).map(e => ({ fecha: e.date, peso_kg: Number(e.weight) || null, nota: e.note || null }));
 
     const exportObject = {
-        meta: { formato: "Zenith_AI_Context_V2", generado_el: new Date().toISOString(), filtros_aplicados: { rango: dateRange, musculos: selectedMuscles } },
+        meta: {
+            formato: "Zenith_AI_Context_V2",
+            generado_el: new Date().toISOString(),
+            filtros_aplicados: {
+                rango: dateRange,
+                lastN_count: dateRange === 'lastN' ? Number(lastNCount) || null : null,
+                musculos: selectedMuscles
+            }
+        },
         resumen_historico: { total_sesiones_analizadas: sesiones_detalle.length, fecha_inicio: sesiones_detalle.length > 0 ? sesiones_detalle[0].fecha : null, fecha_fin: sesiones_detalle.length > 0 ? sesiones_detalle[sesiones_detalle.length - 1].fecha : null, prs_historicos: prs_historicos },
         sesiones_detalle: sesiones_detalle,
         peso_corporal: {
@@ -210,52 +281,88 @@ const ExportView = () => {
 
     if (selectedStats.includes('volumen_total')) exportObject.resumen_historico.volumen_acumulado_kg = totalVolumeGlobal;
     if (selectedStats.includes('repeticiones_totales')) exportObject.resumen_historico.repeticiones_totales = totalRepsGlobal;
-    
+
     return exportObject;
   };
 
   const generateMarkdownExport = () => {
     const exportObject = generateExportData();
-    let md = `# ZenithFit - Reporte de Entrenamiento\n\n`;
-    md += `Generado el: ${new Date(exportObject.meta.generado_el).toLocaleDateString()}\n`;
-    md += `Sesiones analizadas: ${exportObject.resumen_historico.total_sesiones_analizadas}\n`;
-    md += `Rango: ${exportObject.meta.filtros_aplicados.rango}\n\n`;
+    const { meta, resumen_historico, sesiones_detalle, peso_corporal } = exportObject;
 
-    if (exportObject.peso_corporal?.historial?.length) {
-      md += `## Peso Corporal\n`;
-      md += `Registros: ${exportObject.peso_corporal.total_registros}\n`;
-      md += `Inicial: ${exportObject.peso_corporal.primer_registro?.peso_kg}kg (${exportObject.peso_corporal.primer_registro?.fecha})\n`;
-      md += `Último: ${exportObject.peso_corporal.ultimo_registro?.peso_kg}kg (${exportObject.peso_corporal.ultimo_registro?.fecha})\n\n`;
-      md += `| Fecha | Peso | Nota |\n`;
-      md += `| :--- | :--- | :--- |\n`;
-      exportObject.peso_corporal.historial.forEach(w => {
+    let md = `# ZenithFit — Reporte de Entrenamiento\n\n`;
+
+    // Cabecera meta
+    const headerParts = [
+      `Generado: ${new Date(meta.generado_el).toLocaleString()}`,
+      `Sesiones: ${resumen_historico.total_sesiones_analizadas}`,
+      `Rango: ${meta.filtros_aplicados.rango}`
+    ];
+    if (meta.filtros_aplicados.lastN_count) headerParts.push(`Últimos N: ${meta.filtros_aplicados.lastN_count}`);
+    md += headerParts.join(' | ') + `\n`;
+    if (resumen_historico.fecha_inicio && resumen_historico.fecha_fin) {
+      md += `Periodo: ${resumen_historico.fecha_inicio} → ${resumen_historico.fecha_fin}\n`;
+    }
+    if (meta.filtros_aplicados.musculos?.length) {
+      md += `Músculos: ${meta.filtros_aplicados.musculos.join(', ')}\n`;
+    }
+    md += `\n`;
+
+    // Resumen histórico
+    md += `## Resumen histórico\n`;
+    if (resumen_historico.volumen_acumulado_kg !== undefined) md += `- Volumen acumulado: ${resumen_historico.volumen_acumulado_kg}kg\n`;
+    if (resumen_historico.repeticiones_totales !== undefined) md += `- Repeticiones totales: ${resumen_historico.repeticiones_totales}\n`;
+    md += `\n`;
+
+    // Peso corporal
+    if (peso_corporal?.historial?.length) {
+      md += `## Peso corporal\n`;
+      const pcLine = [`Registros: ${peso_corporal.total_registros}`];
+      if (peso_corporal.primer_registro) pcLine.push(`Inicial: ${peso_corporal.primer_registro.peso_kg}kg (${peso_corporal.primer_registro.fecha})`);
+      if (peso_corporal.ultimo_registro) pcLine.push(`Último: ${peso_corporal.ultimo_registro.peso_kg}kg (${peso_corporal.ultimo_registro.fecha})`);
+      md += pcLine.join(' | ') + `\n\n`;
+      md += `| Fecha | Peso | Nota |\n| :--- | :--- | :--- |\n`;
+      peso_corporal.historial.forEach(w => {
         md += `| ${w.fecha} | ${w.peso_kg}kg | ${w.nota || ''} |\n`;
       });
       md += `\n`;
     }
 
-    md += `## Récords (PRs)\n`;
-    md += `| Ejercicio | Peso Máx | 1RM Est. | Última Vez |\n`;
-    md += `| :--- | :--- | :--- | :--- |\n`;
-    Object.entries(exportObject.resumen_historico.prs_historicos).forEach(([name, pr]) => {
-      md += `| ${name} | ${pr.peso_max_kg}kg | ${pr["1rm_max_kg"]}kg | ${pr.ultima_vez} |\n`;
-    });
-    md += `\n`;
-
-    md += `## Detalle de Sesiones\n\n`;
-    exportObject.sesiones_detalle.forEach(s => {
-      md += `### ${s.fecha} - ${s.etiqueta_temporal}\n`;
-      if (s.contexto.notas_atleta) md += `*Notas: ${s.contexto.notas_atleta}*\n`;
-      md += `Volumen: ${s.contexto.volumen_sesion_kg}kg\n\n`;
-      
-      md += `| Ejercicio | Series (Peso x Reps @RPE) | 1RM Est. |\n`;
-      md += `| :--- | :--- | :--- |\n`;
-      s.ejercicios.forEach(ex => {
-        const seriesStr = ex.series.map(ser => `${ser.peso_kg}x${ser.repeticiones_completadas}${ser.esfuerzo_rpe ? '@' + ser.esfuerzo_rpe : ''}`).join(', ');
-        const max1RM = Math.max(...ex.series.map(ser => ser["1rm_estimado_kg"] || 0));
-        md += `| ${ex.nombre_ejercicio} | ${seriesStr} | ${max1RM}kg |\n`;
+    // PRs
+    if (Object.keys(resumen_historico.prs_historicos || {}).length) {
+      md += `## Récords (PRs)\n`;
+      md += `| Ejercicio | Peso Máx | 1RM Est. | Última Vez |\n| :--- | :--- | :--- | :--- |\n`;
+      Object.entries(resumen_historico.prs_historicos).forEach(([name, pr]) => {
+        md += `| ${name} | ${pr.peso_max_kg}kg | ${pr["1rm_max_kg"]}kg | ${pr.ultima_vez} |\n`;
       });
-      md += `\n---\n\n`;
+      md += `\n`;
+    }
+
+    // Detalle de sesiones
+    md += `## Detalle de Sesiones\n\n`;
+    sesiones_detalle.forEach(s => {
+      md += `### ${s.fecha} — ${s.etiqueta_temporal} (Mesociclo ${s.mesociclo_relativo})\n`;
+      md += `ID: ${s.id_sesion}\n`;
+
+      const ctxLine = [];
+      if (s.contexto.duracion_minutos != null) ctxLine.push(`Duración: ${s.contexto.duracion_minutos} min`);
+      ctxLine.push(`Volumen: ${s.contexto.volumen_sesion_kg}kg`);
+      if (s.contexto.peso_corporal_kg != null) ctxLine.push(`Peso corporal: ${s.contexto.peso_corporal_kg}kg`);
+      md += ctxLine.join(' | ') + `\n`;
+      if (s.contexto.notas_atleta) md += `Notas: ${s.contexto.notas_atleta}\n`;
+      md += `\n`;
+
+      s.ejercicios.forEach(ex => {
+        const tag = ex.etiqueta_equipo ? ` [${ex.etiqueta_equipo}]` : '';
+        md += `#### ${ex.nombre_ejercicio} — ${ex.grupo_muscular}${tag}\n`;
+        md += `| # | Tipo | Peso | Reps | RPE | 1RM Est. |\n`;
+        md += `| :--- | :--- | :--- | :--- | :--- | :--- |\n`;
+        (ex.series || []).forEach((ser, i) => {
+          md += `| ${i + 1} | ${ser.tipo_serie} | ${ser.peso_kg}kg | ${ser.repeticiones_completadas} | ${ser.esfuerzo_rpe ?? ''} | ${ser["1rm_estimado_kg"] ?? ''}${ser["1rm_estimado_kg"] != null ? 'kg' : ''} |\n`;
+        });
+        md += `\n`;
+      });
+
+      md += `---\n\n`;
     });
 
     return md;
@@ -313,7 +420,7 @@ const ExportView = () => {
 
   const savePreset = () => {
     if (!activePresetName) return toast("Escribe un nombre para el preset.", 'warning');
-    const newPreset = { name: activePresetName, dateRange, selectedMuscles, selectedStats, selectedExercises };
+    const newPreset = { name: activePresetName, dateRange, lastNCount, selectedMuscles, selectedStats, selectedExercises };
     const updatedPresets = [...presets.filter(p => p.name !== activePresetName), newPreset];
     setPresets(updatedPresets);
     localStorage.setItem('zenith_export_presets', JSON.stringify(updatedPresets));
@@ -321,6 +428,7 @@ const ExportView = () => {
 
   const loadPreset = (p) => {
     setDateRange(p.dateRange);
+    if (p.lastNCount) setLastNCount(p.lastNCount);
     setSelectedMuscles(p.selectedMuscles);
     setSelectedStats(p.selectedStats);
     setSelectedExercises(p.selectedExercises);
@@ -384,8 +492,9 @@ const ExportView = () => {
         ) : activeTab === 'library' ? (
             <LibraryManager />
         ) : (
-            <DataLab 
+            <DataLab
                 dateRange={dateRange} setDateRange={setDateRange}
+                lastNCount={lastNCount} setLastNCount={setLastNCount}
                 selectedStats={selectedStats} toggleStat={(s) => toggleSelection(selectedStats, setSelectedStats, s)}
                 availableMuscles={getAllUniqueMuscles()}
                 selectedMuscles={selectedMuscles} toggleMuscle={(m) => toggleSelection(selectedMuscles, setSelectedMuscles, m)}

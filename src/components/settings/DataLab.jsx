@@ -5,9 +5,18 @@ import { Card } from '../ui/Card';
 import { Button } from '../ui/Button';
 import { Badge } from '../ui/Badge';
 
-const DataLab = ({ 
-  dateRange, setDateRange, 
-  selectedStats, toggleStat, 
+const RANGE_LABELS = {
+  all: 'Todo',
+  this_week: 'Esta semana',
+  '30d': '30 días',
+  '90d': '90 días',
+  lastN: 'Últimos N',
+};
+
+const DataLab = ({
+  dateRange, setDateRange,
+  lastNCount, setLastNCount,
+  selectedStats, toggleStat,
   availableMuscles,
   selectedMuscles, toggleMuscle, 
   uniqueExercises, selectedExercises, toggleExercise, 
@@ -31,17 +40,27 @@ const DataLab = ({
             </div>
             <h2 className="text-sm md:text-lg font-black tracking-[0.2em] uppercase text-white/60">Temporalidad</h2>
           </div>
-          <div className="flex flex-col md:flex-row gap-3">
-            {['all', '30d', '90d'].map(r => (
-              <button 
+          <div className="grid grid-cols-2 md:grid-cols-5 gap-3">
+            {['all', 'this_week', '30d', '90d', 'lastN'].map(r => (
+              <button
                 key={r}
                 onClick={() => setDateRange(r)}
-                className={`flex-1 py-4 md:py-3 rounded-2xl border transition-all text-[0.65rem] md:text-[0.7rem] font-black uppercase tracking-[0.2em] cursor-pointer active:scale-95 ${dateRange === r ? 'bg-accent text-black border-accent shadow-[0_10px_30px_rgba(var(--accent-rgb),0.3)]' : 'bg-white/5 border-white/10 text-white/30 hover:bg-white/10'}`}
+                className={`py-4 md:py-3 rounded-2xl border transition-all text-[0.65rem] md:text-[0.7rem] font-black uppercase tracking-[0.2em] cursor-pointer active:scale-95 ${dateRange === r ? 'bg-accent text-black border-accent shadow-[0_10px_30px_rgba(var(--accent-rgb),0.3)]' : 'bg-white/5 border-white/10 text-white/30 hover:bg-white/10'}`}
               >
-                {r === 'all' ? 'Todo el tiempo' : r === '30d' ? 'Últimos 30 días' : 'Últimos 90 días'}
+                {RANGE_LABELS[r]}
               </button>
             ))}
           </div>
+          {dateRange === 'lastN' && (
+            <input
+              type="number"
+              min="1"
+              value={lastNCount}
+              onChange={(e) => setLastNCount(Number(e.target.value) || 1)}
+              placeholder="N entrenamientos"
+              className="mt-4 w-full bg-white/[0.03] border border-white/10 p-4 rounded-2xl text-[0.65rem] md:text-xs font-black uppercase tracking-widest outline-none focus:border-accent transition-all placeholder:text-white/10"
+            />
+          )}
         </Card>
 
         {/* Checkboxes de Estadísticas */}
