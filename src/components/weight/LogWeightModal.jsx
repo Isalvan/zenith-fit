@@ -1,6 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
-import { Minus, Plus, Calendar, StickyNote, Save, X, RotateCcw } from 'lucide-react';
+import { Minus, Plus, Calendar, Clock, StickyNote, Save, X, RotateCcw } from 'lucide-react';
 import { Card } from '../ui/Card';
 import { Button } from '../ui/Button';
 import { useToast } from '../ui/Toast';
@@ -64,6 +64,7 @@ const LogWeightModal = ({
     const toast = useToast();
     const [weight, setWeight] = useState(75.0);
     const [date, setDate] = useState(toDateId(new Date()));
+    const [time, setTime] = useState('');
     const [note, setNote] = useState('');
     const [isSaving, setIsSaving] = useState(false);
 
@@ -72,10 +73,12 @@ const LogWeightModal = ({
         if (editingEntry) {
             setWeight(editingEntry.weight);
             setDate(editingEntry.date);
+            setTime(editingEntry.time || '');
             setNote(editingEntry.note || '');
         } else {
             setWeight(lastEntry?.weight ?? 75.0);
             setDate(toDateId(new Date()));
+            setTime('');
             setNote('');
         }
     }, [isOpen, editingEntry, lastEntry]);
@@ -87,7 +90,7 @@ const LogWeightModal = ({
         }
         setIsSaving(true);
         try {
-            await onSave({ date, weight, note });
+            await onSave({ date, weight, note, time });
             toast(editingEntry ? 'Registro actualizado' : 'Peso registrado', 'success');
             onClose();
         } catch (err) {
@@ -163,6 +166,18 @@ const LogWeightModal = ({
                                         value={date}
                                         max={toDateId(new Date())}
                                         onChange={(e) => setDate(e.target.value)}
+                                        className="w-full h-12 px-4 rounded-xl bg-white/[0.02] border border-white/10 text-white focus:border-accent outline-none font-bold"
+                                    />
+                                </div>
+
+                                <div className="space-y-2">
+                                    <label className="text-[0.65rem] font-black text-white/30 uppercase tracking-[0.2em] block flex items-center gap-2">
+                                        <Clock size={11} /> Hora (opcional)
+                                    </label>
+                                    <input
+                                        type="time"
+                                        value={time}
+                                        onChange={(e) => setTime(e.target.value)}
                                         className="w-full h-12 px-4 rounded-xl bg-white/[0.02] border border-white/10 text-white focus:border-accent outline-none font-bold"
                                     />
                                 </div>

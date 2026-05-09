@@ -64,7 +64,7 @@ export const useWeightLog = () => {
         return () => unsub();
     }, []);
 
-    const upsertEntry = useCallback(async ({ date, weight, note = '' }) => {
+    const upsertEntry = useCallback(async ({ date, weight, note = '', time = '' }) => {
         if (!auth.currentUser) return;
         const id = toDateId(date);
         const ref = doc(
@@ -80,6 +80,7 @@ export const useWeightLog = () => {
                 date: id,
                 weight: Number(Number(weight).toFixed(1)),
                 note: note?.trim() || '',
+                time: time?.trim() || '',
                 updatedAt: serverTimestamp(),
                 createdAt: serverTimestamp(),
             },

@@ -71,6 +71,9 @@ const WeightHistoryList = ({ entries, onEdit, onDelete }) => {
                                     <div className="flex-1 min-w-0">
                                         <p className="text-[0.6rem] font-black text-white/40 uppercase tracking-widest mb-1">
                                             {formatDate(entry.dateObj)}
+                                            {entry.time && (
+                                                <span className="ml-2 text-white/25">· {entry.time}</span>
+                                            )}
                                         </p>
                                         {entry.note && (
                                             <p className="text-xs text-white/40 italic truncate">
