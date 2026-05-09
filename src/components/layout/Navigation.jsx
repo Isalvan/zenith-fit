@@ -59,7 +59,7 @@ export const Navbar = ({ onNavigate, currentView, onLogout }) => (
 );
 
 export const BottomBar = ({ onNavigate, currentView }) => (
-    <div className="md:hidden fixed bottom-0 left-0 right-0 z-[150] bg-black/80 backdrop-blur-2xl border-t border-white/5 px-4 pb-8 pt-4 flex justify-start items-center shadow-[0_-20px_50px_rgba(0,0,0,0.5)] overflow-x-auto gap-2 hide-scrollbar">
+    <div className="md:hidden fixed bottom-0 left-0 right-0 z-[150] bg-black/80 backdrop-blur-2xl border-t border-white/5 px-1 pb-8 pt-4 flex justify-around items-center shadow-[0_-20px_50px_rgba(0,0,0,0.5)]">
       {[
         { id: 'dashboard', label: 'INICIO', icon: Layout },
         { id: 'profile', label: 'PERFIL', icon: User },
@@ -71,13 +71,12 @@ export const BottomBar = ({ onNavigate, currentView }) => (
       ].map((item) => (
         <button 
           key={item.id}
-          className={`flex flex-col items-center gap-1.5 transition-all active:scale-90 min-w-[65px] px-1 ${currentView === item.id ? 'text-accent' : 'text-white/20'}`} 
+          className={`flex-1 flex flex-col items-center gap-1.5 transition-all active:scale-90 px-1 ${currentView === item.id ? 'text-accent' : 'text-white/20'}`}
           onClick={() => onNavigate(item.id)}
         >
           <item.icon size={20} strokeWidth={currentView === item.id ? 2.5 : 2} /> 
           <span className="text-[0.45rem] font-black tracking-widest leading-none">{item.label}</span>
         </button>
       ))}
-      <div className="min-w-[20px] h-4" aria-hidden="true"></div> {/* Espaciador final para el scroll */}
     </div>
 );

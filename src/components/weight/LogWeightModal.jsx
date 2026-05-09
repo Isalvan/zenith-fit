@@ -91,8 +91,12 @@ const LogWeightModal = ({
             toast(editingEntry ? 'Registro actualizado' : 'Peso registrado', 'success');
             onClose();
         } catch (err) {
-            console.error(err);
-            toast('Error al guardar el registro', 'error');
+            if (err?.message === 'DATE_CONFLICT') {
+                toast('Ya existe un registro en esa fecha', 'warning');
+            } else {
+                console.error(err);
+                toast('Error al guardar el registro', 'error');
+            }
         } finally {
             setIsSaving(false);
         }
@@ -159,8 +163,7 @@ const LogWeightModal = ({
                                         value={date}
                                         max={toDateId(new Date())}
                                         onChange={(e) => setDate(e.target.value)}
-                                        disabled={!!editingEntry}
-                                        className="w-full h-12 px-4 rounded-xl bg-white/[0.02] border border-white/10 text-white focus:border-accent outline-none font-bold disabled:opacity-50"
+                                        className="w-full h-12 px-4 rounded-xl bg-white/[0.02] border border-white/10 text-white focus:border-accent outline-none font-bold"
                                     />
                                 </div>
 

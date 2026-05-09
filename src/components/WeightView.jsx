@@ -340,6 +340,19 @@ const WeightView = () => {
         setModalOpen(true);
     };
 
+    const handleSaveEntry = async (newData) => {
+        if (editingEntry && newData.date !== editingEntry.date) {
+            const collision = entries.find(
+                (e) => e.id === newData.date && e.id !== editingEntry.id
+            );
+            if (collision) throw new Error('DATE_CONFLICT');
+            await upsertEntry(newData);
+            await deleteEntry(editingEntry.id);
+            return;
+        }
+        await upsertEntry(newData);
+    };
+
     const derived = {
         latest,
         previous: weightLog.previous,
@@ -416,7 +429,7 @@ const WeightView = () => {
                     setModalOpen(false);
                     setEditingEntry(null);
                 }}
-                onSave={upsertEntry}
+                onSave={handleSaveEntry}
                 lastEntry={latest}
                 editingEntry={editingEntry}
             />
