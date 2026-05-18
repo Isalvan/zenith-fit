@@ -229,7 +229,18 @@ const ExportView = () => {
             etiqueta_temporal: `Semana ${weekNum}`,
             mesociclo_relativo: weekNum,
             contexto: {
-                duracion_minutos: w.duration || null,
+                hora_entrada: w.startTime || null,
+                hora_salida: w.endTime || null,
+                duracion_minutos: (() => {
+                    if (w.startTime && w.endTime) {
+                        const [sh, sm] = w.startTime.split(':').map(Number);
+                        const [eh, em] = w.endTime.split(':').map(Number);
+                        let diff = (eh * 60 + em) - (sh * 60 + sm);
+                        if (diff < 0) diff += 24 * 60;
+                        return diff;
+                    }
+                    return w.duration || null;
+                })(),
                 notas_atleta: w.notes || null,
                 volumen_sesion_kg: sessionVolume,
                 peso_corporal_kg: weightForDate(fechaIsoStr)

@@ -28,8 +28,14 @@ const WorkoutLogger = ({ onBack, editData = null, config = null }) => {
   const [searchQuery, setSearchQuery] = useState('');
   const [isCreatingExercise, setIsCreatingExercise] = useState(false);
   
-  const [duration, setDuration] = useState('');
+  const [startTime, setStartTime] = useState('');
+  const [endTime, setEndTime] = useState('');
   const [notes, setNotes] = useState('');
+
+  const nowHHmm = () => {
+    const d = new Date();
+    return `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`;
+  };
   
   const [customExercises, setCustomExercises] = useState([]);
   const [newEx, setNewEx] = useState({ name: '', muscle: 'PECHO', type: 'MANCUERNA' });
@@ -97,7 +103,8 @@ const WorkoutLogger = ({ onBack, editData = null, config = null }) => {
                 sets: Array.isArray(ex.sets) ? ex.sets : []
             })));
         }
-        if (actualEditData.duration) setDuration(actualEditData.duration.toString());
+        if (actualEditData.startTime) setStartTime(actualEditData.startTime);
+        if (actualEditData.endTime) setEndTime(actualEditData.endTime);
         if (actualEditData.notes) setNotes(actualEditData.notes);
         setIsRestored(true);
     } else if (routineData && !isEditingRoutine) {
@@ -109,7 +116,8 @@ const WorkoutLogger = ({ onBack, editData = null, config = null }) => {
                 // Only restore if it's not a routine edit or if it's the same routine
                 if (!isEditingRoutine && parsed.exercises?.length > 0) {
                     setExercises(parsed.exercises);
-                    if (parsed.duration) setDuration(parsed.duration);
+                    setStartTime(parsed.startTime || nowHHmm());
+                    if (parsed.endTime) setEndTime(parsed.endTime);
                     if (parsed.notes) setNotes(parsed.notes);
                     setIsRestored(true);
                     return;
@@ -118,6 +126,7 @@ const WorkoutLogger = ({ onBack, editData = null, config = null }) => {
                 console.error("Error restoring draft", e);
             }
         }
+        setStartTime(nowHHmm());
 
         // We are starting a workout FROM a routine (no draft found)
         if (routineData.exercises) {
@@ -134,17 +143,25 @@ const WorkoutLogger = ({ onBack, editData = null, config = null }) => {
     } else {
         // Normal workout or new routine - check draft
         const draft = localStorage.getItem('zenith_workout_draft');
+        let restoredStart = '';
         if (draft) {
             try {
                 const parsed = JSON.parse(draft);
                 if (parsed.exercises?.length > 0) {
                     setExercises(parsed.exercises);
-                    if (parsed.duration) setDuration(parsed.duration);
+                    if (parsed.startTime) {
+                        setStartTime(parsed.startTime);
+                        restoredStart = parsed.startTime;
+                    }
+                    if (parsed.endTime) setEndTime(parsed.endTime);
                     if (parsed.notes) setNotes(parsed.notes);
                 }
             } catch (e) {
                 console.error("Error restoring draft", e);
             }
+        }
+        if (!isEditingRoutine && !restoredStart) {
+            setStartTime(nowHHmm());
         }
         setIsRestored(true);
     }
@@ -158,7 +175,8 @@ const WorkoutLogger = ({ onBack, editData = null, config = null }) => {
         if (exercises.length > 0) {
             const draft = {
                 exercises,
-                duration,
+                startTime,
+                endTime,
                 notes,
                 lastUpdated: Date.now()
             };
@@ -170,7 +188,7 @@ const WorkoutLogger = ({ onBack, editData = null, config = null }) => {
 
     const timeoutId = setTimeout(saveDraft, 1000);
     return () => clearTimeout(timeoutId);
-  }, [exercises, duration, notes, isRestored, isEditingRoutine]);
+  }, [exercises, startTime, endTime, notes, isRestored, isEditingRoutine]);
 
   // Emergency save on visibility change
   useEffect(() => {
@@ -180,7 +198,8 @@ const WorkoutLogger = ({ onBack, editData = null, config = null }) => {
         if (document.visibilityState === 'hidden' && exercises.length > 0) {
             const draft = {
                 exercises,
-                duration,
+                startTime,
+                endTime,
                 notes,
                 lastUpdated: Date.now()
             };
@@ -190,7 +209,7 @@ const WorkoutLogger = ({ onBack, editData = null, config = null }) => {
 
     document.addEventListener('visibilitychange', handleVisibilityChange);
     return () => document.removeEventListener('visibilitychange', handleVisibilityChange);
-  }, [exercises, duration, notes, isEditingRoutine]);
+  }, [exercises, startTime, endTime, notes, isEditingRoutine]);
 
   const fullLibrary = useMemo(() => {
     const lib = {};
@@ -314,11 +333,17 @@ const WorkoutLogger = ({ onBack, editData = null, config = null }) => {
   const saveWorkout = async () => {
     if (!auth.currentUser || exercises.length === 0 || isSaving) return;
     setIsSaving(true);
-    
+
+    const finalEndTime = isEditingRoutine ? null : (endTime || nowHHmm());
+    if (!isEditingRoutine && !endTime) {
+      setEndTime(finalEndTime);
+    }
+
     const dataToSave = {
       userId: auth.currentUser.uid,
       name: isEditingRoutine ? routineData.name : displayDate,
-      duration: isEditingRoutine ? null : (Number(duration) || null),
+      startTime: isEditingRoutine ? null : (startTime || null),
+      endTime: finalEndTime,
       notes: isEditingRoutine ? null : (notes || null),
       exercises: exercises.map(ex => ({
         name: ex.name,
@@ -359,14 +384,16 @@ const WorkoutLogger = ({ onBack, editData = null, config = null }) => {
 
   if (isFocusMode && !isEditingRoutine) {
     return (
-      <ActiveSession 
+      <ActiveSession
         exercises={exercises}
         onUpdateSet={updateSet}
         onAddSet={addSet}
         onComplete={saveWorkout}
         onExitFocus={() => setIsFocusMode(false)}
-        duration={duration}
-        setDuration={setDuration}
+        startTime={startTime}
+        setStartTime={setStartTime}
+        endTime={endTime}
+        setEndTime={setEndTime}
         notes={notes}
         setNotes={setNotes}
         onInjectWarmup={handleInjectWarmup}
@@ -442,11 +469,13 @@ const WorkoutLogger = ({ onBack, editData = null, config = null }) => {
         )}
 
         {exercises.length > 0 && !isEditingRoutine && (
-          <SessionSummary 
-            duration={duration} 
-            setDuration={setDuration} 
-            notes={notes} 
-            setNotes={setNotes} 
+          <SessionSummary
+            startTime={startTime}
+            setStartTime={setStartTime}
+            endTime={endTime}
+            setEndTime={setEndTime}
+            notes={notes}
+            setNotes={setNotes}
           />
         )}
 

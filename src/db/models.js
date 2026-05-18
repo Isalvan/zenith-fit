@@ -43,7 +43,8 @@
  * - userId: string
  * - date: timestamp
  * - title: string (e.g., "Push Day")
- * - duration: number (minutes)
+ * - startTime: string (HH:mm, training entry time)
+ * - endTime: string (HH:mm, training exit time)
  * - totalVolume: number
  * - exercises: Array<{
  *     name: string,

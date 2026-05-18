@@ -1,19 +1,21 @@
 import React, { useState, useEffect } from 'react';
-import { ChevronRight, Save, Dumbbell, Info, CheckCircle2, ChevronLeft, List, Clock, MessageSquare, Zap } from 'lucide-react';
+import { ChevronRight, Save, Dumbbell, Info, CheckCircle2, ChevronLeft, List, LogIn, LogOut, MessageSquare, Zap } from 'lucide-react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { Card } from '../ui/Card';
 import { Button } from '../ui/Button';
 import { Input } from '../ui/Input';
 import { Badge } from '../ui/Badge';
 
-const ActiveSession = ({ 
-    exercises, 
-    onUpdateSet, 
-    onComplete, 
-    onAddSet, 
+const ActiveSession = ({
+    exercises,
+    onUpdateSet,
+    onComplete,
+    onAddSet,
     onExitFocus,
-    duration,
-    setDuration,
+    startTime,
+    setStartTime,
+    endTime,
+    setEndTime,
     notes,
     setNotes,
     onInjectWarmup,
@@ -93,19 +95,32 @@ const ActiveSession = ({
             </div>
 
             <div className="space-y-6 mb-12">
-                <div className="bg-white/[0.02] border border-white/5 p-6 rounded-[2rem]">
-                    <div className="flex items-center gap-3 mb-4 text-accent">
-                        <Clock size={16} />
-                        <span className="text-[0.65rem] font-black uppercase tracking-widest">Duración (Minutos)</span>
+                <div className="grid grid-cols-2 gap-4">
+                    <div className="bg-white/[0.02] border border-white/5 p-6 rounded-[2rem]">
+                        <div className="flex items-center gap-3 mb-4 text-accent">
+                            <LogIn size={16} />
+                            <span className="text-[0.6rem] font-black uppercase tracking-widest">Entrada</span>
+                        </div>
+                        <Input
+                            type="time"
+                            value={startTime}
+                            onChange={(e) => setStartTime(e.target.value)}
+                            className="bg-transparent border-none text-3xl font-display font-black p-0 h-auto focus:ring-0"
+                        />
                     </div>
-                    <Input 
-                        type="number" 
-                        inputMode="numeric"
-                        placeholder="Ej: 60"
-                        value={duration}
-                        onChange={(e) => setDuration(e.target.value)}
-                        className="bg-transparent border-none text-4xl font-display font-black p-0 h-auto focus:ring-0"
-                    />
+                    <div className="bg-white/[0.02] border border-white/5 p-6 rounded-[2rem]">
+                        <div className="flex items-center gap-3 mb-4 text-white/40">
+                            <LogOut size={16} />
+                            <span className="text-[0.6rem] font-black uppercase tracking-widest">Salida</span>
+                        </div>
+                        <Input
+                            type="time"
+                            value={endTime}
+                            onChange={(e) => setEndTime(e.target.value)}
+                            placeholder="Ahora"
+                            className="bg-transparent border-none text-3xl font-display font-black p-0 h-auto focus:ring-0"
+                        />
+                    </div>
                 </div>
 
                 <div className="bg-white/[0.02] border border-white/5 p-6 rounded-[2rem]">
