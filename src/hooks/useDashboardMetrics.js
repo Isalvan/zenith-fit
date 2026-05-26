@@ -37,24 +37,67 @@ export const useDashboardMetrics = () => {
 
             const consistency = Math.min((weekWorkouts.length / weeklyTarget) * 100, 100);
 
+            const today = new Date();
+            today.setHours(0, 0, 0, 0);
+
+            const getMonday = (d) => {
+                const date = new Date(d);
+                const day = date.getDay();
+                const diff = date.getDate() - day + (day === 0 ? -6 : 1);
+                const monday = new Date(date.setDate(diff));
+                monday.setHours(0, 0, 0, 0);
+                return monday;
+            };
+
+            const currentMonday = getMonday(today);
+
+            const getUniqueDaysInWeekRange = (startOfWeek) => {
+                const endOfWeek = new Date(startOfWeek);
+                endOfWeek.setDate(endOfWeek.getDate() + 7);
+                
+                const weekWorkouts = workoutsData.filter(w => {
+                    return w.createdAt >= startOfWeek && w.createdAt < endOfWeek;
+                });
+                
+                const uniqueDays = new Set(weekWorkouts.map(w => w.createdAt.toDateString()));
+                return uniqueDays.size;
+            };
+
+            const currentWeekSessions = getUniqueDaysInWeekRange(currentMonday);
+            const needed = weeklyTarget - currentWeekSessions;
+
+            let currentDayOfWeek = today.getDay();
+            if (currentDayOfWeek === 0) currentDayOfWeek = 7; // Monday = 1, Sunday = 7
+
             const dateStrings = [...new Set(workoutsData.map(w => w.createdAt.toDateString()))];
+            const trainedToday = dateStrings.includes(today.toDateString());
+            const remainingDaysToTrain = (8 - currentDayOfWeek) - (trainedToday ? 1 : 0);
+
             let currentStreak = 0;
-            let d = new Date();
-            d.setHours(0,0,0,0);
-            
-            if (dateStrings.includes(d.toDateString())) {
-                currentStreak++;
-                d.setDate(d.getDate() - 1);
+            let currentWeekIsAlive = true;
+
+            if (needed > remainingDaysToTrain) {
+                currentWeekIsAlive = false;
+                currentStreak = 0;
             } else {
-                d.setDate(d.getDate() - 1);
-                if (dateStrings.includes(d.toDateString())) {
-                    currentStreak++;
-                    d.setDate(d.getDate() - 1);
-                }
+                currentStreak = currentWeekSessions;
             }
-            while (dateStrings.includes(d.toDateString()) && currentStreak > 0) {
-                currentStreak++;
-                d.setDate(d.getDate() - 1);
+
+            // Si la semana actual sigue viva, sumamos las sesiones de las semanas consecutivas pasadas completadas
+            if (currentWeekIsAlive) {
+                let i = 1;
+                while (true) {
+                    const pastWeekMonday = new Date(currentMonday);
+                    pastWeekMonday.setDate(pastWeekMonday.getDate() - i * 7);
+                    
+                    const pastWeekSessions = getUniqueDaysInWeekRange(pastWeekMonday);
+                    if (pastWeekSessions >= weeklyTarget) {
+                        currentStreak += pastWeekSessions;
+                        i++;
+                    } else {
+                        break;
+                    }
+                }
             }
 
             setMetrics({ 
@@ -85,7 +128,7 @@ export const useDashboardMetrics = () => {
             collection(db, 'workouts'),
             where('userId', '==', auth.currentUser.uid),
             orderBy('createdAt', 'desc'),
-            limit(20)
+            limit(100)
         );
         const unsubWorkouts = onSnapshot(q, (querySnapshot) => {
             localWorkouts = querySnapshot.docs.map(d => ({
