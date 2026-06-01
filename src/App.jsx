@@ -74,7 +74,7 @@ function App() {
     return <Auth />;
   }
 
-  const isLoggerView = currentView === 'logger';
+  const isLoggerView = currentView === 'logger' || currentView === 'cardio';
 
   const startLogger = (config = null) => {
     setLoggerConfig(config);
