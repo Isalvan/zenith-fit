@@ -182,10 +182,15 @@ const ExportView = () => {
         const weekNum = Math.floor(diffDays / 7) + 1;
         const fechaIsoStr = w.createdAt.toISOString().split('T')[0];
 
-        const exercises = w.exercises?.filter(ex => {
-            const muscle = ex.muscle || ex.muscleGroup || exerciseToMuscle[ex.name.toUpperCase()] || 'OTROS';
-            return selectedMuscles.includes(muscle) && selectedExercises.includes(ex.name);
-        }) || [];
+        const isCardio = w.sessionType === 'cardio';
+
+        let exercises = [];
+        if (!isCardio) {
+            exercises = w.exercises?.filter(ex => {
+                const muscle = ex.muscle || ex.muscleGroup || exerciseToMuscle[ex.name.toUpperCase()] || 'OTROS';
+                return selectedMuscles.includes(muscle) && selectedExercises.includes(ex.name);
+            }) || [];
+        }
 
         let sessionVolume = 0;
         const ejercicios_procesados = exercises.map(ex => {
@@ -226,6 +231,7 @@ const ExportView = () => {
         return {
             id_sesion: w.id,
             fecha: fechaIsoStr,
+            sessionType: w.sessionType || 'strength',
             etiqueta_temporal: `Semana ${weekNum}`,
             mesociclo_relativo: weekNum,
             contexto: {
@@ -239,15 +245,16 @@ const ExportView = () => {
                         if (diff < 0) diff += 24 * 60;
                         return diff;
                     }
-                    return w.duration || null;
+                    return w.duration || (isCardio ? w.cardioStats?.duration : null) || null;
                 })(),
                 notas_atleta: w.notes || null,
                 volumen_sesion_kg: sessionVolume,
                 peso_corporal_kg: weightForDate(fechaIsoStr)
             },
-            ejercicios: ejercicios_procesados
+            cardioStats: isCardio ? w.cardioStats || null : null,
+            ejercicios: isCardio ? [] : ejercicios_procesados
         };
-    }).filter(w => w.ejercicios.length > 0);
+    }).filter(w => w.sessionType === 'cardio' || w.ejercicios.length > 0);
 
     // Cutoff para weight_logs alineado con el rango
     let weightCutoffDate = null;
@@ -362,16 +369,28 @@ const ExportView = () => {
       if (s.contexto.notas_atleta) md += `Notas: ${s.contexto.notas_atleta}\n`;
       md += `\n`;
 
-      s.ejercicios.forEach(ex => {
-        const tag = ex.etiqueta_equipo ? ` [${ex.etiqueta_equipo}]` : '';
-        md += `#### ${ex.nombre_ejercicio} — ${ex.grupo_muscular}${tag}\n`;
-        md += `| # | Tipo | Peso | Reps | RPE | 1RM Est. |\n`;
-        md += `| :--- | :--- | :--- | :--- | :--- | :--- |\n`;
-        (ex.series || []).forEach((ser, i) => {
-          md += `| ${i + 1} | ${ser.tipo_serie} | ${ser.peso_kg}kg | ${ser.repeticiones_completadas} | ${ser.esfuerzo_rpe ?? ''} | ${ser["1rm_estimado_kg"] ?? ''}${ser["1rm_estimado_kg"] != null ? 'kg' : ''} |\n`;
-        });
+      if (s.sessionType === 'cardio' && s.cardioStats) {
+        md += `#### Sesión de Cardio: ${s.cardioStats.type || 'General'}\n`;
+        md += `| Métrica | Valor |\n`;
+        md += `| :--- | :--- |\n`;
+        if (s.cardioStats.duration) md += `| Duración | ${s.cardioStats.duration} min |\n`;
+        if (s.cardioStats.distance) md += `| Distancia | ${s.cardioStats.distance} km |\n`;
+        if (s.cardioStats.calories) md += `| Calorías | ${s.cardioStats.calories} kcal |\n`;
+        if (s.cardioStats.heartRate) md += `| Frecuencia Cardíaca | ${s.cardioStats.heartRate} ppm |\n`;
+        if (s.cardioStats.steps) md += `| Pasos | ${s.cardioStats.steps} |\n`;
         md += `\n`;
-      });
+      } else {
+        s.ejercicios.forEach(ex => {
+          const tag = ex.etiqueta_equipo ? ` [${ex.etiqueta_equipo}]` : '';
+          md += `#### ${ex.nombre_ejercicio} — ${ex.grupo_muscular}${tag}\n`;
+          md += `| # | Tipo | Peso | Reps | RPE | 1RM Est. |\n`;
+          md += `| :--- | :--- | :--- | :--- | :--- | :--- |\n`;
+          (ex.series || []).forEach((ser, i) => {
+            md += `| ${i + 1} | ${ser.tipo_serie} | ${ser.peso_kg}kg | ${ser.repeticiones_completadas} | ${ser.esfuerzo_rpe ?? ''} | ${ser["1rm_estimado_kg"] ?? ''}${ser["1rm_estimado_kg"] != null ? 'kg' : ''} |\n`;
+          });
+          md += `\n`;
+        });
+      }
 
       md += `---\n\n`;
     });

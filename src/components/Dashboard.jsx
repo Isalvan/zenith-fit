@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { Zap, PieChart, TrendingUp, BarChart3, Flame, Plus, Trophy, ChevronRight, Lock, Target, Dumbbell } from 'lucide-react';
+import { Zap, PieChart, TrendingUp, BarChart3, Flame, Plus, Trophy, ChevronRight, Lock, Target, Dumbbell, Activity } from 'lucide-react';
 import { motion } from 'framer-motion';
 import { doc, getDoc } from 'firebase/firestore';
 import { db, auth } from '../firebase';
@@ -33,7 +33,7 @@ const QuickStat = ({ label, value, unit, icon: Icon, color = 'accent' }) => {
 };
 
 /* ─── Hero ────────────────────────────────────────────────────────────── */
-const DashboardHero = ({ onNavigate, metrics, todaysRoutine }) => {
+const DashboardHero = ({ onNavigate, onViewChange, metrics, todaysRoutine }) => {
     const userName = auth.currentUser?.displayName?.split(' ')[0] || 'Atleta';
 
     const today = new Date();
@@ -101,7 +101,15 @@ const DashboardHero = ({ onNavigate, metrics, todaysRoutine }) => {
                         }`}
                         icon={todaysRoutine ? null : Zap}
                     >
-                        {todaysRoutine ? 'SESIÓN LIBRE' : 'NUEVA SESIÓN'}
+                        {todaysRoutine ? 'FUERZA LIBRE' : 'FUERZA'}
+                    </Button>
+                    <Button
+                        onClick={() => onViewChange('cardio')}
+                        variant="secondary"
+                        className="px-10 py-8 text-lg font-black italic"
+                        icon={Activity}
+                    >
+                        CARDIO
                     </Button>
                 </div>
             </div>
@@ -248,7 +256,7 @@ const Dashboard = ({ onNavigate, onViewChange }) => {
 
     return (
         <div className="max-w-[1600px] mx-auto px-4 md:px-[5%] py-8 md:py-16 select-none">
-            <DashboardHero onNavigate={onNavigate} metrics={metrics} todaysRoutine={todaysRoutine} />
+            <DashboardHero onNavigate={onNavigate} onViewChange={onViewChange} metrics={metrics} todaysRoutine={todaysRoutine} />
 
             {/* Mobile FAB */}
             <div className="md:hidden fixed bottom-28 right-6 z-[160] flex flex-col items-end gap-3">
@@ -263,16 +271,24 @@ const Dashboard = ({ onNavigate, onViewChange }) => {
                         </span>
                     </button>
                 )}
-                <button
-                    onClick={() => onNavigate()}
-                    className={`w-14 h-14 rounded-2xl flex items-center justify-center shadow-2xl active:scale-90 transition-transform ${
-                        todaysRoutine
-                            ? 'bg-white/10 text-white/40 border border-white/10'
-                            : 'bg-accent text-black'
-                    }`}
-                >
-                    {todaysRoutine ? <Plus size={24} /> : <Zap size={24} fill="currentColor" />}
-                </button>
+                <div className="flex gap-2">
+                    <button
+                        onClick={() => onViewChange('cardio')}
+                        className={`w-14 h-14 rounded-2xl flex items-center justify-center shadow-2xl active:scale-90 transition-transform bg-white/10 text-white/40 border border-white/10`}
+                    >
+                        <Activity size={24} />
+                    </button>
+                    <button
+                        onClick={() => onNavigate()}
+                        className={`w-14 h-14 rounded-2xl flex items-center justify-center shadow-2xl active:scale-90 transition-transform ${
+                            todaysRoutine
+                                ? 'bg-white/10 text-white/40 border border-white/10'
+                                : 'bg-accent text-black'
+                        }`}
+                    >
+                        {todaysRoutine ? <Plus size={24} /> : <Zap size={24} fill="currentColor" />}
+                    </button>
+                </div>
             </div>
 
             <div className="grid grid-cols-1 xl:grid-cols-12 gap-6 md:gap-12 pb-24 md:pb-0" role="main">

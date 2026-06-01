@@ -14,7 +14,7 @@ import WorkoutLogger from './WorkoutLogger';
 // Modular Components
 import DeleteConfirmOverlay from './history/DeleteConfirmOverlay';
 
-const HistoryView = () => {
+const HistoryView = ({ onEditCardio }) => {
   const toast = useToast();
   const [workouts, setWorkouts] = useState([]);
   const [loading, setLoading] = useState(true);
@@ -131,7 +131,8 @@ const HistoryView = () => {
               rowProps={{}}
               rowComponent={({ index, style }) => {
                 const workout = workouts[index];
-                const totalVolume = workout.exercises?.reduce((acc, ex) => 
+                const isCardio = workout.sessionType === 'cardio';
+                const totalVolume = isCardio ? 0 : workout.exercises?.reduce((acc, ex) => 
                   acc + (ex.sets?.reduce((sAcc, s) => sAcc + (Number(s.weight) * Number(s.reps) || 0), 0) || 0), 0);
                 
                 const isConfirming = deleteConfirm === workout.id;
@@ -161,27 +162,58 @@ const HistoryView = () => {
                               {workout.name}
                             </h3>
                             <div className="grid grid-cols-2 gap-4 md:flex md:gap-10">
-                              <div className="flex flex-col gap-1 text-left">
-                                <span className="text-[0.55rem] font-black text-white/20 uppercase tracking-[0.2em]">Ejercicios</span>
-                                <div className="flex items-baseline gap-1">
-                                    <span className="text-xl font-black text-white italic">{workout.exercises?.length || 0}</span>
-                                    <span className="text-[0.6rem] font-bold text-white/20 uppercase tracking-tighter">mov</span>
-                                </div>
-                              </div>
-                              <div className="flex flex-col gap-1 text-left">
-                                <span className="text-[0.55rem] font-black text-white/20 uppercase tracking-[0.2em]">Carga Total</span>
-                                <div className="flex items-baseline gap-1">
-                                    <span className="text-xl font-black text-accent italic">{(totalVolume / 1000).toFixed(1)}</span>
-                                    <span className="text-[0.6rem] font-bold text-accent/40 uppercase tracking-widest font-display">TON</span>
-                                </div>
-                              </div>
+                              {isCardio ? (
+                                <>
+                                  <div className="flex flex-col gap-1 text-left">
+                                    <span className="text-[0.55rem] font-black text-white/20 uppercase tracking-[0.2em]">Duración</span>
+                                    <div className="flex items-baseline gap-1">
+                                        <span className="text-xl font-black text-white italic">{workout.cardioStats?.duration || 0}</span>
+                                        <span className="text-[0.6rem] font-bold text-white/20 uppercase tracking-tighter">min</span>
+                                    </div>
+                                  </div>
+                                  {workout.cardioStats?.distance ? (
+                                    <div className="flex flex-col gap-1 text-left">
+                                      <span className="text-[0.55rem] font-black text-white/20 uppercase tracking-[0.2em]">Distancia</span>
+                                      <div className="flex items-baseline gap-1">
+                                          <span className="text-xl font-black text-accent italic">{workout.cardioStats.distance}</span>
+                                          <span className="text-[0.6rem] font-bold text-accent/40 uppercase tracking-widest font-display">KM</span>
+                                      </div>
+                                    </div>
+                                  ) : workout.cardioStats?.calories ? (
+                                    <div className="flex flex-col gap-1 text-left">
+                                      <span className="text-[0.55rem] font-black text-white/20 uppercase tracking-[0.2em]">Calorías</span>
+                                      <div className="flex items-baseline gap-1">
+                                          <span className="text-xl font-black text-accent italic">{workout.cardioStats.calories}</span>
+                                          <span className="text-[0.6rem] font-bold text-accent/40 uppercase tracking-widest font-display">KCAL</span>
+                                      </div>
+                                    </div>
+                                  ) : null}
+                                </>
+                              ) : (
+                                <>
+                                  <div className="flex flex-col gap-1 text-left">
+                                    <span className="text-[0.55rem] font-black text-white/20 uppercase tracking-[0.2em]">Ejercicios</span>
+                                    <div className="flex items-baseline gap-1">
+                                        <span className="text-xl font-black text-white italic">{workout.exercises?.length || 0}</span>
+                                        <span className="text-[0.6rem] font-bold text-white/20 uppercase tracking-tighter">mov</span>
+                                    </div>
+                                  </div>
+                                  <div className="flex flex-col gap-1 text-left">
+                                    <span className="text-[0.55rem] font-black text-white/20 uppercase tracking-[0.2em]">Carga Total</span>
+                                    <div className="flex items-baseline gap-1">
+                                        <span className="text-xl font-black text-accent italic">{(totalVolume / 1000).toFixed(1)}</span>
+                                        <span className="text-[0.6rem] font-bold text-accent/40 uppercase tracking-widest font-display">TON</span>
+                                    </div>
+                                  </div>
+                                </>
+                              )}
                             </div>
                           </div>
 
                           {/* Acciones */}
                           <div className="flex md:flex-col items-stretch justify-center p-3 md:p-4 gap-2 bg-white/[0.03] md:w-36 border-t md:border-t-0 md:border-l border-white/5">
                             <button
-                                onClick={() => setEditingWorkout(workout)}
+                                onClick={() => isCardio && onEditCardio ? onEditCardio(workout) : setEditingWorkout(workout)}
                                 className="flex-1 md:flex-none p-4 md:p-4 text-white/40 hover:text-white hover:bg-white/10 rounded-2xl md:rounded-xl transition-all flex items-center justify-center cursor-pointer bg-white/5 md:bg-transparent active:scale-95"
                                 aria-label={`Editar sesión: ${workout.name}`}
                             >

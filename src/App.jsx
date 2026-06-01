@@ -13,6 +13,7 @@ import RoutinesView from './components/RoutinesView';
 import ProfileView from './components/ProfileView';
 import WeightView from './components/WeightView';
 import AchievementsView from './components/AchievementsView';
+import CardioLogger from './components/CardioLogger';
 import { Navbar, BottomBar } from './components/layout/Navigation';
 import { useAuth } from './hooks/useAuth';
 import { useNotifications } from './hooks/useNotifications';
@@ -108,7 +109,8 @@ function App() {
               <ErrorBoundary>
                 {currentView === 'dashboard' && <Dashboard onNavigate={startLogger} onViewChange={setCurrentView} />}
                 {currentView === 'logger' && <WorkoutLogger onBack={closeLogger} config={loggerConfig} />}
-                {currentView === 'history' && <HistoryView />}
+                {currentView === 'cardio' && <CardioLogger onBack={closeLogger} editData={loggerConfig?.editData} />}
+                {currentView === 'history' && <HistoryView onEditCardio={(data) => { setLoggerConfig({ editData: data }); setCurrentView('cardio'); }} />}
                 {currentView === 'routines' && <RoutinesView onStartRoutine={(routine) => startLogger({ routine })} onEditRoutine={(routine) => startLogger({ isEditingRoutine: true, routine })} />}
                 {currentView === 'stats' && <StatsView />}
                 {currentView === 'export' && <ExportView />}

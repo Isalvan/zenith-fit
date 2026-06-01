@@ -42,20 +42,20 @@
  * - id: string
  * - userId: string
  * - date: timestamp
- * - title: string (e.g., "Push Day")
+ * - title: string (e.g., "Push Day" or "Cardio: Running")
+ * - sessionType: 'strength' | 'cardio' (default 'strength')
  * - startTime: string (HH:mm, training entry time)
  * - endTime: string (HH:mm, training exit time)
- * - totalVolume: number
- * - exercises: Array<{
- *     name: string,
- *     muscleGroup: string,
- *     sets: Array<{
- *       weight: number,
- *       reps: number,
- *       rpe: number,
- *       isPr: boolean
- *     }>
- *   }>
+ * - totalVolume: number (optional, only strength)
+ * - exercises: Array<{...}> (optional, only strength)
+ * - cardioStats: {
+ *     type: string,
+ *     duration: number, // in minutes
+ *     distance: number, // in km
+ *     calories: number,
+ *     heartRate: number,
+ *     steps: number
+ *   } (optional, only cardio)
  * 
  * PersonalBests Collection (Subcollection or separate):
  * - userId: string
