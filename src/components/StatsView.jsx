@@ -5,7 +5,7 @@ import {
   AreaChart, Area, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, 
   BarChart, Bar
 } from 'recharts';
-import { Activity, TrendingUp, Trophy, Target, Search, Dumbbell, ChevronRight } from 'lucide-react';
+import { Activity, TrendingUp, Trophy, Target, Search, Dumbbell, ChevronRight, Heart, Timer, Flame, Compass, Footprints, Calendar } from 'lucide-react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { Card } from './ui/Card';
 import { Badge } from './ui/Badge';
@@ -21,6 +21,8 @@ const StatsView = ({ embed = false, type = "volume" }) => {
   const [selectedExercise, setSelectedExercise] = useState(null);
   const [searchTerm, setSearchTerm] = useState('');
   const [isMounted, setIsMounted] = useState(false);
+  const [activeTab, setActiveTab] = useState('strength');
+  const [selectedCardioType, setSelectedCardioType] = useState('TODOS');
 
   useEffect(() => {
     setIsMounted(true);
@@ -99,6 +101,79 @@ const StatsView = ({ embed = false, type = "volume" }) => {
       .filter(ex => ex.name.toLowerCase().includes(searchTerm.toLowerCase()))
       .sort((a, b) => b.totalVolume - a.totalVolume);
   }, [exerciseStats, searchTerm]);
+
+  const cardioSessions = useMemo(() => {
+    return workouts
+      .filter(w => w.sessionType === 'cardio' && w.cardioStats)
+      .map(w => ({
+        ...w,
+        duration: Number(w.cardioStats.duration) || 0,
+        distance: Number(w.cardioStats.distance) || 0,
+        calories: Number(w.cardioStats.calories) || 0,
+        heartRate: Number(w.cardioStats.heartRate) || 0,
+        steps: Number(w.cardioStats.steps) || 0,
+        date: w.createdAt.toLocaleDateString('es-ES', { day: '2-digit', month: '2-digit' }),
+        fullDate: w.createdAt.toLocaleDateString('es-ES', { day: '2-digit', month: '2-digit', year: 'numeric' }),
+        type: w.cardioStats.type || 'General'
+      }));
+  }, [workouts]);
+
+  const uniqueCardioTypes = useMemo(() => {
+    const types = new Set(cardioSessions.map(s => s.type));
+    return ['TODOS', ...Array.from(types)];
+  }, [cardioSessions]);
+
+  const filteredCardioSessions = useMemo(() => {
+    if (selectedCardioType === 'TODOS') return cardioSessions;
+    return cardioSessions.filter(s => s.type === selectedCardioType);
+  }, [cardioSessions, selectedCardioType]);
+
+  const cardioTotals = useMemo(() => {
+    let duration = 0;
+    let distance = 0;
+    let calories = 0;
+    let steps = 0;
+    let heartRatesCount = 0;
+    let heartRatesSum = 0;
+    
+    filteredCardioSessions.forEach(s => {
+      duration += s.duration;
+      distance += s.distance;
+      calories += s.calories;
+      steps += s.steps;
+      if (s.heartRate > 0) {
+        heartRatesSum += s.heartRate;
+        heartRatesCount++;
+      }
+    });
+    
+    return { 
+      duration, 
+      distance: Math.round(distance * 10) / 10, 
+      calories, 
+      steps,
+      avgHeartRate: heartRatesCount > 0 ? Math.round(heartRatesSum / heartRatesCount) : 0
+    };
+  }, [filteredCardioSessions]);
+
+  const cardioByType = useMemo(() => {
+    const counts = {};
+    cardioSessions.forEach(s => {
+      counts[s.type] = (counts[s.type] || 0) + 1;
+    });
+    return Object.entries(counts).map(([name, value]) => ({ name, sesiones: value }));
+  }, [cardioSessions]);
+
+  const cardioTimeline = useMemo(() => {
+    return [...filteredCardioSessions].reverse().map(s => ({
+      name: s.date,
+      duration: s.duration,
+      distance: s.distance,
+      calories: s.calories,
+      steps: s.steps,
+      type: s.type
+    }));
+  }, [filteredCardioSessions]);
 
   useEffect(() => {
     if (!selectedExercise && uniqueExercisesList.length > 0) {
@@ -211,63 +286,82 @@ const StatsView = ({ embed = false, type = "volume" }) => {
       <motion.div 
         initial={{ opacity: 0, y: 10 }} 
         animate={{ opacity: 1, y: 0 }} 
-        className="mb-10 md:mb-16 text-center md:text-left"
+        className="mb-10 md:mb-16 text-center md:text-left flex flex-col md:flex-row md:items-end md:justify-between gap-6"
       >
-        <div className="flex items-center justify-center md:justify-start gap-2 mb-4">
-            <Activity size={14} className="text-accent" />
-            <Badge variant="muted" className="text-[0.55rem] md:text-xs tracking-[0.2em] font-black uppercase">Intelligence Lab</Badge>
+        <div className="text-left">
+          <div className="flex items-center justify-center md:justify-start gap-2 mb-4">
+              <Activity size={14} className="text-accent" />
+              <Badge variant="muted" className="text-[0.55rem] md:text-xs tracking-[0.2em] font-black uppercase">Intelligence Lab</Badge>
+          </div>
+          <h1 className="text-4xl md:text-8xl font-display font-black leading-[0.85] tracking-tighter bg-zenith-gradient bg-clip-text text-transparent uppercase py-1">
+            {activeTab === 'strength' ? 'ANÁLISIS DE\nFUERZA.' : 'ANÁLISIS DE\nCARDIO.'}
+          </h1>
         </div>
-        <h1 className="text-4xl md:text-8xl font-display font-black leading-[0.85] tracking-tighter bg-zenith-gradient bg-clip-text text-transparent uppercase py-1">
-          ANÁLISIS POR<br/>EJERCICIO.
-        </h1>
+
+        {/* Tab Toggle Control */}
+        <div className="flex justify-center md:justify-end gap-3 shrink-0">
+          <button 
+            onClick={() => setActiveTab('strength')}
+            className={`px-6 py-3 rounded-2xl font-black text-[0.65rem] tracking-[0.15em] uppercase transition-all duration-300 border ${activeTab === 'strength' ? 'bg-accent text-black border-accent shadow-[0_4px_20px_rgba(var(--accent-rgb),0.25)]' : 'bg-white/[0.02] text-white/40 border-white/5 hover:bg-white/5 hover:border-white/10'}`}
+          >
+            Fuerza
+          </button>
+          <button 
+            onClick={() => setActiveTab('cardio')}
+            className={`px-6 py-3 rounded-2xl font-black text-[0.65rem] tracking-[0.15em] uppercase transition-all duration-300 border ${activeTab === 'cardio' ? 'bg-accent text-black border-accent shadow-[0_4px_20px_rgba(var(--accent-rgb),0.25)]' : 'bg-white/[0.02] text-white/40 border-white/5 hover:bg-white/5 hover:border-white/10'}`}
+          >
+            Cardio
+          </button>
+        </div>
       </motion.div>
 
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 md:gap-12">
-        {/* Selector de Ejercicios */}
-        <div className="lg:col-span-4 space-y-4 md:space-y-6">
-            <div className="sticky top-[72px] md:top-24 z-30 bg-background/50 backdrop-blur-md pb-4 md:pb-0">
-                <div className="relative mb-4">
-                    <Search className="absolute left-4 top-1/2 -translate-y-1/2 text-white/20" size={16} />
-                    <input 
-                        type="text" 
-                        placeholder="Buscar ejercicio..." 
-                        value={searchTerm}
-                        onChange={(e) => setSearchTerm(e.target.value)}
-                        className="w-full bg-white/[0.03] border border-white/10 p-4 pl-12 rounded-2xl text-base md:text-sm outline-none focus:border-accent transition-all placeholder:text-white/10"
-                    />
-                </div>
-                
-                <div className="flex lg:flex-col overflow-x-auto lg:overflow-y-auto lg:max-h-[600px] gap-2 pb-2 md:pb-0 md:pr-2 custom-scrollbar no-scrollbar text-left">
-                    {uniqueExercisesList.map((ex) => (
-                        <button
-                            key={ex.name}
-                            onClick={() => setSelectedExercise(ex.name.toUpperCase())}
-                            className={`whitespace-nowrap lg:whitespace-normal shrink-0 lg:w-full text-left p-4 lg:p-5 rounded-2xl transition-all flex items-center justify-between group cursor-pointer border ${selectedExercise === ex.name.toUpperCase() ? 'bg-accent text-black border-accent shadow-[0_10px_30px_rgba(var(--accent-rgb),0.3)]' : 'bg-white/[0.02] text-white/40 border-white/5 hover:bg-white/5 hover:border-white/10'}`}
-                        >
-                            <div className="pr-4">
-                                <p className={`text-[0.7rem] md:text-xs font-black uppercase tracking-tight leading-none ${selectedExercise === ex.name.toUpperCase() ? 'text-black' : 'text-white/80'}`}>{ex.name}</p>
-                                <p className={`text-[0.55rem] mt-2 font-black tracking-widest uppercase ${selectedExercise === ex.name.toUpperCase() ? 'text-black/40' : 'text-white/10'}`}>
-                                    {(ex.totalVolume / 1000).toFixed(1)}T <span className="hidden md:inline">MOVILIZADAS</span>
-                                </p>
-                            </div>
-                            <ChevronRight size={14} className={`hidden lg:block ${selectedExercise === ex.name.toUpperCase() ? 'text-black' : 'text-white/10 group-hover:translate-x-1 transition-transform'}`} />
-                        </button>
-                    ))}
+      <AnimatePresence mode="wait">
+        {activeTab === 'strength' ? (
+          <motion.div 
+            key="strength-view"
+            initial={{ opacity: 0, y: 15 }}
+            animate={{ opacity: 1, y: 0 }}
+            exit={{ opacity: 0, y: -15 }}
+            className="grid grid-cols-1 lg:grid-cols-12 gap-8 md:gap-12"
+          >
+            {/* Selector de Ejercicios */}
+            <div className="lg:col-span-4 space-y-4 md:space-y-6">
+                <div className="sticky top-[72px] md:top-24 z-30 bg-background/50 backdrop-blur-md pb-4 md:pb-0">
+                    <div className="relative mb-4">
+                        <Search className="absolute left-4 top-1/2 -translate-y-1/2 text-white/20" size={16} />
+                        <input 
+                            type="text" 
+                            placeholder="Buscar ejercicio..." 
+                            value={searchTerm}
+                            onChange={(e) => setSearchTerm(e.target.value)}
+                            className="w-full bg-white/[0.03] border border-white/10 p-4 pl-12 rounded-2xl text-base md:text-sm outline-none focus:border-accent transition-all placeholder:text-white/10"
+                        />
+                    </div>
+                    
+                    <div className="flex lg:flex-col overflow-x-auto lg:overflow-y-auto lg:max-h-[600px] gap-2 pb-2 md:pb-0 md:pr-2 custom-scrollbar no-scrollbar text-left">
+                        {uniqueExercisesList.map((ex) => (
+                            <button
+                                key={ex.name}
+                                onClick={() => setSelectedExercise(ex.name.toUpperCase())}
+                                className={`whitespace-nowrap lg:whitespace-normal shrink-0 lg:w-full text-left p-4 lg:p-5 rounded-2xl transition-all flex items-center justify-between group cursor-pointer border ${selectedExercise === ex.name.toUpperCase() ? 'bg-accent text-black border-accent shadow-[0_10px_30px_rgba(var(--accent-rgb),0.3)]' : 'bg-white/[0.02] text-white/40 border-white/5 hover:bg-white/5 hover:border-white/10'}`}
+                            >
+                                <div className="pr-4">
+                                    <p className={`text-[0.7rem] md:text-xs font-black uppercase tracking-tight leading-none ${selectedExercise === ex.name.toUpperCase() ? 'text-black' : 'text-white/80'}`}>{ex.name}</p>
+                                    <p className={`text-[0.55rem] mt-2 font-black tracking-widest uppercase ${selectedExercise === ex.name.toUpperCase() ? 'text-black/40' : 'text-white/10'}`}>
+                                        {(ex.totalVolume / 1000).toFixed(1)}T <span className="hidden md:inline">MOVILIZADAS</span>
+                                    </p>
+                                </div>
+                                <ChevronRight size={14} className={`hidden lg:block ${selectedExercise === ex.name.toUpperCase() ? 'text-black' : 'text-white/10 group-hover:translate-x-1 transition-transform'}`} />
+                            </button>
+                        ))}
+                    </div>
                 </div>
             </div>
-        </div>
 
-        {/* Contenido Principal - Gráficos */}
-        <div className="lg:col-span-8 space-y-6 md:space-y-10 pb-24 md:pb-0">
-            {currentEx ? (
-                <AnimatePresence mode="wait">
-                    <motion.div
-                        key={selectedExercise}
-                        initial={{ opacity: 0, x: 20 }}
-                        animate={{ opacity: 1, x: 0 }}
-                        exit={{ opacity: 0, x: -20 }}
-                        className="space-y-6 md:space-y-10"
-                    >
+            {/* Contenido Principal - Gráficos */}
+            <div className="lg:col-span-8 space-y-6 md:space-y-10 pb-24 md:pb-0">
+                {currentEx ? (
+                    <div className="space-y-6 md:space-y-10">
                         {/* Cabecera del Ejercicio */}
                         <div className="grid grid-cols-1 md:grid-cols-3 gap-4 md:gap-8">
                             <Card className="flex flex-col md:flex-row items-center md:items-center gap-4 md:gap-8 border-accent/20 bg-accent/[0.02] p-6 md:p-8 rounded-3xl md:rounded-[2rem] text-center md:text-left">
@@ -356,16 +450,189 @@ const StatsView = ({ embed = false, type = "volume" }) => {
                                 </ResponsiveContainer>
                             </div>
                         </Card>
-                    </motion.div>
-                </AnimatePresence>
-            ) : (
-                <div className="h-full flex flex-col items-center justify-center text-white/5 py-32 md:py-48 text-left">
-                    <Dumbbell size={80} md:size={120} className="mb-8 opacity-10" />
-                    <p className="text-[0.7rem] md:text-sm font-black uppercase tracking-[0.4em] text-center px-6">Selecciona inteligencia para analizar</p>
+                    </div>
+                ) : (
+                    <div className="h-full flex flex-col items-center justify-center text-white/5 py-32 md:py-48 text-left">
+                        <Dumbbell size={80} md:size={120} className="mb-8 opacity-10" />
+                        <p className="text-[0.7rem] md:text-sm font-black uppercase tracking-[0.4em] text-center px-6">Selecciona inteligencia para analizar</p>
+                    </div>
+                )}
+            </div>
+          </motion.div>
+        ) : (
+          <motion.div 
+            key="cardio-view"
+            initial={{ opacity: 0, y: 15 }}
+            animate={{ opacity: 1, y: 0 }}
+            exit={{ opacity: 0, y: -15 }}
+            className="grid grid-cols-1 lg:grid-cols-12 gap-8 md:gap-12"
+          >
+            {/* Left Column: Cardio Type Selector */}
+            <div className="lg:col-span-4 space-y-4 md:space-y-6">
+              <div className="sticky top-[72px] md:top-24 z-30 bg-background/50 backdrop-blur-md pb-4 md:pb-0">
+                <div className="relative mb-6">
+                  <p className="text-[0.55rem] md:text-xs font-black uppercase tracking-[0.25em] text-white/40 mb-3">Filtro de Cardio</p>
                 </div>
-            )}
-        </div>
-      </div>
+                
+                <div className="flex lg:flex-col overflow-x-auto lg:overflow-y-auto lg:max-h-[600px] gap-2 pb-2 md:pb-0 md:pr-2 custom-scrollbar no-scrollbar text-left">
+                  {uniqueCardioTypes.map((type) => (
+                    <button
+                      key={type}
+                      onClick={() => setSelectedCardioType(type)}
+                      className={`whitespace-nowrap lg:whitespace-normal shrink-0 lg:w-full text-left p-4 lg:p-5 rounded-2xl transition-all flex items-center justify-between group cursor-pointer border ${selectedCardioType === type ? 'bg-accent text-black border-accent shadow-[0_10px_30px_rgba(var(--accent-rgb),0.3)]' : 'bg-white/[0.02] text-white/40 border-white/5 hover:bg-white/5 hover:border-white/10'}`}
+                    >
+                      <div className="pr-4">
+                        <p className={`text-[0.7rem] md:text-xs font-black uppercase tracking-tight leading-none ${selectedCardioType === type ? 'text-black' : 'text-white/80'}`}>{type}</p>
+                        <p className={`text-[0.55rem] mt-2 font-black tracking-widest uppercase ${selectedCardioType === type ? 'text-black/40' : 'text-white/10'}`}>
+                          {cardioSessions.filter(s => type === 'TODOS' || s.type === type).length} SESIONES
+                        </p>
+                      </div>
+                      <ChevronRight size={14} className={`hidden lg:block ${selectedCardioType === type ? 'text-black' : 'text-white/10 group-hover:translate-x-1 transition-transform'}`} />
+                    </button>
+                  ))}
+                </div>
+              </div>
+            </div>
+
+            {/* Right Column: Cardio Stats Content */}
+            <div className="lg:col-span-8 space-y-6 md:space-y-10 pb-24 md:pb-0">
+              {cardioSessions.length > 0 ? (
+                <div className="space-y-6 md:space-y-10">
+                  {/* Summary Cards */}
+                  <div className="grid grid-cols-2 md:grid-cols-4 gap-4 md:gap-6">
+                    <Card className="flex flex-col items-center justify-center p-6 border-white/5 bg-white/[0.01] text-center rounded-2xl md:rounded-[1.5rem]">
+                      <div className="p-3 bg-accent/10 rounded-2xl text-accent mb-3">
+                        <Timer size={20} />
+                      </div>
+                      <p className="text-[0.5rem] font-black text-white/30 uppercase tracking-[0.2em] mb-1">Duración Total</p>
+                      <p className="text-xl md:text-2xl font-display font-black leading-none italic">{cardioTotals.duration}<span className="text-[0.65rem] text-white/20 ml-1 font-sans not-italic font-bold">MIN</span></p>
+                    </Card>
+                    
+                    <Card className="flex flex-col items-center justify-center p-6 border-white/5 bg-white/[0.01] text-center rounded-2xl md:rounded-[1.5rem]">
+                      <div className="p-3 bg-accent/10 rounded-2xl text-accent mb-3">
+                        <Compass size={20} />
+                      </div>
+                      <p className="text-[0.5rem] font-black text-white/30 uppercase tracking-[0.2em] mb-1">Distancia Total</p>
+                      <p className="text-xl md:text-2xl font-display font-black leading-none italic">{cardioTotals.distance}<span className="text-[0.65rem] text-white/20 ml-1 font-sans not-italic font-bold">KM</span></p>
+                    </Card>
+                    
+                    <Card className="flex flex-col items-center justify-center p-6 border-white/5 bg-white/[0.01] text-center rounded-2xl md:rounded-[1.5rem]">
+                      <div className="p-3 bg-accent/10 rounded-2xl text-accent mb-3">
+                        <Flame size={20} />
+                      </div>
+                      <p className="text-[0.5rem] font-black text-white/30 uppercase tracking-[0.2em] mb-1">Calorías Total</p>
+                      <p className="text-xl md:text-2xl font-display font-black leading-none italic">{cardioTotals.calories}<span className="text-[0.65rem] text-white/20 ml-1 font-sans not-italic font-bold">KCAL</span></p>
+                    </Card>
+                    
+                    <Card className="flex flex-col items-center justify-center p-6 border-white/5 bg-white/[0.01] text-center rounded-2xl md:rounded-[1.5rem]">
+                      <div className="p-3 bg-accent/10 rounded-2xl text-accent mb-3">
+                        {selectedCardioType === 'Caminar' || selectedCardioType === 'TODOS' && cardioTotals.steps > 0 ? (
+                          <Footprints size={20} />
+                        ) : (
+                          <Heart size={20} />
+                        )}
+                      </div>
+                      {selectedCardioType === 'Caminar' || selectedCardioType === 'TODOS' && cardioTotals.steps > 0 ? (
+                        <>
+                          <p className="text-[0.5rem] font-black text-white/30 uppercase tracking-[0.2em] mb-1">Pasos Totales</p>
+                          <p className="text-xl md:text-2xl font-display font-black leading-none italic">{(cardioTotals.steps / 1000).toFixed(1)}<span className="text-[0.65rem] text-white/20 ml-1 font-sans not-italic font-bold">K</span></p>
+                        </>
+                      ) : (
+                        <>
+                          <p className="text-[0.5rem] font-black text-white/30 uppercase tracking-[0.2em] mb-1">Pulso Promedio</p>
+                          <p className="text-xl md:text-2xl font-display font-black leading-none italic">{cardioTotals.avgHeartRate > 0 ? cardioTotals.avgHeartRate : '--'}<span className="text-[0.65rem] text-white/20 ml-1 font-sans not-italic font-bold">PPM</span></p>
+                        </>
+                      )}
+                    </Card>
+                  </div>
+
+                  {/* Cardio Timeline Area Chart */}
+                  <Card className="p-0 overflow-hidden rounded-3xl md:rounded-[2.5rem] border-white/5">
+                    <div className="p-6 md:p-10 border-b border-white/5 bg-white/[0.02] flex justify-between items-center text-left">
+                      <div className="flex items-center gap-4">
+                        <div className="p-2 bg-accent/10 rounded-xl">
+                          <Activity size={16} className="text-accent" />
+                        </div>
+                        <h3 className="text-[0.65rem] font-black uppercase tracking-[0.25em] text-white/60 leading-none">Evolución de Cardio ({selectedCardioType})</h3>
+                      </div>
+                      <Badge variant="primary">Volumen y Distancia</Badge>
+                    </div>
+                    <div className="p-4 md:p-10 h-[350px] md:h-[500px]">
+                      {cardioTimeline.length > 0 ? (
+                        <ResponsiveContainer width="100%" height="100%" minWidth={1} minHeight={1}>
+                          <AreaChart data={cardioTimeline} margin={{ top: 10, right: 10, left: -25, bottom: 0 }}>
+                            <defs>
+                              <linearGradient id="colorCardioDuration" x1="0" y1="0" x2="0" y2="1">
+                                <stop offset="5%" stopColor="#00EEFF" stopOpacity={0.25}/>
+                                <stop offset="95%" stopColor="#00EEFF" stopOpacity={0}/>
+                              </linearGradient>
+                            </defs>
+                            <CartesianGrid strokeDasharray="3 3" stroke="rgba(255,255,255,0.03)" vertical={false} />
+                            <XAxis dataKey="name" stroke="rgba(255,255,255,0.2)" fontSize={9} tickLine={false} axisLine={false} dy={10} />
+                            <YAxis stroke="rgba(255,255,255,0.2)" fontSize={9} tickLine={false} axisLine={false} />
+                            <Tooltip 
+                              content={<CustomTooltip />} 
+                              contentStyle={{ backgroundColor: '#0A0A0A', borderColor: 'rgba(255,255,255,0.1)' }}
+                            />
+                            <Area type="monotone" dataKey="duration" name="Duración (min)" stroke="#00EEFF" fillOpacity={1} fill="url(#colorCardioDuration)" strokeWidth={3} />
+                            <Area type="monotone" dataKey="distance" name="Distancia (km)" stroke="rgba(255,255,255,0.4)" fill="none" strokeWidth={2} strokeDasharray="5 5" />
+                          </AreaChart>
+                        </ResponsiveContainer>
+                      ) : (
+                        <div className="h-full flex flex-col items-center justify-center text-white/10 text-center py-20">
+                          <Calendar size={48} className="mb-4 opacity-20" />
+                          <p className="text-xs uppercase tracking-widest font-black text-white/40">Sin datos para graficar</p>
+                        </div>
+                      )}
+                    </div>
+                  </Card>
+
+                  {/* Recent Sessions History table */}
+                  <Card className="p-0 overflow-hidden rounded-3xl border-white/5 bg-white/[0.01]">
+                    <div className="p-6 border-b border-white/5 bg-white/[0.02] text-left flex justify-between items-center">
+                      <div className="flex items-center gap-3">
+                        <Calendar size={16} className="text-white/40" />
+                        <h3 className="text-[0.65rem] font-black uppercase tracking-[0.25em] text-white/60 leading-none">Sesiones Recientes</h3>
+                      </div>
+                    </div>
+                    <div className="overflow-x-auto">
+                      <table className="w-full text-left text-xs md:text-sm">
+                        <thead>
+                          <tr className="border-b border-white/5 text-[0.6rem] font-black tracking-widest text-white/20 uppercase bg-white/[0.01]">
+                            <th className="py-4 px-6">Fecha</th>
+                            <th className="py-4 px-6">Tipo</th>
+                            <th className="py-4 px-6 text-right">Duración</th>
+                            <th className="py-4 px-6 text-right">Distancia</th>
+                            <th className="py-4 px-6 text-right">Calorías</th>
+                          </tr>
+                        </thead>
+                        <tbody>
+                          {filteredCardioSessions.slice(0, 10).map((session, index) => (
+                            <tr key={session.id || index} className="border-b border-white/5 hover:bg-white/[0.02] transition-all">
+                              <td className="py-4 px-6 font-bold text-white/80">{session.fullDate}</td>
+                              <td className="py-4 px-6">
+                                <Badge variant="muted" className="text-[0.55rem] font-black uppercase tracking-wider">{session.type}</Badge>
+                              </td>
+                              <td className="py-4 px-6 text-right font-display italic text-white/90">{session.duration} min</td>
+                              <td className="py-4 px-6 text-right font-display italic text-accent">{session.distance > 0 ? `${session.distance} km` : '--'}</td>
+                              <td className="py-4 px-6 text-right font-display italic text-white/60">{session.calories > 0 ? `${session.calories} kcal` : '--'}</td>
+                            </tr>
+                          ))}
+                        </tbody>
+                      </table>
+                    </div>
+                  </Card>
+                </div>
+              ) : (
+                <div className="h-full flex flex-col items-center justify-center text-white/5 py-32 md:py-48 text-left">
+                  <Compass size={80} md:size={120} className="mb-8 opacity-10" />
+                  <p className="text-[0.7rem] md:text-sm font-black uppercase tracking-[0.4em] text-center px-6">No hay sesiones de cardio registradas</p>
+                </div>
+              )}
+            </div>
+          </motion.div>
+        )}
+      </AnimatePresence>
     </div>
   );
 };

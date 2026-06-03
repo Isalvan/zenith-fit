@@ -26,7 +26,7 @@ export const useDashboardMetrics = () => {
             const firstDayOfWeek = new Date(now.getFullYear(), now.getMonth(), diffToMonday);
             firstDayOfWeek.setHours(0, 0, 0, 0);
             
-            const weekWorkouts = workoutsData.filter(w => w.createdAt >= firstDayOfWeek);
+            const weekWorkouts = workoutsData.filter(w => w.createdAt >= firstDayOfWeek && w.sessionType !== 'cardio');
             const effectiveSets = weekWorkouts.reduce((acc, w) => {
                 return acc + (w.exercises?.reduce((eAcc, ex) => {
                     return eAcc + (ex.sets?.filter(s => 
@@ -56,7 +56,7 @@ export const useDashboardMetrics = () => {
                 endOfWeek.setDate(endOfWeek.getDate() + 7);
                 
                 const weekWorkouts = workoutsData.filter(w => {
-                    return w.createdAt >= startOfWeek && w.createdAt < endOfWeek;
+                    return w.createdAt >= startOfWeek && w.createdAt < endOfWeek && w.sessionType !== 'cardio';
                 });
                 
                 const uniqueDays = new Set(weekWorkouts.map(w => w.createdAt.toDateString()));
@@ -69,7 +69,7 @@ export const useDashboardMetrics = () => {
             let currentDayOfWeek = today.getDay();
             if (currentDayOfWeek === 0) currentDayOfWeek = 7; // Monday = 1, Sunday = 7
 
-            const dateStrings = [...new Set(workoutsData.map(w => w.createdAt.toDateString()))];
+            const dateStrings = [...new Set(workoutsData.filter(w => w.sessionType !== 'cardio').map(w => w.createdAt.toDateString()))];
             const trainedToday = dateStrings.includes(today.toDateString());
             const remainingDaysToTrain = (8 - currentDayOfWeek) - (trainedToday ? 1 : 0);
 
