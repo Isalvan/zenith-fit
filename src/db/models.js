@@ -77,6 +77,7 @@ export const COLLECTIONS = {
   USERS: 'users',
   ROUTINES: 'routines',
   WEEKLY_PLANS: 'weekly_plans',
+  WEEKLY_TEMPLATES: 'weekly_templates',
   WORKOUTS: 'workouts',
   PBS: 'personalBests',
   WEIGHT_LOGS: 'weight_logs'

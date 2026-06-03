@@ -145,12 +145,17 @@ const JsonImportExportModal = ({ isOpen, onClose, routines, onImport }) => {
 };
 
 const WeeklyPlanner = ({ routines }) => {
+  const toast = useToast();
   const [weeklyPlan, setWeeklyPlan] = useState({ 0: null, 1: null, 2: null, 3: null, 4: null, 5: null, 6: null });
   const [editingDay, setEditingDay] = useState(null);
+  const [templates, setTemplates] = useState([]);
+  const [isSavingTemplate, setIsSavingTemplate] = useState(false);
+  const [newTemplateName, setNewTemplateName] = useState('');
 
   useEffect(() => {
     if (!auth.currentUser) return;
     
+    // Fetch active plan
     const fetchPlan = async () => {
       const planRef = doc(db, 'weekly_plans', auth.currentUser.uid);
       const planSnap = await getDoc(planRef);
@@ -158,15 +163,21 @@ const WeeklyPlanner = ({ routines }) => {
         setWeeklyPlan(planSnap.data());
       }
     };
-    
     fetchPlan();
 
-    const unsub = onSnapshot(doc(db, 'weekly_plans', auth.currentUser.uid), (doc) => {
+    const unsubPlan = onSnapshot(doc(db, 'weekly_plans', auth.currentUser.uid), (doc) => {
       if (doc.exists()) {
         setWeeklyPlan(doc.data());
       }
     });
-    return () => unsub();
+
+    // Fetch templates
+    const qTemplates = query(collection(db, 'weekly_templates'), where('userId', '==', auth.currentUser.uid));
+    const unsubTemplates = onSnapshot(qTemplates, (snap) => {
+      setTemplates(snap.docs.map(d => ({ id: d.id, ...d.data() })));
+    });
+
+    return () => { unsubPlan(); unsubTemplates(); };
   }, []);
 
   const assignRoutineToDay = async (dayId, routineId) => {
@@ -182,13 +193,109 @@ const WeeklyPlanner = ({ routines }) => {
     }
   };
 
+  const saveAsTemplate = async () => {
+    if (!newTemplateName.trim()) return;
+    try {
+      await addDoc(collection(db, 'weekly_templates'), {
+        userId: auth.currentUser.uid,
+        name: newTemplateName,
+        plan: weeklyPlan,
+        createdAt: new Date()
+      });
+      setNewTemplateName('');
+      setIsSavingTemplate(false);
+      toast("Plantilla guardada", "success");
+    } catch (error) {
+      console.error(error);
+      toast("Error al guardar", "error");
+    }
+  };
+
+  const activateTemplate = async (template) => {
+    if (!auth.currentUser) return;
+    if(window.confirm(`¿Activar plantilla "${template.name}"? Esto reemplazará tu semana actual.`)) {
+        try {
+            await setDoc(doc(db, 'weekly_plans', auth.currentUser.uid), template.plan);
+            toast("Semana actualizada", "success");
+        } catch(e) {
+            console.error(e);
+            toast("Error al activar", "error");
+        }
+    }
+  };
+
+  const deleteTemplate = async (id) => {
+    if(window.confirm('¿Eliminar esta plantilla?')) {
+        await deleteDoc(doc(db, 'weekly_templates', id));
+    }
+  };
+
   return (
     <div className="mb-12 md:mb-16">
-      <div className="flex items-center gap-3 mb-6">
+      {/* Templates Section */}
+      <div className="flex items-center gap-3 mb-4">
         <div className="p-2 bg-accent/10 rounded-xl">
-          <CalendarDays size={20} className="text-accent" />
+          <Copy size={20} className="text-accent" />
         </div>
-        <h2 className="text-xl font-display font-black tracking-tight uppercase">Plan Semanal</h2>
+        <h2 className="text-xl font-display font-black tracking-tight uppercase">Mis Plantillas</h2>
+      </div>
+
+      <div className="mb-8">
+        {templates.length > 0 ? (
+          <div className="flex gap-4 overflow-x-auto pb-4 custom-scrollbar">
+            {templates.map(tpl => {
+              const activeDays = Object.values(tpl.plan).filter(Boolean).length;
+              return (
+                <Card key={tpl.id} className="min-w-[240px] p-4 flex-shrink-0 border-accent/20 bg-accent/5 group">
+                  <div className="flex justify-between items-start mb-4">
+                    <div>
+                      <h3 className="text-sm font-bold tracking-tight uppercase">{tpl.name}</h3>
+                      <p className="text-[0.6rem] text-white/40 font-bold uppercase tracking-widest mt-1">
+                        {activeDays} Días Activos
+                      </p>
+                    </div>
+                    <button onClick={() => deleteTemplate(tpl.id)} className="text-red-500/50 hover:text-red-500 p-1">
+                      <Trash2 size={14} />
+                    </button>
+                  </div>
+                  <Button onClick={() => activateTemplate(tpl)} className="w-full text-xs font-black bg-accent/10 text-accent hover:bg-accent hover:text-black py-2">
+                    ACTIVAR
+                  </Button>
+                </Card>
+              );
+            })}
+          </div>
+        ) : (
+           <p className="text-xs text-white/40 uppercase tracking-widest mb-4">No tienes plantillas guardadas.</p>
+        )}
+      </div>
+
+      <div className="flex items-center justify-between mb-6">
+        <div className="flex items-center gap-3">
+          <div className="p-2 bg-accent/10 rounded-xl">
+            <CalendarDays size={20} className="text-accent" />
+          </div>
+          <h2 className="text-xl font-display font-black tracking-tight uppercase">Semana Actual</h2>
+        </div>
+        {!isSavingTemplate ? (
+          <Button variant="ghost" onClick={() => setIsSavingTemplate(true)} className="text-[0.6rem] md:text-xs font-black uppercase text-accent/80 border border-accent/20 hover:border-accent">
+            Guardar Semana
+          </Button>
+        ) : (
+          <div className="flex items-center gap-2">
+            <input 
+              type="text" 
+              placeholder="Nombre..." 
+              value={newTemplateName}
+              onChange={e => setNewTemplateName(e.target.value)}
+              className="bg-black/50 border border-white/10 p-1.5 px-3 rounded-lg text-white outline-none focus:border-accent text-xs uppercase"
+              autoFocus
+              onKeyDown={e => e.key === 'Enter' && saveAsTemplate()}
+            />
+            <Button onClick={saveAsTemplate} className="text-[0.6rem] px-3 bg-accent text-black font-black uppercase">Guardar</Button>
+            <Button onClick={() => setIsSavingTemplate(false)} variant="ghost" className="text-[0.6rem] px-2 text-white/40">✕</Button>
+          </div>
+        )}
       </div>
 
       <div className="grid grid-cols-2 md:grid-cols-7 gap-2 md:gap-4">
