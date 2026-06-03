@@ -240,9 +240,9 @@ const WeeklyPlanner = ({ routines }) => {
         <h2 className="text-xl font-display font-black tracking-tight uppercase">Mis Plantillas</h2>
       </div>
 
-      <div className="mb-8">
+      <div className="mb-8 -mx-4 px-4 md:mx-0 md:px-0">
         {templates.length > 0 ? (
-          <div className="flex gap-4 overflow-x-auto pb-4 custom-scrollbar">
+          <div className="flex gap-4 overflow-x-auto pb-6 pt-4 custom-scrollbar">
             {templates.map(tpl => {
               const activeDays = Object.values(tpl.plan).filter(Boolean).length;
               return (
