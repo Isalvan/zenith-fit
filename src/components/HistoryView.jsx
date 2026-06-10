@@ -126,7 +126,7 @@ const HistoryView = ({ onEditCardio }) => {
               height={listSize.height}
               width={listSize.width}
               rowCount={workouts.length}
-              rowHeight={listSize.width < 768 ? 300 : 200}
+              rowHeight={listSize.width < 768 ? 360 : 200}
               className="no-scrollbar"
               rowProps={{}}
               rowComponent={({ index, style }) => {
