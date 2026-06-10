@@ -218,7 +218,7 @@ const HistoryView = ({ onEditCardio }) => {
                                 aria-label={`Editar sesión: ${workout.name}`}
                             >
                                 <Edit3 size={20} className="md:size-[18px]" />
-                                <span className="md:hidden text-[0.6rem] font-black uppercase ml-3 tracking-widest">Revisar</span>
+                                <span className="md:hidden text-[0.6rem] font-black uppercase ml-3 tracking-widest">Editar</span>
                             </button>
                             <button
                                 onClick={() => setDeleteConfirm(workout.id)}

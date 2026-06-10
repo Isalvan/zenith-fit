@@ -349,6 +349,30 @@ const ProfileView = () => {
               {isSaving ? 'Guardando...' : 'Guardar Perfil'}
             </Button>
           </Card>
+
+          {/* Tarjeta de Integraciones */}
+          <Card className="p-6 md:p-10 rounded-3xl md:rounded-[2.5rem] border-white/5 bg-white/[0.01] flex flex-col">
+            <div className="flex items-center gap-4 mb-6">
+              <div className="p-2 bg-orange-500/10 rounded-xl">
+                <Activity size={18} className="text-orange-500" />
+              </div>
+              <h2 className="text-sm md:text-lg font-black tracking-[0.2em] uppercase text-white/60">Integraciones</h2>
+            </div>
+            
+            <div className="rounded-2xl bg-white/[0.02] border border-white/10 p-5 flex items-center justify-between gap-4">
+              <div className="flex flex-col gap-1">
+                <span className="text-sm font-black text-white uppercase tracking-widest flex items-center gap-2">
+                  Strava Sync
+                </span>
+                <span className="text-[0.65rem] font-black text-orange-400 uppercase tracking-widest">
+                  Activo (vía Gmail)
+                </span>
+              </div>
+              <div className="p-2 rounded-full bg-accent/20">
+                <div className="w-2 h-2 rounded-full bg-accent animate-pulse"></div>
+              </div>
+            </div>
+          </Card>
         </div>
       </div>
     </div>
