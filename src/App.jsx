@@ -110,7 +110,7 @@ function App() {
                 {currentView === 'dashboard' && <Dashboard onNavigate={startLogger} onViewChange={setCurrentView} />}
                 {currentView === 'logger' && <WorkoutLogger onBack={closeLogger} config={loggerConfig} />}
                 {currentView === 'cardio' && <CardioLogger onBack={closeLogger} editData={loggerConfig?.editData} />}
-                {currentView === 'history' && <HistoryView onEditCardio={(data) => { setLoggerConfig({ editData: data }); setCurrentView('cardio'); }} />}
+                {currentView === 'history' && <HistoryView onEditCardio={(data) => { setLoggerConfig({ editData: data }); setCurrentView('cardio'); }} onEditWorkout={(data) => { setLoggerConfig({ editData: data }); setCurrentView('logger'); }} />}
                 {currentView === 'routines' && <RoutinesView onStartRoutine={(routine) => startLogger({ routine })} onEditRoutine={(routine) => startLogger({ isEditingRoutine: true, routine })} />}
                 {currentView === 'stats' && <StatsView />}
                 {currentView === 'export' && <ExportView />}

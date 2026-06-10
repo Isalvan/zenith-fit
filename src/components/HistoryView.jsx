@@ -14,11 +14,10 @@ import WorkoutLogger from './WorkoutLogger';
 // Modular Components
 import DeleteConfirmOverlay from './history/DeleteConfirmOverlay';
 
-const HistoryView = ({ onEditCardio }) => {
+const HistoryView = ({ onEditCardio, onEditWorkout }) => {
   const toast = useToast();
   const [workouts, setWorkouts] = useState([]);
   const [loading, setLoading] = useState(true);
-  const [editingWorkout, setEditingWorkout] = useState(null);
   const [deleteConfirm, setDeleteConfirm] = useState(null);
   const [listSize, setListSize] = useState({ height: 0, width: 0 });
   const containerRef = useRef(null);
@@ -73,16 +72,6 @@ const HistoryView = ({ onEditCardio }) => {
     }
   };
 
-  if (editingWorkout) {
-    return (
-      <WorkoutLogger 
-        editData={editingWorkout} 
-        onBack={() => {
-          setEditingWorkout(null);
-        }} 
-      />
-    );
-  }
 
   return (
     <div className="max-w-[1000px] mx-auto px-4 md:px-[5%] py-8 md:py-12 select-none text-left">
@@ -167,7 +156,7 @@ const HistoryView = ({ onEditCardio }) => {
                               {/* Acciones Mobile */}
                               <div className="flex md:hidden gap-2 shrink-0 mt-1">
                                 <button
-                                    onClick={(e) => { e.stopPropagation(); isCardio && onEditCardio ? onEditCardio(workout) : setEditingWorkout(workout); }}
+                                    onClick={(e) => { e.stopPropagation(); isCardio && onEditCardio ? onEditCardio(workout) : onEditWorkout(workout); }}
                                     className="p-3 bg-white/5 text-white/40 hover:text-white rounded-xl active:scale-95"
                                     aria-label="Editar"
                                 >
@@ -235,7 +224,7 @@ const HistoryView = ({ onEditCardio }) => {
                           {/* Acciones Desktop */}
                           <div className="hidden md:flex md:flex-col items-stretch justify-center p-4 gap-2 bg-white/[0.03] md:w-36 border-l border-white/5">
                             <button
-                                onClick={(e) => { e.stopPropagation(); isCardio && onEditCardio ? onEditCardio(workout) : setEditingWorkout(workout); }}
+                                onClick={(e) => { e.stopPropagation(); isCardio && onEditCardio ? onEditCardio(workout) : onEditWorkout(workout); }}
                                 className="p-4 text-white/40 hover:text-white hover:bg-white/10 rounded-xl transition-all flex items-center justify-center cursor-pointer bg-transparent active:scale-95"
                                 aria-label={`Editar sesión: ${workout.name}`}
                             >
