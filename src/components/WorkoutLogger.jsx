@@ -480,13 +480,13 @@ const WorkoutLogger = ({ onBack, editData = null, config = null }) => {
         )}
 
         {/* Botones Flotantes o Fijos en móvil */}
-        <div className="fixed bottom-0 left-0 right-0 p-4 bg-black/80 backdrop-blur-xl border-t border-white/5 md:relative md:bg-transparent md:border-none md:p-0 z-[100] md:z-auto">
-            <div className="grid grid-cols-2 gap-3 max-w-[850px] mx-auto">
-              <Button variant="secondary" className="w-full py-4 md:py-6 rounded-2xl md:rounded-3xl border-white/10" onClick={() => setShowLibrary(true)} icon={Plus}>
+        <div className="fixed bottom-6 left-4 right-4 p-2 bg-black/80 backdrop-blur-2xl border border-white/10 rounded-[2rem] shadow-[0_10px_40px_rgba(0,0,0,0.5)] md:relative md:bg-transparent md:border-none md:p-0 md:shadow-none z-[100] md:z-auto">
+            <div className="grid grid-cols-2 gap-2 max-w-[850px] mx-auto">
+              <Button variant="secondary" className="w-full py-4 rounded-2xl md:rounded-3xl border-transparent md:border-white/10 hover:border-white/20 transition-all" onClick={() => setShowLibrary(true)} icon={Plus}>
                 <span className="text-[0.65rem] md:text-xs font-black tracking-widest uppercase">Ejercicio</span>
               </Button>
               
-              <Button onClick={saveWorkout} disabled={isSaving || (exercises.length === 0 && !actualEditData && !isEditingRoutine)} className="py-4 md:py-6 rounded-2xl md:rounded-3xl font-black bg-accent text-black shadow-[0_10px_40px_rgba(var(--accent-rgb),0.2)]" icon={Save}>
+              <Button onClick={saveWorkout} disabled={isSaving || (exercises.length === 0 && !actualEditData && !isEditingRoutine)} className="py-4 rounded-2xl md:rounded-3xl font-black bg-accent text-black shadow-[0_10px_30px_rgba(var(--accent-rgb),0.2)] md:shadow-none transition-all" icon={Save}>
                 <span className="text-[0.65rem] md:text-xs font-black tracking-widest uppercase">{isSaving ? '...' : (actualEditData || isEditingRoutine ? 'ACTUALIZAR' : 'GUARDAR')}</span>
               </Button>
             </div>

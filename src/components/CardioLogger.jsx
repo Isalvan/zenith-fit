@@ -178,8 +178,8 @@ const CardioLogger = ({ onBack, editData = null }) => {
                 </div>
             </Card>
 
-            <div className="fixed bottom-0 left-0 right-0 p-4 bg-black/80 backdrop-blur-xl border-t border-white/5 md:relative md:bg-transparent md:border-none md:p-0 z-[100] md:z-auto md:mt-8">
-                <Button onClick={handleSave} disabled={isSaving || !duration || !type} className="w-full py-4 md:py-6 rounded-2xl md:rounded-3xl font-black bg-accent text-black shadow-[0_10px_40px_rgba(var(--accent-rgb),0.2)]" icon={Save}>
+            <div className="fixed bottom-6 left-4 right-4 p-2 bg-black/80 backdrop-blur-2xl border border-white/10 rounded-[2rem] shadow-[0_10px_40px_rgba(0,0,0,0.5)] z-[100] md:relative md:bg-transparent md:border-none md:p-0 md:mt-8 md:shadow-none">
+                <Button onClick={handleSave} disabled={isSaving || !duration || !type} className="w-full py-4 rounded-2xl md:rounded-3xl font-black bg-accent text-black shadow-[0_10px_30px_rgba(var(--accent-rgb),0.2)] md:shadow-none transition-all md:py-6" icon={Save}>
                     <span className="text-[0.65rem] md:text-xs font-black tracking-widest uppercase">{isSaving ? '...' : (editData ? 'ACTUALIZAR' : 'GUARDAR SESIÓN')}</span>
                 </Button>
             </div>

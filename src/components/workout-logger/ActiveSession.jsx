@@ -348,10 +348,10 @@ const ActiveSession = ({
             })}
         </div>
 
-        <div className="fixed bottom-0 left-0 right-0 p-4 md:p-6 bg-background/80 backdrop-blur-xl border-t border-white/5 z-[200]">
+        <div className="fixed bottom-6 left-4 right-4 p-2 bg-black/80 backdrop-blur-2xl border border-white/10 rounded-[2rem] shadow-[0_10px_40px_rgba(0,0,0,0.5)] z-[200] md:relative md:bg-transparent md:border-none md:p-0 md:shadow-none">
             <Button 
                 onClick={() => setIsViewingSummary(true)} 
-                className="w-full max-w-md mx-auto py-6 bg-accent text-black font-black text-xs uppercase tracking-widest rounded-2xl shadow-[0_10px_40px_rgba(var(--accent-rgb),0.3)] flex items-center justify-center gap-3"
+                className="w-full max-w-md mx-auto py-4 bg-accent text-black font-black text-xs uppercase tracking-widest rounded-2xl shadow-[0_10px_40px_rgba(var(--accent-rgb),0.3)] flex items-center justify-center gap-3 transition-all md:shadow-none md:py-6 md:rounded-3xl"
             >
                 <Save size={18} /> Finalizar Entrenamiento
             </Button>
