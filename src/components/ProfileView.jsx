@@ -105,7 +105,7 @@ const ProfileView = ({ onNavigate }) => {
   if (loading) return null;
 
   return (
-    <div className="max-w-[1200px] mx-auto px-4 md:px-[5%] py-8 md:py-16 pb-32 text-left">
+    <div className="max-w-[1200px] mx-auto px-4 md:px-[5%] pt-8 pb-32 md:pt-16 md:pb-40 text-left">
       <motion.div initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} className="mb-8 md:mb-12 text-center md:text-left">
         <div className="flex items-center justify-center md:justify-start gap-2 mb-4">
             <User size={14} className="text-accent" />
@@ -306,7 +306,7 @@ const ProfileView = ({ onNavigate }) => {
 
         {/* Columna Derecha: Contexto Médico y Extra */}
         <div className="space-y-6">
-          <Card className="p-6 md:p-10 rounded-3xl md:rounded-[2.5rem] border-white/5 bg-white/[0.01] h-full flex flex-col">
+          <Card className="p-6 md:p-10 rounded-3xl md:rounded-[2.5rem] border-white/5 bg-white/[0.01] flex flex-col">
             <div className="flex items-center gap-4 mb-8">
               <div className="p-2 bg-accent/10 rounded-xl">
                 <HeartPulse size={18} className="text-accent" />
@@ -314,7 +314,7 @@ const ProfileView = ({ onNavigate }) => {
               <h2 className="text-sm md:text-lg font-black tracking-[0.2em] uppercase text-white/60">Salud y Contexto</h2>
             </div>
             
-            <div className="space-y-8 flex-1">
+            <div className="space-y-8">
               <div className="space-y-2">
                 <label className="text-[0.65rem] font-black text-white/30 uppercase tracking-[0.2em] block">
                   Lesiones o Limitaciones

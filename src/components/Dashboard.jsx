@@ -255,7 +255,7 @@ const Dashboard = ({ onNavigate, onViewChange }) => {
     if (loading && metrics.effectiveSetsWeek === 0) return null;
 
     return (
-        <div className="max-w-[1600px] mx-auto px-4 md:px-[5%] py-8 md:py-16 select-none">
+        <div className="max-w-[1600px] mx-auto px-4 md:px-[5%] pt-8 pb-32 md:pt-16 md:pb-40 select-none">
             <DashboardHero onNavigate={onNavigate} onViewChange={onViewChange} metrics={metrics} todaysRoutine={todaysRoutine} />
 
             {/* Mobile FAB */}
