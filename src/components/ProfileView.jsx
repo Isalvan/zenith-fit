@@ -1,7 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { db, auth } from '../firebase';
 import { doc, getDoc, setDoc } from 'firebase/firestore';
-import { User, Target, HeartPulse, Calendar, Info, Save, Activity, Ruler, Weight, Plus, Scale, ChevronRight } from 'lucide-react';
+import { User, Target, HeartPulse, Calendar, Info, Save, Activity, Ruler, Weight, Plus, Scale, ChevronRight, PieChart, Download } from 'lucide-react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { Card } from './ui/Card';
 import { Button } from './ui/Button';
@@ -21,7 +21,7 @@ const DAYS = [
     { id: 0, label: 'D' },
 ];
 
-const ProfileView = () => {
+const ProfileView = ({ onNavigate }) => {
   const toast = useToast();
   const [loading, setLoading] = useState(true);
   const [isSaving, setIsSaving] = useState(false);
@@ -371,6 +371,50 @@ const ProfileView = () => {
               <div className="p-2 rounded-full bg-accent/20">
                 <div className="w-2 h-2 rounded-full bg-accent animate-pulse"></div>
               </div>
+            </div>
+          </Card>
+
+          {/* Tarjeta de Opciones Avanzadas */}
+          <Card className="p-6 md:p-10 rounded-3xl md:rounded-[2.5rem] border-white/5 bg-white/[0.01] flex flex-col mt-6">
+            <div className="flex items-center gap-4 mb-6">
+              <div className="p-2 bg-blue-500/10 rounded-xl">
+                <PieChart size={18} className="text-blue-500" />
+              </div>
+              <h2 className="text-sm md:text-lg font-black tracking-[0.2em] uppercase text-white/60">Avanzado</h2>
+            </div>
+            
+            <div className="flex flex-col gap-3">
+              <button 
+                onClick={() => onNavigate && onNavigate('stats')}
+                className="w-full flex items-center justify-between p-4 rounded-2xl bg-white/[0.02] border border-white/10 hover:border-white/30 hover:bg-white/5 transition-all cursor-pointer group"
+              >
+                <div className="flex flex-col text-left gap-1">
+                  <span className="text-sm font-black text-white uppercase tracking-widest flex items-center gap-2">
+                    <PieChart size={14} className="text-white/40 group-hover:text-accent transition-colors" />
+                    Métricas Globales
+                  </span>
+                  <span className="text-[0.65rem] font-black text-white/40 uppercase tracking-widest">
+                    Análisis profundo de progreso
+                  </span>
+                </div>
+                <ChevronRight size={16} className="text-white/20 group-hover:text-accent transition-colors" />
+              </button>
+
+              <button 
+                onClick={() => onNavigate && onNavigate('export')}
+                className="w-full flex items-center justify-between p-4 rounded-2xl bg-white/[0.02] border border-white/10 hover:border-white/30 hover:bg-white/5 transition-all cursor-pointer group"
+              >
+                <div className="flex flex-col text-left gap-1">
+                  <span className="text-sm font-black text-white uppercase tracking-widest flex items-center gap-2">
+                    <Download size={14} className="text-white/40 group-hover:text-accent transition-colors" />
+                    Exportar / Ajustes
+                  </span>
+                  <span className="text-[0.65rem] font-black text-white/40 uppercase tracking-widest">
+                    Gestión de datos y cuenta
+                  </span>
+                </div>
+                <ChevronRight size={16} className="text-white/20 group-hover:text-accent transition-colors" />
+              </button>
             </div>
           </Card>
         </div>

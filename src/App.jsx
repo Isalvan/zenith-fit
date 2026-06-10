@@ -114,7 +114,7 @@ function App() {
                 {currentView === 'routines' && <RoutinesView onStartRoutine={(routine) => startLogger({ routine })} onEditRoutine={(routine) => startLogger({ isEditingRoutine: true, routine })} />}
                 {currentView === 'stats' && <StatsView />}
                 {currentView === 'export' && <ExportView />}
-                {currentView === 'profile' && <ProfileView />}
+                {currentView === 'profile' && <ProfileView onNavigate={setCurrentView} />}
                 {currentView === 'weight' && <WeightView />}
                 {currentView === 'achievements' && <AchievementsView />}
               </ErrorBoundary>

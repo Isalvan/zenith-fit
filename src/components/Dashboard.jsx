@@ -291,7 +291,7 @@ const Dashboard = ({ onNavigate, onViewChange }) => {
                 </div>
             </div>
 
-            <div className="grid grid-cols-1 xl:grid-cols-12 gap-6 md:gap-12 pb-24 md:pb-0" role="main">
+            <div className="grid grid-cols-1 xl:grid-cols-12 gap-6 md:gap-12 pb-32 md:pb-0" role="main">
                 <aside className="xl:col-span-4 space-y-6 md:space-y-12 order-first md:order-last">
                     <WeeklySummaryCard metrics={metrics} />
                     <DashboardWeightCard onNavigate={() => onViewChange('weight')} />

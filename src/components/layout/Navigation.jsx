@@ -59,24 +59,25 @@ export const Navbar = ({ onNavigate, currentView, onLogout }) => (
 );
 
 export const BottomBar = ({ onNavigate, currentView }) => (
-    <div className="md:hidden fixed bottom-0 left-0 right-0 z-[150] bg-black/80 backdrop-blur-2xl border-t border-white/5 px-1 pb-8 pt-4 flex justify-around items-center shadow-[0_-20px_50px_rgba(0,0,0,0.5)]">
-      {[
-        { id: 'dashboard', label: 'INICIO', icon: Layout },
-        { id: 'profile', label: 'PERFIL', icon: User },
-        { id: 'weight', label: 'PESO', icon: Scale },
-        { id: 'routines', label: 'RUTINAS', icon: ClipboardList },
-        { id: 'history', label: 'HISTORIAL', icon: List },
-        { id: 'stats', label: 'MÉTRICAS', icon: PieChart },
-        { id: 'export', label: 'DATA', icon: Download },
-      ].map((item) => (
-        <button 
-          key={item.id}
-          className={`flex-1 flex flex-col items-center gap-1.5 transition-all active:scale-90 px-1 ${currentView === item.id ? 'text-accent' : 'text-white/20'}`}
-          onClick={() => onNavigate(item.id)}
-        >
-          <item.icon size={20} strokeWidth={currentView === item.id ? 2.5 : 2} /> 
-          <span className="text-[0.45rem] font-black tracking-widest leading-none">{item.label}</span>
-        </button>
-      ))}
+    <div className="md:hidden fixed bottom-6 left-4 right-4 z-[150]">
+      <div className="relative bg-black/80 backdrop-blur-2xl border border-white/10 rounded-[2rem] flex justify-around items-center h-16 shadow-[0_10px_40px_rgba(0,0,0,0.5)] overflow-hidden px-2">
+        {[
+          { id: 'dashboard', label: 'INICIO', icon: Layout },
+          { id: 'routines', label: 'RUTINAS', icon: ClipboardList },
+          { id: 'history', label: 'HISTORIAL', icon: List },
+          { id: 'profile', label: 'PERFIL', icon: User },
+        ].map((item) => (
+          <button 
+            key={item.id}
+            className={`flex-1 h-full flex flex-col items-center justify-center gap-1.5 cursor-pointer transition-colors ${currentView === item.id ? 'text-accent' : 'text-white/40 hover:text-white/70'}`}
+            onClick={() => onNavigate(item.id)}
+          >
+            <div className="relative">
+              <item.icon size={20} strokeWidth={currentView === item.id ? 2.5 : 2} className={`transition-transform duration-300 ${currentView === item.id ? 'scale-110' : ''}`} />
+            </div>
+            <span className="text-[0.55rem] font-black tracking-widest leading-none uppercase">{item.label}</span>
+          </button>
+        ))}
+      </div>
     </div>
 );
