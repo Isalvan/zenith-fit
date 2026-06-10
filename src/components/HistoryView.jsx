@@ -146,10 +146,10 @@ const HistoryView = ({ onEditCardio }) => {
                       transition={{ delay: index % 10 * 0.05 }}
                       className="relative h-full"
                     >
-                      <Card className={`p-0 overflow-hidden group transition-all duration-500 rounded-3xl md:rounded-2xl border-white/5 h-full ${isConfirming ? 'border-red-500/50 scale-[0.98] blur-[2px] grayscale opacity-40' : 'hover:border-accent/30'}`}>
+                      <Card className={`p-0 group transition-all duration-500 rounded-3xl md:rounded-2xl border-white/5 h-full ${isConfirming ? 'border-red-500/50 scale-[0.98] blur-[2px] grayscale opacity-40' : 'hover:border-accent/30'}`}>
                         <div className="flex flex-col md:flex-row h-full">
                           {/* Info principal */}
-                          <div className="flex-1 p-6 md:p-8 border-r border-white/5 bg-white/[0.01] text-left">
+                          <div className="flex-1 p-6 md:p-8 md:border-r border-white/5 bg-white/[0.01] text-left">
                             <div className="flex items-center gap-3 mb-4">
                               <div className="p-2 bg-accent/10 rounded-lg">
                                 <Calendar size={12} className="text-accent" />
@@ -158,9 +158,31 @@ const HistoryView = ({ onEditCardio }) => {
                                 {workout.createdAt.toLocaleDateString('es-ES', { day: 'numeric', month: 'long', year: 'numeric' }).toUpperCase()}
                               </span>
                             </div>
-                            <h3 className="text-2xl md:text-3xl font-display font-black uppercase tracking-tight group-hover:text-accent transition-colors leading-none mb-6">
-                              {workout.name}
-                            </h3>
+                            
+                            <div className="flex items-start justify-between mb-6">
+                              <h3 className="text-2xl md:text-3xl font-display font-black uppercase tracking-tight group-hover:text-accent transition-colors leading-none pr-4">
+                                {workout.name}
+                              </h3>
+                              
+                              {/* Acciones Mobile */}
+                              <div className="flex md:hidden gap-2 shrink-0 mt-1">
+                                <button
+                                    onClick={(e) => { e.stopPropagation(); isCardio && onEditCardio ? onEditCardio(workout) : setEditingWorkout(workout); }}
+                                    className="p-3 bg-white/5 text-white/40 hover:text-white rounded-xl active:scale-95"
+                                    aria-label="Editar"
+                                >
+                                    <Edit3 size={16} />
+                                </button>
+                                <button
+                                    onClick={(e) => { e.stopPropagation(); setDeleteConfirm(workout.id); }}
+                                    className="p-3 bg-red-500/10 text-red-500/60 hover:text-red-500 rounded-xl active:scale-95"
+                                    aria-label="Borrar"
+                                >
+                                    <Trash2 size={16} />
+                                </button>
+                              </div>
+                            </div>
+
                             <div className="grid grid-cols-2 gap-4 md:flex md:gap-10">
                               {isCardio ? (
                                 <>
@@ -210,23 +232,21 @@ const HistoryView = ({ onEditCardio }) => {
                             </div>
                           </div>
 
-                          {/* Acciones */}
-                          <div className="flex md:flex-col items-stretch justify-center p-3 md:p-4 gap-2 bg-white/[0.03] md:w-36 border-t md:border-t-0 md:border-l border-white/5">
+                          {/* Acciones Desktop */}
+                          <div className="hidden md:flex md:flex-col items-stretch justify-center p-4 gap-2 bg-white/[0.03] md:w-36 border-l border-white/5">
                             <button
-                                onClick={() => isCardio && onEditCardio ? onEditCardio(workout) : setEditingWorkout(workout)}
-                                className="flex-1 md:flex-none p-4 md:p-4 text-white/40 hover:text-white hover:bg-white/10 rounded-2xl md:rounded-xl transition-all flex items-center justify-center cursor-pointer bg-white/5 md:bg-transparent active:scale-95"
+                                onClick={(e) => { e.stopPropagation(); isCardio && onEditCardio ? onEditCardio(workout) : setEditingWorkout(workout); }}
+                                className="p-4 text-white/40 hover:text-white hover:bg-white/10 rounded-xl transition-all flex items-center justify-center cursor-pointer bg-transparent active:scale-95"
                                 aria-label={`Editar sesión: ${workout.name}`}
                             >
-                                <Edit3 size={20} className="md:size-[18px]" />
-                                <span className="md:hidden text-[0.6rem] font-black uppercase ml-3 tracking-widest">Editar</span>
+                                <Edit3 size={18} />
                             </button>
                             <button
-                                onClick={() => setDeleteConfirm(workout.id)}
-                                className="flex-1 md:flex-none p-4 md:p-4 text-red-500/20 hover:text-red-500 hover:bg-red-500/10 rounded-2xl md:rounded-xl transition-all flex items-center justify-center cursor-pointer bg-red-500/5 md:bg-transparent active:scale-95"
+                                onClick={(e) => { e.stopPropagation(); setDeleteConfirm(workout.id); }}
+                                className="p-4 text-red-500/20 hover:text-red-500 hover:bg-red-500/10 rounded-xl transition-all flex items-center justify-center cursor-pointer bg-transparent active:scale-95"
                                 aria-label={`Eliminar sesión: ${workout.name}`}
                             >
-                                <Trash2 size={20} className="md:size-[18px]" />
-                                <span className="md:hidden text-[0.6rem] font-black uppercase ml-3 tracking-widest text-red-500/60">Borrar</span>
+                                <Trash2 size={18} />
                             </button>
                           </div>
                         </div>

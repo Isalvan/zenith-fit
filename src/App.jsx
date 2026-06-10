@@ -97,7 +97,7 @@ function App() {
           </>
         )}
 
-        <main id="main-content">
+        <main id="main-content" className={!isLoggerView ? "pb-28 md:pb-0" : ""}>
           <AnimatePresence mode="wait">
             <motion.div
               key={currentView}

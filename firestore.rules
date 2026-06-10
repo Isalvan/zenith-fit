@@ -63,7 +63,7 @@ service cloud.firestore {
     match /workouts/{workoutId} {
       allow read, delete: if isDataOwner();
       allow create: if willBeDataOwner() && isSafeWrite();
-      allow update: if isDataOwner() && willBeDataOwner() && isSafeWrite();
+      allow update: if isDataOwner() && willBeDataOwner();
     }
 
     match /routines/{routineId} {
