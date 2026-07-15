@@ -227,6 +227,7 @@ const AchievementsPreview = ({ onViewChange }) => (
 const Dashboard = ({ onNavigate, onViewChange }) => {
     const { metrics, loading } = useDashboardMetrics();
     const [todaysRoutine, setTodaysRoutine] = useState(null);
+    const [isMobileTrainingMenuOpen, setIsMobileTrainingMenuOpen] = useState(false);
 
     useEffect(() => {
         const fetchTodaysRoutine = async () => {
@@ -257,35 +258,67 @@ const Dashboard = ({ onNavigate, onViewChange }) => {
         <div className="max-w-[1600px] mx-auto px-4 md:px-[5%] pt-8 pb-32 md:pt-16 md:pb-40 select-none">
             <DashboardHero onNavigate={onNavigate} onViewChange={onViewChange} metrics={metrics} todaysRoutine={todaysRoutine} />
 
-            {/* Mobile FAB */}
-            <div className="md:hidden fixed bottom-28 right-6 z-[160] flex flex-col items-end gap-3">
-                {todaysRoutine && (
-                    <button
-                        onClick={() => onNavigate({ routine: todaysRoutine })}
-                        className="w-auto px-6 h-16 rounded-2xl bg-accent text-black flex items-center justify-center gap-2 shadow-[0_15px_40px_rgba(var(--accent-rgb),0.5)] active:scale-90 transition-transform"
-                    >
-                        <Zap size={24} fill="currentColor" />
-                        <span className="font-black text-sm uppercase tracking-tighter">
-                            HOY: {todaysRoutine.name}
-                        </span>
-                    </button>
+            {/* Mobile Training FAB Dropdown */}
+            <div className="md:hidden fixed bottom-28 left-6 z-[160]">
+                {/* Backdrop */}
+                {isMobileTrainingMenuOpen && (
+                    <div 
+                        className="fixed inset-0 z-[-1]" 
+                        onClick={() => setIsMobileTrainingMenuOpen(false)}
+                    />
                 )}
-                <div className="flex gap-2">
+                
+                <div className="flex flex-col items-start gap-3 relative">
+                    {/* Menu items */}
+                    {isMobileTrainingMenuOpen && (
+                        <div className="flex flex-col items-start gap-2 absolute bottom-full mb-3 left-0 w-[220px] animate-in fade-in slide-in-from-bottom-4 duration-200 origin-bottom-left">
+                            {todaysRoutine && (
+                                <button
+                                    onClick={() => {
+                                        setIsMobileTrainingMenuOpen(false);
+                                        onNavigate({ routine: todaysRoutine });
+                                    }}
+                                    className="w-full px-5 h-14 rounded-2xl bg-accent text-black flex items-center justify-start gap-3 shadow-xl active:scale-95 transition-transform"
+                                >
+                                    <Zap size={20} fill="currentColor" />
+                                    <span className="font-black text-xs uppercase tracking-widest truncate">
+                                        HOY: {todaysRoutine.name}
+                                    </span>
+                                </button>
+                            )}
+                            <button
+                                onClick={() => {
+                                    setIsMobileTrainingMenuOpen(false);
+                                    onNavigate();
+                                }}
+                                className="w-full px-5 h-14 rounded-2xl bg-[#1A1A1A]/90 backdrop-blur-xl border border-white/10 text-white flex items-center justify-start gap-3 shadow-xl active:scale-95 transition-transform"
+                            >
+                                <Dumbbell size={20} />
+                                <span className="font-black text-xs uppercase tracking-widest truncate">
+                                    FUERZA LIBRE
+                                </span>
+                            </button>
+                            <button
+                                onClick={() => {
+                                    setIsMobileTrainingMenuOpen(false);
+                                    onViewChange('cardio');
+                                }}
+                                className="w-full px-5 h-14 rounded-2xl bg-[#1A1A1A]/90 backdrop-blur-xl border border-white/10 text-white flex items-center justify-start gap-3 shadow-xl active:scale-95 transition-transform"
+                            >
+                                <Activity size={20} />
+                                <span className="font-black text-xs uppercase tracking-widest truncate">
+                                    CARDIO
+                                </span>
+                            </button>
+                        </div>
+                    )}
+
+                    {/* Main Trigger FAB */}
                     <button
-                        onClick={() => onViewChange('cardio')}
-                        className={`w-14 h-14 rounded-2xl flex items-center justify-center shadow-2xl active:scale-90 transition-transform bg-white/10 text-white/40 border border-white/10`}
+                        onClick={() => setIsMobileTrainingMenuOpen(!isMobileTrainingMenuOpen)}
+                        className={`w-14 h-14 rounded-full flex items-center justify-center shadow-[0_15px_40px_rgba(var(--accent-rgb),0.5)] active:scale-90 transition-all duration-300 ${isMobileTrainingMenuOpen ? 'bg-white/20 text-white rotate-45 backdrop-blur-md border border-white/10' : 'bg-accent text-black'}`}
                     >
-                        <Activity size={24} />
-                    </button>
-                    <button
-                        onClick={() => onNavigate()}
-                        className={`w-14 h-14 rounded-2xl flex items-center justify-center shadow-2xl active:scale-90 transition-transform ${
-                            todaysRoutine
-                                ? 'bg-white/10 text-white/40 border border-white/10'
-                                : 'bg-accent text-black'
-                        }`}
-                    >
-                        {todaysRoutine ? <Plus size={24} /> : <Zap size={24} fill="currentColor" />}
+                        {isMobileTrainingMenuOpen ? <Plus size={26} /> : <Zap size={24} fill="currentColor" />}
                     </button>
                 </div>
             </div>
