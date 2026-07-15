@@ -348,13 +348,14 @@ const ActiveSession = ({
             })}
         </div>
 
-        <div className="fixed bottom-6 left-4 right-4 p-2 bg-black/80 backdrop-blur-2xl border border-white/10 rounded-[2rem] shadow-[0_10px_40px_rgba(0,0,0,0.5)] z-[200] md:relative md:bg-transparent md:border-none md:p-0 md:shadow-none">
-            <Button 
-                onClick={() => setIsViewingSummary(true)} 
-                className="w-full max-w-md mx-auto py-4 bg-accent text-black font-black text-xs uppercase tracking-widest rounded-2xl shadow-[0_10px_40px_rgba(var(--accent-rgb),0.3)] flex items-center justify-center gap-3 transition-all md:shadow-none md:py-6 md:rounded-3xl"
-            >
-                <Save size={18} /> Finalizar Entrenamiento
-            </Button>
+        <div className="fixed bottom-[calc(1.5rem+env(safe-area-inset-bottom))] left-4 right-4 p-2 bg-black/80 backdrop-blur-2xl border border-white/10 rounded-[2rem] shadow-[0_10px_40px_rgba(0,0,0,0.5)] md:relative md:bg-transparent md:border-none md:p-0 md:shadow-none z-[100] md:z-auto">
+            <div className="flex gap-2 max-w-[850px] mx-auto">
+                <Button variant="secondary" onClick={onExitFocus} className="w-16 py-4 rounded-2xl md:rounded-3xl border-transparent md:border-white/10 hover:border-white/20" icon={List}>
+                </Button>
+                <Button onClick={() => setShowCompleteOverlay(true)} className="flex-1 py-4 rounded-2xl md:rounded-3xl font-black bg-accent text-black shadow-[0_10px_30px_rgba(var(--accent-rgb),0.2)] md:shadow-none" icon={CheckCircle2}>
+                    <span className="text-[0.65rem] md:text-xs font-black tracking-widest uppercase">FINALIZAR</span>
+                </Button>
+            </div>
         </div>
     </div>
   );

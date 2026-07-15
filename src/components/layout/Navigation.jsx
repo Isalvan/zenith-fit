@@ -1,5 +1,6 @@
 import React from 'react';
 import { Layout, List, PieChart, Download, Power, ClipboardList, User, Scale } from 'lucide-react';
+import { BentoMenu } from './BentoMenu';
 
 export const Navbar = ({ onNavigate, currentView, onLogout }) => (
   <nav className="flex justify-between items-center px-6 py-4 md:py-6 sticky top-0 z-[100] bg-background/80 backdrop-blur-xl border-b border-white/5" role="navigation" aria-label="Navegación principal">
@@ -39,6 +40,8 @@ export const Navbar = ({ onNavigate, currentView, onLogout }) => (
       
       <div className="w-[1px] h-6 bg-white/10 mx-4" aria-hidden="true"></div>
       
+      <BentoMenu />
+
       <button 
         className="p-3 rounded-xl border border-transparent text-red-500/40 hover:text-red-500 hover:bg-red-500/10 hover:border-red-500/20 transition-all cursor-pointer" 
         onClick={onLogout}
@@ -49,12 +52,15 @@ export const Navbar = ({ onNavigate, currentView, onLogout }) => (
     </div>
 
     {/* Logout en móvil (esquina superior) */}
-    <button 
-        className="md:hidden p-2 text-white/20 active:text-red-500 transition-colors" 
-        onClick={onLogout}
-    >
-        <Power size={20} />
-    </button>
+    <div className="md:hidden flex items-center gap-2">
+      <BentoMenu />
+      <button 
+          className="p-2 text-white/20 active:text-red-500 transition-colors" 
+          onClick={onLogout}
+      >
+          <Power size={20} />
+      </button>
+    </div>
   </nav>
 );
 

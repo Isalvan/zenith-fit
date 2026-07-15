@@ -110,36 +110,41 @@ const WorkoutLogger = ({ onBack, editData = null, config = null }) => {
     } else if (routineData && !isEditingRoutine) {
         // Check if there is a draft for this specific routine or a general one
         const draft = localStorage.getItem('zenith_workout_draft');
+        let draftRestored = false;
         if (draft) {
             try {
                 const parsed = JSON.parse(draft);
                 // Only restore if it's not a routine edit or if it's the same routine
-                if (!isEditingRoutine && parsed.exercises?.length > 0) {
+                // FIXED: Ensure we only restore if it ACTUALLY has exercises.
+                if (!isEditingRoutine && parsed.exercises && parsed.exercises.length > 0) {
                     setExercises(parsed.exercises);
                     setStartTime(parsed.startTime || nowHHmm());
                     if (parsed.endTime) setEndTime(parsed.endTime);
                     if (parsed.notes) setNotes(parsed.notes);
                     setIsRestored(true);
-                    return;
+                    draftRestored = true;
                 }
             } catch (e) {
                 console.error("Error restoring draft", e);
             }
         }
-        setStartTime(nowHHmm());
+        
+        if (!draftRestored) {
+            setStartTime(nowHHmm());
 
-        // We are starting a workout FROM a routine (no draft found)
-        if (routineData.exercises) {
-            setExercises(routineData.exercises.map((ex, i) => ({
-                id: Date.now() + i,
-                ...ex,
-                // Si la rutina tiene series, las copiamos, si no, ponemos una vacía
-                sets: (Array.isArray(ex.sets) && ex.sets.length > 0) 
-                    ? ex.sets.map(s => ({ ...s, weight: s.weight || '', reps: s.reps || '', rpe: '', targetRpe: s.rpe || '', setType: s.setType || 'R' })) 
-                    : [{ weight: '', reps: '', rpe: '', targetRpe: '', setType: 'R' }]
-            })));
+            // We are starting a workout FROM a routine (no draft found or draft was empty)
+            if (routineData.exercises && routineData.exercises.length > 0) {
+                setExercises(routineData.exercises.map((ex, i) => ({
+                    id: Date.now() + i,
+                    ...ex,
+                    // Si la rutina tiene series, las copiamos, si no, ponemos una vacía
+                    sets: (Array.isArray(ex.sets) && ex.sets.length > 0) 
+                        ? ex.sets.map(s => ({ ...s, weight: s.weight || '', reps: s.reps || '', rpe: '', targetRpe: s.rpe || '', setType: s.setType || 'R' })) 
+                        : [{ weight: '', reps: '', rpe: '', targetRpe: '', setType: 'R' }]
+                })));
+            }
+            setIsRestored(true);
         }
-        setIsRestored(true);
     } else {
         // Normal workout or new routine - check draft
         const draft = localStorage.getItem('zenith_workout_draft');
@@ -147,7 +152,7 @@ const WorkoutLogger = ({ onBack, editData = null, config = null }) => {
         if (draft) {
             try {
                 const parsed = JSON.parse(draft);
-                if (parsed.exercises?.length > 0) {
+                if (parsed.exercises && parsed.exercises.length > 0) {
                     setExercises(parsed.exercises);
                     if (parsed.startTime) {
                         setStartTime(parsed.startTime);
@@ -480,7 +485,7 @@ const WorkoutLogger = ({ onBack, editData = null, config = null }) => {
         )}
 
         {/* Botones Flotantes o Fijos en móvil */}
-        <div className="fixed bottom-6 left-4 right-4 p-2 bg-black/80 backdrop-blur-2xl border border-white/10 rounded-[2rem] shadow-[0_10px_40px_rgba(0,0,0,0.5)] md:relative md:bg-transparent md:border-none md:p-0 md:shadow-none z-[100] md:z-auto">
+        <div className="fixed bottom-[calc(1.5rem+env(safe-area-inset-bottom))] left-4 right-4 p-2 bg-black/80 backdrop-blur-2xl border border-white/10 rounded-[2rem] shadow-[0_10px_40px_rgba(0,0,0,0.5)] md:relative md:bg-transparent md:border-none md:p-0 md:shadow-none z-[100] md:z-auto">
             <div className="grid grid-cols-2 gap-2 max-w-[850px] mx-auto">
               <Button variant="secondary" className="w-full py-4 rounded-2xl md:rounded-3xl border-transparent md:border-white/10 hover:border-white/20 transition-all" onClick={() => setShowLibrary(true)} icon={Plus}>
                 <span className="text-[0.65rem] md:text-xs font-black tracking-widest uppercase">Ejercicio</span>

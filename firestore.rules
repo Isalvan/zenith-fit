@@ -49,6 +49,12 @@ service cloud.firestore {
       allow create, update: if isDocOwner(uid) && isSafeWrite();
     }
 
+    match /weekly_templates/{templateId} {
+      allow read, delete: if isDataOwner();
+      allow create: if willBeDataOwner() && isSafeWrite();
+      allow update: if isDataOwner() && willBeDataOwner() && isSafeWrite();
+    }
+
     match /users/{uid} {
       allow read, delete: if isDocOwner(uid);
       allow create, update: if isDocOwner(uid) && isSafeWrite();
