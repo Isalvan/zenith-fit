@@ -52,8 +52,7 @@ export const Navbar = ({ onNavigate, currentView, onLogout }) => (
     </div>
 
     {/* Logout en móvil (esquina superior) */}
-    <div className="md:hidden flex items-center gap-2">
-      <BentoMenu />
+    <div className="md:hidden flex items-center justify-end">
       <button 
           className="p-2 text-white/20 active:text-red-500 transition-colors" 
           onClick={onLogout}
