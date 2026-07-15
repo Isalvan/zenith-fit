@@ -1,4 +1,5 @@
 import React, { useState, useRef, useEffect } from 'react';
+import { createPortal } from 'react-dom';
 
 export const BentoMenu = () => {
   const [isOpen, setIsOpen] = useState(false);
@@ -65,24 +66,27 @@ export const BentoMenu = () => {
       </div>
 
       {/* --- MOBILE VERSION (FAB) --- */}
-      <div className="md:hidden fixed bottom-28 right-6 z-[200]" ref={mobileMenuRef}>
-        {isMobileOpen && (
-          <div className="absolute bottom-16 right-0 w-[85vw] max-w-sm p-4 rounded-3xl bg-background/98 backdrop-blur-xl border border-white/10 shadow-[0_10px_40px_rgba(0,0,0,0.8)] z-50 animate-in fade-in slide-in-from-bottom-4 duration-200 origin-bottom-right mb-2">
-            <div className="text-[0.65rem] font-black uppercase tracking-[0.2em] text-white/30 mb-4 px-2 italic font-display">Aether Hub</div>
-            <div className="grid grid-cols-3 gap-3">
-              <AppsGrid />
+      {typeof document !== 'undefined' && createPortal(
+        <div className="md:hidden fixed bottom-28 right-6 z-[200]" ref={mobileMenuRef}>
+          {isMobileOpen && (
+            <div className="absolute bottom-16 right-0 w-[85vw] max-w-sm p-4 rounded-3xl bg-background/98 backdrop-blur-xl border border-white/10 shadow-[0_10px_40px_rgba(0,0,0,0.8)] z-50 animate-in fade-in slide-in-from-bottom-4 duration-200 origin-bottom-right mb-2">
+              <div className="text-[0.65rem] font-black uppercase tracking-[0.2em] text-white/30 mb-4 px-2 italic font-display">Aether Hub</div>
+              <div className="grid grid-cols-3 gap-3">
+                <AppsGrid />
+              </div>
             </div>
-          </div>
-        )}
-        
-        <button
-          onClick={() => setIsMobileOpen(!isMobileOpen)}
-          className="w-14 h-14 rounded-full bg-white border border-white/10 flex items-center justify-center transition-all cursor-pointer hover:scale-105 active:scale-95 shadow-[0_8px_30px_rgba(255,255,255,0.15)]"
-          title="Aplicaciones Aether"
-        >
-          <img src="/aether.png" alt="Aether Hub" className="w-8 h-8 object-contain rounded-full p-[2px] bg-[#ffffff] shadow-sm" />
-        </button>
-      </div>
+          )}
+          
+          <button
+            onClick={() => setIsMobileOpen(!isMobileOpen)}
+            className="w-14 h-14 rounded-full bg-white border border-white/10 flex items-center justify-center transition-all cursor-pointer hover:scale-105 active:scale-95 shadow-[0_8px_30px_rgba(255,255,255,0.15)]"
+            title="Aplicaciones Aether"
+          >
+            <img src="/aether.png" alt="Aether Hub" className="w-8 h-8 object-contain rounded-full p-[2px] bg-[#ffffff] shadow-sm" />
+          </button>
+        </div>,
+        document.body
+      )}
     </>
   );
 };
