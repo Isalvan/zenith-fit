@@ -14,9 +14,9 @@ Firestore estaba en Test Mode. La primera corrección debía denegar por defecto
 - `users/{uid}/stats/**` ligado al UID.
 - Denegación por defecto.
 
-## Limitaciones detectadas posteriormente
+## Limitaciones detectadas durante la revisión
 
-La auditoría de julio de 2026 confirmó que el baseline no era suficiente:
+La revisión posterior confirmó que el baseline no era suficiente por sí solo:
 
 - Validación superficial de campos, tipos, rangos y tamaños.
 - Operaciones que no aplican el helper general.
@@ -24,7 +24,7 @@ La auditoría de julio de 2026 confirmó que el baseline no era suficiente:
 - Ausencia de tests de reglas con identidades múltiples.
 - Firebase Admin del MCP omite por completo estas reglas.
 
-## Diseño objetivo
+## Endurecimiento aplicado
 
 1. Allowlist de campos por colección y operación.
 2. Propietario inmutable.
@@ -33,4 +33,4 @@ La auditoría de julio de 2026 confirmó que el baseline no era suficiente:
 5. Backend autorizado para operaciones que Rules no puede limitar adecuadamente.
 6. App Check, monitorización, cuotas y alertas.
 
-Consulta [`../../DATA_MODEL.md`](../../DATA_MODEL.md), [`../../SECURITY.md`](../../SECURITY.md) y las issues P0/P1.
+Estas medidas se incorporaron al diseño vigente. Consulta [`../../DATA_MODEL.md`](../../DATA_MODEL.md) y [`../../SECURITY.md`](../../SECURITY.md).
