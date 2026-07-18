@@ -35,7 +35,7 @@ src/
 ├─ firebase.js       inicialización Firebase
 └─ App.jsx           composición de vistas
 
-zenith-mcp/          servidor MCP experimental
+zenith-mcp/          servidor MCP conectado al backend autenticado
 docs/                documentación canónica
 .agent/              herramientas auxiliares para agentes
 .github/             plantillas y configuración comunitaria
