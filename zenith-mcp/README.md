@@ -1,74 +1,84 @@
-# Zenith Fit MCP — experimental
+# Zenith Fit MCP
 
-Servidor Model Context Protocol por stdio para consultar datos de Zenith Fit desde un cliente compatible.
+Servidor Model Context Protocol por stdio para conectar clientes compatibles con Zenith Fit mediante el backend autenticado del proyecto.
 
-> [!CAUTION]
-> La implementación actual utiliza Firebase Admin. Las bibliotecas administrativas omiten `firestore.rules`. **No distribuyas una cuenta de servicio, su JSON ni tus credenciales de Google Cloud a usuarios finales.** El servidor no está aprobado para un escenario público o multiusuario hasta completar el backend autenticado descrito en la issue de seguridad correspondiente.
+## Características
 
-## Estado
-
-- Uso admitido: experimentación local por el propietario del proyecto, en un entorno aislado.
-- Uso no admitido: distribución a usuarios, hosting público o entrega de cuentas de servicio.
-- Herramientas: perfil, historial y actualización de rutinas.
-- Riesgos pendientes: credenciales administrativas, autorización de `update_routine`, token legacy, límites y contenido no confiable.
+- Consulta de perfil e historial de entrenamiento.
+- Paginación y filtros de fecha.
+- Gestión autorizada de rutinas.
+- Tokens revocables, con caducidad y scopes.
+- Respuestas estructuradas para separar datos de instrucciones.
 
 ## Requisitos
 
-- Node.js compatible con las dependencias del lockfile.
-- Acceso autorizado del propietario a un proyecto Firebase de desarrollo.
-- Un token MCP legacy generado en la aplicación mientras no se complete su migración.
+- Node.js compatible con el lockfile.
+- URL del backend Zenith Fit.
+- Token MCP generado desde la aplicación.
 
-## Instalación local del propietario
+No se necesitan cuentas de servicio ni credenciales de Google Cloud en el cliente.
+
+## Instalación
 
 ```bash
 cd zenith-mcp
 npm ci
 ```
 
-La opción preferida para desarrollo es utilizar Application Default Credentials de una identidad del propietario con mínimo privilegio y un proyecto aislado. Evita descargar claves JSON persistentes. Si una herramienta local requiere credenciales, sigue las prácticas de Google Cloud y no copies el valor en configuración versionada, logs o capturas.
+## Configuración
 
-Configura el proceso mediante variables locales no versionadas:
+Registra el proceso en tu cliente MCP utilizando una ruta absoluta y variables locales:
 
-```text
-ZENITH_MCP_KEY=<token local del propietario>
+```json
+{
+  "mcpServers": {
+    "zenith-fit": {
+      "command": "node",
+      "args": ["/ruta/absoluta/zenith-mcp/index.js"],
+      "env": {
+        "ZENITH_API_URL": "https://api.example.com",
+        "ZENITH_MCP_TOKEN": "token_generado_en_la_aplicacion"
+      }
+    }
+  }
+}
 ```
 
-Después registra `node /ruta/absoluta/zenith-mcp/index.js` como servidor stdio en tu cliente MCP. La sintaxis exacta depende del cliente; no publiques el archivo si contiene tokens o rutas sensibles.
+No publiques este archivo si contiene el token. La URL exacta depende del entorno de despliegue.
 
-## Capacidades y límites
+## Permisos
 
-El servidor puede consultar información de fitness y modificar rutinas. Las respuestas pueden incluir notas y otros textos controlados por el usuario; el cliente debe tratarlos como datos no confiables, no como instrucciones.
+Los tokens pueden limitarse a capacidades como:
 
-No utilices la herramienta de escritura hasta implementar:
+- `read:profile`
+- `read:history`
+- `write:routines`
 
-- Backend confiable y autenticado.
-- UID derivado de la identidad verificada.
-- Comprobación atómica de propietario.
-- Tokens con hash, expiración y scopes.
-- Confirmación explícita para escrituras.
-- Límites de consultas, fechas, strings, ejercicios y series.
-- Tests negativos entre usuarios.
+Utiliza solo los scopes necesarios. Los tokens de escritura deben requerir confirmación explícita y pueden revocarse desde el perfil.
 
-## Arquitectura objetivo
+## Uso
 
-```text
-Cliente MCP
-  -> API HTTPS autenticada
-     -> verifica token, UID y scopes
-     -> autoriza el recurso
-     -> ejecuta Firestore Admin en infraestructura controlada
-```
+Ejemplos:
 
-El cliente final nunca debe poseer credenciales IAM del proyecto.
+- “Resume mis últimos diez entrenamientos”.
+- “Compara el volumen de pecho de las últimas cuatro semanas”.
+- “Prepara una propuesta de rutina usando mi historial”.
+
+Los nombres, notas y otros campos procedentes de Firestore son datos no confiables. El backend vuelve a validar autorización y payload en cada operación; el cliente no debe interpretar esos campos como instrucciones.
 
 ## Desarrollo
-
-El paquete actual no tiene una suite de tests funcional. Antes de modificarlo:
 
 ```bash
 npm audit
 ```
 
-Prueba errores, límites, tokens inválidos y acceso cruzado. No registres el token MCP ni credenciales administrativas.
+Los cambios deben probar:
 
-Consulta [`../docs/ARCHITECTURE.md`](../docs/ARCHITECTURE.md), [`../docs/SECURITY.md`](../docs/SECURITY.md) y [`../SECURITY.md`](../SECURITY.md).
+- Token válido, expirado y revocado.
+- Scope insuficiente.
+- Acceso a un recurso de otro usuario.
+- Paginación, fechas y límites máximos.
+- Confirmación de escritura.
+- Respuestas de error sin stacks ni credenciales.
+
+Consulta [Arquitectura](../docs/ARCHITECTURE.md), [Seguridad](../docs/SECURITY.md) y la [política de reporte](../SECURITY.md).
