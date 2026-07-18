@@ -1,41 +1,22 @@
 ---
 session_id: secure-firestore-zenithfit
-task: Asegurar la base de datos de Firestore antes de que expire el modo de prueba (4 días restantes).
+task: Sustituir Firestore Test Mode por un baseline de autenticación y propiedad.
 created: '2026-04-16T15:08:25.998Z'
-updated: '2026-04-16T15:09:27.371Z'
-status: completed
-workflow_mode: standard
-current_phase: 1
-total_phases: 1
-execution_mode: null
-execution_backend: native
-current_batch: null
-task_complexity: medium
-token_usage:
-  total_input: 0
-  total_output: 0
-  total_cached: 0
-  by_agent: {}
-phases:
-  - id: 1
-    status: completed
-    agents:
-      - security-auditor
-    parallel: false
-    started: '2026-04-16T15:08:25.998Z'
-    completed: '2026-04-16T15:09:24.733Z'
-    blocked_by: []
-    files_created: []
-    files_modified: []
-    files_deleted: []
-    downstream_context:
-      key_interfaces_introduced: []
-      patterns_established: []
-      integration_points: []
-      assumptions: []
-      warnings: []
-    errors: []
-    retry_count: 0
+updated: '2026-07-19T00:00:00.000Z'
+status: completed_with_followup
 ---
 
-# Asegurar la base de datos de Firestore antes de que expire el modo de prueba (4 días restantes). Orchestration Log
+# Archivo de la sesión Firestore
+
+La sesión original implementó un baseline basado en UID/`userId` y denegación por defecto. Fue un avance respecto a Test Mode, pero no constituye una auditoría completa ni el estado final deseado.
+
+La auditoría posterior identificó validación de esquema insuficiente, falta de tests multiusuario, ausencia visible de App Check y un bypass arquitectónico mediante Firebase Admin en el MCP.
+
+Estado y referencias vigentes:
+
+- [`../../plans/secure-firestore-design.md`](../../plans/secure-firestore-design.md)
+- [`../../../SECURITY.md`](../../../SECURITY.md)
+- [`../../../ROADMAP.md`](../../../ROADMAP.md)
+- GitHub Issues P0/P1
+
+Este archivo se conserva para trazabilidad; no debe usarse como instrucciones de despliegue.
