@@ -1,0 +1,11 @@
+# Propiedad por defecto
+* @Isalvan
+
+# Superficies sensibles
+/firestore.rules @Isalvan
+/firebase.json @Isalvan
+/src/firebase.js @Isalvan
+/zenith-mcp/ @Isalvan
+/.github/ @Isalvan
+/SECURITY.md @Isalvan
+/docs/SECURITY.md @Isalvan
