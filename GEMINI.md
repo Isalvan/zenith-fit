@@ -16,7 +16,7 @@ Zenith Fit es una PWA de seguimiento de entrenamiento construida con React 19, V
 - `src/firebase.js`: Authentication y Firestore con caché persistente.
 - `src/components/`: interfaz y flujos de producto.
 - `firestore.rules`: autorización del acceso cliente.
-- `zenith-mcp/`: integración experimental con Firebase Admin.
+- `zenith-mcp/`: cliente MCP conectado a un backend autenticado.
 - `docs/ARCHITECTURE.md`: descripción completa.
 
 ## Comandos
@@ -39,7 +39,7 @@ El proyecto no dispone aún de una suite automatizada completa. No describir un 
 - No distribuir cuentas de servicio para el MCP.
 - No guardar bearer tokens en documentos legibles por el cliente.
 - No ejecutar `npm audit fix --force` sin revisar breaking changes.
-- Consultar [`docs/SECURITY.md`](docs/SECURITY.md) y las issues P0/P1 antes de cambios relacionados.
+- Consultar [`docs/SECURITY.md`](docs/SECURITY.md) antes de cambios relacionados.
 
 ## Modelo de datos
 
