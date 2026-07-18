@@ -1,0 +1,5 @@
+blank_issues_enabled: false
+contact_links:
+  - name: Reportar una vulnerabilidad
+    url: https://github.com/Isalvan/zenith-fit/security/advisories/new
+    about: Utiliza el canal privado; no publiques secretos ni pasos de explotación en una issue.
