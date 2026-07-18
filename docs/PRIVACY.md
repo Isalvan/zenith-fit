@@ -11,7 +11,7 @@ Según las funciones utilizadas, pueden almacenarse:
 - Entrenamientos, pesos, repeticiones, RPE y notas.
 - Rutinas, planificación semanal y ejercicios personalizados.
 - Peso corporal, estadísticas, logros y récords.
-- Tokens MCP legacy mientras no se complete su rediseño.
+- Identificadores y metadatos de tokens MCP; los bearer tokens no se conservan en documentos legibles por el cliente.
 
 ## Ubicaciones
 
