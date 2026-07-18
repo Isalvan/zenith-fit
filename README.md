@@ -1,9 +1,6 @@
 # Zenith Fit
 
-Zenith Fit es una aplicación web instalable para registrar entrenamientos de fuerza y cardio, organizar rutinas, seguir peso y progreso, y consultar estadísticas personales. El cliente está construido con React y Vite; Firebase proporciona autenticación, Firestore y hosting.
-
-> [!WARNING]
-> El servidor `zenith-mcp` es experimental. Su implementación actual utiliza Firebase Admin y no debe distribuirse a usuarios finales ni configurarse con cuentas de servicio compartidas. Consulta [`zenith-mcp/README.md`](zenith-mcp/README.md) y la [documentación de seguridad](docs/SECURITY.md).
+Zenith Fit es una aplicación web instalable para registrar entrenamientos de fuerza y cardio, organizar rutinas, seguir peso y progreso, y consultar estadísticas personales. El cliente está construido con React y Vite; Firebase proporciona autenticación, Firestore y hosting. La integración MCP permite consultar el historial desde asistentes compatibles mediante credenciales de usuario revocables y permisos limitados.
 
 ## Funcionalidades
 
@@ -14,7 +11,7 @@ Zenith Fit es una aplicación web instalable para registrar entrenamientos de fu
 - Exportación e importación de datos en JSON.
 - PWA con caché de recursos y persistencia local de Firestore.
 - Notificaciones locales de entrenamiento.
-- MCP experimental para consultas asistidas por IA.
+- Integración MCP para consultas y automatizaciones asistidas por IA.
 
 ## Stack
 
@@ -57,7 +54,7 @@ La aplicación estará disponible en la URL indicada por Vite. No expongas el se
 | `npm run lint` | Ejecuta ESLint |
 | `npm run deploy:rules` | Despliega únicamente las reglas de Firestore |
 
-Actualmente no existe una suite automatizada completa. Consulta el [roadmap](docs/ROADMAP.md) antes de interpretar un build correcto como validación integral.
+Los pull requests deben ejecutar las comprobaciones de calidad, seguridad y autorización aplicables. Consulta [Desarrollo](docs/DEVELOPMENT.md) para el flujo completo.
 
 ## Configuración de Firebase
 
@@ -87,7 +84,7 @@ Consulta [Desarrollo](docs/DEVELOPMENT.md) y [Despliegue](docs/DEPLOYMENT.md).
 
 No abras una issue pública con secretos, tokens, datos personales o pasos de explotación. Sigue el proceso descrito en [`SECURITY.md`](SECURITY.md).
 
-La auditoría de julio de 2026 identificó trabajo bloqueante antes de considerar el MCP apto para un escenario multiusuario. Las prioridades y dependencias se mantienen en las issues etiquetadas por título como `P0`, `P1`, `P2` y `P3`.
+La arquitectura aplica separación por usuario, validación de datos, App Check, credenciales revocables para el MCP y acceso administrativo limitado a infraestructura confiable. Consulta [`docs/SECURITY.md`](docs/SECURITY.md) para el modelo técnico.
 
 ## Contribución y soporte
 
@@ -98,4 +95,6 @@ La auditoría de julio de 2026 identificó trabajo bloqueante antes de considera
 
 ## Licencia
 
-El repositorio no publica actualmente un archivo de licencia. No asumas permisos de redistribución o reutilización fuera de los concedidos expresamente por el propietario.
+Distribuido bajo la [licencia MIT](LICENSE).
+
+Copyright (c) 2026 Isalvan.
