@@ -58,9 +58,17 @@ firebase deploy --only firestore:indexes
 - Datos: evita migraciones irreversibles; realiza backup y usa procesos idempotentes.
 - Credenciales: la respuesta a una exposición es revocar y rotar, no solo revertir Git.
 
-## MCP
+## Backend y MCP
 
-No existe actualmente un despliegue público aprobado del MCP. No distribuyas cuentas de servicio. El componente solo puede utilizarse de forma experimental por el propietario hasta completar el backend autenticado y los controles descritos en `docs/SECURITY.md`.
+El backend MCP se despliega con una identidad de carga de trabajo de mínimo privilegio. Los clientes reciben tokens de usuario revocables; nunca credenciales IAM.
+
+Antes del despliegue:
+
+- Verifica audience, issuer, scopes y caducidad de los tokens.
+- Confirma rate limits, paginación y límites de payload.
+- Ejecuta pruebas de acceso cruzado y de token revocado.
+- Revisa que logs y errores no incluyan credenciales.
+- Rota cualquier secreto que haya pasado por un entorno no confiable.
 
 ## Checklist posterior
 
