@@ -1,10 +1,14 @@
-# Strava Integration Task
+# Estado del trabajo
 
-## Progress
-- [x] Create `.github/scripts/package.json` with `firebase-admin` dependency.
-- [x] Create `.github/scripts/sync_strava.js` to fetch new Strava access token and activities, and write to Firestore.
-- [x] Ensure idempotency with document ID `strava_${activity.id}` and `sessionType: 'cardio'`.
-- [x] Create `.github/workflows/strava-sync.yml` to run the script on schedule (0 23 * * *) and `workflow_dispatch`.
-- [x] Update `src/components/ProfileView.jsx` to show "Strava Sync: Activo (vía GitHub Actions)" label integrated visually.
+Este archivo se conserva por compatibilidad con herramientas que esperan `task.md`.
 
-All requested steps have been successfully completed.
+La antigua nota sobre una sincronización de Strava mediante GitHub Actions no coincide con el árbol actual: los scripts y el workflow descritos no están presentes en `main`. No debe interpretarse como una funcionalidad desplegada.
+
+Fuentes de verdad actuales:
+
+- Trabajo pendiente: [GitHub Issues](https://github.com/Isalvan/zenith-fit/issues).
+- Prioridades técnicas: [`docs/ROADMAP.md`](docs/ROADMAP.md).
+- Estado de seguridad: [`docs/SECURITY.md`](docs/SECURITY.md).
+- Historial de cambios: [`CHANGELOG.md`](CHANGELOG.md).
+
+No documentes tareas como completadas hasta comprobar los archivos, el commit y el despliegue correspondientes.
