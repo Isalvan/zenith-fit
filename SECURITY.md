@@ -14,7 +14,7 @@ No abras una issue pública si el informe contiene:
 - Ejecución de código o acceso administrativo.
 - Instrucciones que faciliten explotación inmediata.
 
-Utiliza **GitHub Private Vulnerability Reporting** en la pestaña Security del repositorio cuando esté habilitado. Si no está disponible, contacta al propietario mediante un canal privado previamente verificado; no copies secretos en el mensaje inicial.
+Utiliza **GitHub Private Vulnerability Reporting** desde la pestaña Security del repositorio. Si el formulario no está disponible, abre una issue sin detalles sensibles solicitando habilitar un canal privado; no incluyas la vulnerabilidad, datos personales ni credenciales en esa issue.
 
 Incluye:
 
