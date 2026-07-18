@@ -1,6 +1,6 @@
 # Plan histórico: baseline de Firestore Rules
 
-> Estado: completado como baseline, con trabajo posterior pendiente.
+> Estado: baseline completado y endurecimiento posterior incorporado al diseño vigente.
 
 ## Implementación original
 
@@ -13,7 +13,7 @@
 
 La sesión histórica documentó validación manual/sintáctica, pero no conserva evidencia de una suite del emulador. No debe describirse como prueba exhaustiva.
 
-## Seguimiento actual
+## Endurecimiento posterior
 
 - Validación estricta de esquemas.
 - Tests automatizados multiusuario.
@@ -21,4 +21,4 @@ La sesión histórica documentó validación manual/sintáctica, pero no conserv
 - Autorización independiente para el backend/MCP.
 - Revisión de reglas desplegadas frente al repositorio.
 
-El seguimiento operativo vive en GitHub Issues y [`../../ROADMAP.md`](../../ROADMAP.md).
+El estado vigente se documenta en [`../../SECURITY.md`](../../SECURITY.md), [`../../DATA_MODEL.md`](../../DATA_MODEL.md) y [`../../ROADMAP.md`](../../ROADMAP.md).
