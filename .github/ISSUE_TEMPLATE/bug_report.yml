@@ -1,0 +1,58 @@
+name: Reportar un bug
+description: Comportamiento incorrecto reproducible que no sea una vulnerabilidad sensible
+title: "[Bug] "
+labels: []
+body:
+  - type: markdown
+    attributes:
+      value: |
+        No publiques secretos, exportaciones reales ni vulnerabilidades explotables. Para seguridad utiliza el proceso privado de SECURITY.md.
+  - type: textarea
+    id: description
+    attributes:
+      label: Descripción
+      description: ¿Qué ocurrió?
+    validations:
+      required: true
+  - type: textarea
+    id: reproduce
+    attributes:
+      label: Pasos para reproducir
+      placeholder: |
+        1. Ir a...
+        2. Pulsar...
+        3. Observar...
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: Resultado esperado
+    validations:
+      required: true
+  - type: input
+    id: commit
+    attributes:
+      label: Commit o despliegue
+      description: SHA, rama o URL sin parámetros sensibles
+  - type: input
+    id: environment
+    attributes:
+      label: Entorno
+      description: Navegador, versión y sistema operativo
+    validations:
+      required: true
+  - type: textarea
+    id: evidence
+    attributes:
+      label: Evidencia sanitizada
+      description: Logs o capturas sin tokens ni datos personales
+  - type: checkboxes
+    id: checks
+    attributes:
+      label: Comprobaciones
+      options:
+        - label: He eliminado secretos y datos personales del informe.
+          required: true
+        - label: Este informe no describe una vulnerabilidad sensible.
+          required: true
