@@ -1,0 +1,50 @@
+name: Proponer una mejora
+description: Nueva funcionalidad o mejora de producto
+title: "[Feature] "
+labels: []
+body:
+  - type: textarea
+    id: problem
+    attributes:
+      label: Problema
+      description: Describe la necesidad antes que la solución.
+    validations:
+      required: true
+  - type: textarea
+    id: proposal
+    attributes:
+      label: Propuesta
+    validations:
+      required: true
+  - type: textarea
+    id: alternatives
+    attributes:
+      label: Alternativas consideradas
+  - type: dropdown
+    id: area
+    attributes:
+      label: Área
+      options:
+        - Entrenamientos
+        - Rutinas
+        - Estadísticas
+        - Peso y perfil
+        - PWA y offline
+        - Firebase
+        - MCP
+        - Documentación
+        - Otra
+    validations:
+      required: true
+  - type: textarea
+    id: risks
+    attributes:
+      label: Datos, seguridad y privacidad
+      description: Indica nuevos datos, permisos, integraciones o persistencia.
+  - type: textarea
+    id: acceptance
+    attributes:
+      label: Criterios de aceptación
+      placeholder: "- [ ] ..."
+    validations:
+      required: true
