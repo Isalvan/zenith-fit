@@ -1,87 +1,61 @@
-# GEMINI.md - ZenithFit Project Context
+# Contexto del proyecto para asistentes
 
-> **ZenithFit** is a high-performance fitness tracking application built with React 19 and Firebase. This document provides the foundational context for AI agents working in this workspace.
+Zenith Fit es una PWA de seguimiento de entrenamiento construida con React 19, Vite 8 y Firebase. Este archivo orienta a asistentes de desarrollo; la documentación canónica vive en [`README.md`](README.md) y [`docs/`](docs/).
 
----
+## Prioridades
 
-## 📋 Project Overview
+1. Proteger datos y aislamiento entre usuarios.
+2. No introducir ni reproducir secretos.
+3. Mantener compatibilidad con la persistencia local y la PWA.
+4. Evitar fuentes de verdad duplicadas en Firestore.
+5. Actualizar reglas, tests y documentación junto con cualquier cambio de esquema.
 
-ZenithFit allows users to log workouts, track personal bests (PBs), and visualize progress through advanced statistics. It emphasizes speed, offline accessibility, and a futuristic "Zenith" aesthetic.
+## Arquitectura resumida
 
-- **Primary Stack:** React 19, Vite, Firebase (Firestore, Auth, Hosting).
-- **Styling:** Tailwind CSS 4 (using CSS variables for theme), Framer Motion (animations), Lucide React (icons).
-- **Data Visualization:** Recharts for progress and volume tracking.
-- **Intelligence Layer:** Integrated with **Antigravity Kit** (20+ specialized agents and 36 skills).
+- `src/App.jsx`: composición de vistas mediante estado local.
+- `src/firebase.js`: Authentication y Firestore con caché persistente.
+- `src/components/`: interfaz y flujos de producto.
+- `firestore.rules`: autorización del acceso cliente.
+- `zenith-mcp/`: integración experimental con Firebase Admin.
+- `docs/ARCHITECTURE.md`: descripción completa.
 
----
+## Comandos
 
-## 🏗️ Core Architecture
+```bash
+npm ci
+npm run dev
+npm run lint
+npm run build
+```
 
-### Frontend
-- **Views:** Managed in `src/App.jsx` using conditional rendering and `AnimatePresence`.
-  - `dashboard`: Main entry point with quick stats.
-  - `logger`: Interactive workout logging interface.
-  - `history`: List of past workout sessions.
-  - `stats`: Data visualization of volume and max weight.
-  - `export`: Data portability options.
-- **State Management:** Functional components with React Hooks (`useState`, `useAuth`, `useDashboardMetrics`).
-- **Styling System:** Defined in `src/index.css` using Tailwind `@theme`. Key custom classes: `.glass-card`, `.zenith-input`, `.nav-link`.
+El proyecto no dispone aún de una suite automatizada completa. No describir un cambio como validado únicamente porque compile.
 
-### Backend & Data
-- **Firebase:** Centralized in `src/firebase.js`.
-  - **Firestore:** Configured with `experimentalForceLongPolling` and `persistentLocalCache` for robust offline support.
-  - **Auth:** Google Sign-In via `GoogleAuthProvider`.
-- **Data Models:** Defined in `src/db/models.js`.
-  - `users`: Profile and settings.
-  - `workouts`: Nested sessions with exercises and sets.
-  - `personalBests`: Tracking maximum weight and volume per exercise.
+## Reglas de seguridad
 
----
+- El frontend no es una frontera de autorización.
+- Derivar el UID desde la identidad autenticada.
+- Impedir cambios de propietario.
+- Tratar imports, nombres y notas como contenido no confiable.
+- No distribuir cuentas de servicio para el MCP.
+- No guardar bearer tokens en documentos legibles por el cliente.
+- No ejecutar `npm audit fix --force` sin revisar breaking changes.
+- Consultar [`docs/SECURITY.md`](docs/SECURITY.md) y las issues P0/P1 antes de cambios relacionados.
 
-## 🤖 AI Agent Infrastructure (Antigravity Kit)
+## Modelo de datos
 
-This project contains a sophisticated `.agent/` directory that expands the capabilities of Gemini:
+Consulta [`docs/DATA_MODEL.md`](docs/DATA_MODEL.md). Si el código contradice ese documento, investiga la implementación y actualiza ambos; no inventes una tercera estructura.
 
-- **Specialist Agents:** 20 roles (e.g., `frontend-specialist`, `performance-optimizer`, `test-engineer`) located in `.agent/agents/`.
-- **Domain Skills:** 36 modules (e.g., `react-best-practices`, `tailwind-patterns`, `vulnerability-scanner`) in `.agent/skills/`.
-- **Validation Scripts:** 
-  - `python .agent/scripts/checklist.py .` - Quick development audit.
-  - `python .agent/scripts/verify_all.py .` - Comprehensive pre-deployment check.
+## Interfaz
 
----
+- Tema oscuro, acento cian y componentes responsivos.
+- Mantener targets táctiles y navegación por teclado.
+- No introducir claims de seguridad o biometría que el producto no implemente.
+- Utilizar los componentes de `src/components/ui/` antes de crear variantes nuevas.
 
-## 🚀 Building and Running
+## Herramientas de `.agent/`
 
-| Command | Action |
-| --- | --- |
-| `npm run dev` | Starts the Vite development server |
-| `npm run build` | Builds the production bundle |
-| `npm run lint` | Runs ESLint for code quality |
-| `npm run preview` | Previews the production build locally |
-| `firebase deploy` | Deploys to Firebase Hosting (requires CLI) |
+La carpeta `.agent/` contiene material auxiliar y genérico. No es fuente de verdad del producto, no se ejecuta en producción y puede mencionar capacidades que Zenith Fit no usa. Las decisiones vigentes están en `docs/` y GitHub Issues.
 
----
+## Información obsoleta eliminada
 
-## 🛠️ Development Conventions
-
-1. **Design Principle:** Follow the "Zenith" aesthetic — `#00EEFF` accents, dark backgrounds, and glassmorphism. Avoid purple colors (Purple Ban).
-2. **Component Pattern:** Small, focused components in `src/components/`. Use `framer-motion` for transitions.
-3. **Data Integrity:** Always check `src/db/models.js` before modifying Firestore queries.
-4. **Validation:** Before committing, run `python .agent/scripts/checklist.py .` to ensure security and quality standards are met.
-5. **Clean Code:** Adhere to `@[skills/clean-code]` rules (Concise, Tested, Performant).
-
----
-
-## 📁 Key Files Reference
-
-- `src/App.jsx`: Main routing and view management.
-- `src/firebase.js`: Firebase initialization and offline config.
-- `src/index.css`: Tailwind 4 theme and global styles.
-- `src/db/models.js`: Source of truth for database schema.
-- `.agent/ARCHITECTURE.md`: Detailed documentation for the AI Agent system.
-
----
-
-## 🧠 Gemini Added Memories
-- [Seguridad] Blindaje de Firestore: Se han implementado reglas de seguridad robustas basadas en el principio de mínimo privilegio. Se protege el acceso por UID (document ID) en perfiles y planes, y por el campo `userId` en entrenamientos y rutinas. Se prohíbe la suplantación de identidad en actualizaciones.
-- [Maestro] LootRadar: Frontend (React/Tailwind/Recharts) + Backend (Functions/Gemini/ScraperAPI). IA aprende selectores CSS y los guarda en 'domain_rules' para minimizar costes. Cronjob diario programado a las 03:00 AM para actualizar precios e historial. Configurado con emuladores locales de Firebase.
+No atribuir a Zenith Fit arquitectura, cronjobs o integraciones de otros proyectos. En particular, una antigua memoria sobre “LootRadar” no pertenecía a este repositorio.
