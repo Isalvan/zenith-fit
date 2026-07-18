@@ -1,31 +1,36 @@
-# Design: Secure Firestore for ZenithFit
+# Diseño histórico: baseline de seguridad Firestore
 
-**Task Complexity**: Medium
-**Design Depth**: Standard
+> Documento histórico. Describe el primer paso para abandonar Test Mode; no representa el nivel de seguridad objetivo ni sustituye [`../../SECURITY.md`](../../SECURITY.md).
 
-## 1. Problem Statement
-The Firestore database is currently in "Test Mode", allowing unrestricted access to anyone with the project ID. This access expires in 4 days. The goal is to implement robust security rules following the "Least Privilege" principle.
+## Problema original
 
-## 2. Approach
-We will implement Firestore Security Rules (v2) that:
-1. Deny all access by default.
-2. Allow users to read/write their own data in `user_settings` and `weekly_plans` (where Doc ID = UID).
-3. Allow users to read/write their own data in `workouts`, `routines`, and `custom_exercises` (where `userId` field = UID).
-4. Use helper functions for cleaner rules.
+Firestore estaba en Test Mode. La primera corrección debía denegar por defecto y separar documentos mediante UID o `userId`.
 
-## 3. Data Model Impact
-- `user_settings/{uid}`: Protected by UID.
-- `weekly_plans/{uid}`: Protected by UID.
-- `workouts/{workoutId}`: Protected by `userId` field.
-- `routines/{routineId}`: Protected by `userId` field.
-- `custom_exercises/{exerciseId}`: Protected by `userId` field.
-- `personalBests/{pbId}`: Protected by `userId` field.
+## Baseline implementado
 
-## 4. Security Considerations
-- **Authentication**: All requests must be authenticated (`request.auth != null`).
-- **Authorization**: Users cannot read or modify other users' data (IDOR prevention).
-- **Integrity**: Updates must not allow changing the `userId` of a document.
+- `user_settings/{uid}` y `weekly_plans/{uid}` protegidos por el UID de la ruta.
+- `workouts`, `routines`, `custom_exercises`, `weekly_templates` y `personalBests` ligados a `userId`.
+- `weight_logs/{uid}` y subcolección de entradas ligados al UID.
+- `users/{uid}/stats/**` ligado al UID.
+- Denegación por defecto.
 
-## 5. Verification Plan
-- Validate rules syntax using `firebase_validate_security_rules`.
-- Perform manual checks on the logic.
+## Limitaciones detectadas posteriormente
+
+La auditoría de julio de 2026 confirmó que el baseline no era suficiente:
+
+- Validación superficial de campos, tipos, rangos y tamaños.
+- Operaciones que no aplican el helper general.
+- Falta de App Check y límites contra abuso.
+- Ausencia de tests de reglas con identidades múltiples.
+- Firebase Admin del MCP omite por completo estas reglas.
+
+## Diseño objetivo
+
+1. Allowlist de campos por colección y operación.
+2. Propietario inmutable.
+3. Límites de strings, arrays y números.
+4. Tests de propietario, otro usuario y anónimo.
+5. Backend autorizado para operaciones que Rules no puede limitar adecuadamente.
+6. App Check, monitorización, cuotas y alertas.
+
+Consulta [`../../DATA_MODEL.md`](../../DATA_MODEL.md), [`../../SECURITY.md`](../../SECURITY.md) y las issues P0/P1.
