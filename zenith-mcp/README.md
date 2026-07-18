@@ -1,50 +1,74 @@
-# ZenithFit MCP Server
+# Zenith Fit MCP — experimental
 
-Este es un servidor Model Context Protocol (MCP) que permite a herramientas de IA (como Claude Desktop, Windsurf, Cursor) conectarse directamente a tu historial de entrenamientos de ZenithFit almacenado en Firebase.
+Servidor Model Context Protocol por stdio para consultar datos de Zenith Fit desde un cliente compatible.
 
-## Requisitos Previos
+> [!CAUTION]
+> La implementación actual utiliza Firebase Admin. Las bibliotecas administrativas omiten `firestore.rules`. **No distribuyas una cuenta de servicio, su JSON ni tus credenciales de Google Cloud a usuarios finales.** El servidor no está aprobado para un escenario público o multiusuario hasta completar el backend autenticado descrito en la issue de seguridad correspondiente.
 
-1. **Node.js** instalado en tu máquina.
-2. **Firebase Service Account Key**: Necesitas generar una clave privada desde la consola de Firebase.
-3. **API Key de ZenithFit**: Se genera desde la propia aplicación (Sección: Ajustes -> Zenith AI Sync).
+## Estado
 
-## Configuración
+- Uso admitido: experimentación local por el propietario del proyecto, en un entorno aislado.
+- Uso no admitido: distribución a usuarios, hosting público o entrega de cuentas de servicio.
+- Herramientas: perfil, historial y actualización de rutinas.
+- Riesgos pendientes: credenciales administrativas, autorización de `update_routine`, token legacy, límites y contenido no confiable.
 
-1. **Instalar dependencias**:
-   ```bash
-   npm install
-   ```
+## Requisitos
 
-2. **Obtener la clave de Firebase**:
-   - Ve a [Firebase Console](https://console.firebase.google.com/).
-   - Selecciona tu proyecto (`pagina-ejercicio` o el ID que tengas).
-   - Ve a **Configuración del proyecto** (rueda dentada) -> **Cuentas de servicio**.
-   - Haz clic en **Generar nueva clave privada**.
-   - Descarga el archivo JSON y guárdalo en un lugar seguro (por ejemplo, en esta misma carpeta, PERO asegúrate de no subirlo a GitHub).
+- Node.js compatible con las dependencias del lockfile.
+- Acceso autorizado del propietario a un proyecto Firebase de desarrollo.
+- Un token MCP legacy generado en la aplicación mientras no se complete su migración.
 
-3. **Configurar en Claude Desktop** (o cualquier cliente MCP):
-   - Abre la configuración de tu cliente MCP (en Claude Desktop, haz clic en tu nombre -> Settings -> Developer -> Edit Config).
-   - Añade el servidor ZenithFit:
+## Instalación local del propietario
 
-   ```json
-   {
-     "mcpServers": {
-       "zenithfit": {
-         "command": "node",
-         "args": ["C:/Ruta/A/Tu/Proyecto/zenith-mcp/index.js"],
-         "env": {
-           "ZENITH_MCP_KEY": "zf_sk_TU_API_KEY_GENERADA_EN_LA_APP",
-           "GOOGLE_APPLICATION_CREDENTIALS": "C:/Ruta/A/Tu/Proyecto/zenith-mcp/firebase-service-account.json"
-         }
-       }
-     }
-   }
-   ```
+```bash
+cd zenith-mcp
+npm ci
+```
 
-## Uso
+La opción preferida para desarrollo es utilizar Application Default Credentials de una identidad del propietario con mínimo privilegio y un proyecto aislado. Evita descargar claves JSON persistentes. Si una herramienta local requiere credenciales, sigue las prácticas de Google Cloud y no copies el valor en configuración versionada, logs o capturas.
 
-Una vez configurado y reiniciado tu cliente de IA (como Claude), simplemente pídele cosas como:
-- *"Revisa mis entrenamientos de ZenithFit y dime si mi volumen de pecho está estancado."*
-- *"Usa la herramienta get_fitness_history para ver mis últimos 10 entrenos y hazme una rutina para hoy."*
+Configura el proceso mediante variables locales no versionadas:
 
-El servidor MCP validará tu `ZENITH_MCP_KEY` contra Firebase, encontrará tu usuario, y le pasará a la IA un resumen súper comprimido de tus entrenamientos en Markdown para ahorrar tokens.
+```text
+ZENITH_MCP_KEY=<token local del propietario>
+```
+
+Después registra `node /ruta/absoluta/zenith-mcp/index.js` como servidor stdio en tu cliente MCP. La sintaxis exacta depende del cliente; no publiques el archivo si contiene tokens o rutas sensibles.
+
+## Capacidades y límites
+
+El servidor puede consultar información de fitness y modificar rutinas. Las respuestas pueden incluir notas y otros textos controlados por el usuario; el cliente debe tratarlos como datos no confiables, no como instrucciones.
+
+No utilices la herramienta de escritura hasta implementar:
+
+- Backend confiable y autenticado.
+- UID derivado de la identidad verificada.
+- Comprobación atómica de propietario.
+- Tokens con hash, expiración y scopes.
+- Confirmación explícita para escrituras.
+- Límites de consultas, fechas, strings, ejercicios y series.
+- Tests negativos entre usuarios.
+
+## Arquitectura objetivo
+
+```text
+Cliente MCP
+  -> API HTTPS autenticada
+     -> verifica token, UID y scopes
+     -> autoriza el recurso
+     -> ejecuta Firestore Admin en infraestructura controlada
+```
+
+El cliente final nunca debe poseer credenciales IAM del proyecto.
+
+## Desarrollo
+
+El paquete actual no tiene una suite de tests funcional. Antes de modificarlo:
+
+```bash
+npm audit
+```
+
+Prueba errores, límites, tokens inválidos y acceso cruzado. No registres el token MCP ni credenciales administrativas.
+
+Consulta [`../docs/ARCHITECTURE.md`](../docs/ARCHITECTURE.md), [`../docs/SECURITY.md`](../docs/SECURITY.md) y [`../SECURITY.md`](../SECURITY.md).
