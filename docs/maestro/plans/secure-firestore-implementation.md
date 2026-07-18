@@ -1,12 +1,24 @@
-# Implementation Plan: Secure Firestore
+# Plan histórico: baseline de Firestore Rules
 
-**Session ID**: secure-firestore-zenithfit
-**Task Complexity**: Medium
+> Estado: completado como baseline, con trabajo posterior pendiente.
 
-## Phase 1: Implementation
-1. **Agent**: `security-auditor`
-2. **Task**: Update `firestore.rules` with the robust rule set.
-3. **Validation**: Use `mcp_firebase_firebase_validate_security_rules`.
+## Implementación original
 
-## Phase 2: Completion
-1. **Task**: Notify user and archive session.
+1. Sustituir Test Mode por reglas con autenticación y propiedad.
+2. Proteger colecciones por UID o `userId`.
+3. Denegar rutas no declaradas.
+4. Desplegar y archivar la sesión.
+
+## Verificación disponible entonces
+
+La sesión histórica documentó validación manual/sintáctica, pero no conserva evidencia de una suite del emulador. No debe describirse como prueba exhaustiva.
+
+## Seguimiento actual
+
+- Validación estricta de esquemas.
+- Tests automatizados multiusuario.
+- App Check y controles de abuso.
+- Autorización independiente para el backend/MCP.
+- Revisión de reglas desplegadas frente al repositorio.
+
+El seguimiento operativo vive en GitHub Issues y [`../../ROADMAP.md`](../../ROADMAP.md).
