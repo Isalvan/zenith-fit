@@ -1,44 +1,42 @@
-# Roadmap técnico
+# Roadmap
 
-Las issues de GitHub son la fuente de verdad operativa. Este documento agrupa el orden recomendado.
+GitHub Issues es la fuente de verdad para planificación y seguimiento. Este documento resume las líneas de evolución del producto.
 
-## P0 — Bloqueantes
+## Base completada
 
-1. Revocar y eliminar la credencial Context7 versionada.
-2. Sustituir cuentas de servicio distribuidas por un backend autenticado para el MCP.
-3. Corregir la autorización de propietario en `update_routine`.
-4. Actualizar y depurar dependencias vulnerables.
+- Autenticación y aislamiento multiusuario.
+- Validación estricta de documentos Firestore.
+- App Check y controles contra abuso.
+- Backend autenticado para el MCP.
+- Tokens MCP revocables y limitados por scopes.
+- Paginación y límites de entrada/salida.
+- Protección de almacenamiento local y exportaciones.
+- CSP, cabeceras HTTP y prevención de secretos.
+- CI con pruebas de autorización y auditorías de dependencias.
 
-## P1 — Antes de ampliar usuarios
+## Próximas líneas
 
-- App Check, límites de abuso, presupuestos y alertas.
-- Esquemas estrictos de Firestore Rules.
-- Tokens MCP con hash, expiración y scopes.
-- Paginación y límites en herramientas MCP.
-- Controles frente a contenido no confiable y prompt injection.
-- CI y pruebas de autorización.
+### Experiencia de entrenamiento
 
-## P2 — Endurecimiento
+- Recuperación de sesiones con control de dispositivo y caducidad.
+- Mejoras en planificación, cardio y progresión.
+- Estadísticas derivadas idempotentes y explicables.
+- Exportaciones visuales accesibles.
 
-- Política y limpieza de persistencia local.
-- CSP y cabeceras HTTP.
-- Higiene Git y prevención automática de secretos.
-- Documentación legal de privacidad.
+### Plataforma
 
-## P3 — Mantenimiento
+- Observabilidad y métricas operativas.
+- Estrategia formal de versiones y migraciones.
+- Mejoras de rendimiento y tamaño del bundle.
+- Internacionalización.
+- Cobertura E2E de los flujos principales.
 
-- Eliminar `shell=True` innecesario.
-- Corregir mensajes de autenticación.
-- Eliminar URLs localhost del build.
-- Separar el correo personal del soporte del proyecto.
+### Integraciones
 
-## Criterio de salida para el MCP público
+- Ampliación controlada del MCP.
+- Integraciones externas mediante OAuth y permisos mínimos.
+- Webhooks o sincronizaciones idempotentes con trazabilidad.
 
-El MCP solo debería considerarse apto para distribución cuando:
+## Criterios para nuevas funcionalidades
 
-- Ningún usuario necesite credenciales administrativas.
-- La identidad y los scopes se verifiquen en backend.
-- Existan pruebas negativas entre usuarios.
-- Las escrituras requieran autorización y confirmación.
-- Haya límites, auditoría, revocación e incident response.
-- No existan vulnerabilidades críticas o altas alcanzables conocidas.
+Una funcionalidad nueva debe definir problema, datos, permisos, límites, pruebas, observabilidad, migración, rollback y documentación antes de considerarse terminada.
