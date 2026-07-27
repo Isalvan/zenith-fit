@@ -4,10 +4,11 @@ import { db, auth } from '../firebase';
 import { Card } from './ui/Card';
 import { Button } from './ui/Button';
 import { Badge } from './ui/Badge';
-import { ClipboardList, Plus, Play, Trash2, Dumbbell, Edit2, CalendarDays, FileJson, Copy, UploadCloud, Download, BookOpen } from 'lucide-react';
+import { ClipboardList, Plus, Play, Trash2, Dumbbell, Edit2, CalendarDays, FileJson, Copy, UploadCloud, Download, BookOpen, RotateCw } from 'lucide-react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { EXERCISES as STATIC_EXERCISES } from '../db/exercises';
 import { useToast } from './ui/Toast';
+import { normalizeWeeklyPlan, getCurrentCycleWeek } from '../utils/routineUtils';
 
 const DAYS_OF_WEEK = [
   { id: 1, label: 'Lunes', short: 'L' },
@@ -146,28 +147,23 @@ const JsonImportExportModal = ({ isOpen, onClose, routines, onImport }) => {
 
 const WeeklyPlanner = ({ routines }) => {
   const toast = useToast();
-  const [weeklyPlan, setWeeklyPlan] = useState({ 0: null, 1: null, 2: null, 3: null, 4: null, 5: null, 6: null });
+  const [planData, setPlanData] = useState(normalizeWeeklyPlan(null));
+  const [selectedWeekTab, setSelectedWeekTab] = useState(0);
   const [editingDay, setEditingDay] = useState(null);
   const [templates, setTemplates] = useState([]);
   const [isSavingTemplate, setIsSavingTemplate] = useState(false);
   const [newTemplateName, setNewTemplateName] = useState('');
+  const [showCustomWeeksInput, setShowCustomWeeksInput] = useState(false);
+  const [customWeeksVal, setCustomWeeksVal] = useState('');
 
   useEffect(() => {
     if (!auth.currentUser) return;
     
     // Fetch active plan
-    const fetchPlan = async () => {
-      const planRef = doc(db, 'weekly_plans', auth.currentUser.uid);
-      const planSnap = await getDoc(planRef);
-      if (planSnap.exists()) {
-        setWeeklyPlan(planSnap.data());
-      }
-    };
-    fetchPlan();
-
-    const unsubPlan = onSnapshot(doc(db, 'weekly_plans', auth.currentUser.uid), (doc) => {
-      if (doc.exists()) {
-        setWeeklyPlan(doc.data());
+    const unsubPlan = onSnapshot(doc(db, 'weekly_plans', auth.currentUser.uid), (snapshot) => {
+      if (snapshot.exists()) {
+        const normalized = normalizeWeeklyPlan(snapshot.data());
+        setPlanData(normalized);
       }
     });
 
@@ -180,17 +176,70 @@ const WeeklyPlanner = ({ routines }) => {
     return () => { unsubPlan(); unsubTemplates(); };
   }, []);
 
-  const assignRoutineToDay = async (dayId, routineId) => {
+  const activeWeekIndex = getCurrentCycleWeek(planData, new Date());
+
+  const savePlanToFirestore = async (newPlan) => {
     if (!auth.currentUser) return;
     const planRef = doc(db, 'weekly_plans', auth.currentUser.uid);
-    const updatedPlan = { ...weeklyPlan, [dayId]: routineId };
-    
     try {
-      await setDoc(planRef, updatedPlan, { merge: true });
-      setEditingDay(null);
+      await setDoc(planRef, newPlan, { merge: true });
     } catch (err) {
-      console.error("Error updating weekly plan:", err);
+      console.error("Error saving weekly plan:", err);
+      toast("Error al guardar planificación", "error");
     }
+  };
+
+  const updateWeeksCount = async (count) => {
+    const num = Math.max(1, Math.min(12, Number(count) || 1));
+    const newWeeks = { ...planData.weeks };
+    for (let i = 0; i < num; i++) {
+      if (!newWeeks[i]) {
+        newWeeks[i] = { 0: null, 1: null, 2: null, 3: null, 4: null, 5: null, 6: null };
+      }
+    }
+    const updated = {
+      ...planData,
+      weeksCount: num,
+      weeks: newWeeks
+    };
+    setPlanData(updated);
+    if (selectedWeekTab >= num) {
+      setSelectedWeekTab(0);
+    }
+    await savePlanToFirestore(updated);
+    toast(`Plan cambiado a ${num} semana(s)`, "success");
+  };
+
+  const assignRoutineToDay = async (dayId, routineId) => {
+    const weekIdx = selectedWeekTab;
+    const currentWeekSchedule = planData.weeks[weekIdx] || { 0: null, 1: null, 2: null, 3: null, 4: null, 5: null, 6: null };
+    const updatedWeek = { ...currentWeekSchedule, [dayId]: routineId };
+    
+    const updatedWeeks = { ...planData.weeks, [weekIdx]: updatedWeek };
+    const updatedPlan = { ...planData, weeks: updatedWeeks };
+    
+    setPlanData(updatedPlan);
+    setEditingDay(null);
+    await savePlanToFirestore(updatedPlan);
+  };
+
+  const setManualActiveWeek = async (weekIdx) => {
+    const updatedPlan = { ...planData, manualActiveWeek: weekIdx };
+    setPlanData(updatedPlan);
+    await savePlanToFirestore(updatedPlan);
+    toast(`Semana ${weekIdx + 1} establecida como activa`, "success");
+  };
+
+  const resetToAutomaticCycle = async () => {
+    const today = new Date();
+    const updatedPlan = {
+      ...planData,
+      manualActiveWeek: null,
+      startDate: today.toISOString().split('T')[0]
+    };
+    setPlanData(updatedPlan);
+    await savePlanToFirestore(updatedPlan);
+    toast("Ciclo automático reiniciado desde hoy", "success");
   };
 
   const saveAsTemplate = async () => {
@@ -199,7 +248,8 @@ const WeeklyPlanner = ({ routines }) => {
       await addDoc(collection(db, 'weekly_templates'), {
         userId: auth.currentUser.uid,
         name: newTemplateName,
-        plan: weeklyPlan,
+        weeksCount: planData.weeksCount,
+        weeks: planData.weeks,
         createdAt: new Date()
       });
       setNewTemplateName('');
@@ -213,22 +263,38 @@ const WeeklyPlanner = ({ routines }) => {
 
   const activateTemplate = async (template) => {
     if (!auth.currentUser) return;
-    if(window.confirm(`¿Activar plantilla "${template.name}"? Esto reemplazará tu semana actual.`)) {
-        try {
-            await setDoc(doc(db, 'weekly_plans', auth.currentUser.uid), template.plan);
-            toast("Semana actualizada", "success");
-        } catch(e) {
-            console.error(e);
-            toast("Error al activar", "error");
+    if (window.confirm(`¿Activar plantilla "${template.name}"? Esto reemplazará tu planificación actual.`)) {
+      try {
+        let newPlan;
+        if (template.weeks) {
+          newPlan = {
+            weeksCount: template.weeksCount || Object.keys(template.weeks).length || 1,
+            weeks: template.weeks,
+            startDate: new Date().toISOString().split('T')[0],
+            manualActiveWeek: null
+          };
+        } else if (template.plan) {
+          const normalizedLegacy = normalizeWeeklyPlan(template.plan);
+          newPlan = normalizedLegacy;
         }
+
+        await setDoc(doc(db, 'weekly_plans', auth.currentUser.uid), newPlan);
+        setSelectedWeekTab(0);
+        toast("Plantilla activada correctamente", "success");
+      } catch (e) {
+        console.error(e);
+        toast("Error al activar plantilla", "error");
+      }
     }
   };
 
   const deleteTemplate = async (id) => {
-    if(window.confirm('¿Eliminar esta plantilla?')) {
-        await deleteDoc(doc(db, 'weekly_templates', id));
+    if (window.confirm('¿Eliminar esta plantilla?')) {
+      await deleteDoc(doc(db, 'weekly_templates', id));
     }
   };
+
+  const activeWeekSchedule = planData.weeks[selectedWeekTab] || { 0: null, 1: null, 2: null, 3: null, 4: null, 5: null, 6: null };
 
   return (
     <div className="mb-12 md:mb-16">
@@ -244,14 +310,24 @@ const WeeklyPlanner = ({ routines }) => {
         {templates.length > 0 ? (
           <div className="flex gap-4 overflow-x-auto pb-6 pt-4 custom-scrollbar">
             {templates.map(tpl => {
-              const activeDays = Object.values(tpl.plan).filter(Boolean).length;
+              let tplWeeksCount = tpl.weeksCount;
+              let activeDays = 0;
+              if (tpl.weeks) {
+                tplWeeksCount = tplWeeksCount || Object.keys(tpl.weeks).length;
+                Object.values(tpl.weeks).forEach(w => {
+                  activeDays += Object.values(w || {}).filter(Boolean).length;
+                });
+              } else if (tpl.plan) {
+                tplWeeksCount = 1;
+                activeDays = Object.values(tpl.plan).filter(Boolean).length;
+              }
               return (
                 <Card key={tpl.id} className="min-w-[240px] p-4 flex-shrink-0 border-accent/20 bg-accent/5 group">
                   <div className="flex justify-between items-start mb-4">
                     <div>
                       <h3 className="text-sm font-bold tracking-tight uppercase">{tpl.name}</h3>
                       <p className="text-[0.6rem] text-white/40 font-bold uppercase tracking-widest mt-1">
-                        {activeDays} Días Activos
+                        {tplWeeksCount} {tplWeeksCount === 1 ? 'Semana' : 'Semanas'} • {activeDays} Días Activos
                       </p>
                     </div>
                     <button onClick={() => deleteTemplate(tpl.id)} className="text-red-500/50 hover:text-red-500 p-1">
@@ -270,37 +346,165 @@ const WeeklyPlanner = ({ routines }) => {
         )}
       </div>
 
-      <div className="flex items-center justify-between mb-6">
+      {/* Cycle & Planning Config Header */}
+      <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 mb-6">
         <div className="flex items-center gap-3">
           <div className="p-2 bg-accent/10 rounded-xl">
             <CalendarDays size={20} className="text-accent" />
           </div>
-          <h2 className="text-xl font-display font-black tracking-tight uppercase">Semana Actual</h2>
-        </div>
-        {!isSavingTemplate ? (
-          <Button variant="ghost" onClick={() => setIsSavingTemplate(true)} className="text-[0.6rem] md:text-xs font-black uppercase text-accent/80 border border-accent/20 hover:border-accent">
-            Guardar Semana
-          </Button>
-        ) : (
-          <div className="flex items-center gap-2">
-            <input 
-              type="text" 
-              placeholder="Nombre..." 
-              value={newTemplateName}
-              onChange={e => setNewTemplateName(e.target.value)}
-              className="bg-black/50 border border-white/10 p-1.5 px-3 rounded-lg text-white outline-none focus:border-accent text-xs uppercase"
-              autoFocus
-              onKeyDown={e => e.key === 'Enter' && saveAsTemplate()}
-            />
-            <Button onClick={saveAsTemplate} className="text-[0.6rem] px-3 bg-accent text-black font-black uppercase">Guardar</Button>
-            <Button onClick={() => setIsSavingTemplate(false)} variant="ghost" className="text-[0.6rem] px-2 text-white/40">✕</Button>
+          <div>
+            <h2 className="text-xl font-display font-black tracking-tight uppercase">Planificación del Ciclo</h2>
+            <p className="text-[0.65rem] text-white/40 font-bold uppercase tracking-widest">
+              Ciclo de {planData.weeksCount} {planData.weeksCount === 1 ? 'Semana' : 'Semanas'}
+            </p>
           </div>
-        )}
+        </div>
+
+        {/* Cycle Length Selector */}
+        <div className="flex items-center gap-2 flex-wrap">
+          <span className="text-[0.6rem] font-black uppercase tracking-widest text-white/40 mr-1">Duración:</span>
+          {[1, 2, 3].map(num => (
+            <button
+              key={num}
+              onClick={() => { setShowCustomWeeksInput(false); updateWeeksCount(num); }}
+              className={`px-3 py-1.5 rounded-xl text-xs font-black uppercase transition-all ${planData.weeksCount === num && !showCustomWeeksInput ? 'bg-accent text-black shadow-lg shadow-accent/20' : 'bg-white/5 border border-white/10 text-white/60 hover:text-white'}`}
+            >
+              {num} {num === 1 ? 'Semana' : 'Semanas'}
+            </button>
+          ))}
+          {!showCustomWeeksInput ? (
+            <button
+              onClick={() => setShowCustomWeeksInput(true)}
+              className={`px-3 py-1.5 rounded-xl text-xs font-black uppercase transition-all ${planData.weeksCount > 3 ? 'bg-accent text-black shadow-lg shadow-accent/20' : 'bg-white/5 border border-white/10 text-white/60 hover:text-white'}`}
+            >
+              {planData.weeksCount > 3 ? `${planData.weeksCount} Semanas (N)` : '+ Personalizada'}
+            </button>
+          ) : (
+            <div className="flex items-center gap-1.5">
+              <input
+                type="number"
+                min="1"
+                max="12"
+                placeholder="Nº"
+                value={customWeeksVal}
+                onChange={e => setCustomWeeksVal(e.target.value)}
+                className="w-16 bg-black/60 border border-white/20 px-2 py-1 rounded-xl text-white text-xs font-black outline-none focus:border-accent text-center"
+                autoFocus
+                onKeyDown={e => {
+                  if (e.key === 'Enter') {
+                    updateWeeksCount(customWeeksVal);
+                    setShowCustomWeeksInput(false);
+                  }
+                }}
+              />
+              <Button
+                onClick={() => {
+                  updateWeeksCount(customWeeksVal);
+                  setShowCustomWeeksInput(false);
+                }}
+                className="text-[0.6rem] px-2 py-1 bg-accent text-black font-black uppercase"
+              >
+                OK
+              </Button>
+              <button
+                onClick={() => setShowCustomWeeksInput(false)}
+                className="text-white/40 hover:text-white text-xs px-1"
+              >
+                ✕
+              </button>
+            </div>
+          )}
+
+          {!isSavingTemplate ? (
+            <Button variant="ghost" onClick={() => setIsSavingTemplate(true)} className="ml-auto text-[0.6rem] md:text-xs font-black uppercase text-accent/80 border border-accent/20 hover:border-accent">
+              Guardar Ciclo
+            </Button>
+          ) : (
+            <div className="flex items-center gap-2 ml-auto">
+              <input 
+                type="text" 
+                placeholder="Nombre plantilla..." 
+                value={newTemplateName}
+                onChange={e => setNewTemplateName(e.target.value)}
+                className="bg-black/50 border border-white/10 p-1.5 px-3 rounded-lg text-white outline-none focus:border-accent text-xs uppercase"
+                autoFocus
+                onKeyDown={e => e.key === 'Enter' && saveAsTemplate()}
+              />
+              <Button onClick={saveAsTemplate} className="text-[0.6rem] px-3 bg-accent text-black font-black uppercase">Guardar</Button>
+              <Button onClick={() => setIsSavingTemplate(false)} variant="ghost" className="text-[0.6rem] px-2 text-white/40">✕</Button>
+            </div>
+          )}
+        </div>
       </div>
 
+      {/* Week Tabs (if weeksCount > 1) */}
+      {planData.weeksCount > 1 && (
+        <div className="flex items-center gap-2 overflow-x-auto pb-3 mb-6 custom-scrollbar border-b border-white/10">
+          {Array.from({ length: planData.weeksCount }).map((_, idx) => {
+            const isTabSelected = selectedWeekTab === idx;
+            const isTabActiveInRealLife = activeWeekIndex === idx;
+            return (
+              <button
+                key={idx}
+                onClick={() => setSelectedWeekTab(idx)}
+                className={`relative px-4 py-2.5 rounded-xl font-display font-black text-xs uppercase tracking-wider transition-all flex items-center gap-2 flex-shrink-0 ${isTabSelected ? 'bg-white/10 border border-accent/40 text-white shadow-md' : 'bg-white/5 text-white/40 hover:text-white/80 hover:bg-white/5'}`}
+              >
+                <span>Semana {idx + 1}</span>
+                {isTabActiveInRealLife && (
+                  <Badge variant="primary" className="text-[0.55rem] py-0.5 px-1.5 bg-accent text-black font-black">
+                    ACTIVA HOY
+                  </Badge>
+                )}
+              </button>
+            );
+          })}
+        </div>
+      )}
+
+      {/* Active Week Details / Manual Switch Controls */}
+      {planData.weeksCount > 1 && (
+        <div className="flex flex-wrap items-center justify-between gap-3 bg-white/[0.02] border border-white/10 rounded-2xl p-3 px-4 mb-6">
+          <div className="flex items-center gap-2 text-xs font-bold text-white/70">
+            <span>En curso actual: <strong className="text-accent uppercase">Semana {activeWeekIndex + 1}</strong></span>
+            {typeof planData.manualActiveWeek === 'number' ? (
+              <Badge variant="secondary" className="text-[0.55rem] text-orange-400 border-orange-400/30">
+                Fijado Manualmente
+              </Badge>
+            ) : (
+              <span className="text-[0.6rem] text-white/40 font-normal ml-1">
+                (Avanza automáticamente cada lunes)
+              </span>
+            )}
+          </div>
+
+          <div className="flex items-center gap-2 ml-auto">
+            {selectedWeekTab !== activeWeekIndex && (
+              <Button
+                onClick={() => setManualActiveWeek(selectedWeekTab)}
+                variant="secondary"
+                className="text-[0.6rem] py-1 px-3 font-black uppercase text-accent border-accent/30 hover:bg-accent/10"
+              >
+                Activar Semana {selectedWeekTab + 1} Ahora
+              </Button>
+            )}
+            {typeof planData.manualActiveWeek === 'number' && (
+              <Button
+                onClick={resetToAutomaticCycle}
+                variant="ghost"
+                className="text-[0.6rem] py-1 px-2 font-black uppercase text-white/40 hover:text-white"
+                icon={RotateCw}
+              >
+                Restablecer a Automático
+              </Button>
+            )}
+          </div>
+        </div>
+      )}
+
+      {/* Days Grid for selectedWeekTab */}
       <div className="grid grid-cols-2 md:grid-cols-7 gap-2 md:gap-4">
         {DAYS_OF_WEEK.map((day) => {
-          const assignedRoutineId = weeklyPlan[day.id];
+          const assignedRoutineId = activeWeekSchedule[day.id];
           const assignedRoutine = routines.find(r => r.id === assignedRoutineId);
           const isEditing = editingDay === day.id;
 

@@ -8,6 +8,7 @@ import { Card } from './ui/Card';
 import { Button } from './ui/Button';
 import { Badge } from './ui/Badge';
 import { useDashboardMetrics } from '../hooks/useDashboardMetrics';
+import { getAssignedRoutineIdForDate } from '../utils/routineUtils';
 
 /* ─── Quick stat pill ─────────────────────────────────────────────────── */
 const QuickStat = ({ label, value, unit, icon: Icon, color = 'accent' }) => {
@@ -237,7 +238,7 @@ const Dashboard = ({ onNavigate, onViewChange }) => {
                 const planSnap = await getDoc(planRef);
                 if (planSnap.exists()) {
                     const planData = planSnap.data();
-                    const routineId = planData[new Date().getDay()];
+                    const routineId = getAssignedRoutineIdForDate(planData, new Date());
                     if (routineId) {
                         const routineSnap = await getDoc(doc(db, 'routines', routineId));
                         if (routineSnap.exists()) {
