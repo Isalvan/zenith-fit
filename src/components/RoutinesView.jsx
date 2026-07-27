@@ -346,100 +346,130 @@ const WeeklyPlanner = ({ routines }) => {
         )}
       </div>
 
-      {/* Cycle & Planning Config Header */}
-      <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 mb-6">
-        <div className="flex items-center gap-3">
-          <div className="p-2 bg-accent/10 rounded-xl">
-            <CalendarDays size={20} className="text-accent" />
-          </div>
-          <div>
-            <h2 className="text-xl font-display font-black tracking-tight uppercase">Planificación del Ciclo</h2>
-            <p className="text-[0.65rem] text-white/40 font-bold uppercase tracking-widest">
-              Ciclo de {planData.weeksCount} {planData.weeksCount === 1 ? 'Semana' : 'Semanas'}
-            </p>
-          </div>
-        </div>
-
-        {/* Cycle Length Selector */}
-        <div className="flex items-center gap-2 flex-wrap">
-          <span className="text-[0.6rem] font-black uppercase tracking-widest text-white/40 mr-1">Duración:</span>
-          {[1, 2, 3].map(num => (
-            <button
-              key={num}
-              onClick={() => { setShowCustomWeeksInput(false); updateWeeksCount(num); }}
-              className={`px-3 py-1.5 rounded-xl text-xs font-black uppercase transition-all ${planData.weeksCount === num && !showCustomWeeksInput ? 'bg-accent text-black shadow-lg shadow-accent/20' : 'bg-white/5 border border-white/10 text-white/60 hover:text-white'}`}
-            >
-              {num} {num === 1 ? 'Semana' : 'Semanas'}
-            </button>
-          ))}
-          {!showCustomWeeksInput ? (
-            <button
-              onClick={() => setShowCustomWeeksInput(true)}
-              className={`px-3 py-1.5 rounded-xl text-xs font-black uppercase transition-all ${planData.weeksCount > 3 ? 'bg-accent text-black shadow-lg shadow-accent/20' : 'bg-white/5 border border-white/10 text-white/60 hover:text-white'}`}
-            >
-              {planData.weeksCount > 3 ? `${planData.weeksCount} Semanas (N)` : '+ Personalizada'}
-            </button>
-          ) : (
-            <div className="flex items-center gap-1.5">
-              <input
-                type="number"
-                min="1"
-                max="12"
-                placeholder="Nº"
-                value={customWeeksVal}
-                onChange={e => setCustomWeeksVal(e.target.value)}
-                className="w-16 bg-black/60 border border-white/20 px-2 py-1 rounded-xl text-white text-xs font-black outline-none focus:border-accent text-center"
-                autoFocus
-                onKeyDown={e => {
-                  if (e.key === 'Enter') {
-                    updateWeeksCount(customWeeksVal);
-                    setShowCustomWeeksInput(false);
-                  }
-                }}
-              />
-              <Button
-                onClick={() => {
-                  updateWeeksCount(customWeeksVal);
-                  setShowCustomWeeksInput(false);
-                }}
-                className="text-[0.6rem] px-2 py-1 bg-accent text-black font-black uppercase"
-              >
-                OK
-              </Button>
-              <button
-                onClick={() => setShowCustomWeeksInput(false)}
-                className="text-white/40 hover:text-white text-xs px-1"
-              >
-                ✕
-              </button>
+      {/* Cycle & Planning Config Card */}
+      <Card className="p-5 md:p-6 mb-8 border-accent/20 bg-gradient-to-br from-accent/[0.03] to-transparent rounded-3xl">
+        {/* Top Header Bar: Title + Save Button */}
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 mb-6">
+          <div className="flex items-center gap-3">
+            <div className="p-3 bg-accent/10 rounded-2xl flex-shrink-0 text-accent">
+              <CalendarDays size={22} />
             </div>
-          )}
+            <div>
+              <div className="flex items-center gap-2.5 flex-wrap">
+                <h2 className="text-xl md:text-2xl font-display font-black tracking-tight uppercase">
+                  Planificación del Ciclo
+                </h2>
+                <Badge variant="primary" className="text-[0.6rem] font-black uppercase bg-accent/10 text-accent border-accent/20">
+                  {planData.weeksCount} {planData.weeksCount === 1 ? 'SEMANA' : 'SEMANAS'}
+                </Badge>
+              </div>
+              <p className="text-[0.65rem] text-white/40 font-bold uppercase tracking-widest mt-0.5">
+                Organiza tu rotación de entrenamiento
+              </p>
+            </div>
+          </div>
 
           {!isSavingTemplate ? (
-            <Button variant="ghost" onClick={() => setIsSavingTemplate(true)} className="ml-auto text-[0.6rem] md:text-xs font-black uppercase text-accent/80 border border-accent/20 hover:border-accent">
+            <Button
+              variant="ghost"
+              onClick={() => setIsSavingTemplate(true)}
+              className="text-xs font-black uppercase text-accent border border-accent/30 hover:bg-accent hover:text-black transition-all px-4 py-2 self-start sm:self-auto"
+            >
               Guardar Ciclo
             </Button>
           ) : (
-            <div className="flex items-center gap-2 ml-auto">
-              <input 
-                type="text" 
-                placeholder="Nombre plantilla..." 
+            <div className="flex items-center gap-2 self-start sm:self-auto">
+              <input
+                type="text"
+                placeholder="Nombre plantilla..."
                 value={newTemplateName}
                 onChange={e => setNewTemplateName(e.target.value)}
-                className="bg-black/50 border border-white/10 p-1.5 px-3 rounded-lg text-white outline-none focus:border-accent text-xs uppercase"
+                className="bg-black/60 border border-white/20 p-2 px-3 rounded-xl text-white outline-none focus:border-accent text-xs font-bold uppercase"
                 autoFocus
                 onKeyDown={e => e.key === 'Enter' && saveAsTemplate()}
               />
-              <Button onClick={saveAsTemplate} className="text-[0.6rem] px-3 bg-accent text-black font-black uppercase">Guardar</Button>
-              <Button onClick={() => setIsSavingTemplate(false)} variant="ghost" className="text-[0.6rem] px-2 text-white/40">✕</Button>
+              <Button onClick={saveAsTemplate} className="text-xs px-3 py-2 bg-accent text-black font-black uppercase">
+                Guardar
+              </Button>
+              <Button onClick={() => setIsSavingTemplate(false)} variant="ghost" className="text-xs px-2 text-white/40">
+                ✕
+              </Button>
             </div>
           )}
         </div>
-      </div>
+
+        {/* Cycle Length Segmented Selector */}
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pt-4 border-t border-white/5">
+          <span className="text-xs font-black uppercase tracking-widest text-white/40">Duración del ciclo:</span>
+
+          <div className="flex items-center gap-1.5 p-1.5 bg-black/40 border border-white/10 rounded-2xl flex-wrap">
+            {[1, 2, 3].map(num => (
+              <button
+                key={num}
+                onClick={() => { setShowCustomWeeksInput(false); updateWeeksCount(num); }}
+                className={`px-4 py-1.5 rounded-xl text-xs font-black uppercase transition-all ${
+                  planData.weeksCount === num && !showCustomWeeksInput
+                    ? 'bg-accent text-black shadow-md shadow-accent/20'
+                    : 'text-white/60 hover:text-white hover:bg-white/5'
+                }`}
+              >
+                {num} {num === 1 ? 'Semana' : 'Semanas'}
+              </button>
+            ))}
+
+            {!showCustomWeeksInput ? (
+              <button
+                onClick={() => setShowCustomWeeksInput(true)}
+                className={`px-4 py-1.5 rounded-xl text-xs font-black uppercase transition-all ${
+                  planData.weeksCount > 3
+                    ? 'bg-accent text-black shadow-md shadow-accent/20'
+                    : 'text-white/60 hover:text-white hover:bg-white/5'
+                }`}
+              >
+                {planData.weeksCount > 3 ? `${planData.weeksCount} Semanas (N)` : '+ Personalizada'}
+              </button>
+            ) : (
+              <div className="flex items-center gap-1.5 px-2">
+                <input
+                  type="number"
+                  min="1"
+                  max="12"
+                  placeholder="Nº"
+                  value={customWeeksVal}
+                  onChange={e => setCustomWeeksVal(e.target.value)}
+                  className="w-14 bg-black/80 border border-white/20 px-2 py-1 rounded-lg text-white text-xs font-black outline-none focus:border-accent text-center"
+                  autoFocus
+                  onKeyDown={e => {
+                    if (e.key === 'Enter') {
+                      updateWeeksCount(customWeeksVal);
+                      setShowCustomWeeksInput(false);
+                    }
+                  }}
+                />
+                <Button
+                  onClick={() => {
+                    updateWeeksCount(customWeeksVal);
+                    setShowCustomWeeksInput(false);
+                  }}
+                  className="text-[0.6rem] px-2 py-1 bg-accent text-black font-black uppercase"
+                >
+                  OK
+                </Button>
+                <button
+                  onClick={() => setShowCustomWeeksInput(false)}
+                  className="text-white/40 hover:text-white text-xs px-1"
+                >
+                  ✕
+                </button>
+              </div>
+            )}
+          </div>
+        </div>
+      </Card>
 
       {/* Week Tabs (if weeksCount > 1) */}
       {planData.weeksCount > 1 && (
-        <div className="flex items-center gap-2 overflow-x-auto pb-3 mb-6 custom-scrollbar border-b border-white/10">
+        <div className="flex items-center gap-2 overflow-x-auto pb-2 mb-6 custom-scrollbar">
           {Array.from({ length: planData.weeksCount }).map((_, idx) => {
             const isTabSelected = selectedWeekTab === idx;
             const isTabActiveInRealLife = activeWeekIndex === idx;
@@ -447,13 +477,17 @@ const WeeklyPlanner = ({ routines }) => {
               <button
                 key={idx}
                 onClick={() => setSelectedWeekTab(idx)}
-                className={`relative px-4 py-2.5 rounded-xl font-display font-black text-xs uppercase tracking-wider transition-all flex items-center gap-2 flex-shrink-0 ${isTabSelected ? 'bg-white/10 border border-accent/40 text-white shadow-md' : 'bg-white/5 text-white/40 hover:text-white/80 hover:bg-white/5'}`}
+                className={`relative px-5 py-3 rounded-2xl font-display font-black text-xs uppercase tracking-wider transition-all flex items-center gap-2 flex-shrink-0 cursor-pointer ${
+                  isTabSelected
+                    ? 'bg-accent/15 border-2 border-accent text-accent shadow-[0_0_20px_rgba(var(--accent-rgb),0.2)]'
+                    : 'bg-white/5 border border-white/10 text-white/40 hover:text-white/80 hover:bg-white/10'
+                }`}
               >
                 <span>Semana {idx + 1}</span>
                 {isTabActiveInRealLife && (
-                  <Badge variant="primary" className="text-[0.55rem] py-0.5 px-1.5 bg-accent text-black font-black">
+                  <span className="text-[0.55rem] py-0.5 px-2 rounded-md bg-accent text-black font-black uppercase">
                     ACTIVA HOY
-                  </Badge>
+                  </span>
                 )}
               </button>
             );
