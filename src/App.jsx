@@ -1,25 +1,33 @@
-import React, { useState } from 'react';
+import React, { useState, Suspense, lazy } from 'react';
 import { signOut } from 'firebase/auth';
 import { auth } from './firebase';
 import { motion, AnimatePresence } from 'framer-motion';
 
-import WorkoutLogger from './components/WorkoutLogger';
-import StatsView from './components/StatsView';
-import HistoryView from './components/HistoryView';
-import ExportView from './components/ExportView';
-import Auth from './components/Auth';
 import Dashboard from './components/Dashboard';
-import RoutinesView from './components/RoutinesView';
-import ProfileView from './components/ProfileView';
-import WeightView from './components/WeightView';
-import AchievementsView from './components/AchievementsView';
-import CardioLogger from './components/CardioLogger';
+import Auth from './components/Auth';
 import { Navbar, BottomBar } from './components/layout/Navigation';
 import { useAuth } from './hooks/useAuth';
 import { useNotifications } from './hooks/useNotifications';
 import ErrorBoundary from './components/ErrorBoundary';
 import { ToastProvider } from './components/ui/Toast';
 import { OfflineBanner } from './components/ui/OfflineBanner';
+
+// Lazy load secondary views for instant mobile startup
+const WorkoutLogger = lazy(() => import('./components/WorkoutLogger'));
+const StatsView = lazy(() => import('./components/StatsView'));
+const HistoryView = lazy(() => import('./components/HistoryView'));
+const ExportView = lazy(() => import('./components/ExportView'));
+const RoutinesView = lazy(() => import('./components/RoutinesView'));
+const ProfileView = lazy(() => import('./components/ProfileView'));
+const WeightView = lazy(() => import('./components/WeightView'));
+const AchievementsView = lazy(() => import('./components/AchievementsView'));
+const CardioLogger = lazy(() => import('./components/CardioLogger'));
+
+const ViewLoadingFallback = () => (
+  <div className="flex justify-center items-center py-20">
+    <div className="w-6 h-6 border-2 border-accent/20 border-t-accent rounded-full animate-spin" />
+  </div>
+);
 
 function App() {
   const { user, loading } = useAuth();
@@ -107,16 +115,18 @@ function App() {
               transition={{ duration: 0.3 }}
             >
               <ErrorBoundary>
-                {currentView === 'dashboard' && <Dashboard onNavigate={startLogger} onViewChange={setCurrentView} />}
-                {currentView === 'logger' && <WorkoutLogger onBack={closeLogger} config={loggerConfig} editData={loggerConfig?.editData} />}
-                {currentView === 'cardio' && <CardioLogger onBack={closeLogger} editData={loggerConfig?.editData} />}
-                {currentView === 'history' && <HistoryView onEditCardio={(data) => { setLoggerConfig({ editData: data }); setCurrentView('cardio'); }} onEditWorkout={(data) => { setLoggerConfig({ editData: data }); setCurrentView('logger'); }} />}
-                {currentView === 'routines' && <RoutinesView onStartRoutine={(routine) => startLogger({ routine })} onEditRoutine={(routine) => startLogger({ isEditingRoutine: true, routine })} />}
-                {currentView === 'stats' && <StatsView />}
-                {currentView === 'export' && <ExportView />}
-                {currentView === 'profile' && <ProfileView onNavigate={setCurrentView} />}
-                {currentView === 'weight' && <WeightView />}
-                {currentView === 'achievements' && <AchievementsView />}
+                <Suspense fallback={<ViewLoadingFallback />}>
+                  {currentView === 'dashboard' && <Dashboard onNavigate={startLogger} onViewChange={setCurrentView} />}
+                  {currentView === 'logger' && <WorkoutLogger onBack={closeLogger} config={loggerConfig} editData={loggerConfig?.editData} />}
+                  {currentView === 'cardio' && <CardioLogger onBack={closeLogger} editData={loggerConfig?.editData} />}
+                  {currentView === 'history' && <HistoryView onEditCardio={(data) => { setLoggerConfig({ editData: data }); setCurrentView('cardio'); }} onEditWorkout={(data) => { setLoggerConfig({ editData: data }); setCurrentView('logger'); }} />}
+                  {currentView === 'routines' && <RoutinesView onStartRoutine={(routine) => startLogger({ routine })} onEditRoutine={(routine) => startLogger({ isEditingRoutine: true, routine })} />}
+                  {currentView === 'stats' && <StatsView />}
+                  {currentView === 'export' && <ExportView />}
+                  {currentView === 'profile' && <ProfileView onNavigate={setCurrentView} />}
+                  {currentView === 'weight' && <WeightView />}
+                  {currentView === 'achievements' && <AchievementsView />}
+                </Suspense>
               </ErrorBoundary>
             </motion.div>
           </AnimatePresence>
@@ -125,5 +135,6 @@ function App() {
     </ToastProvider>
   );
 }
+
 
 export default App;
