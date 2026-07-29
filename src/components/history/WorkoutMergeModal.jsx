@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useMemo } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { X, ArrowRight, ArrowLeft, GitMerge, Check, Trash2, Calendar, Clock, FileText, Dumbbell, Activity, Plus, Sparkles, AlertTriangle } from 'lucide-react';
 import { Card } from '../ui/Card';
@@ -22,25 +22,27 @@ const WorkoutMergeModal = ({ isOpen, workoutA, workoutB, onClose, onMergeComplet
   const [mergedExercises, setMergedExercises] = useState([]);
   const [proposalStats, setProposalStats] = useState({ filledA: 0, filledB: 0, conflicts: 0 });
 
+  // Union of all exercise names preserving sequence order
+  const allExNames = useMemo(() => {
+    const list = [];
+    (workoutA?.exercises || []).forEach(ex => {
+      const nameKey = ex.name.toUpperCase();
+      if (!list.includes(nameKey)) list.push(nameKey);
+    });
+    (workoutB?.exercises || []).forEach(ex => {
+      const nameKey = ex.name.toUpperCase();
+      if (!list.includes(nameKey)) list.push(nameKey);
+    });
+    return list;
+  }, [workoutA, workoutB]);
+
   // Intelligent Auto-Merge Proposal Algorithm
   const generateSmartProposal = () => {
     if (!workoutA && !workoutB) return;
 
-    const mapByName = {};
     let countA = 0;
     let countB = 0;
     let countConflicts = 0;
-
-    // Collect all exercise names preserving order
-    const allExNames = [];
-    (workoutA?.exercises || []).forEach(ex => {
-      const nameKey = ex.name.toUpperCase();
-      if (!allExNames.includes(nameKey)) allExNames.push(nameKey);
-    });
-    (workoutB?.exercises || []).forEach(ex => {
-      const nameKey = ex.name.toUpperCase();
-      if (!allExNames.includes(nameKey)) allExNames.push(nameKey);
-    });
 
     const proposedList = [];
 
@@ -332,11 +334,11 @@ const WorkoutMergeModal = ({ isOpen, workoutA, workoutB, onClose, onMergeComplet
                     FUSIÓN DE SESIONES
                   </h2>
                   <Badge variant="primary" className="text-[0.55rem] font-black uppercase bg-accent/20 text-accent">
-                    SMART DIFF
+                    MATRIX DIFF
                   </Badge>
                 </div>
                 <p className="text-[0.65rem] font-bold text-white/40 uppercase tracking-widest">
-                  Compara y combina series entre entrenamientos
+                  Matriz simétrica de metadatos, ejercicios y series
                 </p>
               </div>
             </div>
@@ -383,128 +385,251 @@ const WorkoutMergeModal = ({ isOpen, workoutA, workoutB, onClose, onMergeComplet
               )}
             </div>
 
-            {/* Split View Columns */}
-            <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-              {/* Column A */}
-              <div className="p-4 rounded-3xl bg-white/[0.02] border border-white/5 space-y-4">
-                <div className="flex items-center justify-between pb-3 border-b border-white/10">
-                  <div>
-                    <span className="text-[0.55rem] font-black text-white/30 uppercase tracking-widest block">Origen A (Izquierda)</span>
-                    <h3 className="text-lg font-black text-white uppercase">{workoutA.name}</h3>
-                    <span className="text-xs text-accent font-bold">{formatDateStr(workoutA)}</span>
+            {/* SYMMETRIC SPLIT VIEW COLUMNS */}
+            <div className="space-y-6">
+              {/* METADATA PICKER MATRIX (COLUMN A vs COLUMN B) */}
+              <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+                {/* Metadata Column A */}
+                <div className="p-4 rounded-3xl bg-white/[0.02] border border-white/10 space-y-3">
+                  <div className="flex items-center justify-between pb-2 border-b border-white/10">
+                    <div>
+                      <span className="text-[0.55rem] font-black text-white/30 uppercase tracking-widest block">Metadatos A (Izquierda)</span>
+                      <h3 className="text-base font-black text-white uppercase">{workoutA.name}</h3>
+                    </div>
+                    <Button
+                      variant="secondary"
+                      onClick={() => (workoutA.exercises || []).forEach(ex => transferExercise(ex, 'A'))}
+                      icon={ArrowRight}
+                      className="text-[0.6rem] py-1.5 px-3 border-accent/30 text-accent hover:bg-accent/10"
+                    >
+                      TODO A RESULTADO
+                    </Button>
                   </div>
-                  <Button
-                    variant="secondary"
-                    onClick={() => (workoutA.exercises || []).forEach(ex => transferExercise(ex, 'A'))}
-                    icon={ArrowRight}
-                    className="text-[0.6rem] py-2 px-3 border-accent/30 text-accent hover:bg-accent/10"
-                  >
-                    TODO A RESULTADO
-                  </Button>
+
+                  <div className="grid grid-cols-2 gap-2 text-xs">
+                    {/* Fecha A */}
+                    <div
+                      onClick={() => setDateChoice('A')}
+                      className={`p-2.5 rounded-xl border cursor-pointer transition-all flex items-center justify-between ${
+                        dateChoice === 'A' ? 'bg-accent/20 border-accent text-accent font-black shadow-[0_0_12px_rgba(var(--accent-rgb),0.2)]' : 'bg-white/5 border-white/5 text-white/60 hover:border-white/20'
+                      }`}
+                    >
+                      <div className="flex items-center gap-1.5">
+                        <Calendar size={13} />
+                        <span>Fecha A: {formatDateStr(workoutA)}</span>
+                      </div>
+                      {dateChoice === 'A' && <Check size={13} strokeWidth={3} />}
+                    </div>
+
+                    {/* Horario A */}
+                    <div
+                      onClick={() => setTimeChoice('A')}
+                      className={`p-2.5 rounded-xl border cursor-pointer transition-all flex items-center justify-between ${
+                        timeChoice === 'A' ? 'bg-accent/20 border-accent text-accent font-black shadow-[0_0_12px_rgba(var(--accent-rgb),0.2)]' : 'bg-white/5 border-white/5 text-white/60 hover:border-white/20'
+                      }`}
+                    >
+                      <div className="flex items-center gap-1.5">
+                        <Clock size={13} />
+                        <span>Horario A: {workoutA.startTime || '--'} - {workoutA.endTime || '--'}</span>
+                      </div>
+                      {timeChoice === 'A' && <Check size={13} strokeWidth={3} />}
+                    </div>
+
+                    {/* Notas A */}
+                    <div
+                      onClick={() => setNotesChoice('A')}
+                      className={`col-span-2 p-2.5 rounded-xl border cursor-pointer transition-all flex items-center justify-between ${
+                        notesChoice === 'A' ? 'bg-accent/20 border-accent text-accent font-black shadow-[0_0_12px_rgba(var(--accent-rgb),0.2)]' : 'bg-white/5 border-white/5 text-white/60 hover:border-white/20'
+                      }`}
+                    >
+                      <div className="flex items-center gap-1.5 truncate">
+                        <FileText size={13} className="shrink-0" />
+                        <span className="truncate">Notas A: {workoutA.notes || 'Sin notas'}</span>
+                      </div>
+                      {notesChoice === 'A' && <Check size={13} strokeWidth={3} className="shrink-0 ml-2" />}
+                    </div>
+                  </div>
                 </div>
 
-                <div className="space-y-3">
-                  {(workoutA.exercises || []).map((ex, exIdx) => (
-                    <div key={exIdx} className="p-3 rounded-2xl bg-white/[0.02] border border-white/5 space-y-2">
-                      <div className="flex items-center justify-between">
-                        <span className="font-bold text-xs uppercase text-white">{ex.name}</span>
-                        <button
-                          onClick={() => transferExercise(ex, 'A')}
-                          className="px-2.5 py-1 bg-accent/10 text-accent hover:bg-accent hover:text-black rounded-lg text-[0.6rem] font-black uppercase transition-all flex items-center gap-1 cursor-pointer"
-                          title="Añadir este ejercicio completo"
-                        >
-                          <Plus size={12} /> Ejercicio
-                        </button>
-                      </div>
-                      <div className="space-y-1">
-                        {(ex.sets || []).map((s, sIdx) => {
-                          const isRelleno = (Number(s.weight) || 0) > 0 || (Number(s.reps) || 0) > 0;
-                          const selected = isSetIncluded(ex.name, s, 'A');
-                          return (
-                            <div
-                              key={sIdx}
-                              onClick={() => toggleSet(ex.name, s, 'A')}
-                              className={`flex items-center justify-between text-[0.7rem] p-1.5 rounded-lg border cursor-pointer transition-all ${
-                                selected
-                                  ? 'bg-accent/20 border-accent text-accent font-bold shadow-[0_0_12px_rgba(var(--accent-rgb),0.2)]'
-                                  : isRelleno ? 'bg-white/[0.04] border-accent/20 text-white hover:border-accent/40' : 'bg-white/[0.01] border-white/5 text-white/30 hover:border-white/20'
-                              }`}
-                            >
-                              <span>S{sIdx+1}: {s.weight || 0}kg × {s.reps || 0} reps {s.rpe ? `(RPE ${s.rpe})` : ''}</span>
-                              <button
-                                className={`p-1 rounded cursor-pointer ${selected ? 'text-black bg-accent' : 'text-accent hover:bg-accent/20'}`}
-                                title={selected ? "Deseleccionar serie" : "Seleccionar serie"}
-                              >
-                                {selected ? <Check size={12} strokeWidth={3} /> : <ArrowRight size={14} />}
-                              </button>
-                            </div>
-                          );
-                        })}
-                      </div>
+                {/* Metadata Column B */}
+                <div className="p-4 rounded-3xl bg-white/[0.02] border border-white/10 space-y-3">
+                  <div className="flex items-center justify-between pb-2 border-b border-white/10">
+                    <div>
+                      <span className="text-[0.55rem] font-black text-white/30 uppercase tracking-widest block">Metadatos B (Derecha)</span>
+                      <h3 className="text-base font-black text-white uppercase">{workoutB.name}</h3>
                     </div>
-                  ))}
+                    <Button
+                      variant="secondary"
+                      onClick={() => (workoutB.exercises || []).forEach(ex => transferExercise(ex, 'B'))}
+                      icon={ArrowLeft}
+                      className="text-[0.6rem] py-1.5 px-3 border-accent/30 text-accent hover:bg-accent/10"
+                    >
+                      TODO B A RESULTADO
+                    </Button>
+                  </div>
+
+                  <div className="grid grid-cols-2 gap-2 text-xs">
+                    {/* Fecha B */}
+                    <div
+                      onClick={() => setDateChoice('B')}
+                      className={`p-2.5 rounded-xl border cursor-pointer transition-all flex items-center justify-between ${
+                        dateChoice === 'B' ? 'bg-purple-500/20 border-purple-400 text-purple-300 font-black shadow-[0_0_12px_rgba(168,85,247,0.2)]' : 'bg-white/5 border-white/5 text-white/60 hover:border-white/20'
+                      }`}
+                    >
+                      <div className="flex items-center gap-1.5">
+                        <Calendar size={13} />
+                        <span>Fecha B: {formatDateStr(workoutB)}</span>
+                      </div>
+                      {dateChoice === 'B' && <Check size={13} strokeWidth={3} />}
+                    </div>
+
+                    {/* Horario B */}
+                    <div
+                      onClick={() => setTimeChoice('B')}
+                      className={`p-2.5 rounded-xl border cursor-pointer transition-all flex items-center justify-between ${
+                        timeChoice === 'B' ? 'bg-purple-500/20 border-purple-400 text-purple-300 font-black shadow-[0_0_12px_rgba(168,85,247,0.2)]' : 'bg-white/5 border-white/5 text-white/60 hover:border-white/20'
+                      }`}
+                    >
+                      <div className="flex items-center gap-1.5">
+                        <Clock size={13} />
+                        <span>Horario B: {workoutB.startTime || '--'} - {workoutB.endTime || '--'}</span>
+                      </div>
+                      {timeChoice === 'B' && <Check size={13} strokeWidth={3} />}
+                    </div>
+
+                    {/* Notas B */}
+                    <div
+                      onClick={() => setNotesChoice('B')}
+                      className={`col-span-2 p-2.5 rounded-xl border cursor-pointer transition-all flex items-center justify-between ${
+                        notesChoice === 'B' ? 'bg-purple-500/20 border-purple-400 text-purple-300 font-black shadow-[0_0_12px_rgba(168,85,247,0.2)]' : 'bg-white/5 border-white/5 text-white/60 hover:border-white/20'
+                      }`}
+                    >
+                      <div className="flex items-center gap-1.5 truncate">
+                        <FileText size={13} className="shrink-0" />
+                        <span className="truncate">Notas B: {workoutB.notes || 'Sin notas'}</span>
+                      </div>
+                      {notesChoice === 'B' && <Check size={13} strokeWidth={3} className="shrink-0 ml-2" />}
+                    </div>
+                  </div>
                 </div>
               </div>
 
-              {/* Column B */}
-              <div className="p-4 rounded-3xl bg-white/[0.02] border border-white/5 space-y-4">
-                <div className="flex items-center justify-between pb-3 border-b border-white/10">
-                  <div>
-                    <span className="text-[0.55rem] font-black text-white/30 uppercase tracking-widest block">Origen B (Derecha)</span>
-                    <h3 className="text-lg font-black text-white uppercase">{workoutB.name}</h3>
-                    <span className="text-xs text-accent font-bold">{formatDateStr(workoutB)}</span>
-                  </div>
-                  <Button
-                    variant="secondary"
-                    onClick={() => (workoutB.exercises || []).forEach(ex => transferExercise(ex, 'B'))}
-                    icon={ArrowLeft}
-                    className="text-[0.6rem] py-2 px-3 border-accent/30 text-accent hover:bg-accent/10"
-                  >
-                    TODO B A RESULTADO
-                  </Button>
+              {/* SYMMETRIC EXERCISES MATRIX ROW BY ROW */}
+              <div className="space-y-4">
+                <div className="text-[0.6rem] font-black text-white/40 uppercase tracking-widest border-b border-white/10 pb-2">
+                  Matriz Simétrica de Ejercicios ({allExNames.length} Ejercicios Totales)
                 </div>
 
-                <div className="space-y-3">
-                  {(workoutB.exercises || []).map((ex, exIdx) => (
-                    <div key={exIdx} className="p-3 rounded-2xl bg-white/[0.02] border border-white/5 space-y-2">
-                      <div className="flex items-center justify-between">
-                        <span className="font-bold text-xs uppercase text-white">{ex.name}</span>
-                        <button
-                          onClick={() => transferExercise(ex, 'B')}
-                          className="px-2.5 py-1 bg-accent/10 text-accent hover:bg-accent hover:text-black rounded-lg text-[0.6rem] font-black uppercase transition-all flex items-center gap-1 cursor-pointer"
-                          title="Añadir este ejercicio completo"
-                        >
-                          <Plus size={12} /> Ejercicio
-                        </button>
-                      </div>
-                      <div className="space-y-1">
-                        {(ex.sets || []).map((s, sIdx) => {
-                          const isRelleno = (Number(s.weight) || 0) > 0 || (Number(s.reps) || 0) > 0;
-                          const selected = isSetIncluded(ex.name, s, 'B');
-                          return (
-                            <div
-                              key={sIdx}
-                              onClick={() => toggleSet(ex.name, s, 'B')}
-                              className={`flex items-center justify-between text-[0.7rem] p-1.5 rounded-lg border cursor-pointer transition-all ${
-                                selected
-                                  ? 'bg-purple-500/20 border-purple-400 text-purple-300 font-bold shadow-[0_0_12px_rgba(168,85,247,0.2)]'
-                                  : isRelleno ? 'bg-white/[0.04] border-accent/20 text-white hover:border-accent/40' : 'bg-white/[0.01] border-white/5 text-white/30 hover:border-white/20'
-                              }`}
-                            >
-                              <span>S{sIdx+1}: {s.weight || 0}kg × {s.reps || 0} reps {s.rpe ? `(RPE ${s.rpe})` : ''}</span>
+                {allExNames.map((nameKey, exRowIdx) => {
+                  const exA = workoutA?.exercises?.find(e => e.name.toUpperCase() === nameKey);
+                  const exB = workoutB?.exercises?.find(e => e.name.toUpperCase() === nameKey);
+
+                  return (
+                    <div key={exRowIdx} className="grid grid-cols-1 lg:grid-cols-2 gap-6 items-stretch">
+                      {/* Exercise Card A */}
+                      {exA ? (
+                        <div className="p-3.5 rounded-2xl bg-white/[0.02] border border-white/10 space-y-2 flex flex-col justify-between">
+                          <div>
+                            <div className="flex items-center justify-between mb-2">
+                              <span className="font-bold text-xs uppercase text-white">{exA.name}</span>
                               <button
-                                className={`p-1 rounded cursor-pointer ${selected ? 'text-black bg-purple-400' : 'text-accent hover:bg-accent/20'}`}
-                                title={selected ? "Deseleccionar serie" : "Seleccionar serie"}
+                                onClick={() => transferExercise(exA, 'A')}
+                                className="px-2.5 py-1 bg-accent/10 text-accent hover:bg-accent hover:text-black rounded-lg text-[0.6rem] font-black uppercase transition-all flex items-center gap-1 cursor-pointer"
+                                title="Añadir este ejercicio completo"
                               >
-                                {selected ? <Check size={12} strokeWidth={3} /> : <ArrowLeft size={14} />}
+                                <Plus size={12} /> Ejercicio
                               </button>
                             </div>
-                          );
-                        })}
-                      </div>
+                            <div className="space-y-1">
+                              {(exA.sets || []).map((s, sIdx) => {
+                                const isRelleno = (Number(s.weight) || 0) > 0 || (Number(s.reps) || 0) > 0;
+                                const selected = isSetIncluded(exA.name, s, 'A');
+                                return (
+                                  <div
+                                    key={sIdx}
+                                    onClick={() => toggleSet(exA.name, s, 'A')}
+                                    className={`flex items-center justify-between text-[0.7rem] p-1.5 rounded-lg border cursor-pointer transition-all ${
+                                      selected
+                                        ? 'bg-accent/20 border-accent text-accent font-bold shadow-[0_0_12px_rgba(var(--accent-rgb),0.2)]'
+                                        : isRelleno ? 'bg-white/[0.04] border-accent/20 text-white hover:border-accent/40' : 'bg-white/[0.01] border-white/5 text-white/30 hover:border-white/20'
+                                    }`}
+                                  >
+                                    <span>S{sIdx+1}: {s.weight || 0}kg × {s.reps || 0} reps {s.rpe ? `(RPE ${s.rpe})` : ''}</span>
+                                    <button
+                                      className={`p-1 rounded cursor-pointer ${selected ? 'text-black bg-accent' : 'text-accent hover:bg-accent/20'}`}
+                                      title={selected ? "Deseleccionar serie" : "Seleccionar serie"}
+                                    >
+                                      {selected ? <Check size={12} strokeWidth={3} /> : <ArrowRight size={14} />}
+                                    </button>
+                                  </div>
+                                );
+                              })}
+                            </div>
+                          </div>
+                        </div>
+                      ) : (
+                        /* Empty Placeholder Card A */
+                        <div className="p-4 rounded-2xl border border-dashed border-white/10 bg-white/[0.01] flex flex-col items-center justify-center min-h-[100px] text-center space-y-1">
+                          <span className="font-bold text-xs uppercase text-white/30">{nameKey}</span>
+                          <span className="text-[0.6rem] text-white/20 font-bold uppercase tracking-widest">
+                            [ Sin datos en Sesión A ]
+                          </span>
+                        </div>
+                      )}
+
+                      {/* Exercise Card B */}
+                      {exB ? (
+                        <div className="p-3.5 rounded-2xl bg-white/[0.02] border border-white/10 space-y-2 flex flex-col justify-between">
+                          <div>
+                            <div className="flex items-center justify-between mb-2">
+                              <span className="font-bold text-xs uppercase text-white">{exB.name}</span>
+                              <button
+                                onClick={() => transferExercise(exB, 'B')}
+                                className="px-2.5 py-1 bg-accent/10 text-accent hover:bg-accent hover:text-black rounded-lg text-[0.6rem] font-black uppercase transition-all flex items-center gap-1 cursor-pointer"
+                                title="Añadir este ejercicio completo"
+                              >
+                                <Plus size={12} /> Ejercicio
+                              </button>
+                            </div>
+                            <div className="space-y-1">
+                              {(exB.sets || []).map((s, sIdx) => {
+                                const isRelleno = (Number(s.weight) || 0) > 0 || (Number(s.reps) || 0) > 0;
+                                const selected = isSetIncluded(exB.name, s, 'B');
+                                return (
+                                  <div
+                                    key={sIdx}
+                                    onClick={() => toggleSet(exB.name, s, 'B')}
+                                    className={`flex items-center justify-between text-[0.7rem] p-1.5 rounded-lg border cursor-pointer transition-all ${
+                                      selected
+                                        ? 'bg-purple-500/20 border-purple-400 text-purple-300 font-bold shadow-[0_0_12px_rgba(168,85,247,0.2)]'
+                                        : isRelleno ? 'bg-white/[0.04] border-accent/20 text-white hover:border-accent/40' : 'bg-white/[0.01] border-white/5 text-white/30 hover:border-white/20'
+                                    }`}
+                                  >
+                                    <span>S{sIdx+1}: {s.weight || 0}kg × {s.reps || 0} reps {s.rpe ? `(RPE ${s.rpe})` : ''}</span>
+                                    <button
+                                      className={`p-1 rounded cursor-pointer ${selected ? 'text-black bg-purple-400' : 'text-accent hover:bg-accent/20'}`}
+                                      title={selected ? "Deseleccionar serie" : "Seleccionar serie"}
+                                    >
+                                      {selected ? <Check size={12} strokeWidth={3} /> : <ArrowLeft size={14} />}
+                                    </button>
+                                  </div>
+                                );
+                              })}
+                            </div>
+                          </div>
+                        </div>
+                      ) : (
+                        /* Empty Placeholder Card B */
+                        <div className="p-4 rounded-2xl border border-dashed border-white/10 bg-white/[0.01] flex flex-col items-center justify-center min-h-[100px] text-center space-y-1">
+                          <span className="font-bold text-xs uppercase text-white/30">{nameKey}</span>
+                          <span className="text-[0.6rem] text-white/20 font-bold uppercase tracking-widest">
+                            [ Sin datos en Sesión B ]
+                          </span>
+                        </div>
+                      )}
                     </div>
-                  ))}
-                </div>
+                  );
+                })}
               </div>
             </div>
 
@@ -546,7 +671,6 @@ const WorkoutMergeModal = ({ isOpen, workoutA, workoutB, onClose, onMergeComplet
 
                     <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-2">
                       {ex.sets.map((s, setIdx) => {
-                        // Check if another set of the same exercise is also present from the opposite source
                         const isConflictActive = s._hasConflict && ex.sets.length <= 2;
                         return (
                           <div key={setIdx} className={`flex items-center justify-between p-2.5 rounded-xl border text-xs ${isConflictActive ? 'bg-orange-500/10 border-orange-500/30 text-white' : 'bg-white/5 border-white/5 text-white/90'}`}>
@@ -585,98 +709,6 @@ const WorkoutMergeModal = ({ isOpen, workoutA, workoutB, onClose, onMergeComplet
                     Utiliza los botones de las columnas o pulsa "REPROPONER FUSIÓN INTELIGENTE"
                   </div>
                 )}
-              </div>
-
-              {/* Metadata Resolution Picker */}
-              <div className="pt-4 border-t border-white/10 grid grid-cols-1 md:grid-cols-3 gap-4">
-                {/* Date Picker */}
-                <div className="space-y-2">
-                  <label className="text-[0.6rem] font-black uppercase text-white/40 tracking-widest flex items-center gap-1.5">
-                    <Calendar size={12} className="text-accent" /> Fecha Resultante
-                  </label>
-                  <div className="flex gap-1.5 flex-wrap">
-                    <button
-                      onClick={() => setDateChoice('A')}
-                      className={`px-3 py-1.5 rounded-xl text-xs font-black uppercase transition-all cursor-pointer ${dateChoice === 'A' ? 'bg-accent text-black' : 'bg-white/5 text-white/40'}`}
-                    >
-                      Fecha A
-                    </button>
-                    <button
-                      onClick={() => setDateChoice('B')}
-                      className={`px-3 py-1.5 rounded-xl text-xs font-black uppercase transition-all cursor-pointer ${dateChoice === 'B' ? 'bg-accent text-black' : 'bg-white/5 text-white/40'}`}
-                    >
-                      Fecha B
-                    </button>
-                    <button
-                      onClick={() => setDateChoice('custom')}
-                      className={`px-3 py-1.5 rounded-xl text-xs font-black uppercase transition-all cursor-pointer ${dateChoice === 'custom' ? 'bg-accent text-black' : 'bg-white/5 text-white/40'}`}
-                    >
-                      Elegir...
-                    </button>
-                  </div>
-                  {dateChoice === 'custom' && (
-                    <input
-                      type="date"
-                      value={customDate}
-                      onChange={(e) => setCustomDate(e.target.value)}
-                      className="w-full mt-2 p-2 bg-black border border-white/20 rounded-xl text-white text-xs font-bold"
-                    />
-                  )}
-                </div>
-
-                {/* Times Picker */}
-                <div className="space-y-2">
-                  <label className="text-[0.6rem] font-black uppercase text-white/40 tracking-widest flex items-center gap-1.5">
-                    <Clock size={12} className="text-accent" /> Horario Resultante
-                  </label>
-                  <div className="flex gap-1.5 flex-wrap">
-                    <button
-                      onClick={() => setTimeChoice('combined')}
-                      className={`px-3 py-1.5 rounded-xl text-xs font-black uppercase transition-all cursor-pointer ${timeChoice === 'combined' ? 'bg-accent text-black' : 'bg-white/5 text-white/40'}`}
-                    >
-                      Combinado (A → B)
-                    </button>
-                    <button
-                      onClick={() => setTimeChoice('A')}
-                      className={`px-3 py-1.5 rounded-xl text-xs font-black uppercase transition-all cursor-pointer ${timeChoice === 'A' ? 'bg-accent text-black' : 'bg-white/5 text-white/40'}`}
-                    >
-                      Horario A
-                    </button>
-                    <button
-                      onClick={() => setTimeChoice('B')}
-                      className={`px-3 py-1.5 rounded-xl text-xs font-black uppercase transition-all cursor-pointer ${timeChoice === 'B' ? 'bg-accent text-black' : 'bg-white/5 text-white/40'}`}
-                    >
-                      Horario B
-                    </button>
-                  </div>
-                </div>
-
-                {/* Notes Picker */}
-                <div className="space-y-2">
-                  <label className="text-[0.6rem] font-black uppercase text-white/40 tracking-widest flex items-center gap-1.5">
-                    <FileText size={12} className="text-accent" /> Notas Resultantes
-                  </label>
-                  <div className="flex gap-1.5 flex-wrap">
-                    <button
-                      onClick={() => setNotesChoice('both')}
-                      className={`px-3 py-1.5 rounded-xl text-xs font-black uppercase transition-all cursor-pointer ${notesChoice === 'both' ? 'bg-accent text-black' : 'bg-white/5 text-white/40'}`}
-                    >
-                      Combinar A + B
-                    </button>
-                    <button
-                      onClick={() => setNotesChoice('A')}
-                      className={`px-3 py-1.5 rounded-xl text-xs font-black uppercase transition-all cursor-pointer ${notesChoice === 'A' ? 'bg-accent text-black' : 'bg-white/5 text-white/40'}`}
-                    >
-                      Notas A
-                    </button>
-                    <button
-                      onClick={() => setNotesChoice('B')}
-                      className={`px-3 py-1.5 rounded-xl text-xs font-black uppercase transition-all cursor-pointer ${notesChoice === 'B' ? 'bg-accent text-black' : 'bg-white/5 text-white/40'}`}
-                    >
-                      Notas B
-                    </button>
-                  </div>
-                </div>
               </div>
 
               {/* Option to delete originals */}
