@@ -13,12 +13,14 @@ import WorkoutLogger from './WorkoutLogger';
 
 // Modular Components
 import DeleteConfirmOverlay from './history/DeleteConfirmOverlay';
+import WorkoutDetailModal from './history/WorkoutDetailModal';
 
 const HistoryView = ({ onEditCardio, onEditWorkout }) => {
   const toast = useToast();
   const [workouts, setWorkouts] = useState([]);
   const [loading, setLoading] = useState(true);
   const [deleteConfirm, setDeleteConfirm] = useState(null);
+  const [selectedWorkout, setSelectedWorkout] = useState(null);
   const [listSize, setListSize] = useState({ height: 0, width: 0 });
   const containerRef = useRef(null);
 
@@ -65,10 +67,19 @@ const HistoryView = ({ onEditCardio, onEditWorkout }) => {
     try {
       await deleteDoc(doc(db, 'workouts', id));
       setDeleteConfirm(null);
+      if (selectedWorkout?.id === id) setSelectedWorkout(null);
       toast("Sesión eliminada", 'success');
     } catch (err) {
       console.error("Error al eliminar:", err);
       toast("No se pudo eliminar el entrenamiento.", 'error');
+    }
+  };
+
+  const handleEdit = (workout) => {
+    if (workout.sessionType === 'cardio' && onEditCardio) {
+      onEditCardio(workout);
+    } else if (onEditWorkout) {
+      onEditWorkout(workout);
     }
   };
 
@@ -115,7 +126,7 @@ const HistoryView = ({ onEditCardio, onEditWorkout }) => {
               height={listSize.height}
               width={listSize.width}
               rowCount={workouts.length}
-              rowHeight={listSize.width < 768 ? 360 : 200}
+              rowHeight={listSize.width < 768 ? 320 : 200}
               className="no-scrollbar"
               rowProps={{}}
               rowComponent={({ index, style }) => {
@@ -135,7 +146,10 @@ const HistoryView = ({ onEditCardio, onEditWorkout }) => {
                       transition={{ delay: index % 10 * 0.05 }}
                       className="relative h-full"
                     >
-                      <Card className={`p-0 group transition-all duration-500 rounded-3xl md:rounded-2xl border-white/5 h-full ${isConfirming ? 'border-red-500/50 scale-[0.98] blur-[2px] grayscale opacity-40' : 'hover:border-accent/30'}`}>
+                      <Card 
+                        onClick={() => setSelectedWorkout(workout)}
+                        className={`p-0 group transition-all duration-500 rounded-3xl md:rounded-2xl border-white/5 h-full cursor-pointer ${isConfirming ? 'border-red-500/50 scale-[0.98] blur-[2px] grayscale opacity-40' : 'hover:border-accent/30 active:scale-[0.99]'}`}
+                      >
                         <div className="flex flex-col md:flex-row h-full">
                           {/* Info principal */}
                           <div className="flex-1 p-6 md:p-8 md:border-r border-white/5 bg-white/[0.01] text-left">
@@ -156,15 +170,15 @@ const HistoryView = ({ onEditCardio, onEditWorkout }) => {
                               {/* Acciones Mobile */}
                               <div className="flex md:hidden gap-2 shrink-0 mt-1">
                                 <button
-                                    onClick={(e) => { e.stopPropagation(); isCardio && onEditCardio ? onEditCardio(workout) : onEditWorkout(workout); }}
-                                    className="p-3 bg-white/5 text-white/40 hover:text-white rounded-xl active:scale-95"
+                                    onClick={(e) => { e.stopPropagation(); handleEdit(workout); }}
+                                    className="p-3 bg-white/5 text-white/40 hover:text-white rounded-xl active:scale-95 cursor-pointer"
                                     aria-label="Editar"
                                 >
                                     <Edit3 size={16} />
                                 </button>
                                 <button
                                     onClick={(e) => { e.stopPropagation(); setDeleteConfirm(workout.id); }}
-                                    className="p-3 bg-red-500/10 text-red-500/60 hover:text-red-500 rounded-xl active:scale-95"
+                                    className="p-3 bg-red-500/10 text-red-500/60 hover:text-red-500 rounded-xl active:scale-95 cursor-pointer"
                                     aria-label="Borrar"
                                 >
                                     <Trash2 size={16} />
@@ -224,7 +238,7 @@ const HistoryView = ({ onEditCardio, onEditWorkout }) => {
                           {/* Acciones Desktop */}
                           <div className="hidden md:flex md:flex-col items-stretch justify-center p-4 gap-2 bg-white/[0.03] md:w-36 border-l border-white/5">
                             <button
-                                onClick={(e) => { e.stopPropagation(); isCardio && onEditCardio ? onEditCardio(workout) : onEditWorkout(workout); }}
+                                onClick={(e) => { e.stopPropagation(); handleEdit(workout); }}
                                 className="p-4 text-white/40 hover:text-white hover:bg-white/10 rounded-xl transition-all flex items-center justify-center cursor-pointer bg-transparent active:scale-95"
                                 aria-label={`Editar sesión: ${workout.name}`}
                             >
@@ -254,6 +268,17 @@ const HistoryView = ({ onEditCardio, onEditWorkout }) => {
           )}
         </div>
       )}
+
+      <WorkoutDetailModal
+        isOpen={!!selectedWorkout}
+        workout={selectedWorkout}
+        onClose={() => setSelectedWorkout(null)}
+        onEdit={handleEdit}
+        onDelete={(id) => {
+          setSelectedWorkout(null);
+          setDeleteConfirm(id);
+        }}
+      />
     </div>
   );
 };

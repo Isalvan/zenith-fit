@@ -43,13 +43,13 @@ const WorkoutLogger = ({ onBack, editData = null, config = null }) => {
 
   const isEditingRoutine = config?.isEditingRoutine || false;
   const routineData = config?.routine || null;
-  const actualEditData = editData || (isEditingRoutine ? routineData : null);
+  const actualEditData = editData || config?.editData || (isEditingRoutine ? routineData : null);
 
   const [isFocusMode, setIsFocusMode] = useState(!!routineData && !isEditingRoutine);
 
   const displayDate = useMemo(() => {
-    if (isEditingRoutine) return routineData.name;
-    if (actualEditData && actualEditData.name && !actualEditData.createdAt) return actualEditData.name; // In case of older data or specific names
+    if (isEditingRoutine) return routineData?.name || 'Rutina';
+    if (actualEditData?.name) return actualEditData.name;
     const date = actualEditData?.createdAt ? (actualEditData.createdAt instanceof Date ? actualEditData.createdAt : actualEditData.createdAt.toDate()) : new Date();
     return date.toLocaleDateString('es-ES', { weekday: 'long', day: 'numeric', month: 'long' }).toUpperCase();
   }, [actualEditData, isEditingRoutine, routineData]);
