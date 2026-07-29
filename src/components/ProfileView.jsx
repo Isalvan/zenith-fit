@@ -81,10 +81,12 @@ const ProfileView = ({ onNavigate }) => {
         targetWeight: targetWeight === '' ? null : Number(targetWeight),
         goal,
         availableDays,
+        weeklyTarget: availableDays.length,
         injuries,
         description,
         updatedAt: new Date()
       }, { merge: true });
+
       toast('¡Perfil actualizado con éxito!', 'success');
     } catch (err) {
       console.error("Error al guardar perfil:", err);

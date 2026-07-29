@@ -113,16 +113,20 @@ export const useDashboardMetrics = () => {
         const settingsRef = doc(db, 'user_settings', auth.currentUser.uid);
         const unsubSettings = onSnapshot(settingsRef, (settingsSnap) => {
             if (settingsSnap.exists()) {
-                if (settingsSnap.data().weeklyTarget) {
-                    target = settingsSnap.data().weeklyTarget;
-                } else if (settingsSnap.data().monthlyTarget) {
-                    target = Math.max(1, Math.round(settingsSnap.data().monthlyTarget / 4));
+                const data = settingsSnap.data();
+                if (data.weeklyTarget) {
+                    target = data.weeklyTarget;
+                } else if (data.availableDays && Array.isArray(data.availableDays) && data.availableDays.length > 0) {
+                    target = data.availableDays.length;
+                } else if (data.monthlyTarget) {
+                    target = Math.max(1, Math.round(data.monthlyTarget / 4));
                 }
             }
             if (!loading || localWorkouts.length > 0) {
                 calculateMetrics(localWorkouts, target);
             }
         }, (err) => console.error(err));
+
 
         const q = query(
             collection(db, 'workouts'),
