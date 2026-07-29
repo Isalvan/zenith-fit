@@ -283,9 +283,15 @@ const ProfileView = ({ onNavigate }) => {
               </div>
 
               <div className="space-y-4">
-                <label className="text-[0.65rem] font-black text-white/30 uppercase tracking-[0.2em] block">
-                  Días Disponibles para Entrenar
-                </label>
+                <div className="flex justify-between items-center">
+                  <label className="text-[0.65rem] font-black text-white/30 uppercase tracking-[0.2em] block">
+                    Días Disponibles para Entrenar
+                  </label>
+                  <span className="text-xs font-black text-accent uppercase tracking-wider">
+                    {availableDays.length} {availableDays.length === 1 ? 'día' : 'días'}/sem
+                  </span>
+                </div>
+
                 <div className="flex justify-between gap-1">
                   {DAYS.map(day => (
                       <button

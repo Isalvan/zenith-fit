@@ -114,13 +114,14 @@ export const useDashboardMetrics = () => {
         const unsubSettings = onSnapshot(settingsRef, (settingsSnap) => {
             if (settingsSnap.exists()) {
                 const data = settingsSnap.data();
-                if (data.weeklyTarget) {
-                    target = data.weeklyTarget;
-                } else if (data.availableDays && Array.isArray(data.availableDays) && data.availableDays.length > 0) {
+                if (data.availableDays && Array.isArray(data.availableDays) && data.availableDays.length > 0) {
                     target = data.availableDays.length;
+                } else if (data.weeklyTarget) {
+                    target = data.weeklyTarget;
                 } else if (data.monthlyTarget) {
                     target = Math.max(1, Math.round(data.monthlyTarget / 4));
                 }
+
             }
             if (!loading || localWorkouts.length > 0) {
                 calculateMetrics(localWorkouts, target);
