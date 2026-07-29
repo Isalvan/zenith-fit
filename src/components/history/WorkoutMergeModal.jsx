@@ -545,33 +545,37 @@ const WorkoutMergeModal = ({ isOpen, workoutA, workoutB, onClose, onMergeComplet
                     </div>
 
                     <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-2">
-                      {ex.sets.map((s, setIdx) => (
-                        <div key={setIdx} className={`flex items-center justify-between p-2.5 rounded-xl border text-xs ${s._hasConflict ? 'bg-orange-500/10 border-orange-500/30 text-white' : 'bg-white/5 border-white/5 text-white/90'}`}>
-                          <div className="flex flex-col">
-                            <div className="flex items-center gap-1.5">
-                              <span className="font-bold">
-                                #{setIdx + 1}: {s.weight || 0}kg × {s.reps || 0}
-                              </span>
-                              {s._source && (
-                                <span className={`text-[0.55rem] font-black px-1.5 py-0.5 rounded ${s._source === 'A' ? 'bg-blue-500/20 text-blue-400' : 'bg-purple-500/20 text-purple-400'}`}>
-                                  {s._source}
+                      {ex.sets.map((s, setIdx) => {
+                        // Check if another set of the same exercise is also present from the opposite source
+                        const isConflictActive = s._hasConflict && ex.sets.length <= 2;
+                        return (
+                          <div key={setIdx} className={`flex items-center justify-between p-2.5 rounded-xl border text-xs ${isConflictActive ? 'bg-orange-500/10 border-orange-500/30 text-white' : 'bg-white/5 border-white/5 text-white/90'}`}>
+                            <div className="flex flex-col">
+                              <div className="flex items-center gap-1.5">
+                                <span className="font-bold">
+                                  #{setIdx + 1}: {s.weight || 0}kg × {s.reps || 0}
+                                </span>
+                                {s._source && (
+                                  <span className={`text-[0.55rem] font-black px-1.5 py-0.5 rounded ${s._source === 'A' ? 'bg-blue-500/20 text-blue-400' : 'bg-purple-500/20 text-purple-400'}`}>
+                                    {s._source}
+                                  </span>
+                                )}
+                              </div>
+                              {isConflictActive && (
+                                <span className="text-[0.55rem] font-bold text-orange-400 mt-0.5">
+                                  Conflicto resuelto (Propuesta {s._source})
                                 </span>
                               )}
                             </div>
-                            {s._hasConflict && (
-                              <span className="text-[0.55rem] font-bold text-orange-400 mt-0.5">
-                                Conflicto: {s._conflictDesc}
-                              </span>
-                            )}
+                            <button
+                              onClick={() => removeMergedSet(exIdx, setIdx)}
+                              className="text-white/20 hover:text-red-400 p-1 cursor-pointer ml-2"
+                            >
+                              <X size={12} />
+                            </button>
                           </div>
-                          <button
-                            onClick={() => removeMergedSet(exIdx, setIdx)}
-                            className="text-white/20 hover:text-red-400 p-1 cursor-pointer ml-2"
-                          >
-                            <X size={12} />
-                          </button>
-                        </div>
-                      ))}
+                        );
+                      })}
                     </div>
                   </div>
                 ))}
