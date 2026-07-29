@@ -1,6 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
-import { X, ArrowRight, ArrowLeft, GitMerge, Check, Trash2, Calendar, Clock, FileText, Dumbbell, Activity, Plus } from 'lucide-react';
+import { X, ArrowRight, ArrowLeft, GitMerge, Check, Trash2, Calendar, Clock, FileText, Dumbbell, Activity, Plus, Sparkles, AlertTriangle } from 'lucide-react';
 import { Card } from '../ui/Card';
 import { Button } from '../ui/Button';
 import { Badge } from '../ui/Badge';
@@ -20,35 +20,102 @@ const WorkoutMergeModal = ({ isOpen, workoutA, workoutB, onClose, onMergeComplet
 
   // Consolidated exercises state
   const [mergedExercises, setMergedExercises] = useState([]);
+  const [proposalStats, setProposalStats] = useState({ filledA: 0, filledB: 0, conflicts: 0 });
+
+  // Intelligent Auto-Merge Proposal Algorithm
+  const generateSmartProposal = () => {
+    if (!workoutA && !workoutB) return;
+
+    const mapByName = {};
+    let countA = 0;
+    let countB = 0;
+    let countConflicts = 0;
+
+    // Collect all exercise names preserving order
+    const allExNames = [];
+    (workoutA?.exercises || []).forEach(ex => {
+      const nameKey = ex.name.toUpperCase();
+      if (!allExNames.includes(nameKey)) allExNames.push(nameKey);
+    });
+    (workoutB?.exercises || []).forEach(ex => {
+      const nameKey = ex.name.toUpperCase();
+      if (!allExNames.includes(nameKey)) allExNames.push(nameKey);
+    });
+
+    const proposedList = [];
+
+    allExNames.forEach(nameKey => {
+      const exA = workoutA?.exercises?.find(e => e.name.toUpperCase() === nameKey);
+      const exB = workoutB?.exercises?.find(e => e.name.toUpperCase() === nameKey);
+
+      const muscle = exA?.muscle || exB?.muscle || 'OTROS';
+      const type = exA?.type || exB?.type || 'FUERZA';
+
+      const setsA = exA?.sets || [];
+      const setsB = exB?.sets || [];
+      const maxSets = Math.max(setsA.length, setsB.length);
+
+      const resolvedSets = [];
+
+      for (let i = 0; i < maxSets; i++) {
+        const sA = setsA[i];
+        const sB = setsB[i];
+
+        const valA = (Number(sA?.weight) || 0) * (Number(sA?.reps) || 0);
+        const valB = (Number(sB?.weight) || 0) * (Number(sB?.reps) || 0);
+
+        if (sA && !sB) {
+          resolvedSets.push({ ...sA, _source: 'A' });
+          if (valA > 0) countA++;
+        } else if (sB && !sA) {
+          resolvedSets.push({ ...sB, _source: 'B' });
+          if (valB > 0) countB++;
+        } else if (sA && sB) {
+          if (valA > 0 && valB === 0) {
+            resolvedSets.push({ ...sA, _source: 'A' });
+            countA++;
+          } else if (valB > 0 && valA === 0) {
+            resolvedSets.push({ ...sB, _source: 'B' });
+            countB++;
+          } else if (valA > 0 && valB > 0) {
+            // Both filled!
+            if (sA.weight === sB.weight && sA.reps === sB.reps) {
+              resolvedSets.push({ ...sA, _source: 'A' });
+              countA++;
+            } else {
+              // Conflict: choose higher volume / weight, and flag conflict
+              countConflicts++;
+              const chosen = valA >= valB ? { ...sA, _source: 'A' } : { ...sB, _source: 'B' };
+              chosen._hasConflict = true;
+              chosen._conflictDesc = `A: ${sA.weight}kg×${sA.reps} vs B: ${sB.weight}kg×${sB.reps}`;
+              resolvedSets.push(chosen);
+              if (valA >= valB) countA++; else countB++;
+            }
+          } else {
+            // Both empty
+            resolvedSets.push({ ...sA, _source: 'A' });
+          }
+        }
+      }
+
+      if (resolvedSets.length > 0) {
+        proposedList.push({
+          id: Date.now() + Math.random(),
+          name: exA?.name || exB?.name || nameKey,
+          muscle,
+          type,
+          sets: resolvedSets
+        });
+      }
+    });
+
+    setMergedExercises(proposedList);
+    setProposalStats({ filledA: countA, filledB: countB, conflicts: countConflicts });
+  };
 
   useEffect(() => {
     if (workoutA || workoutB) {
-      // Initialize with exercises from Workout A + Workout B combined
-      const initialExercises = [];
-      
-      const addEx = (exList) => {
-        (exList || []).forEach((ex) => {
-          const existing = initialExercises.find(e => e.name.toUpperCase() === ex.name.toUpperCase());
-          if (existing) {
-            // Append sets
-            const newSets = (ex.sets || []).map(s => ({ ...s }));
-            existing.sets = [...existing.sets, ...newSets];
-          } else {
-            initialExercises.push({
-              id: Date.now() + Math.random(),
-              name: ex.name,
-              muscle: ex.muscle || 'OTROS',
-              type: ex.type || 'FUERZA',
-              sets: (ex.sets || []).map(s => ({ ...s }))
-            });
-          }
-        });
-      };
-
-      if (workoutA?.exercises) addEx(workoutA.exercises);
-      if (workoutB?.exercises) addEx(workoutB.exercises);
-
-      setMergedExercises(initialExercises);
+      generateSmartProposal();
 
       // Default custom date
       const dateA = workoutA?.createdAt ? (workoutA.createdAt instanceof Date ? workoutA.createdAt : workoutA.createdAt.toDate?.() || new Date()) : new Date();
@@ -70,7 +137,7 @@ const WorkoutMergeModal = ({ isOpen, workoutA, workoutB, onClose, onMergeComplet
       const existingIdx = prev.findIndex(e => e.name.toUpperCase() === ex.name.toUpperCase());
       if (existingIdx >= 0) {
         const updated = [...prev];
-        const newSets = (ex.sets || []).map(s => ({ ...s }));
+        const newSets = (ex.sets || []).map(s => ({ ...s, _source: source }));
         updated[existingIdx] = {
           ...updated[existingIdx],
           sets: [...updated[existingIdx].sets, ...newSets]
@@ -82,22 +149,22 @@ const WorkoutMergeModal = ({ isOpen, workoutA, workoutB, onClose, onMergeComplet
           name: ex.name,
           muscle: ex.muscle || 'OTROS',
           type: ex.type || 'FUERZA',
-          sets: (ex.sets || []).map(s => ({ ...s }))
+          sets: (ex.sets || []).map(s => ({ ...s, _source: source }))
         }];
       }
     });
-    toast(`Añadido "${ex.name}" a la fusión`, 'info');
+    toast(`Añadido "${ex.name}" a la fusión desde ${source}`, 'info');
   };
 
   // Transfer a single set from A or B into Merged exercise
-  const transferSet = (exName, setObj) => {
+  const transferSet = (exName, setObj, source) => {
     setMergedExercises((prev) => {
       const existingIdx = prev.findIndex(e => e.name.toUpperCase() === exName.toUpperCase());
       if (existingIdx >= 0) {
         const updated = [...prev];
         updated[existingIdx] = {
           ...updated[existingIdx],
-          sets: [...updated[existingIdx].sets, { ...setObj }]
+          sets: [...updated[existingIdx].sets, { ...setObj, _source: source }]
         };
         return updated;
       } else {
@@ -106,7 +173,7 @@ const WorkoutMergeModal = ({ isOpen, workoutA, workoutB, onClose, onMergeComplet
           name: exName,
           muscle: 'OTROS',
           type: 'FUERZA',
-          sets: [{ ...setObj }]
+          sets: [{ ...setObj, _source: source }]
         }];
       }
     });
@@ -229,7 +296,7 @@ const WorkoutMergeModal = ({ isOpen, workoutA, workoutB, onClose, onMergeComplet
                     FUSIÓN DE SESIONES
                   </h2>
                   <Badge variant="primary" className="text-[0.55rem] font-black uppercase bg-accent/20 text-accent">
-                    ESTILO VS CODE
+                    SMART DIFF
                   </Badge>
                 </div>
                 <p className="text-[0.65rem] font-bold text-white/40 uppercase tracking-widest">
@@ -237,16 +304,49 @@ const WorkoutMergeModal = ({ isOpen, workoutA, workoutB, onClose, onMergeComplet
                 </p>
               </div>
             </div>
-            <button
-              onClick={onClose}
-              className="p-2.5 rounded-full bg-white/5 hover:bg-white/10 text-white/40 hover:text-white transition-colors cursor-pointer"
-            >
-              <X size={20} />
-            </button>
+            
+            <div className="flex items-center gap-2">
+              <Button
+                variant="secondary"
+                onClick={() => {
+                  generateSmartProposal();
+                  toast("Propuesta inteligente recalculada", 'success');
+                }}
+                icon={Sparkles}
+                className="text-[0.65rem] py-2 px-3 bg-accent/10 border-accent/30 text-accent hover:bg-accent hover:text-black font-black uppercase"
+              >
+                REPROPONER FUSIÓN INTELIGENTE
+              </Button>
+              <button
+                onClick={onClose}
+                className="p-2.5 rounded-full bg-white/5 hover:bg-white/10 text-white/40 hover:text-white transition-colors cursor-pointer"
+              >
+                <X size={20} />
+              </button>
+            </div>
           </div>
 
           {/* Body Diff Container */}
           <div className="flex-1 overflow-y-auto py-4 space-y-6 custom-scrollbar">
+            {/* Proposal summary banner */}
+            <div className="p-3.5 rounded-2xl bg-white/[0.02] border border-white/10 flex flex-wrap items-center justify-between gap-3 text-xs">
+              <div className="flex items-center gap-2">
+                <Sparkles size={16} className="text-accent" />
+                <span className="font-bold text-white/80 uppercase">
+                  Propuesta Automática Generada:
+                </span>
+                <span className="text-white/50">
+                  ({proposalStats.filledA} series de A, {proposalStats.filledB} series de B)
+                </span>
+              </div>
+              {proposalStats.conflicts > 0 && (
+                <div className="flex items-center gap-1.5 text-orange-400 font-bold bg-orange-500/10 px-2.5 py-1 rounded-xl border border-orange-500/20">
+                  <AlertTriangle size={14} />
+                  <span>{proposalStats.conflicts} conflicto(s) detectado(s)</span>
+                </div>
+              )}
+            </div>
+
             {/* Split View Columns */}
             <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
               {/* Column A */}
@@ -263,7 +363,7 @@ const WorkoutMergeModal = ({ isOpen, workoutA, workoutB, onClose, onMergeComplet
                     icon={ArrowRight}
                     className="text-[0.6rem] py-2 px-3 border-accent/30 text-accent hover:bg-accent/10"
                   >
-                    TOTO A RESULTADO
+                    TODO A RESULTADO
                   </Button>
                 </div>
 
@@ -281,18 +381,21 @@ const WorkoutMergeModal = ({ isOpen, workoutA, workoutB, onClose, onMergeComplet
                         </button>
                       </div>
                       <div className="space-y-1">
-                        {(ex.sets || []).map((s, sIdx) => (
-                          <div key={sIdx} className="flex items-center justify-between text-[0.7rem] p-1.5 rounded-lg bg-white/[0.02] text-white/70">
-                            <span>S{sIdx+1}: {s.weight || 0}kg × {s.reps || 0} reps {s.rpe ? `(RPE ${s.rpe})` : ''}</span>
-                            <button
-                              onClick={() => transferSet(ex.name, s)}
-                              className="p-1 text-accent hover:bg-accent/20 rounded cursor-pointer"
-                              title="Copiar esta serie"
-                            >
-                              <ArrowRight size={14} />
-                            </button>
-                          </div>
-                        ))}
+                        {(ex.sets || []).map((s, sIdx) => {
+                          const isRelleno = (Number(s.weight) || 0) > 0 || (Number(s.reps) || 0) > 0;
+                          return (
+                            <div key={sIdx} className={`flex items-center justify-between text-[0.7rem] p-1.5 rounded-lg border ${isRelleno ? 'bg-white/[0.04] border-accent/20 text-white' : 'bg-white/[0.01] border-white/5 text-white/30'}`}>
+                              <span>S{sIdx+1}: {s.weight || 0}kg × {s.reps || 0} reps {s.rpe ? `(RPE ${s.rpe})` : ''}</span>
+                              <button
+                                onClick={() => transferSet(ex.name, s, 'A')}
+                                className="p-1 text-accent hover:bg-accent/20 rounded cursor-pointer"
+                                title="Copiar esta serie"
+                              >
+                                <ArrowRight size={14} />
+                              </button>
+                            </div>
+                          );
+                        })}
                       </div>
                     </div>
                   ))}
@@ -331,18 +434,21 @@ const WorkoutMergeModal = ({ isOpen, workoutA, workoutB, onClose, onMergeComplet
                         </button>
                       </div>
                       <div className="space-y-1">
-                        {(ex.sets || []).map((s, sIdx) => (
-                          <div key={sIdx} className="flex items-center justify-between text-[0.7rem] p-1.5 rounded-lg bg-white/[0.02] text-white/70">
-                            <span>S{sIdx+1}: {s.weight || 0}kg × {s.reps || 0} reps {s.rpe ? `(RPE ${s.rpe})` : ''}</span>
-                            <button
-                              onClick={() => transferSet(ex.name, s)}
-                              className="p-1 text-accent hover:bg-accent/20 rounded cursor-pointer"
-                              title="Copiar esta serie"
-                            >
-                              <ArrowLeft size={14} />
-                            </button>
-                          </div>
-                        ))}
+                        {(ex.sets || []).map((s, sIdx) => {
+                          const isRelleno = (Number(s.weight) || 0) > 0 || (Number(s.reps) || 0) > 0;
+                          return (
+                            <div key={sIdx} className={`flex items-center justify-between text-[0.7rem] p-1.5 rounded-lg border ${isRelleno ? 'bg-white/[0.04] border-accent/20 text-white' : 'bg-white/[0.01] border-white/5 text-white/30'}`}>
+                              <span>S{sIdx+1}: {s.weight || 0}kg × {s.reps || 0} reps {s.rpe ? `(RPE ${s.rpe})` : ''}</span>
+                              <button
+                                onClick={() => transferSet(ex.name, s, 'B')}
+                                className="p-1 text-accent hover:bg-accent/20 rounded cursor-pointer"
+                                title="Copiar esta serie"
+                              >
+                                <ArrowLeft size={14} />
+                              </button>
+                            </div>
+                          );
+                        })}
                       </div>
                     </div>
                   ))}
@@ -388,14 +494,27 @@ const WorkoutMergeModal = ({ isOpen, workoutA, workoutB, onClose, onMergeComplet
 
                     <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-2">
                       {ex.sets.map((s, setIdx) => (
-                        <div key={setIdx} className="flex items-center justify-between p-2 rounded-xl bg-white/5 border border-white/5 text-xs">
-                          <span className="font-bold text-white/90">
-                            #{setIdx + 1}: {s.weight || 0}kg × {s.reps || 0}
-                            {s.rpe ? <span className="text-accent text-[0.65rem] ml-1">@ RPE {s.rpe}</span> : ''}
-                          </span>
+                        <div key={setIdx} className={`flex items-center justify-between p-2.5 rounded-xl border text-xs ${s._hasConflict ? 'bg-orange-500/10 border-orange-500/30 text-white' : 'bg-white/5 border-white/5 text-white/90'}`}>
+                          <div className="flex flex-col">
+                            <div className="flex items-center gap-1.5">
+                              <span className="font-bold">
+                                #{setIdx + 1}: {s.weight || 0}kg × {s.reps || 0}
+                              </span>
+                              {s._source && (
+                                <span className={`text-[0.55rem] font-black px-1.5 py-0.5 rounded ${s._source === 'A' ? 'bg-blue-500/20 text-blue-400' : 'bg-purple-500/20 text-purple-400'}`}>
+                                  {s._source}
+                                </span>
+                              )}
+                            </div>
+                            {s._hasConflict && (
+                              <span className="text-[0.55rem] font-bold text-orange-400 mt-0.5">
+                                Conflicto: {s._conflictDesc}
+                              </span>
+                            )}
+                          </div>
                           <button
                             onClick={() => removeMergedSet(exIdx, setIdx)}
-                            className="text-white/20 hover:text-red-400 p-1 cursor-pointer"
+                            className="text-white/20 hover:text-red-400 p-1 cursor-pointer ml-2"
                           >
                             <X size={12} />
                           </button>
@@ -407,7 +526,7 @@ const WorkoutMergeModal = ({ isOpen, workoutA, workoutB, onClose, onMergeComplet
 
                 {mergedExercises.length === 0 && (
                   <div className="py-8 text-center border border-dashed border-white/10 rounded-2xl text-white/30 text-xs font-bold uppercase tracking-widest">
-                    Utiliza los botones de las columnas para añadir series a la fusión
+                    Utiliza los botones de las columnas o pulsa "REPROPONER FUSIÓN INTELIGENTE"
                   </div>
                 )}
               </div>
