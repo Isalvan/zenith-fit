@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { Zap, PieChart, TrendingUp, BarChart3, Flame, Plus, Trophy, ChevronRight, Lock, Target, Dumbbell, Activity } from 'lucide-react';
+import { Zap, PieChart, TrendingUp, BarChart3, Flame, Plus, Trophy, ChevronRight, Lock, Target, Dumbbell, Activity, UploadCloud } from 'lucide-react';
 import { motion } from 'framer-motion';
 import { doc, getDoc } from 'firebase/firestore';
 import { db, auth } from '../firebase';
@@ -9,6 +9,7 @@ import { Button } from './ui/Button';
 import { Badge } from './ui/Badge';
 import { useDashboardMetrics } from '../hooks/useDashboardMetrics';
 import { getAssignedRoutineIdForDate } from '../utils/routineUtils';
+import SingleUseImportModal from './workout-logger/SingleUseImportModal';
 
 /* ─── Quick stat pill ─────────────────────────────────────────────────── */
 const QuickStat = ({ label, value, unit, icon: Icon, color = 'accent' }) => {
@@ -253,6 +254,8 @@ const Dashboard = ({ onNavigate, onViewChange }) => {
         fetchTodaysRoutine();
     }, []);
 
+    const [showSingleUseModal, setShowSingleUseModal] = useState(false);
+
     if (loading && metrics.effectiveSetsWeek === 0) return null;
 
     return (
@@ -279,7 +282,7 @@ const Dashboard = ({ onNavigate, onViewChange }) => {
                                         setIsMobileTrainingMenuOpen(false);
                                         onNavigate({ routine: todaysRoutine });
                                     }}
-                                    className="w-full px-5 h-14 rounded-2xl bg-accent text-black flex items-center justify-start gap-3 shadow-xl active:scale-95 transition-transform"
+                                    className="w-full px-5 h-14 rounded-2xl bg-accent text-black flex items-center justify-start gap-3 shadow-xl active:scale-95 transition-transform cursor-pointer"
                                 >
                                     <Zap size={20} fill="currentColor" />
                                     <span className="font-black text-xs uppercase tracking-widest truncate">
@@ -292,7 +295,7 @@ const Dashboard = ({ onNavigate, onViewChange }) => {
                                     setIsMobileTrainingMenuOpen(false);
                                     onNavigate();
                                 }}
-                                className="w-full px-5 h-14 rounded-2xl bg-[#1A1A1A]/90 backdrop-blur-xl border border-white/10 text-white flex items-center justify-start gap-3 shadow-xl active:scale-95 transition-transform"
+                                className="w-full px-5 h-14 rounded-2xl bg-[#1A1A1A]/90 backdrop-blur-xl border border-white/10 text-white flex items-center justify-start gap-3 shadow-xl active:scale-95 transition-transform cursor-pointer"
                             >
                                 <Dumbbell size={20} />
                                 <span className="font-black text-xs uppercase tracking-widest truncate">
@@ -304,11 +307,23 @@ const Dashboard = ({ onNavigate, onViewChange }) => {
                                     setIsMobileTrainingMenuOpen(false);
                                     onViewChange('cardio');
                                 }}
-                                className="w-full px-5 h-14 rounded-2xl bg-[#1A1A1A]/90 backdrop-blur-xl border border-white/10 text-white flex items-center justify-start gap-3 shadow-xl active:scale-95 transition-transform"
+                                className="w-full px-5 h-14 rounded-2xl bg-[#1A1A1A]/90 backdrop-blur-xl border border-white/10 text-white flex items-center justify-start gap-3 shadow-xl active:scale-95 transition-transform cursor-pointer"
                             >
                                 <Activity size={20} />
                                 <span className="font-black text-xs uppercase tracking-widest truncate">
                                     CARDIO
+                                </span>
+                            </button>
+                            <button
+                                onClick={() => {
+                                    setIsMobileTrainingMenuOpen(false);
+                                    setShowSingleUseModal(true);
+                                }}
+                                className="w-full px-5 h-14 rounded-2xl bg-[#1A1A1A]/90 backdrop-blur-xl border border-accent/40 text-accent flex items-center justify-start gap-3 shadow-xl active:scale-95 transition-transform cursor-pointer"
+                            >
+                                <UploadCloud size={20} />
+                                <span className="font-black text-xs uppercase tracking-widest truncate">
+                                    IMPORTAR (1 USO)
                                 </span>
                             </button>
                         </div>
@@ -323,6 +338,12 @@ const Dashboard = ({ onNavigate, onViewChange }) => {
                     </button>
                 </div>
             </div>
+
+            <SingleUseImportModal
+                isOpen={showSingleUseModal}
+                onClose={() => setShowSingleUseModal(false)}
+                onStartSingleUseWorkout={(workoutData) => onNavigate({ routine: workoutData })}
+            />
 
             <div className="grid grid-cols-1 xl:grid-cols-12 gap-6 md:gap-12 pb-32 md:pb-0" role="main">
                 <aside className="xl:col-span-4 space-y-6 md:space-y-12 order-first md:order-last">
