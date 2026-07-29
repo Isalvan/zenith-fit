@@ -368,13 +368,35 @@ const HistoryView = ({ onEditCardio, onEditWorkout }) => {
         }}
       />
 
+      {isMergeMode && selectedMergeIds.length > 0 && (
+        <div className="fixed bottom-6 left-1/2 -translate-x-1/2 z-[100] flex items-center gap-3 bg-black/90 border border-accent/40 px-6 py-3.5 rounded-full shadow-[0_20px_50px_rgba(0,0,0,0.8)] backdrop-blur-xl">
+          <span className="text-xs font-black uppercase text-white">
+            {selectedMergeIds.length}/2 Sesión(es) Seleccionada(s)
+          </span>
+          {selectedMergeIds.length === 2 && (
+            <Button
+              onClick={() => setShowMergeModal(true)}
+              className="text-xs py-2 px-4 bg-accent text-black font-black uppercase shadow-[0_0_20px_rgba(var(--accent-rgb),0.3)]"
+              icon={GitMerge}
+            >
+              FUSIONAR AHORA
+            </Button>
+          )}
+          <button
+            onClick={() => setSelectedMergeIds([])}
+            className="text-[0.65rem] font-bold text-white/40 hover:text-white uppercase px-2 py-1 cursor-pointer"
+          >
+            DESSELECCIONAR TODO
+          </button>
+        </div>
+      )}
+
       <WorkoutMergeModal
         isOpen={showMergeModal}
         workoutA={workoutA}
         workoutB={workoutB}
         onClose={() => {
           setShowMergeModal(false);
-          setSelectedMergeIds([]);
         }}
         onMergeComplete={handleCompleteMerge}
       />

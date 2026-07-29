@@ -138,6 +138,35 @@ const WorkoutMergeModal = ({ isOpen, workoutA, workoutB, onClose, onMergeComplet
     return date.toLocaleDateString('es-ES', { day: 'numeric', month: 'short', year: 'numeric' });
   };
 
+  const isSetIncluded = (exName, setObj, source) => {
+    const targetEx = mergedExercises.find(e => e.name.toUpperCase() === exName.toUpperCase());
+    if (!targetEx) return false;
+    return targetEx.sets.some(s =>
+      Number(s.weight) === Number(setObj.weight) &&
+      Number(s.reps) === Number(setObj.reps) &&
+      (s._source === source || (!s._source && Number(s.weight) > 0))
+    );
+  };
+
+  const toggleSet = (exName, setObj, source) => {
+    const included = isSetIncluded(exName, setObj, source);
+    if (included) {
+      setMergedExercises(prev => {
+        return prev.map(ex => {
+          if (ex.name.toUpperCase() !== exName.toUpperCase()) return ex;
+          const updatedSets = ex.sets.filter(s =>
+            !(Number(s.weight) === Number(setObj.weight) && Number(s.reps) === Number(setObj.reps) && (s._source === source || !s._source))
+          );
+          return { ...ex, sets: updatedSets };
+        }).filter(ex => ex.sets.length > 0);
+      });
+      toast(`Deseleccionada serie ${setObj.weight || 0}kg × ${setObj.reps || 0}`, 'info');
+    } else {
+      transferSet(exName, setObj, source);
+      toast(`Añadida serie ${setObj.weight || 0}kg × ${setObj.reps || 0}`, 'info');
+    }
+  };
+
   // Transfer an entire exercise from A or B into Merged
   const transferExercise = (ex, source) => {
     setMergedExercises((prev) => {
@@ -390,15 +419,23 @@ const WorkoutMergeModal = ({ isOpen, workoutA, workoutB, onClose, onMergeComplet
                       <div className="space-y-1">
                         {(ex.sets || []).map((s, sIdx) => {
                           const isRelleno = (Number(s.weight) || 0) > 0 || (Number(s.reps) || 0) > 0;
+                          const selected = isSetIncluded(ex.name, s, 'A');
                           return (
-                            <div key={sIdx} className={`flex items-center justify-between text-[0.7rem] p-1.5 rounded-lg border ${isRelleno ? 'bg-white/[0.04] border-accent/20 text-white' : 'bg-white/[0.01] border-white/5 text-white/30'}`}>
+                            <div
+                              key={sIdx}
+                              onClick={() => toggleSet(ex.name, s, 'A')}
+                              className={`flex items-center justify-between text-[0.7rem] p-1.5 rounded-lg border cursor-pointer transition-all ${
+                                selected
+                                  ? 'bg-accent/20 border-accent text-accent font-bold shadow-[0_0_12px_rgba(var(--accent-rgb),0.2)]'
+                                  : isRelleno ? 'bg-white/[0.04] border-accent/20 text-white hover:border-accent/40' : 'bg-white/[0.01] border-white/5 text-white/30 hover:border-white/20'
+                              }`}
+                            >
                               <span>S{sIdx+1}: {s.weight || 0}kg × {s.reps || 0} reps {s.rpe ? `(RPE ${s.rpe})` : ''}</span>
                               <button
-                                onClick={() => transferSet(ex.name, s, 'A')}
-                                className="p-1 text-accent hover:bg-accent/20 rounded cursor-pointer"
-                                title="Copiar esta serie"
+                                className={`p-1 rounded cursor-pointer ${selected ? 'text-black bg-accent' : 'text-accent hover:bg-accent/20'}`}
+                                title={selected ? "Deseleccionar serie" : "Seleccionar serie"}
                               >
-                                <ArrowRight size={14} />
+                                {selected ? <Check size={12} strokeWidth={3} /> : <ArrowRight size={14} />}
                               </button>
                             </div>
                           );
@@ -443,15 +480,23 @@ const WorkoutMergeModal = ({ isOpen, workoutA, workoutB, onClose, onMergeComplet
                       <div className="space-y-1">
                         {(ex.sets || []).map((s, sIdx) => {
                           const isRelleno = (Number(s.weight) || 0) > 0 || (Number(s.reps) || 0) > 0;
+                          const selected = isSetIncluded(ex.name, s, 'B');
                           return (
-                            <div key={sIdx} className={`flex items-center justify-between text-[0.7rem] p-1.5 rounded-lg border ${isRelleno ? 'bg-white/[0.04] border-accent/20 text-white' : 'bg-white/[0.01] border-white/5 text-white/30'}`}>
+                            <div
+                              key={sIdx}
+                              onClick={() => toggleSet(ex.name, s, 'B')}
+                              className={`flex items-center justify-between text-[0.7rem] p-1.5 rounded-lg border cursor-pointer transition-all ${
+                                selected
+                                  ? 'bg-purple-500/20 border-purple-400 text-purple-300 font-bold shadow-[0_0_12px_rgba(168,85,247,0.2)]'
+                                  : isRelleno ? 'bg-white/[0.04] border-accent/20 text-white hover:border-accent/40' : 'bg-white/[0.01] border-white/5 text-white/30 hover:border-white/20'
+                              }`}
+                            >
                               <span>S{sIdx+1}: {s.weight || 0}kg × {s.reps || 0} reps {s.rpe ? `(RPE ${s.rpe})` : ''}</span>
                               <button
-                                onClick={() => transferSet(ex.name, s, 'B')}
-                                className="p-1 text-accent hover:bg-accent/20 rounded cursor-pointer"
-                                title="Copiar esta serie"
+                                className={`p-1 rounded cursor-pointer ${selected ? 'text-black bg-purple-400' : 'text-accent hover:bg-accent/20'}`}
+                                title={selected ? "Deseleccionar serie" : "Seleccionar serie"}
                               >
-                                <ArrowLeft size={14} />
+                                {selected ? <Check size={12} strokeWidth={3} /> : <ArrowLeft size={14} />}
                               </button>
                             </div>
                           );
