@@ -51,8 +51,15 @@ const WorkoutMergeModal = ({ isOpen, workoutA, workoutB, onClose, onMergeComplet
       const muscle = exA?.muscle || exB?.muscle || 'OTROS';
       const type = exA?.type || exB?.type || 'FUERZA';
 
-      const setsA = exA?.sets || [];
-      const setsB = exB?.sets || [];
+      const rawSetsA = exA?.sets || [];
+      const rawSetsB = exB?.sets || [];
+
+      // Filter non-zero effective sets for smart alignment so 0kg placeholders don't shift indices
+      const effectiveA = rawSetsA.filter(s => (Number(s.weight) || 0) > 0 || (Number(s.reps) || 0) > 0);
+      const effectiveB = rawSetsB.filter(s => (Number(s.weight) || 0) > 0 || (Number(s.reps) || 0) > 0);
+
+      const setsA = effectiveA.length > 0 ? effectiveA : rawSetsA;
+      const setsB = effectiveB.length > 0 ? effectiveB : rawSetsB;
       const maxSets = Math.max(setsA.length, setsB.length);
 
       const resolvedSets = [];
