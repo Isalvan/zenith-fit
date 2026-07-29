@@ -684,7 +684,9 @@ const RoutinesView = ({ onStartRoutine, onEditRoutine }) => {
         // Ensure exercise names are stored uppercase to match dictionary
         const processedExercises = (r.exercises || []).map(ex => ({
           ...ex,
-          name: ex.name ? ex.name.toUpperCase() : 'UNKNOWN'
+          name: ex.name ? ex.name.toUpperCase() : 'UNKNOWN',
+          muscle: ex.muscle || 'OTROS',
+          type: ex.type || 'FUERZA'
         }));
 
         await addDoc(collection(db, 'routines'), {

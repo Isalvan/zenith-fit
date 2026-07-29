@@ -40,12 +40,20 @@ const ExportView = () => {
   const [activePresetName, setActivePresetName] = useState('');
   const [weightEntries, setWeightEntries] = useState([]);
 
+  const [customExercises, setCustomExercises] = useState([]);
+
   useEffect(() => {
     const fetchData = async () => {
       if (!auth.currentUser) return;
       try {
         const settingsRef = doc(db, 'user_settings', auth.currentUser.uid);
         const settingsSnap = await getDoc(settingsRef);
+
+        // Fetch custom exercises to map muscle groups & types correctly
+        const qCustom = query(collection(db, 'custom_exercises'), where('userId', '==', auth.currentUser.uid));
+        const customSnap = await getDocs(qCustom);
+        const customDocs = customSnap.docs.map(d => d.data());
+        setCustomExercises(customDocs);
 
         const q = query(collection(db, 'workouts'), where('userId', '==', auth.currentUser.uid), orderBy('createdAt', 'desc'));
         const querySnapshot = await getDocs(q);
@@ -67,9 +75,12 @@ const ExportView = () => {
         const uniqueEx = new Set();
         const uniqueMuscles = new Set(Object.keys(EXERCISES));
         
-        // Pre-map for fallback
+        // Pre-map for fallback (static + custom)
         const exerciseToMuscleMap = {};
         Object.values(EXERCISES).flat().forEach(ex => exerciseToMuscleMap[ex.name.toUpperCase()] = ex.muscle);
+        customDocs.forEach(ex => {
+          if (ex.name) exerciseToMuscleMap[ex.name.toUpperCase()] = ex.muscle;
+        });
 
         data.forEach(w => w.exercises?.forEach(ex => {
             uniqueEx.add(ex.name);
@@ -158,6 +169,12 @@ const ExportView = () => {
         exerciseToMuscle[ex.name.toUpperCase()] = ex.muscle;
         exerciseToType[ex.name.toUpperCase()] = ex.type;
     });
+    customExercises.forEach(ex => {
+        if (ex.name) {
+            exerciseToMuscle[ex.name.toUpperCase()] = ex.muscle;
+            exerciseToType[ex.name.toUpperCase()] = ex.type;
+        }
+    });
 
     // Índice de pesos corporales ordenado asc por fecha (YYYY-MM-DD)
     const weightsSorted = [...weightEntries]
@@ -221,7 +238,7 @@ const ExportView = () => {
 
             return {
                 nombre_ejercicio: ex.name,
-                grupo_muscular: exerciseToMuscle[ex.name.toUpperCase()] || 'OTROS',
+                grupo_muscular: ex.muscle || ex.muscleGroup || exerciseToMuscle[ex.name.toUpperCase()] || 'OTROS',
                 etiqueta_equipo: ex.type || exerciseToType[ex.name.toUpperCase()] || null,
                 series: series_procesadas
             };
@@ -475,6 +492,9 @@ const ExportView = () => {
     const set = new Set(Object.keys(EXERCISES));
     const exerciseToMuscleMap = {};
     Object.values(EXERCISES).flat().forEach(ex => exerciseToMuscleMap[ex.name.toUpperCase()] = ex.muscle);
+    customExercises.forEach(ex => {
+      if (ex.name) exerciseToMuscleMap[ex.name.toUpperCase()] = ex.muscle;
+    });
     
     workouts.forEach(w => w.exercises?.forEach(ex => {
         const m = ex.muscle || ex.muscleGroup || exerciseToMuscleMap[ex.name.toUpperCase()] || 'OTROS';
