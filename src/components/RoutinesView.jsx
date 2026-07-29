@@ -38,9 +38,20 @@ const EXAMPLE_ROUTINE = [
   }
 ];
 
-const JsonImportExportModal = ({ isOpen, onClose, routines, onImport }) => {
+const JsonImportExportModal = ({ isOpen, onClose, routines, onImport, onReplaceExercises, initialTargetRoutineId }) => {
   const [jsonInput, setJsonInput] = useState('');
   const [error, setError] = useState('');
+  const [importMode, setImportMode] = useState('new'); // 'new', 'replace'
+  const [selectedRoutineId, setSelectedRoutineId] = useState('');
+
+  useEffect(() => {
+    if (initialTargetRoutineId) {
+      setImportMode('replace');
+      setSelectedRoutineId(initialTargetRoutineId);
+    } else if (routines && routines.length > 0) {
+      setSelectedRoutineId(routines[0].id);
+    }
+  }, [initialTargetRoutineId, routines, isOpen]);
 
   if (!isOpen) return null;
 
@@ -91,10 +102,17 @@ const JsonImportExportModal = ({ isOpen, onClose, routines, onImport }) => {
     setError('');
     try {
       const parsed = JSON.parse(jsonInput);
-      if (!Array.isArray(parsed)) {
-        throw new Error("El JSON debe ser una lista/array de rutinas.");
+      if (importMode === 'replace') {
+        if (!selectedRoutineId) {
+          throw new Error("Selecciona una rutina para reemplazar sus ejercicios.");
+        }
+        await onReplaceExercises(selectedRoutineId, parsed);
+      } else {
+        if (!Array.isArray(parsed)) {
+          throw new Error("El JSON debe ser una lista/array de rutinas.");
+        }
+        await onImport(parsed);
       }
-      await onImport(parsed);
       onClose();
       setJsonInput('');
     } catch (err) {
@@ -111,6 +129,8 @@ const JsonImportExportModal = ({ isOpen, onClose, routines, onImport }) => {
     }
   };
 
+  const targetRoutineObj = routines.find(r => r.id === selectedRoutineId);
+
   return (
     <div className="fixed inset-0 z-[200] flex items-center justify-center p-4 bg-black/80 backdrop-blur-sm">
       <Card className="w-full max-w-2xl bg-black border-accent/30 p-6 max-h-[90vh] flex flex-col">
@@ -118,6 +138,45 @@ const JsonImportExportModal = ({ isOpen, onClose, routines, onImport }) => {
           <h2 className="text-xl font-display font-black uppercase tracking-widest text-white">Importar / Exportar JSON</h2>
           <button onClick={onClose} className="text-white/40 hover:text-white p-2">✕</button>
         </div>
+
+        {/* Mode Switcher */}
+        <div className="flex gap-2 mb-4 bg-white/5 p-1 rounded-xl">
+          <button
+            onClick={() => setImportMode('new')}
+            className={`flex-1 py-2 px-3 rounded-lg text-xs font-black uppercase transition-all cursor-pointer ${importMode === 'new' ? 'bg-accent text-black' : 'text-white/40 hover:text-white'}`}
+          >
+            Crear Nuevas Rutinas
+          </button>
+          <button
+            onClick={() => setImportMode('replace')}
+            className={`flex-1 py-2 px-3 rounded-lg text-xs font-black uppercase transition-all cursor-pointer ${importMode === 'replace' ? 'bg-accent text-black' : 'text-white/40 hover:text-white'}`}
+          >
+            Reemplazar Ejercicios de Rutina
+          </button>
+        </div>
+
+        {/* Routine Selector for Replace Mode */}
+        {importMode === 'replace' && (
+          <div className="mb-4 p-3 rounded-xl bg-accent/10 border border-accent/20">
+            <label className="text-[0.6rem] font-black uppercase text-accent tracking-widest block mb-1.5">
+              Rutina a actualizar
+            </label>
+            <select
+              value={selectedRoutineId}
+              onChange={(e) => setSelectedRoutineId(e.target.value)}
+              className="w-full p-2.5 bg-black border border-accent/30 rounded-xl text-white font-bold text-xs uppercase outline-none focus:border-accent"
+            >
+              {routines.map(r => (
+                <option key={r.id} value={r.id} className="bg-black text-white">
+                  {r.name} ({r.exercises?.length || 0} Ejercicios)
+                </option>
+              ))}
+            </select>
+            <p className="text-[0.65rem] text-white/60 font-bold uppercase tracking-wider mt-2">
+              Se actualizarán únicamente los ejercicios de <span className="text-accent">{targetRoutineObj?.name || 'esta rutina'}</span>. El nombre, su día en el plan semanal y sus metadatos se mantendrán intactos.
+            </p>
+          </div>
+        )}
         
         <div className="flex gap-2 mb-4 overflow-x-auto pb-2 custom-scrollbar">
           <Button variant="secondary" onClick={handleExport} icon={Download} className="text-[0.65rem] flex-shrink-0">Mis Rutinas</Button>
@@ -127,18 +186,19 @@ const JsonImportExportModal = ({ isOpen, onClose, routines, onImport }) => {
         </div>
 
         <textarea
-          className="flex-1 w-full bg-white/5 border border-white/10 rounded-xl p-4 text-white font-mono text-sm focus:outline-none focus:border-accent resize-none min-h-[300px]"
+          className="flex-1 w-full bg-white/5 border border-white/10 rounded-xl p-4 text-white font-mono text-sm focus:outline-none focus:border-accent resize-none min-h-[220px]"
           value={jsonInput}
           onChange={(e) => setJsonInput(e.target.value)}
-          placeholder="Pega aquí tu JSON de rutinas..."
+          placeholder={importMode === 'replace' ? "Pega aquí el JSON de ejercicios o rutina a importar en esta plantilla..." : "Pega aquí tu JSON de rutinas..."}
         />
         
         {error && <p className="text-red-500 text-xs mt-2 font-bold">{error}</p>}
 
         <div className="mt-4 flex gap-3">
           <Button onClick={handleImport} className="flex-1 bg-accent text-black font-black uppercase" icon={UploadCloud}>
-            Importar Rutinas
+            {importMode === 'replace' ? `Reemplazar Ejercicios en "${targetRoutineObj?.name || 'Rutina'}"` : 'Importar Rutinas'}
           </Button>
+          <Button onClick={onClose} variant="ghost" className="uppercase text-xs font-black text-white/40">Cancelar</Button>
         </div>
       </Card>
     </div>
@@ -703,6 +763,75 @@ const RoutinesView = ({ onStartRoutine, onEditRoutine }) => {
     }
   };
 
+  const [replaceTargetId, setReplaceTargetId] = useState(null);
+
+  const replaceRoutineExercisesFromJson = async (targetRoutineId, parsedData) => {
+    if (!auth.currentUser || !targetRoutineId) return;
+
+    try {
+      let rawExercises = [];
+      if (Array.isArray(parsedData)) {
+        if (parsedData[0]?.exercises) {
+          rawExercises = parsedData[0].exercises;
+        } else if (parsedData[0]?.name) {
+          rawExercises = parsedData;
+        }
+      } else if (parsedData?.exercises) {
+        rawExercises = parsedData.exercises;
+      }
+
+      if (!rawExercises || rawExercises.length === 0) {
+        toast("No se encontraron ejercicios válidos en el JSON.", 'warning');
+        return;
+      }
+
+      // 1. Fetch current custom exercises
+      const qCustom = query(collection(db, 'custom_exercises'), where('userId', '==', auth.currentUser.uid));
+      const snap = await getDocs(qCustom);
+      const customEx = snap.docs.map(d => d.data());
+
+      const knownExerciseNames = new Set();
+      Object.values(STATIC_EXERCISES).flat().forEach(ex => knownExerciseNames.add(ex.name.toUpperCase()));
+      customEx.forEach(ex => { if (ex.name) knownExerciseNames.add(ex.name.toUpperCase()); });
+
+      // 2. Create missing custom exercises
+      for (const ex of rawExercises) {
+        if (!ex.name) continue;
+        const normalizedName = ex.name.toUpperCase();
+        if (!knownExerciseNames.has(normalizedName)) {
+          const newExData = {
+            name: normalizedName,
+            muscle: ex.muscle || 'OTROS',
+            type: ex.type || 'FUERZA',
+            userId: auth.currentUser.uid,
+            id: `custom-${Date.now()}-${Math.floor(Math.random() * 1000)}`
+          };
+          await addDoc(collection(db, 'custom_exercises'), newExData);
+          knownExerciseNames.add(normalizedName);
+        }
+      }
+
+      // 3. Process exercises
+      const processedExercises = rawExercises.map(ex => ({
+        ...ex,
+        name: ex.name ? ex.name.toUpperCase() : 'UNKNOWN',
+        muscle: ex.muscle || 'OTROS',
+        type: ex.type || 'FUERZA'
+      }));
+
+      // 4. Update ONLY exercises on the target routine
+      await updateDoc(doc(db, 'routines', targetRoutineId), {
+        exercises: processedExercises
+      });
+
+      const targetRoutine = routines.find(r => r.id === targetRoutineId);
+      toast(`Ejercicios de "${targetRoutine?.name || 'Rutina'}" reemplazados con éxito.`, 'success');
+    } catch (err) {
+      console.error("Error reemplazando ejercicios de rutina:", err);
+      toast("Hubo un error al actualizar la rutina.", 'error');
+    }
+  };
+
   const deleteRoutine = async (id) => {
     if(window.confirm('¿Seguro que quieres eliminar esta rutina?')) {
         await deleteDoc(doc(db, 'routines', id));
@@ -764,12 +893,24 @@ const RoutinesView = ({ onStartRoutine, onEditRoutine }) => {
                 onClick={() => onEditRoutine(routine)}
                 className="text-white/50 hover:bg-white/10 hover:text-white transition-colors flex-shrink-0"
                 icon={Edit2}
+                title="Editar rutina"
+              />
+              <Button 
+                variant="ghost" 
+                onClick={() => {
+                  setReplaceTargetId(routine.id);
+                  setShowJsonModal(true);
+                }}
+                className="text-accent/70 hover:bg-accent/10 hover:text-accent transition-colors flex-shrink-0"
+                icon={RotateCw}
+                title="Reemplazar ejercicios desde JSON"
               />
               <Button 
                 variant="ghost" 
                 onClick={() => deleteRoutine(routine.id)}
                 className="text-red-500/50 hover:bg-red-500/10 hover:text-red-500 transition-colors flex-shrink-0"
                 icon={Trash2}
+                title="Eliminar rutina"
               />
             </div>
           </Card>
@@ -820,9 +961,14 @@ const RoutinesView = ({ onStartRoutine, onEditRoutine }) => {
 
       <JsonImportExportModal 
         isOpen={showJsonModal} 
-        onClose={() => setShowJsonModal(false)} 
+        onClose={() => {
+          setShowJsonModal(false);
+          setReplaceTargetId(null);
+        }} 
         routines={routines} 
         onImport={importRoutinesFromJson}
+        onReplaceExercises={replaceRoutineExercisesFromJson}
+        initialTargetRoutineId={replaceTargetId}
       />
     </div>
   );
