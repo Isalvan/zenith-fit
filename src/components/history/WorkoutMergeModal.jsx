@@ -13,7 +13,8 @@ const WorkoutMergeModal = ({ isOpen, workoutA, workoutB, onClose, onMergeComplet
   // Configuration for merged metadata
   const [dateChoice, setDateChoice] = useState('A'); // 'A', 'B', 'custom'
   const [customDate, setCustomDate] = useState('');
-  const [timeChoice, setTimeChoice] = useState('combined'); // 'A', 'B', 'combined'
+  const [startTimeChoice, setStartTimeChoice] = useState('A'); // 'A', 'B'
+  const [endTimeChoice, setEndTimeChoice] = useState('B'); // 'A', 'B'
   const [notesChoice, setNotesChoice] = useState('both'); // 'A', 'B', 'both', 'none'
   const [customNotes, setCustomNotes] = useState('');
   const [deleteOriginals, setDeleteOriginals] = useState(false);
@@ -252,15 +253,8 @@ const WorkoutMergeModal = ({ isOpen, workoutA, workoutB, onClose, onMergeComplet
     }
 
     // Compute Start/End Time
-    let startTime = workoutA.startTime || null;
-    let endTime = workoutB.endTime || workoutA.endTime || null;
-    if (timeChoice === 'A') {
-      startTime = workoutA.startTime;
-      endTime = workoutA.endTime;
-    } else if (timeChoice === 'B') {
-      startTime = workoutB.startTime;
-      endTime = workoutB.endTime;
-    }
+    let startTime = startTimeChoice === 'B' ? (workoutB.startTime || null) : (workoutA.startTime || null);
+    let endTime = endTimeChoice === 'A' ? (workoutA.endTime || workoutB.endTime || null) : (workoutB.endTime || workoutA.endTime || null);
 
     // Compute Notes
     let notes = '';
@@ -414,31 +408,45 @@ const WorkoutMergeModal = ({ isOpen, workoutA, workoutB, onClose, onMergeComplet
                         dateChoice === 'A' ? 'bg-accent/20 border-accent text-accent font-black shadow-[0_0_12px_rgba(var(--accent-rgb),0.2)]' : 'bg-white/5 border-white/5 text-white/60 hover:border-white/20'
                       }`}
                     >
-                      <div className="flex items-center gap-1.5">
-                        <Calendar size={13} />
-                        <span>Fecha A: {formatDateStr(workoutA)}</span>
+                      <div className="flex items-center gap-1.5 truncate">
+                        <Calendar size={13} className="shrink-0" />
+                        <span className="truncate">Fecha: {formatDateStr(workoutA)}</span>
                       </div>
-                      {dateChoice === 'A' && <Check size={13} strokeWidth={3} />}
+                      {dateChoice === 'A' && <Check size={13} strokeWidth={3} className="shrink-0 ml-1" />}
                     </div>
 
-                    {/* Horario A */}
+                    {/* Hora Entrada A */}
                     <div
-                      onClick={() => setTimeChoice('A')}
+                      onClick={() => setStartTimeChoice('A')}
                       className={`p-2.5 rounded-xl border cursor-pointer transition-all flex items-center justify-between ${
-                        timeChoice === 'A' ? 'bg-accent/20 border-accent text-accent font-black shadow-[0_0_12px_rgba(var(--accent-rgb),0.2)]' : 'bg-white/5 border-white/5 text-white/60 hover:border-white/20'
+                        startTimeChoice === 'A' ? 'bg-accent/20 border-accent text-accent font-black shadow-[0_0_12px_rgba(var(--accent-rgb),0.2)]' : 'bg-white/5 border-white/5 text-white/60 hover:border-white/20'
                       }`}
                     >
-                      <div className="flex items-center gap-1.5">
-                        <Clock size={13} />
-                        <span>Horario A: {workoutA.startTime || '--'} - {workoutA.endTime || '--'}</span>
+                      <div className="flex items-center gap-1.5 truncate">
+                        <Clock size={13} className="shrink-0" />
+                        <span className="truncate">Entrada A: {workoutA.startTime || '--:--'}</span>
                       </div>
-                      {timeChoice === 'A' && <Check size={13} strokeWidth={3} />}
+                      {startTimeChoice === 'A' && <Check size={13} strokeWidth={3} className="shrink-0 ml-1" />}
+                    </div>
+
+                    {/* Hora Salida A */}
+                    <div
+                      onClick={() => setEndTimeChoice('A')}
+                      className={`p-2.5 rounded-xl border cursor-pointer transition-all flex items-center justify-between ${
+                        endTimeChoice === 'A' ? 'bg-accent/20 border-accent text-accent font-black shadow-[0_0_12px_rgba(var(--accent-rgb),0.2)]' : 'bg-white/5 border-white/5 text-white/60 hover:border-white/20'
+                      }`}
+                    >
+                      <div className="flex items-center gap-1.5 truncate">
+                        <Clock size={13} className="shrink-0" />
+                        <span className="truncate">Salida A: {workoutA.endTime || '--:--'}</span>
+                      </div>
+                      {endTimeChoice === 'A' && <Check size={13} strokeWidth={3} className="shrink-0 ml-1" />}
                     </div>
 
                     {/* Notas A */}
                     <div
                       onClick={() => setNotesChoice('A')}
-                      className={`col-span-2 p-2.5 rounded-xl border cursor-pointer transition-all flex items-center justify-between ${
+                      className={`p-2.5 rounded-xl border cursor-pointer transition-all flex items-center justify-between ${
                         notesChoice === 'A' ? 'bg-accent/20 border-accent text-accent font-black shadow-[0_0_12px_rgba(var(--accent-rgb),0.2)]' : 'bg-white/5 border-white/5 text-white/60 hover:border-white/20'
                       }`}
                     >
@@ -446,7 +454,7 @@ const WorkoutMergeModal = ({ isOpen, workoutA, workoutB, onClose, onMergeComplet
                         <FileText size={13} className="shrink-0" />
                         <span className="truncate">Notas A: {workoutA.notes || 'Sin notas'}</span>
                       </div>
-                      {notesChoice === 'A' && <Check size={13} strokeWidth={3} className="shrink-0 ml-2" />}
+                      {notesChoice === 'A' && <Check size={13} strokeWidth={3} className="shrink-0 ml-1" />}
                     </div>
                   </div>
                 </div>
@@ -476,31 +484,45 @@ const WorkoutMergeModal = ({ isOpen, workoutA, workoutB, onClose, onMergeComplet
                         dateChoice === 'B' ? 'bg-purple-500/20 border-purple-400 text-purple-300 font-black shadow-[0_0_12px_rgba(168,85,247,0.2)]' : 'bg-white/5 border-white/5 text-white/60 hover:border-white/20'
                       }`}
                     >
-                      <div className="flex items-center gap-1.5">
-                        <Calendar size={13} />
-                        <span>Fecha B: {formatDateStr(workoutB)}</span>
+                      <div className="flex items-center gap-1.5 truncate">
+                        <Calendar size={13} className="shrink-0" />
+                        <span className="truncate">Fecha: {formatDateStr(workoutB)}</span>
                       </div>
-                      {dateChoice === 'B' && <Check size={13} strokeWidth={3} />}
+                      {dateChoice === 'B' && <Check size={13} strokeWidth={3} className="shrink-0 ml-1" />}
                     </div>
 
-                    {/* Horario B */}
+                    {/* Hora Entrada B */}
                     <div
-                      onClick={() => setTimeChoice('B')}
+                      onClick={() => setStartTimeChoice('B')}
                       className={`p-2.5 rounded-xl border cursor-pointer transition-all flex items-center justify-between ${
-                        timeChoice === 'B' ? 'bg-purple-500/20 border-purple-400 text-purple-300 font-black shadow-[0_0_12px_rgba(168,85,247,0.2)]' : 'bg-white/5 border-white/5 text-white/60 hover:border-white/20'
+                        startTimeChoice === 'B' ? 'bg-purple-500/20 border-purple-400 text-purple-300 font-black shadow-[0_0_12px_rgba(168,85,247,0.2)]' : 'bg-white/5 border-white/5 text-white/60 hover:border-white/20'
                       }`}
                     >
-                      <div className="flex items-center gap-1.5">
-                        <Clock size={13} />
-                        <span>Horario B: {workoutB.startTime || '--'} - {workoutB.endTime || '--'}</span>
+                      <div className="flex items-center gap-1.5 truncate">
+                        <Clock size={13} className="shrink-0" />
+                        <span className="truncate">Entrada B: {workoutB.startTime || '--:--'}</span>
                       </div>
-                      {timeChoice === 'B' && <Check size={13} strokeWidth={3} />}
+                      {startTimeChoice === 'B' && <Check size={13} strokeWidth={3} className="shrink-0 ml-1" />}
+                    </div>
+
+                    {/* Hora Salida B */}
+                    <div
+                      onClick={() => setEndTimeChoice('B')}
+                      className={`p-2.5 rounded-xl border cursor-pointer transition-all flex items-center justify-between ${
+                        endTimeChoice === 'B' ? 'bg-purple-500/20 border-purple-400 text-purple-300 font-black shadow-[0_0_12px_rgba(168,85,247,0.2)]' : 'bg-white/5 border-white/5 text-white/60 hover:border-white/20'
+                      }`}
+                    >
+                      <div className="flex items-center gap-1.5 truncate">
+                        <Clock size={13} className="shrink-0" />
+                        <span className="truncate">Salida B: {workoutB.endTime || '--:--'}</span>
+                      </div>
+                      {endTimeChoice === 'B' && <Check size={13} strokeWidth={3} className="shrink-0 ml-1" />}
                     </div>
 
                     {/* Notas B */}
                     <div
                       onClick={() => setNotesChoice('B')}
-                      className={`col-span-2 p-2.5 rounded-xl border cursor-pointer transition-all flex items-center justify-between ${
+                      className={`p-2.5 rounded-xl border cursor-pointer transition-all flex items-center justify-between ${
                         notesChoice === 'B' ? 'bg-purple-500/20 border-purple-400 text-purple-300 font-black shadow-[0_0_12px_rgba(168,85,247,0.2)]' : 'bg-white/5 border-white/5 text-white/60 hover:border-white/20'
                       }`}
                     >
@@ -508,7 +530,7 @@ const WorkoutMergeModal = ({ isOpen, workoutA, workoutB, onClose, onMergeComplet
                         <FileText size={13} className="shrink-0" />
                         <span className="truncate">Notas B: {workoutB.notes || 'Sin notas'}</span>
                       </div>
-                      {notesChoice === 'B' && <Check size={13} strokeWidth={3} className="shrink-0 ml-2" />}
+                      {notesChoice === 'B' && <Check size={13} strokeWidth={3} className="shrink-0 ml-1" />}
                     </div>
                   </div>
                 </div>
