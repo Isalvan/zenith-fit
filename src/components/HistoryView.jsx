@@ -1,7 +1,7 @@
 import React, { useState, useEffect, useMemo, useRef } from 'react';
 import { db, auth } from '../firebase';
 import { collection, query, where, onSnapshot, orderBy, deleteDoc, doc } from 'firebase/firestore';
-import { Trash2, Edit3, Calendar, Clock, X } from 'lucide-react';
+import { Trash2, Edit3, Calendar, Clock, X, GitMerge, Check } from 'lucide-react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { List } from 'react-window';
 import { useToast } from './ui/Toast';
@@ -9,11 +9,13 @@ import { useToast } from './ui/Toast';
 // UI Components
 import { Card } from './ui/Card';
 import { Badge } from './ui/Badge';
+import { Button } from './ui/Button';
 import WorkoutLogger from './WorkoutLogger';
 
 // Modular Components
 import DeleteConfirmOverlay from './history/DeleteConfirmOverlay';
 import WorkoutDetailModal from './history/WorkoutDetailModal';
+import WorkoutMergeModal from './history/WorkoutMergeModal';
 
 const HistoryView = ({ onEditCardio, onEditWorkout }) => {
   const toast = useToast();
@@ -21,6 +23,12 @@ const HistoryView = ({ onEditCardio, onEditWorkout }) => {
   const [loading, setLoading] = useState(true);
   const [deleteConfirm, setDeleteConfirm] = useState(null);
   const [selectedWorkout, setSelectedWorkout] = useState(null);
+  
+  // Merge Mode state
+  const [isMergeMode, setIsMergeMode] = useState(false);
+  const [selectedMergeIds, setSelectedMergeIds] = useState([]);
+  const [showMergeModal, setShowMergeModal] = useState(false);
+
   const [listSize, setListSize] = useState({ height: 0, width: 0 });
   const containerRef = useRef(null);
 
@@ -83,6 +91,46 @@ const HistoryView = ({ onEditCardio, onEditWorkout }) => {
     }
   };
 
+  const toggleMergeSelect = (workoutId) => {
+    if (selectedMergeIds.includes(workoutId)) {
+      setSelectedMergeIds(selectedMergeIds.filter(id => id !== workoutId));
+    } else {
+      if (selectedMergeIds.length >= 2) {
+        toast("Solo puedes seleccionar 2 sesiones para fusionar", 'warning');
+        return;
+      }
+      const updated = [...selectedMergeIds, workoutId];
+      setSelectedMergeIds(updated);
+      if (updated.length === 2) {
+        setShowMergeModal(true);
+      }
+    }
+  };
+
+  const handleCompleteMerge = async (mergedData, { deleteIds }) => {
+    if (!auth.currentUser) return;
+    try {
+      mergedData.userId = auth.currentUser.uid;
+      await addDoc(collection(db, 'workouts'), mergedData);
+
+      if (deleteIds && deleteIds.length > 0) {
+        for (const delId of deleteIds) {
+          await deleteDoc(doc(db, 'workouts', delId));
+        }
+      }
+
+      toast("¡Sesión fusionada guardada con éxito!", 'success');
+      setIsMergeMode(false);
+      setSelectedMergeIds([]);
+      setShowMergeModal(false);
+    } catch (err) {
+      console.error("Error guardando fusión:", err);
+      toast("Error al guardar la fusión", 'error');
+    }
+  };
+
+  const workoutA = workouts.find(w => w.id === selectedMergeIds[0]);
+  const workoutB = workouts.find(w => w.id === selectedMergeIds[1]);
 
   return (
     <div className="max-w-[1000px] mx-auto px-4 md:px-[5%] py-8 md:py-12 select-none text-left">
@@ -91,13 +139,34 @@ const HistoryView = ({ onEditCardio, onEditWorkout }) => {
         animate={{ opacity: 1, y: 0 }}
         className="mb-8 md:mb-12 text-center md:text-left"
       >
-        <div className="flex items-center justify-center md:justify-start gap-2 mb-4">
+        <div className="flex items-center justify-between gap-4 mb-4">
+          <div className="flex items-center gap-2">
             <Clock size={14} className="text-accent" />
             <Badge variant="muted" className="text-[0.55rem] md:text-xs tracking-[0.2em] uppercase font-black">Archivo de Sesiones</Badge>
+          </div>
+          
+          <Button
+            variant={isMergeMode ? 'primary' : 'secondary'}
+            onClick={() => {
+              setIsMergeMode(!isMergeMode);
+              setSelectedMergeIds([]);
+            }}
+            icon={GitMerge}
+            className="text-xs font-black uppercase tracking-wider"
+          >
+            {isMergeMode ? 'CANCELAR FUSIÓN' : 'MODO FUSIÓN (DIFF)'}
+          </Button>
         </div>
+
         <h1 className="text-4xl md:text-7xl font-display font-black leading-[0.85] tracking-tighter bg-zenith-gradient bg-clip-text text-transparent uppercase py-1">
           HISTORIAL DE<br/>ENTRENAMIENTO.
         </h1>
+
+        {isMergeMode && (
+          <p className="mt-3 text-xs font-bold uppercase tracking-widest text-accent bg-accent/10 p-3 rounded-2xl border border-accent/20">
+            Selecciona 2 entrenamientos de la lista para combinarlos en una nueva sesión estilo VS Code merge. ({selectedMergeIds.length}/2 seleccionados)
+          </p>
+        )}
       </motion.div>
 
       {loading ? (
@@ -137,6 +206,8 @@ const HistoryView = ({ onEditCardio, onEditWorkout }) => {
                 
                 const isConfirming = deleteConfirm === workout.id;
 
+                const isSelectedForMerge = selectedMergeIds.includes(workout.id);
+
                 return (
                   <div style={{ ...style, paddingBottom: '16px' }}>
                     <motion.div
@@ -147,19 +218,36 @@ const HistoryView = ({ onEditCardio, onEditWorkout }) => {
                       className="relative h-full"
                     >
                       <Card 
-                        onClick={() => setSelectedWorkout(workout)}
-                        className={`p-0 group transition-all duration-500 rounded-3xl md:rounded-2xl border-white/5 h-full cursor-pointer ${isConfirming ? 'border-red-500/50 scale-[0.98] blur-[2px] grayscale opacity-40' : 'hover:border-accent/30 active:scale-[0.99]'}`}
+                        onClick={() => {
+                          if (isMergeMode) {
+                            toggleMergeSelect(workout.id);
+                          } else {
+                            setSelectedWorkout(workout);
+                          }
+                        }}
+                        className={`p-0 group transition-all duration-500 rounded-3xl md:rounded-2xl border-white/5 h-full cursor-pointer ${
+                          isSelectedForMerge 
+                            ? 'border-accent bg-accent/10 shadow-[0_0_30px_rgba(var(--accent-rgb),0.3)]' 
+                            : isConfirming ? 'border-red-500/50 scale-[0.98] blur-[2px] grayscale opacity-40' : 'hover:border-accent/30 active:scale-[0.99]'
+                        }`}
                       >
                         <div className="flex flex-col md:flex-row h-full">
                           {/* Info principal */}
                           <div className="flex-1 p-6 md:p-8 md:border-r border-white/5 bg-white/[0.01] text-left">
-                            <div className="flex items-center gap-3 mb-4">
-                              <div className="p-2 bg-accent/10 rounded-lg">
-                                <Calendar size={12} className="text-accent" />
+                            <div className="flex items-center justify-between gap-3 mb-4">
+                              <div className="flex items-center gap-3">
+                                <div className="p-2 bg-accent/10 rounded-lg">
+                                  <Calendar size={12} className="text-accent" />
+                                </div>
+                                <span className="text-[0.6rem] font-black text-white/30 uppercase tracking-[0.2em]">
+                                  {workout.createdAt.toLocaleDateString('es-ES', { day: 'numeric', month: 'long', year: 'numeric' }).toUpperCase()}
+                                </span>
                               </div>
-                              <span className="text-[0.6rem] font-black text-white/30 uppercase tracking-[0.2em]">
-                                {workout.createdAt.toLocaleDateString('es-ES', { day: 'numeric', month: 'long', year: 'numeric' }).toUpperCase()}
-                              </span>
+                              {isMergeMode && (
+                                <div className={`w-6 h-6 rounded-full border flex items-center justify-center transition-colors ${isSelectedForMerge ? 'bg-accent border-accent text-black' : 'border-white/20 text-transparent'}`}>
+                                  <Check size={14} strokeWidth={3} />
+                                </div>
+                              )}
                             </div>
                             
                             <div className="flex items-start justify-between mb-6">
@@ -278,6 +366,17 @@ const HistoryView = ({ onEditCardio, onEditWorkout }) => {
           setSelectedWorkout(null);
           setDeleteConfirm(id);
         }}
+      />
+
+      <WorkoutMergeModal
+        isOpen={showMergeModal}
+        workoutA={workoutA}
+        workoutB={workoutB}
+        onClose={() => {
+          setShowMergeModal(false);
+          setSelectedMergeIds([]);
+        }}
+        onMergeComplete={handleCompleteMerge}
       />
     </div>
   );
