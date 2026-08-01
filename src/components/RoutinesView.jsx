@@ -768,7 +768,15 @@ const RoutinesView = ({ onStartRoutine, onEditRoutine }) => {
           ...ex,
           name: ex.name ? ex.name.toUpperCase() : 'UNKNOWN',
           muscle: ex.muscle || 'OTROS',
-          type: ex.type || 'FUERZA'
+          type: ex.type || 'FUERZA',
+          mainName: ex.mainName ? ex.mainName.toUpperCase() : (ex.name ? ex.name.toUpperCase() : 'UNKNOWN'),
+          mainMuscle: ex.mainMuscle || ex.muscle || 'OTROS',
+          mainType: ex.mainType || ex.type || 'FUERZA',
+          alternatives: (ex.alternatives || []).map(alt => ({
+            name: alt.name ? alt.name.toUpperCase() : '',
+            muscle: alt.muscle || 'OTROS',
+            type: alt.type || 'FUERZA'
+          }))
         }));
 
         await addDoc(collection(db, 'routines'), {
@@ -838,7 +846,15 @@ const RoutinesView = ({ onStartRoutine, onEditRoutine }) => {
         ...ex,
         name: ex.name ? ex.name.toUpperCase() : 'UNKNOWN',
         muscle: ex.muscle || 'OTROS',
-        type: ex.type || 'FUERZA'
+        type: ex.type || 'FUERZA',
+        mainName: ex.mainName ? ex.mainName.toUpperCase() : (ex.name ? ex.name.toUpperCase() : 'UNKNOWN'),
+        mainMuscle: ex.mainMuscle || ex.muscle || 'OTROS',
+        mainType: ex.mainType || ex.type || 'FUERZA',
+        alternatives: (ex.alternatives || []).map(alt => ({
+          name: alt.name ? alt.name.toUpperCase() : '',
+          muscle: alt.muscle || 'OTROS',
+          type: alt.type || 'FUERZA'
+        }))
       }));
 
       // 4. Update ONLY exercises on the target routine
