@@ -19,7 +19,8 @@ const ActiveSession = ({
     notes,
     setNotes,
     onInjectWarmup,
-    historyMap
+    historyMap,
+    onSelectExerciseOption
 }) => {
   const [selectedExIdx, setSelectedExIdx] = useState(null);
   const [currentSetIdx, setCurrentSetIdx] = useState(0);
@@ -174,6 +175,36 @@ const ActiveSession = ({
             <h2 className="text-3xl md:text-4xl font-display font-black uppercase tracking-tight leading-tight text-white mb-2">
               {currentEx.name}
             </h2>
+            {currentEx.alternatives && currentEx.alternatives.length > 0 && (
+              <div className="mt-3 flex items-center justify-center gap-2 flex-wrap">
+                <span className="text-[0.55rem] font-black text-white/30 uppercase tracking-widest">Opción:</span>
+                <button
+                  type="button"
+                  onClick={() => onSelectExerciseOption && onSelectExerciseOption(currentEx.id, { name: currentEx.mainName || currentEx.name, muscle: currentEx.mainMuscle || currentEx.muscle, type: currentEx.mainType || currentEx.type })}
+                  className={`px-2.5 py-1 rounded-lg text-[0.6rem] uppercase transition-all cursor-pointer ${
+                    !currentEx.selectedAltIndex && currentEx.selectedAltIndex !== 0
+                      ? 'bg-accent text-black font-black shadow-[0_0_15px_rgba(var(--accent-rgb),0.3)]'
+                      : 'bg-white/5 text-white/50 hover:text-white font-bold'
+                  }`}
+                >
+                  ★ {currentEx.mainName || currentEx.name}
+                </button>
+                {currentEx.alternatives.map((alt, altIdx) => (
+                  <button
+                    key={altIdx}
+                    type="button"
+                    onClick={() => onSelectExerciseOption && onSelectExerciseOption(currentEx.id, alt, altIdx)}
+                    className={`px-2.5 py-1 rounded-lg text-[0.6rem] uppercase transition-all cursor-pointer ${
+                      currentEx.selectedAltIndex === altIdx
+                        ? 'bg-accent text-black font-black shadow-[0_0_15px_rgba(var(--accent-rgb),0.3)]'
+                        : 'bg-white/5 text-white/50 hover:text-white font-bold'
+                    }`}
+                  >
+                    {alt.name}
+                  </button>
+                ))}
+              </div>
+            )}
           </div>
     
           <AnimatePresence mode="wait">

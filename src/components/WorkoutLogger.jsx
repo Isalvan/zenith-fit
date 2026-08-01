@@ -26,7 +26,7 @@ const WorkoutLogger = ({ onBack, editData = null, config = null }) => {
   const [isSaving, setIsSaving] = useState(false);
   const [showLibrary, setShowLibrary] = useState(false);
   const [searchQuery, setSearchQuery] = useState('');
-  const [isCreatingExercise, setIsCreatingExercise] = useState(false);
+  const [targetExerciseForAlt, setTargetExerciseForAlt] = useState(null);
   
   const [startTime, setStartTime] = useState('');
   const [endTime, setEndTime] = useState('');
@@ -264,13 +264,49 @@ const WorkoutLogger = ({ onBack, editData = null, config = null }) => {
   };
 
   const addExerciseFromLibrary = (exercise) => {
-    setExercises([...exercises, { 
-      id: Date.now(), 
-      name: exercise.name,
-      muscle: exercise.muscle,
-      type: exercise.type || 'FUERZA',
-      sets: [{ weight: '', reps: '', rpe: '', targetRpe: '', setType: 'R' }] 
-    }]);
+    if (targetExerciseForAlt) {
+      setExercises(exercises.map(ex => {
+        if (ex.id === targetExerciseForAlt) {
+          const mainName = ex.mainName || ex.name;
+          const mainMuscle = ex.mainMuscle || ex.muscle;
+          const mainType = ex.mainType || ex.type;
+          const currentAlts = ex.alternatives || [];
+
+          // Prevenir duplicado de alternativa
+          if (currentAlts.some(a => a.name === exercise.name) || mainName === exercise.name) {
+            toast("Este ejercicio ya está configurado en el hueco.", 'warning');
+            return ex;
+          }
+
+          if (1 + currentAlts.length >= 5) {
+            toast("Máximo 5 ejercicios por hueco.", 'warning');
+            return ex;
+          }
+
+          return {
+            ...ex,
+            mainName,
+            mainMuscle,
+            mainType,
+            alternatives: [...currentAlts, { name: exercise.name, muscle: exercise.muscle, type: exercise.type || 'FUERZA' }]
+          };
+        }
+        return ex;
+      }));
+      setTargetExerciseForAlt(null);
+    } else {
+      setExercises([...exercises, { 
+        id: Date.now(), 
+        name: exercise.name,
+        muscle: exercise.muscle,
+        type: exercise.type || 'FUERZA',
+        mainName: exercise.name,
+        mainMuscle: exercise.muscle,
+        mainType: exercise.type || 'FUERZA',
+        alternatives: [],
+        sets: [{ weight: '', reps: '', rpe: '', targetRpe: '', setType: 'R' }] 
+      }]);
+    }
     setShowLibrary(false);
     setSearchQuery('');
   };
@@ -308,6 +344,32 @@ const WorkoutLogger = ({ onBack, editData = null, config = null }) => {
 
   const removeExercise = (id) => {
     setExercises(exercises.filter(ex => ex.id !== id));
+  };
+
+  const handleOpenAlternativesModal = (exerciseId) => {
+    const ex = exercises.find(e => e.id === exerciseId);
+    if (!ex) return;
+    const totalCount = 1 + (ex.alternatives ? ex.alternatives.length : 0);
+    if (totalCount >= 5) {
+      return toast("Alcanzado el máximo de 5 ejercicios por hueco (1 principal + 4 alternativas)", 'warning');
+    }
+    setTargetExerciseForAlt(exerciseId);
+    setShowLibrary(true);
+  };
+
+  const handleSelectExerciseOption = (exerciseId, selectedOpt, altIndex = null) => {
+    setExercises(exercises.map(ex => {
+      if (ex.id === exerciseId) {
+        return {
+          ...ex,
+          name: selectedOpt.name,
+          muscle: selectedOpt.muscle,
+          type: selectedOpt.type,
+          selectedAltIndex: altIndex
+        };
+      }
+      return ex;
+    }));
   };
 
   const handleInjectWarmup = (exerciseId) => {
@@ -354,11 +416,18 @@ const WorkoutLogger = ({ onBack, editData = null, config = null }) => {
         name: ex.name,
         muscle: ex.muscle,
         type: ex.type,
+        ...(isEditingRoutine ? {
+          mainName: ex.mainName || ex.name,
+          mainMuscle: ex.mainMuscle || ex.muscle,
+          mainType: ex.mainType || ex.type,
+          alternatives: ex.alternatives || []
+        } : {}),
         sets: ex.sets.map(s => ({
           weight: isEditingRoutine ? s.weight : (Number(s.weight) || 0),
           reps: isEditingRoutine ? s.reps : (Number(s.reps) || 0),
           rpe: isEditingRoutine ? s.rpe : (Number(s.rpe) || 0),
-          setType: s.setType || 'R'
+          setType: s.setType || 'R',
+          timestamp: s.timestamp || null
         }))
       })),
       updatedAt: serverTimestamp()
@@ -403,6 +472,7 @@ const WorkoutLogger = ({ onBack, editData = null, config = null }) => {
         setNotes={setNotes}
         onInjectWarmup={handleInjectWarmup}
         historyMap={historyMap}
+        onSelectExerciseOption={handleSelectExerciseOption}
       />
     );
   }
@@ -453,9 +523,11 @@ const WorkoutLogger = ({ onBack, editData = null, config = null }) => {
                         onUpdateSet={updateSet}
                         onRemoveSet={removeSet}
                         onRemoveExercise={removeExercise}
-                        historyData={historyMap[ex.name]}
+                        historyData={historyMap[ex.name ? ex.name.trim().toUpperCase() : '']}
                         isEditingRoutine={isEditingRoutine}
                         onInjectWarmup={handleInjectWarmup}
+                        onOpenAlternativesModal={handleOpenAlternativesModal}
+                        onSelectExerciseOption={handleSelectExerciseOption}
                     />
                 ))}
             </AnimatePresence>
