@@ -31,7 +31,7 @@ const ExportView = () => {
   const [savingPrefs, setSavingPrefs] = useState(false);
 
   const [dateRange, setDateRange] = useState('all');
-  const [lastNCount, setLastNCount] = useState(5);
+  const [lastNCount, setLastNCount] = useState('5');
   const [selectedMuscles, setSelectedMuscles] = useState([...Object.keys(EXERCISES), 'OTROS']);
   const [selectedStats, setSelectedStats] = useState(['volumen_total', 'repeticiones_totales', 'rpe_promedio', 'frecuencia_semanal']);
   const [selectedExercises, setSelectedExercises] = useState([]);
@@ -83,8 +83,9 @@ const ExportView = () => {
         });
 
         data.forEach(w => w.exercises?.forEach(ex => {
-            uniqueEx.add(ex.name);
-            const m = ex.muscle || ex.muscleGroup || exerciseToMuscleMap[ex.name.toUpperCase()] || 'OTROS';
+            if (ex.name) uniqueEx.add(ex.name.trim());
+            const exNameClean = ex.name ? ex.name.trim() : '';
+            const m = ex.muscle || ex.muscleGroup || exerciseToMuscleMap[exNameClean.toUpperCase()] || 'OTROS';
             uniqueMuscles.add(m);
         }));
         
@@ -156,7 +157,8 @@ const ExportView = () => {
     } else if (dateRange === 'this_week') {
         filtered = filtered.filter(w => w.createdAt >= isoMonday);
     } else if (dateRange === 'lastN') {
-        const n = Math.max(1, Number(lastNCount) || 1);
+        const parsed = parseInt(lastNCount, 10);
+        const n = !isNaN(parsed) && parsed >= 1 ? parsed : 5;
         filtered = filtered.slice(0, n);
     }
 
@@ -204,8 +206,11 @@ const ExportView = () => {
         let exercises = [];
         if (!isCardio) {
             exercises = w.exercises?.filter(ex => {
-                const muscle = ex.muscle || ex.muscleGroup || exerciseToMuscle[ex.name.toUpperCase()] || 'OTROS';
-                return selectedMuscles.includes(muscle) && selectedExercises.includes(ex.name);
+                const exNameClean = ex.name ? ex.name.trim() : '';
+                const muscle = ex.muscle || ex.muscleGroup || exerciseToMuscle[exNameClean.toUpperCase()] || 'OTROS';
+                const isMuscleSelected = selectedMuscles.includes(muscle);
+                const isExerciseSelected = selectedExercises.some(sEx => sEx && sEx.trim().toUpperCase() === exNameClean.toUpperCase());
+                return isMuscleSelected && isExerciseSelected;
             }) || [];
         }
 
@@ -497,20 +502,23 @@ const ExportView = () => {
 
   const getAllUniqueExercises = () => {
     const set = new Set();
-    workouts.forEach(w => w.exercises?.forEach(ex => set.add(ex.name)));
+    workouts.forEach(w => w.exercises?.forEach(ex => {
+      if (ex.name) set.add(ex.name.trim());
+    }));
     return Array.from(set).sort();
   };
 
   const getAllUniqueMuscles = () => {
     const set = new Set(Object.keys(EXERCISES));
     const exerciseToMuscleMap = {};
-    Object.values(EXERCISES).flat().forEach(ex => exerciseToMuscleMap[ex.name.toUpperCase()] = ex.muscle);
+    Object.values(EXERCISES).flat().forEach(ex => exerciseToMuscleMap[ex.name.trim().toUpperCase()] = ex.muscle);
     customExercises.forEach(ex => {
-      if (ex.name) exerciseToMuscleMap[ex.name.toUpperCase()] = ex.muscle;
+      if (ex.name) exerciseToMuscleMap[ex.name.trim().toUpperCase()] = ex.muscle;
     });
     
     workouts.forEach(w => w.exercises?.forEach(ex => {
-        const m = ex.muscle || ex.muscleGroup || exerciseToMuscleMap[ex.name.toUpperCase()] || 'OTROS';
+        const exNameClean = ex.name ? ex.name.trim() : '';
+        const m = ex.muscle || ex.muscleGroup || exerciseToMuscleMap[exNameClean.toUpperCase()] || 'OTROS';
         set.add(m);
     }));
     return Array.from(set);
