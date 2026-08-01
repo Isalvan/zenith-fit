@@ -233,13 +233,25 @@ const ExportView = () => {
                 sessionVolume += (peso * reps);
                 totalRepsGlobal += reps;
 
-                return { tipo_serie, peso_kg: peso, repeticiones_completadas: reps, esfuerzo_rpe: rpe, "1rm_estimado_kg": rm_estimado };
+                return { 
+                    tipo_serie, 
+                    peso_kg: peso, 
+                    repeticiones_completadas: reps, 
+                    esfuerzo_rpe: rpe, 
+                    "1rm_estimado_kg": rm_estimado,
+                    hora_registro: s.timestamp || null
+                };
             });
+
+            // Calcular hora de fin del ejercicio y descansos
+            const setsWithTime = (ex.sets || []).filter(s => s.timestamp);
+            const hora_fin = setsWithTime.length > 0 ? setsWithTime[setsWithTime.length - 1].timestamp : null;
 
             return {
                 nombre_ejercicio: ex.name,
                 grupo_muscular: ex.muscle || ex.muscleGroup || exerciseToMuscle[ex.name.toUpperCase()] || 'OTROS',
                 etiqueta_equipo: ex.type || exerciseToType[ex.name.toUpperCase()] || null,
+                hora_finalizacion: hora_fin,
                 series: series_procesadas
             };
         });
@@ -399,11 +411,12 @@ const ExportView = () => {
       } else {
         s.ejercicios.forEach(ex => {
           const tag = ex.etiqueta_equipo ? ` [${ex.etiqueta_equipo}]` : '';
-          md += `#### ${ex.nombre_ejercicio} — ${ex.grupo_muscular}${tag}\n`;
-          md += `| # | Tipo | Peso | Reps | RPE | 1RM Est. |\n`;
-          md += `| :--- | :--- | :--- | :--- | :--- | :--- |\n`;
+          const horaFinTag = ex.hora_finalizacion ? ` (Fin: ${ex.hora_finalizacion})` : '';
+          md += `#### ${ex.nombre_ejercicio} — ${ex.grupo_muscular}${tag}${horaFinTag}\n`;
+          md += `| # | Tipo | Hora | Peso | Reps | RPE | 1RM Est. |\n`;
+          md += `| :--- | :--- | :--- | :--- | :--- | :--- | :--- |\n`;
           (ex.series || []).forEach((ser, i) => {
-            md += `| ${i + 1} | ${ser.tipo_serie} | ${ser.peso_kg}kg | ${ser.repeticiones_completadas} | ${ser.esfuerzo_rpe ?? ''} | ${ser["1rm_estimado_kg"] ?? ''}${ser["1rm_estimado_kg"] != null ? 'kg' : ''} |\n`;
+            md += `| ${i + 1} | ${ser.tipo_serie} | ${ser.hora_registro ?? '-'} | ${ser.peso_kg}kg | ${ser.repeticiones_completadas} | ${ser.esfuerzo_rpe ?? ''} | ${ser["1rm_estimado_kg"] ?? ''}${ser["1rm_estimado_kg"] != null ? 'kg' : ''} |\n`;
           });
           md += `\n`;
         });
