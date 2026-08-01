@@ -5,6 +5,7 @@ import { Card } from '../ui/Card';
 import { Button } from '../ui/Button';
 import { Input } from '../ui/Input';
 import { Badge } from '../ui/Badge';
+import { BestSetReference } from './ExerciseCard';
 
 const ActiveSession = ({
     exercises,
@@ -171,9 +172,12 @@ const ActiveSession = ({
     
           <div className="text-center mb-10 px-2">
             <Badge variant="muted" className="mb-4 text-[0.55rem] tracking-widest">{currentEx.muscle} • {currentEx.type}</Badge>
-            <h2 className="text-3xl md:text-4xl font-display font-black uppercase tracking-tight leading-tight text-white mb-2">
+            <h2 className="text-3xl md:text-4xl font-display font-black uppercase tracking-tight leading-tight text-white mb-3">
               {currentEx.name}
             </h2>
+            <div className="flex justify-center">
+              <BestSetReference exerciseName={currentEx.name} historyData={historyData} />
+            </div>
           </div>
     
           <AnimatePresence mode="wait">
