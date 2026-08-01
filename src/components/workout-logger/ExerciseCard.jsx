@@ -128,7 +128,9 @@ export const ExerciseCard = ({
   dragControls,
   historyData,
   isEditingRoutine,
-  onInjectWarmup
+  onInjectWarmup,
+  onOpenAlternativesModal,
+  onSelectExerciseOption
 }) => {
   const [showRPEInfo, setShowRPEInfo] = useState(false);
 
@@ -178,15 +180,31 @@ export const ExerciseCard = ({
 
       <div className="flex justify-between items-start mb-2 pr-2">
         <div>
-          <h3 className="text-lg md:text-xl font-bold tracking-tight group-hover:text-accent transition-colors uppercase leading-tight">
-            {exercise.name}
-          </h3>
+          <div className="flex items-center gap-2">
+            <h3 className="text-lg md:text-xl font-bold tracking-tight group-hover:text-accent transition-colors uppercase leading-tight">
+              {exercise.name}
+            </h3>
+            {exercise.alternatives && exercise.alternatives.length > 0 && (
+              <span className="text-[0.55rem] font-extrabold text-accent bg-accent/10 px-2 py-0.5 rounded-full border border-accent/20">
+                +{exercise.alternatives.length} Alt
+              </span>
+            )}
+          </div>
           <div className="flex gap-2 mt-2">
             <Badge variant="primary" className="text-[0.5rem] md:text-[0.6rem]">{exercise.muscle}</Badge>
             <Badge variant="muted" className="text-[0.5rem] md:text-[0.6rem]">{exercise.type}</Badge>
           </div>
         </div>
         <div className="flex items-center gap-2">
+          {onOpenAlternativesModal && (
+            <button
+              onClick={() => onOpenAlternativesModal(exercise.id)}
+              className="px-2.5 py-1 text-[0.6rem] font-black uppercase tracking-wider text-accent bg-accent/10 hover:bg-accent/20 rounded-lg border border-accent/20 transition-all cursor-pointer flex items-center gap-1 active:scale-95"
+              title="Gestionar ejercicios alternativos (máx. 5 por hueco)"
+            >
+              <Plus size={12} /> Alternativas
+            </button>
+          )}
           <button 
             onClick={() => onRemoveExercise(exercise.id)} 
             className="p-2 text-red-500/40 hover:text-red-500 hover:bg-red-500/10 rounded-lg transition-all cursor-pointer shrink-0"
@@ -195,6 +213,40 @@ export const ExerciseCard = ({
           </button>
         </div>
       </div>
+
+      {/* Selector de Alternativas durante el Entrenamiento */}
+      {exercise.alternatives && exercise.alternatives.length > 0 && (
+        <div className="mb-3 p-2 bg-white/[0.02] border border-white/5 rounded-xl flex items-center gap-2 overflow-x-auto custom-scrollbar">
+          <span className="text-[0.55rem] font-black text-white/30 uppercase tracking-widest shrink-0">Opciones:</span>
+          {/* Opción Principal */}
+          <button
+            type="button"
+            onClick={() => onSelectExerciseOption && onSelectExerciseOption(exercise.id, { name: exercise.mainName || exercise.name, muscle: exercise.mainMuscle || exercise.muscle, type: exercise.mainType || exercise.type })}
+            className={`px-2.5 py-1 rounded-lg text-[0.6rem] font-extrabold uppercase transition-all shrink-0 cursor-pointer ${
+              !exercise.selectedAltIndex && exercise.selectedAltIndex !== 0
+                ? 'bg-accent text-black font-black shadow-[0_0_15px_rgba(var(--accent-rgb),0.3)]'
+                : 'bg-white/5 text-white/50 hover:text-white'
+            }`}
+          >
+            ★ {exercise.mainName || exercise.name}
+          </button>
+          {/* Opciones Alternativas */}
+          {exercise.alternatives.map((alt, altIdx) => (
+            <button
+              key={altIdx}
+              type="button"
+              onClick={() => onSelectExerciseOption && onSelectExerciseOption(exercise.id, alt, altIdx)}
+              className={`px-2.5 py-1 rounded-lg text-[0.6rem] font-bold uppercase transition-all shrink-0 cursor-pointer ${
+                exercise.selectedAltIndex === altIdx
+                  ? 'bg-accent text-black font-black shadow-[0_0_15px_rgba(var(--accent-rgb),0.3)]'
+                  : 'bg-white/5 text-white/50 hover:text-white'
+              }`}
+            >
+              {alt.name}
+            </button>
+          ))}
+        </div>
+      )}
 
       {/* Referencia Récord: Mejor Serie Histórica / Último Entrenamiento */}
       {!isEditingRoutine && (
@@ -342,7 +394,7 @@ export const ExerciseCard = ({
   );
 };
 
-export const DraggableExercise = ({ exercise, onAddSet, onUpdateSet, onRemoveSet, onRemoveExercise, historyData, isEditingRoutine, onInjectWarmup }) => {
+export const DraggableExercise = ({ exercise, onAddSet, onUpdateSet, onRemoveSet, onRemoveExercise, historyData, isEditingRoutine, onInjectWarmup, onOpenAlternativesModal, onSelectExerciseOption }) => {
     const dragControls = useDragControls();
     
     return (
@@ -366,6 +418,8 @@ export const DraggableExercise = ({ exercise, onAddSet, onUpdateSet, onRemoveSet
                 historyData={historyData}
                 isEditingRoutine={isEditingRoutine}
                 onInjectWarmup={onInjectWarmup}
+                onOpenAlternativesModal={onOpenAlternativesModal}
+                onSelectExerciseOption={onSelectExerciseOption}
             />
         </Reorder.Item>
     );
