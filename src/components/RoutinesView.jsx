@@ -22,16 +22,38 @@ const DAYS_OF_WEEK = [
 
 const EXAMPLE_ROUTINE = [
   {
-    "name": "EJEMPLO: PUSH DAY",
+    "name": "EJEMPLO: PUSH DAY (CON ALTERNATIVAS)",
     "exercises": [
       {
         "name": "PRESS DE BANCA",
         "muscle": "PECHO",
         "type": "BARRA",
+        "mainName": "PRESS DE BANCA",
+        "mainMuscle": "PECHO",
+        "mainType": "BARRA",
+        "alternatives": [
+          { "name": "PRESS INCLINADO MANCUERNAS", "muscle": "PECHO", "type": "MANCUERNA" },
+          { "name": "PRESS PECHO MÁQUINA", "muscle": "PECHO", "type": "MÁQUINA" }
+        ],
         "sets": [
           { "setType": "W", "rpe": "5" },
           { "setType": "R", "rpe": "8" },
           { "setType": "F", "rpe": "10" }
+        ]
+      },
+      {
+        "name": "PRESS MILITAR",
+        "muscle": "HOMBROS",
+        "type": "BARRA",
+        "mainName": "PRESS MILITAR",
+        "mainMuscle": "HOMBROS",
+        "mainType": "BARRA",
+        "alternatives": [
+          { "name": "PRESS MILITAR MANCUERNAS", "muscle": "HOMBROS", "type": "MANCUERNA" }
+        ],
+        "sets": [
+          { "setType": "R", "rpe": "8" },
+          { "setType": "R", "rpe": "8" }
         ]
       }
     ]
