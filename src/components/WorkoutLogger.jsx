@@ -307,7 +307,17 @@ const WorkoutLogger = ({ onBack, editData = null, config = null }) => {
       ex.id === exerciseId 
         ? { ...ex, sets: ex.sets.map((set, idx) => {
             if (idx === setIndex) {
-              return typeof fieldOrObj === 'object' ? { ...set, ...fieldOrObj } : { ...set, [fieldOrObj]: value };
+              const updated = typeof fieldOrObj === 'object' ? { ...set, ...fieldOrObj } : { ...set, [fieldOrObj]: value };
+              // Auto-assign timestamp (HH:mm:ss) if reps are updated and timestamp is missing/empty
+              if (!isEditingRoutine && (fieldOrObj === 'reps' || (typeof fieldOrObj === 'object' && fieldOrObj.reps !== undefined))) {
+                const repVal = typeof fieldOrObj === 'object' ? fieldOrObj.reps : value;
+                if (repVal !== '' && repVal !== null && !updated.timestamp) {
+                  const now = new Date();
+                  const timeStr = `${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}:${String(now.getSeconds()).padStart(2, '0')}`;
+                  updated.timestamp = timeStr;
+                }
+              }
+              return updated;
             }
             return set;
           })}
@@ -367,7 +377,8 @@ const WorkoutLogger = ({ onBack, editData = null, config = null }) => {
           weight: isEditingRoutine ? s.weight : (Number(s.weight) || 0),
           reps: isEditingRoutine ? s.reps : (Number(s.reps) || 0),
           rpe: isEditingRoutine ? s.rpe : (Number(s.rpe) || 0),
-          setType: s.setType || 'R'
+          setType: s.setType || 'R',
+          timestamp: s.timestamp || null
         }))
       })),
       updatedAt: serverTimestamp()

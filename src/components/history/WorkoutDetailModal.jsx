@@ -109,44 +109,112 @@ const WorkoutDetailModal = ({ isOpen, workout, onClose, onEdit, onDelete }) => {
             {/* Exercise List Breakdown for Strength Workouts */}
             {!isCardio && workout.exercises && workout.exercises.length > 0 && (
               <div className="space-y-4">
-                <h3 className="text-xs font-black text-white/40 uppercase tracking-widest">Desglose de Ejercicios</h3>
-                <div className="space-y-3">
-                  {workout.exercises.map((ex, exIdx) => (
-                    <div key={exIdx} className="p-4 rounded-2xl bg-white/[0.03] border border-white/5 space-y-3">
-                      <div className="flex items-center justify-between">
-                        <span className="font-black text-sm uppercase tracking-tight text-white">{ex.name}</span>
-                        <div className="flex gap-1.5">
-                          {ex.muscle && <Badge variant="primary" className="text-[0.5rem]">{ex.muscle}</Badge>}
-                          {ex.type && <Badge variant="muted" className="text-[0.5rem]">{ex.type}</Badge>}
-                        </div>
-                      </div>
+                <h3 className="text-xs font-black text-white/40 uppercase tracking-widest">Desglose de Ejercicios y Descansos</h3>
+                <div className="space-y-4">
+                  {workout.exercises.map((ex, exIdx) => {
+                    // Hora de finalización del ejercicio (última serie con timestamp)
+                    const setsWithTime = (ex.sets || []).filter(s => s.timestamp);
+                    const lastSetTime = setsWithTime.length > 0 ? setsWithTime[setsWithTime.length - 1].timestamp : null;
 
-                      <div className="space-y-1.5 border-t border-white/5 pt-2">
-                        {ex.sets && ex.sets.map((set, setIdx) => {
-                          const setTypeLabel = set.setType === 'W' ? 'Calentamiento' : set.setType === 'F' ? 'Fallo' : 'Efectiva';
-                          const setTypeColor = set.setType === 'W' ? 'text-white/30' : set.setType === 'F' ? 'text-red-400' : 'text-accent';
+                    // Tiempo hasta el comienzo del siguiente ejercicio
+                    let restToNextExStr = null;
+                    if (lastSetTime && exIdx < workout.exercises.length - 1) {
+                      const nextExSetsWithTime = (workout.exercises[exIdx + 1].sets || []).filter(s => s.timestamp);
+                      if (nextExSetsWithTime.length > 0) {
+                        const firstNextTime = nextExSetsWithTime[0].timestamp;
+                        const [h1, m1, s1] = lastSetTime.split(':').map(Number);
+                        const [h2, m2, s2] = firstNextTime.split(':').map(Number);
+                        const sec1 = h1 * 3600 + m1 * 60 + (s1 || 0);
+                        const sec2 = h2 * 3600 + m2 * 60 + (s2 || 0);
+                        let diffSec = sec2 - sec1;
+                        if (diffSec > 0) {
+                          const mins = Math.floor(diffSec / 60);
+                          const secs = diffSec % 60;
+                          restToNextExStr = mins > 0 ? `${mins}m ${secs}s` : `${secs}s`;
+                        }
+                      }
+                    }
 
-                          return (
-                            <div key={setIdx} className="flex items-center justify-between text-xs py-1 px-2.5 rounded-lg bg-white/[0.02]">
-                              <span className={`font-black text-[0.65rem] ${setTypeColor}`}>
-                                Serie {setIdx + 1} ({setTypeLabel})
-                              </span>
-                              <div className="flex items-center gap-4">
-                                <span className="font-bold text-white">{set.weight || 0} kg</span>
-                                <span className="text-white/40">×</span>
-                                <span className="font-bold text-white">{set.reps || 0} reps</span>
-                                {set.rpe > 0 && (
-                                  <span className="text-[0.6rem] font-black text-accent bg-accent/10 px-2 py-0.5 rounded-md">
-                                    RPE {set.rpe}
-                                  </span>
-                                )}
-                              </div>
+                    return (
+                      <div key={exIdx} className="space-y-2">
+                        <div className="p-4 rounded-2xl bg-white/[0.03] border border-white/5 space-y-3">
+                          <div className="flex items-center justify-between">
+                            <div className="flex items-center gap-2">
+                              <span className="font-black text-sm uppercase tracking-tight text-white">{ex.name}</span>
+                              {lastSetTime && (
+                                <span className="text-[0.6rem] font-bold text-accent/80 bg-accent/10 px-2 py-0.5 rounded-md flex items-center gap-1">
+                                  <Clock size={10} /> Fin: {lastSetTime}
+                                </span>
+                              )}
                             </div>
-                          );
-                        })}
+                            <div className="flex gap-1.5">
+                              {ex.muscle && <Badge variant="primary" className="text-[0.5rem]">{ex.muscle}</Badge>}
+                              {ex.type && <Badge variant="muted" className="text-[0.5rem]">{ex.type}</Badge>}
+                            </div>
+                          </div>
+
+                          <div className="space-y-1.5 border-t border-white/5 pt-2">
+                            {ex.sets && ex.sets.map((set, setIdx) => {
+                              const setTypeLabel = set.setType === 'W' ? 'Calentamiento' : set.setType === 'F' ? 'Fallo' : 'Efectiva';
+                              const setTypeColor = set.setType === 'W' ? 'text-white/30' : set.setType === 'F' ? 'text-red-400' : 'text-accent';
+
+                              // Calcular descanso respecto a la serie anterior
+                              let setRestStr = null;
+                              if (setIdx > 0 && set.timestamp && ex.sets[setIdx - 1].timestamp) {
+                                const [h1, m1, s1] = ex.sets[setIdx - 1].timestamp.split(':').map(Number);
+                                const [h2, m2, s2] = set.timestamp.split(':').map(Number);
+                                const sec1 = h1 * 3600 + m1 * 60 + (s1 || 0);
+                                const sec2 = h2 * 3600 + m2 * 60 + (s2 || 0);
+                                let diffSec = sec2 - sec1;
+                                if (diffSec > 0) {
+                                  const mins = Math.floor(diffSec / 60);
+                                  const secs = diffSec % 60;
+                                  setRestStr = mins > 0 ? `${mins}m ${secs}s` : `${secs}s`;
+                                }
+                              }
+
+                              return (
+                                <div key={setIdx} className="flex flex-col gap-1">
+                                  {setRestStr && (
+                                    <div className="text-[0.55rem] font-black text-accent/60 uppercase tracking-widest text-center py-0.5 bg-accent/[0.03] rounded-md border border-accent/10 w-fit mx-auto px-2 flex items-center gap-1">
+                                      <Clock size={10} /> Descanso: {setRestStr}
+                                    </div>
+                                  )}
+                                  <div className="flex items-center justify-between text-xs py-1.5 px-2.5 rounded-lg bg-white/[0.02]">
+                                    <div className="flex items-center gap-2">
+                                      <span className={`font-black text-[0.65rem] ${setTypeColor}`}>
+                                        Serie {setIdx + 1} ({setTypeLabel})
+                                      </span>
+                                      {set.timestamp && (
+                                        <span className="text-[0.6rem] font-medium text-white/30">
+                                          {set.timestamp}
+                                        </span>
+                                      )}
+                                    </div>
+                                    <div className="flex items-center gap-4">
+                                      <span className="font-bold text-white">{set.weight || 0} kg</span>
+                                      <span className="text-white/40">×</span>
+                                      <span className="font-bold text-white">{set.reps || 0} reps</span>
+                                      {set.rpe > 0 && (
+                                        <span className="text-[0.6rem] font-black text-accent bg-accent/10 px-2 py-0.5 rounded-md">
+                                          RPE {set.rpe}
+                                        </span>
+                                      )}
+                                    </div>
+                                  </div>
+                                </div>
+                              );
+                            })}
+                          </div>
+                        </div>
+                        {restToNextExStr && (
+                          <div className="text-[0.6rem] font-black text-amber-400/90 uppercase tracking-widest text-center py-1 bg-amber-500/10 rounded-xl border border-amber-500/20 my-2 flex items-center justify-center gap-1.5">
+                            <Clock size={12} /> Transición al siguiente ejercicio: {restToNextExStr}
+                          </div>
+                        )}
                       </div>
-                    </div>
-                  ))}
+                    );
+                  })}
                 </div>
               </div>
             )}
