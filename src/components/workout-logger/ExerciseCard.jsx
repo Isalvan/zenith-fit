@@ -1,10 +1,77 @@
 import React, { useState } from 'react';
-import { Info, GripVertical, Trash2, History, X, Plus } from 'lucide-react';
+import { Info, GripVertical, Trash2, History, X, Plus, Trophy, Clock, Repeat } from 'lucide-react';
 import { motion, AnimatePresence, Reorder, useDragControls } from 'framer-motion';
 import { Card } from '../ui/Card';
 import { Badge } from '../ui/Badge';
 import { Input } from '../ui/Input';
 import { Button } from '../ui/Button';
+
+export const BestSetReference = ({ exerciseName, historyData }) => {
+  const [viewMode, setViewMode] = useState('historical'); // 'historical' | 'last_workout'
+
+  if (!historyData || !historyData.allWorkouts || historyData.allWorkouts.length === 0) {
+    return (
+      <div className="mb-4 flex items-center gap-2 text-white/20 text-[0.6rem] font-bold tracking-widest uppercase bg-white/[0.02] p-2 rounded-xl w-fit border border-white/5">
+        <Trophy size={12} className="text-white/20" />
+        <span>Sin registros previos</span>
+      </div>
+    );
+  }
+
+  // 1. Mejor serie histórica (All-time max weight)
+  let bestHistorical = { weight: 0, reps: 0 };
+  historyData.allWorkouts.forEach(w => {
+    (w.sets || []).forEach(s => {
+      const weight = Number(s.weight) || 0;
+      const reps = Number(s.reps) || 0;
+      if (weight > bestHistorical.weight || (weight === bestHistorical.weight && reps > bestHistorical.reps)) {
+        bestHistorical = { weight, reps };
+      }
+    });
+  });
+
+  // 2. Mejor serie del último entrenamiento
+  const lastWorkout = historyData.allWorkouts[0];
+  let bestLastWorkout = { weight: 0, reps: 0 };
+  if (lastWorkout && lastWorkout.sets) {
+    lastWorkout.sets.forEach(s => {
+      const weight = Number(s.weight) || 0;
+      const reps = Number(s.reps) || 0;
+      if (weight > bestLastWorkout.weight || (weight === bestLastWorkout.weight && reps > bestLastWorkout.reps)) {
+        bestLastWorkout = { weight, reps };
+      }
+    });
+  }
+
+  const toggleMode = (e) => {
+    e.stopPropagation();
+    setViewMode(prev => prev === 'historical' ? 'last_workout' : 'historical');
+  };
+
+  const isHistorical = viewMode === 'historical';
+  const currentSetDisplay = isHistorical ? bestHistorical : bestLastWorkout;
+  const hasValue = currentSetDisplay.weight > 0;
+
+  return (
+    <button
+      type="button"
+      onClick={toggleMode}
+      className={`mb-4 flex items-center gap-2 px-3 py-1.5 rounded-xl border text-[0.6rem] font-black tracking-wider uppercase transition-all cursor-pointer active:scale-95 select-none ${
+        isHistorical
+          ? 'bg-amber-500/10 border-amber-500/30 text-amber-400 hover:bg-amber-500/20'
+          : 'bg-accent/10 border-accent/30 text-accent hover:bg-accent/20'
+      }`}
+      title="Pulsa para cambiar entre Récord Histórico y Último Entrenamiento"
+    >
+      {isHistorical ? <Trophy size={13} className="text-amber-400 shrink-0" /> : <Clock size={13} className="text-accent shrink-0" />}
+      <span className="text-white/50">{isHistorical ? 'Récord Histórico:' : 'Último Entreno:'}</span>
+      <span className="font-extrabold text-white">
+        {hasValue ? `${currentSetDisplay.weight}kg × ${currentSetDisplay.reps}` : 'Sin datos'}
+      </span>
+      <span className="ml-1 text-[0.55rem] text-white/30 lowercase italic">(toca para cambiar)</span>
+    </button>
+  );
+};
 
 export const RPETooltip = () => (
   <div className="absolute bottom-full left-0 mb-4 w-64 md:w-72 bg-black border-2 border-accent/40 p-4 md:p-5 rounded-2xl shadow-[0_20px_80px_rgba(0,0,0,1)] z-[100] text-left ring-1 ring-white/10 opacity-[0.98]">
@@ -129,14 +196,11 @@ export const ExerciseCard = ({
         </div>
       </div>
 
-      {/* Ghost Data (Historial) */}
-      {historyData && !isEditingRoutine && (
-        <div className="mb-4 flex items-center gap-2 text-white/30 text-[0.6rem] font-bold tracking-widest uppercase bg-white/5 p-2 rounded-lg w-fit">
-          <History size={12} className="text-accent/60" />
-          <span>Última vez: {historyData.sets.length} series (Máx: {Math.max(...historyData.sets.map(s => Number(s.weight) || 0))}kg)</span>
-        </div>
+      {/* Referencia Récord: Mejor Serie Histórica / Último Entrenamiento */}
+      {!isEditingRoutine && (
+        <BestSetReference exerciseName={exercise.name} historyData={historyData} />
       )}
-      {(!historyData || isEditingRoutine) && <div className="mb-4"></div>}
+      {isEditingRoutine && <div className="mb-4"></div>}
 
       {/* Cabeceras - Adaptativas */}
       <div className={`flex items-center md:grid ${gridColsClass} gap-2 md:gap-4 mb-2 md:mb-3 text-[0.55rem] md:text-[0.6rem] font-black tracking-widest uppercase text-center px-2 md:px-0`}>
