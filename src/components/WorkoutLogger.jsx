@@ -63,14 +63,13 @@ const WorkoutLogger = ({ onBack, editData = null, config = null }) => {
         setCustomExercises(snap.docs.map(doc => doc.data()));
     }, (err) => console.error(err));
 
-    // Fetch History for Ghost Data
+    // Fetch History for Best Set references (All-time PR & Last Workout PR)
     let unsubHistory = () => {};
     if (!actualEditData && !isEditingRoutine) {
         const qHistory = query(
             collection(db, 'workouts'),
             where('userId', '==', auth.currentUser.uid),
-            orderBy('createdAt', 'desc'),
-            limit(10)
+            orderBy('createdAt', 'desc')
         );
         unsubHistory = onSnapshot(qHistory, (snapHistory) => {
             const map = {};
@@ -78,9 +77,19 @@ const WorkoutLogger = ({ onBack, editData = null, config = null }) => {
                 const data = doc.data();
                 if (data.exercises) {
                     data.exercises.forEach(ex => {
-                        if (!map[ex.name]) {
-                            map[ex.name] = { date: data.createdAt, sets: ex.sets };
+                        if (!ex.name) return;
+                        const key = ex.name.trim().toUpperCase();
+                        if (!map[key]) {
+                            map[key] = {
+                                date: data.createdAt,
+                                sets: ex.sets || [],
+                                allWorkouts: []
+                            };
                         }
+                        map[key].allWorkouts.push({
+                            date: data.createdAt,
+                            sets: ex.sets || []
+                        });
                     });
                 }
             });
