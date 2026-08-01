@@ -31,7 +31,7 @@ const ExportView = () => {
   const [savingPrefs, setSavingPrefs] = useState(false);
 
   const [dateRange, setDateRange] = useState('all');
-  const [lastNCount, setLastNCount] = useState(5);
+  const [lastNCount, setLastNCount] = useState('5');
   const [selectedMuscles, setSelectedMuscles] = useState([...Object.keys(EXERCISES), 'OTROS']);
   const [selectedStats, setSelectedStats] = useState(['volumen_total', 'repeticiones_totales', 'rpe_promedio', 'frecuencia_semanal']);
   const [selectedExercises, setSelectedExercises] = useState([]);
@@ -156,7 +156,8 @@ const ExportView = () => {
     } else if (dateRange === 'this_week') {
         filtered = filtered.filter(w => w.createdAt >= isoMonday);
     } else if (dateRange === 'lastN') {
-        const n = Math.max(1, Number(lastNCount) || 1);
+        const parsed = parseInt(lastNCount, 10);
+        const n = !isNaN(parsed) && parsed >= 1 ? parsed : 5;
         filtered = filtered.slice(0, n);
     }
 

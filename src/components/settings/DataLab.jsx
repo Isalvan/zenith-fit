@@ -52,14 +52,30 @@ const DataLab = ({
             ))}
           </div>
           {dateRange === 'lastN' && (
-            <input
-              type="number"
-              min="1"
-              value={lastNCount}
-              onChange={(e) => setLastNCount(Number(e.target.value) || 1)}
-              placeholder="N entrenamientos"
-              className="mt-4 w-full bg-white/[0.03] border border-white/10 p-4 rounded-2xl text-[0.65rem] md:text-xs font-black uppercase tracking-widest outline-none focus:border-accent transition-all placeholder:text-white/10"
-            />
+            <div className="mt-4 space-y-1">
+              <input
+                type="number"
+                min="1"
+                value={lastNCount}
+                onChange={(e) => setLastNCount(e.target.value)}
+                placeholder="N entrenamientos"
+                className={`w-full bg-white/[0.03] border p-4 rounded-2xl text-[0.65rem] md:text-xs font-black uppercase tracking-widest outline-none transition-all placeholder:text-white/10 ${
+                  lastNCount !== '' && (isNaN(Number(lastNCount)) || Number(lastNCount) < 1)
+                    ? 'border-red-500/50 focus:border-red-500'
+                    : 'border-white/10 focus:border-accent'
+                }`}
+              />
+              {lastNCount === '' && (
+                <p className="text-[0.6rem] text-yellow-400/80 font-semibold px-1">
+                  Introduce el número de entrenamientos a exportar.
+                </p>
+              )}
+              {lastNCount !== '' && (isNaN(Number(lastNCount)) || Number(lastNCount) < 1) && (
+                <p className="text-[0.6rem] text-red-400 font-semibold px-1">
+                  Introduce un número mayor o igual a 1.
+                </p>
+              )}
+            </div>
           )}
         </Card>
 
