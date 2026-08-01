@@ -1,21 +1,33 @@
 import React, { useState } from 'react';
 import { auth, googleProvider } from '../firebase';
-import { signInWithPopup } from 'firebase/auth';
+import { signInWithPopup, deleteUser, signOut } from 'firebase/auth';
 import { Chrome, Hexagon, Zap, AlertCircle, ShieldCheck } from 'lucide-react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { Card } from './ui/Card';
 import { Button } from './ui/Button';
 import { Badge } from './ui/Badge';
+import { useAuth, ALLOWED_UIDS } from '../hooks/useAuth';
 
 const Auth = () => {
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(false);
+  const { authError } = useAuth();
 
   const handleGoogleLogin = async () => {
     setLoading(true);
     setError('');
     try {
-      await signInWithPopup(auth, googleProvider);
+      const result = await signInWithPopup(auth, googleProvider);
+      if (result.user && !ALLOWED_UIDS.includes(result.user.uid)) {
+        try {
+          await deleteUser(result.user);
+        } catch (delErr) {
+          console.error('Error deleting unauthorized user in ZenithFit:', delErr);
+        } finally {
+          await signOut(auth);
+          setError('Aplicación privada. Este usuario no está autorizado.');
+        }
+      }
     } catch (err) {
       setError('Error de autenticación. Verifica tu conexión.');
       console.error(err);
@@ -23,6 +35,8 @@ const Auth = () => {
       setLoading(false);
     }
   };
+
+  const displayError = authError || error;
 
   return (
     <div className="min-h-screen bg-black flex flex-col items-center justify-center p-6 relative overflow-hidden select-none">
@@ -43,7 +57,7 @@ const Auth = () => {
         <Card className="p-8 md:p-12 border-white/5 bg-white/[0.01] backdrop-blur-3xl rounded-[2.5rem] md:rounded-[3.5rem] shadow-[0_40px_100px_rgba(0,0,0,0.8)] overflow-hidden">
           
           {/* Logo Section */}
-          <div className="flex flex-col items-center text-center mb-12">
+          <div className="flex flex-col items-center text-center mb-8">
             <motion.div 
               animate={{ 
                 boxShadow: ["0 0 20px rgba(0,238,255,0.2)", "0 0 40px rgba(0,238,255,0.4)", "0 0 20px rgba(0,238,255,0.2)"] 
@@ -54,21 +68,25 @@ const Auth = () => {
               <Hexagon size={40} fill="currentColor" strokeWidth={1.5} className="opacity-80" />
             </motion.div>
             
-            <h1 className="text-5xl md:text-6xl font-display font-black tracking-tighter uppercase italic leading-none bg-zenith-gradient bg-clip-text text-transparent mb-2">
+            <h1 className="text-5xl md:text-6xl font-display font-black tracking-tighter uppercase italic leading-none bg-zenith-gradient bg-clip-text text-transparent mb-4">
               ZENITH<br/>FIT.
             </h1>
+
+            <p className="text-[0.65rem] font-bold text-amber-400 uppercase tracking-widest px-4 py-2 rounded-xl bg-amber-500/10 border border-amber-500/20">
+              Aplicación privada. Acceso restringido a usuarios autorizados.
+            </p>
           </div>
 
           <div className="space-y-6">
             <AnimatePresence>
-              {error && (
+              {displayError && (
                 <motion.div 
                   initial={{ opacity: 0, height: 0 }}
                   animate={{ opacity: 1, height: 'auto' }}
                   exit={{ opacity: 0, height: 0 }}
                   className="bg-red-500/10 border border-red-500/20 p-4 rounded-2xl flex items-center gap-3 text-red-500 text-[0.7rem] font-bold uppercase tracking-wider"
                 >
-                  <AlertCircle size={16} /> {error}
+                  <AlertCircle size={16} /> {displayError}
                 </motion.div>
               )}
             </AnimatePresence>
