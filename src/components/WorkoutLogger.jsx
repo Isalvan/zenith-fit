@@ -27,6 +27,7 @@ const WorkoutLogger = ({ onBack, editData = null, config = null }) => {
   const [showLibrary, setShowLibrary] = useState(false);
   const [searchQuery, setSearchQuery] = useState('');
   const [targetExerciseForAlt, setTargetExerciseForAlt] = useState(null);
+  const [isCreatingExercise, setIsCreatingExercise] = useState(false);
   
   const [startTime, setStartTime] = useState('');
   const [endTime, setEndTime] = useState('');
