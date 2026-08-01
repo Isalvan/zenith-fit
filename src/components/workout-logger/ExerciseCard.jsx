@@ -288,11 +288,22 @@ export const ExerciseCard = ({
                     />
                 </div>
 
-                {/* Número de Serie (Oculto en móvil) */}
-                <div className="hidden md:flex items-center justify-center">
-                  <div className="text-center text-[0.7rem] font-black text-white/30 uppercase tracking-widest bg-white/5 py-2 rounded-xl border border-white/5 w-full">
-                      #{idx + 1}
-                  </div>
+                {/* Número de Serie o Hora (Timestamp) */}
+                <div className="hidden md:flex flex-col items-center justify-center">
+                  {!isEditingRoutine ? (
+                    <input
+                      type="text"
+                      placeholder="HH:mm:ss"
+                      value={set.timestamp || ''}
+                      onChange={(e) => onUpdateSet(exercise.id, idx, 'timestamp', e.target.value)}
+                      className="text-center text-[0.65rem] font-bold text-white/50 bg-white/[0.03] hover:bg-white/[0.08] focus:bg-white/10 py-1 px-1.5 rounded-lg border border-white/5 w-full outline-none transition-colors"
+                      title="Hora registrada (HH:mm:ss). Se puede editar manualmente."
+                    />
+                  ) : (
+                    <div className="text-center text-[0.7rem] font-black text-white/30 uppercase tracking-widest bg-white/5 py-2 rounded-xl border border-white/5 w-full">
+                        #{idx + 1}
+                    </div>
+                  )}
                 </div>
 
                 {/* Botón Borrar */}
