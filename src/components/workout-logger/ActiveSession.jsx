@@ -257,6 +257,17 @@ const ActiveSession = ({
                       onKeyDown={(e) => e.key === 'Enter' && handleNextSet()}
                     />
                   </div>
+
+                  <div className="bg-black/30 p-3 rounded-2xl border border-white/5 flex items-center justify-between px-4">
+                    <span className="text-[0.55rem] font-black text-white/40 uppercase tracking-widest">Hora de Serie</span>
+                    <input
+                      type="text"
+                      placeholder="HH:mm:ss"
+                      value={currentSet?.timestamp || ''}
+                      onChange={(e) => onUpdateSet(currentEx.id, currentSetIdx, 'timestamp', e.target.value)}
+                      className="text-right text-xs font-mono font-bold text-accent bg-transparent border-none outline-none focus:text-white transition-colors"
+                    />
+                  </div>
                 </div>
               </Card>
             </motion.div>
