@@ -191,6 +191,21 @@ const ExportView = () => {
         return match ? match.kg : null;
     };
 
+    const parseTs = (ts) => {
+        if (!ts) return null;
+        if (typeof ts === 'number') return ts;
+        if (ts instanceof Date) return ts.getTime();
+        if (typeof ts === 'string') {
+            if (ts.includes(':')) {
+                const parts = ts.split(':').map(Number);
+                if (parts.length >= 2) return (parts[0] * 3600 + parts[1] * 60 + (parts[2] || 0)) * 1000;
+            }
+            const d = new Date(ts);
+            if (!isNaN(d.getTime())) return d.getTime();
+        }
+        return null;
+    };
+
     let totalVolumeGlobal = 0;
     let totalRepsGlobal = 0;
     const prs_historicos = {};
@@ -215,12 +230,21 @@ const ExportView = () => {
         }
 
         let sessionVolume = 0;
+        let sessionRpeSum = 0;
+        let sessionRpeCount = 0;
+
         const ejercicios_procesados = exercises.map(ex => {
-            const series_procesadas = ex.sets?.map(s => {
+            const rawSets = ex.sets || [];
+            const series_procesadas = rawSets.map((s, idx) => {
                 const peso = Number(s.weight) || 0;
                 const reps = Number(s.reps) || 0;
                 const rpe = Number(s.rpe) || null;
                 const tipo_serie = SET_TYPE_MAP[s.setType] || 'efectiva';
+
+                if (rpe !== null && rpe >= 1 && rpe <= 10) {
+                    sessionRpeSum += rpe;
+                    sessionRpeCount += 1;
+                }
 
                 let rm_estimado = null;
                 if (peso > 0 && reps > 0) {
@@ -238,13 +262,24 @@ const ExportView = () => {
                 sessionVolume += (peso * reps);
                 totalRepsGlobal += reps;
 
+                let descanso_previo_segundos = null;
+                if (idx > 0) {
+                    const tPrev = parseTs(rawSets[idx - 1]?.timestamp);
+                    const tCurr = parseTs(s.timestamp);
+                    if (tPrev && tCurr && tCurr > tPrev) {
+                        const diffSec = Math.round((tCurr - tPrev) / 1000);
+                        if (diffSec > 0 && diffSec < 3600) descanso_previo_segundos = diffSec;
+                    }
+                }
+
                 return { 
                     tipo_serie, 
                     peso_kg: peso, 
                     repeticiones_completadas: reps, 
                     esfuerzo_rpe: rpe, 
                     "1rm_estimado_kg": rm_estimado,
-                    hora_registro: s.timestamp || null
+                    hora_registro: s.timestamp || null,
+                    descanso_previo_segundos
                 };
             });
 
@@ -262,6 +297,21 @@ const ExportView = () => {
         });
 
         totalVolumeGlobal += sessionVolume;
+
+        const duracion_minutos = (() => {
+            if (w.startTime && w.endTime) {
+                const [sh, sm] = w.startTime.split(':').map(Number);
+                const [eh, em] = w.endTime.split(':').map(Number);
+                let diff = (eh * 60 + em) - (sh * 60 + sm);
+                if (diff < 0) diff += 24 * 60;
+                return diff;
+            }
+            return w.duration || (isCardio ? w.cardioStats?.duration : null) || null;
+        })();
+
+        const rpe_promedio_sesion = sessionRpeCount > 0 ? Math.round((sessionRpeSum / sessionRpeCount) * 10) / 10 : null;
+        const densidad_volumen_kg_min = (duracion_minutos && duracion_minutos > 0 && sessionVolume > 0) ? Math.round((sessionVolume / duracion_minutos) * 10) / 10 : null;
+
         return {
             id_sesion: w.id,
             fecha: fechaIsoStr,
@@ -271,16 +321,9 @@ const ExportView = () => {
             contexto: {
                 hora_entrada: w.startTime || null,
                 hora_salida: w.endTime || null,
-                duracion_minutos: (() => {
-                    if (w.startTime && w.endTime) {
-                        const [sh, sm] = w.startTime.split(':').map(Number);
-                        const [eh, em] = w.endTime.split(':').map(Number);
-                        let diff = (eh * 60 + em) - (sh * 60 + sm);
-                        if (diff < 0) diff += 24 * 60;
-                        return diff;
-                    }
-                    return w.duration || (isCardio ? w.cardioStats?.duration : null) || null;
-                })(),
+                duracion_minutos,
+                rpe_promedio_sesion,
+                densidad_volumen_kg_min,
                 notas_atleta: w.notes || null,
                 volumen_sesion_kg: sessionVolume,
                 peso_corporal_kg: weightForDate(fechaIsoStr)
@@ -321,6 +364,12 @@ const ExportView = () => {
                 musculos: selectedMuscles
             }
         },
+        configuracion_atleta: {
+            objetivo_sesiones_semanales: Number(weeklyTarget) || 4,
+            notificaciones_activadas: !!notificationEnabled,
+            hora_notificacion: notificationTime || '18:00',
+            dias_notificacion: notificationDays || [1, 2, 3, 4, 5, 6, 0]
+        },
         resumen_historico: { total_sesiones_analizadas: sesiones_detalle.length, fecha_inicio: sesiones_detalle.length > 0 ? sesiones_detalle[0].fecha : null, fecha_fin: sesiones_detalle.length > 0 ? sesiones_detalle[sesiones_detalle.length - 1].fecha : null, prs_historicos: prs_historicos },
         sesiones_detalle: sesiones_detalle,
         peso_corporal: {
@@ -339,7 +388,7 @@ const ExportView = () => {
 
   const generateMarkdownExport = () => {
     const exportObject = generateExportData();
-    const { meta, resumen_historico, sesiones_detalle, peso_corporal } = exportObject;
+    const { meta, configuracion_atleta, resumen_historico, sesiones_detalle, peso_corporal } = exportObject;
 
     let md = `# ZenithFit — Reporte de Entrenamiento\n\n`;
 
@@ -358,6 +407,13 @@ const ExportView = () => {
       md += `Músculos: ${meta.filtros_aplicados.musculos.join(', ')}\n`;
     }
     md += `\n`;
+
+    // Configuración del atleta
+    if (configuracion_atleta) {
+      md += `## Configuración del Atleta\n`;
+      md += `- Objetivo semanal: ${configuracion_atleta.objetivo_sesiones_semanales} sesiones\n`;
+      md += `- Notificaciones: ${configuracion_atleta.notificaciones_activadas ? `Activadas (${configuracion_atleta.hora_notificacion})` : 'Desactivadas'}\n\n`;
+    }
 
     // Resumen histórico
     md += `## Resumen histórico\n`;
@@ -398,6 +454,8 @@ const ExportView = () => {
       const ctxLine = [];
       if (s.contexto.duracion_minutos != null) ctxLine.push(`Duración: ${s.contexto.duracion_minutos} min`);
       ctxLine.push(`Volumen: ${s.contexto.volumen_sesion_kg}kg`);
+      if (s.contexto.rpe_promedio_sesion != null) ctxLine.push(`RPE Medio: ${s.contexto.rpe_promedio_sesion}`);
+      if (s.contexto.densidad_volumen_kg_min != null) ctxLine.push(`Densidad: ${s.contexto.densidad_volumen_kg_min} kg/min`);
       if (s.contexto.peso_corporal_kg != null) ctxLine.push(`Peso corporal: ${s.contexto.peso_corporal_kg}kg`);
       md += ctxLine.join(' | ') + `\n`;
       if (s.contexto.notas_atleta) md += `Notas: ${s.contexto.notas_atleta}\n`;
@@ -418,10 +476,11 @@ const ExportView = () => {
           const tag = ex.etiqueta_equipo ? ` [${ex.etiqueta_equipo}]` : '';
           const horaFinTag = ex.hora_finalizacion ? ` (Fin: ${ex.hora_finalizacion})` : '';
           md += `#### ${ex.nombre_ejercicio} — ${ex.grupo_muscular}${tag}${horaFinTag}\n`;
-          md += `| # | Tipo | Hora | Peso | Reps | RPE | 1RM Est. |\n`;
-          md += `| :--- | :--- | :--- | :--- | :--- | :--- | :--- |\n`;
+          md += `| # | Tipo | Hora | Peso | Reps | RPE | 1RM Est. | Descanso Prev. |\n`;
+          md += `| :--- | :--- | :--- | :--- | :--- | :--- | :--- | :--- |\n`;
           (ex.series || []).forEach((ser, i) => {
-            md += `| ${i + 1} | ${ser.tipo_serie} | ${ser.hora_registro ?? '-'} | ${ser.peso_kg}kg | ${ser.repeticiones_completadas} | ${ser.esfuerzo_rpe ?? ''} | ${ser["1rm_estimado_kg"] ?? ''}${ser["1rm_estimado_kg"] != null ? 'kg' : ''} |\n`;
+            const descStr = ser.descanso_previo_segundos != null ? `${ser.descanso_previo_segundos}s` : '-';
+            md += `| ${i + 1} | ${ser.tipo_serie} | ${ser.hora_registro ?? '-'} | ${ser.peso_kg}kg | ${ser.repeticiones_completadas} | ${ser.esfuerzo_rpe ?? ''} | ${ser["1rm_estimado_kg"] ?? ''}${ser["1rm_estimado_kg"] != null ? 'kg' : ''} | ${descStr} |\n`;
           });
           md += `\n`;
         });

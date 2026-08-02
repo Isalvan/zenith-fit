@@ -1,12 +1,12 @@
 import React, { useState } from 'react';
 import { auth, googleProvider } from '../firebase';
-import { signInWithPopup, deleteUser, signOut } from 'firebase/auth';
+import { signInWithPopup, signOut } from 'firebase/auth';
 import { Chrome, Hexagon, Zap, AlertCircle, ShieldCheck } from 'lucide-react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { Card } from './ui/Card';
 import { Button } from './ui/Button';
 import { Badge } from './ui/Badge';
-import { useAuth, ALLOWED_UIDS } from '../hooks/useAuth';
+import { useAuth, ALLOWED_EMAILS } from '../hooks/useAuth';
 
 const Auth = () => {
   const [error, setError] = useState('');
@@ -18,15 +18,9 @@ const Auth = () => {
     setError('');
     try {
       const result = await signInWithPopup(auth, googleProvider);
-      if (result.user && !ALLOWED_UIDS.includes(result.user.uid)) {
-        try {
-          await deleteUser(result.user);
-        } catch (delErr) {
-          console.error('Error deleting unauthorized user in ZenithFit:', delErr);
-        } finally {
-          await signOut(auth);
-          setError('Aplicación privada. Este usuario no está autorizado.');
-        }
+      if (result.user && (!result.user.email || !ALLOWED_EMAILS.includes(result.user.email))) {
+        await signOut(auth);
+        setError('Aplicación privada. Este usuario no está autorizado.');
       }
     } catch (err) {
       setError('Error de autenticación. Verifica tu conexión.');

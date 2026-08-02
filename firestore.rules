@@ -9,9 +9,10 @@ service cloud.firestore {
 
     // Check if the user is signed in and authorized
     function isAuthenticated() {
-      return request.auth != null && request.auth.uid in [
-        'Oq53e0vHd1X6w9zEFPtd2NcwEaf2'
-      ];
+      return request.auth != null && (
+        request.auth.token.email == "aberodiag@gmail.com" ||
+        request.auth.token.email == "isalvan12345@gmail.com"
+      );
     }
 
     // Check if the document belongs to the authenticated user (via Document ID)
