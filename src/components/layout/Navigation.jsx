@@ -68,6 +68,7 @@ export const BottomBar = ({ onNavigate, currentView }) => (
       <div className="relative bg-black/80 backdrop-blur-2xl border border-white/10 rounded-[2rem] flex justify-around items-center h-16 shadow-[0_10px_40px_rgba(0,0,0,0.5)] overflow-hidden px-2">
         {[
           { id: 'dashboard', label: 'INICIO', icon: Layout },
+          { id: 'weight', label: 'PESO', icon: Scale },
           { id: 'routines', label: 'RUTINAS', icon: ClipboardList },
           { id: 'history', label: 'HISTORIAL', icon: List },
           { id: 'profile', label: 'PERFIL', icon: User },

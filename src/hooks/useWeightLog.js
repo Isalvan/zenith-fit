@@ -132,9 +132,13 @@ export const useWeightLog = () => {
                 ? Number((latest.weight - firstOfMonth.weight).toFixed(1))
                 : null;
 
-        const weights = entries.map((e) => e.weight);
-        const min = Math.min(...weights);
-        const max = Math.max(...weights);
+        // Tendencia de los últimos 7 días (media móvil)
+        const cutoff7d = new Date(latest.dateObj);
+        cutoff7d.setDate(cutoff7d.getDate() - 7);
+        const entries7d = entries.filter((e) => e.dateObj >= cutoff7d && e.dateObj <= latest.dateObj);
+        const trend7d = entries7d.length > 0
+            ? Number((entries7d.reduce((acc, curr) => acc + curr.weight, 0) / entries7d.length).toFixed(1))
+            : null;
 
         return {
             latest,
@@ -143,6 +147,7 @@ export const useWeightLog = () => {
             daysSinceLast,
             firstOfMonth,
             deltaSinceFirstOfMonth,
+            trend7d,
             min,
             max,
             totalEntries: entries.length,
