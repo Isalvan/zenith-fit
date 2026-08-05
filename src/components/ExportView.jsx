@@ -272,10 +272,14 @@ const ExportView = () => {
                     }
                 }
 
+                const activeScale = s.effortScale || w.effortScale || 'RPE';
+
                 return { 
                     tipo_serie, 
                     peso_kg: peso, 
                     repeticiones_completadas: reps, 
+                    esfuerzo: rpe,
+                    escala_esfuerzo: activeScale,
                     esfuerzo_rpe: rpe, 
                     "1rm_estimado_kg": rm_estimado,
                     hora_registro: s.timestamp || null,
@@ -475,12 +479,14 @@ const ExportView = () => {
         s.ejercicios.forEach(ex => {
           const tag = ex.etiqueta_equipo ? ` [${ex.etiqueta_equipo}]` : '';
           const horaFinTag = ex.hora_finalizacion ? ` (Fin: ${ex.hora_finalizacion})` : '';
+          const escalaHeader = s.effortScale || 'Esfuerzo';
           md += `#### ${ex.nombre_ejercicio} — ${ex.grupo_muscular}${tag}${horaFinTag}\n`;
-          md += `| # | Tipo | Hora | Peso | Reps | RPE | 1RM Est. | Descanso Prev. |\n`;
+          md += `| # | Tipo | Hora | Peso | Reps | ${escalaHeader} | 1RM Est. | Descanso Prev. |\n`;
           md += `| :--- | :--- | :--- | :--- | :--- | :--- | :--- | :--- |\n`;
           (ex.series || []).forEach((ser, i) => {
             const descStr = ser.descanso_previo_segundos != null ? `${ser.descanso_previo_segundos}s` : '-';
-            md += `| ${i + 1} | ${ser.tipo_serie} | ${ser.hora_registro ?? '-'} | ${ser.peso_kg}kg | ${ser.repeticiones_completadas} | ${ser.esfuerzo_rpe ?? ''} | ${ser["1rm_estimado_kg"] ?? ''}${ser["1rm_estimado_kg"] != null ? 'kg' : ''} | ${descStr} |\n`;
+            const valEsfuerzo = ser.esfuerzo != null ? `${ser.esfuerzo} (${ser.escala_esfuerzo || 'RPE'})` : (ser.esfuerzo_rpe ?? '');
+            md += `| ${i + 1} | ${ser.tipo_serie} | ${ser.hora_registro ?? '-'} | ${ser.peso_kg}kg | ${ser.repeticiones_completadas} | ${valEsfuerzo} | ${ser["1rm_estimado_kg"] ?? ''}${ser["1rm_estimado_kg"] != null ? 'kg' : ''} | ${descStr} |\n`;
           });
           md += `\n`;
         });

@@ -195,9 +195,9 @@ const WorkoutDetailModal = ({ isOpen, workout, onClose, onEdit, onDelete }) => {
                                       <span className="font-bold text-white">{set.weight || 0} kg</span>
                                       <span className="text-white/40">×</span>
                                       <span className="font-bold text-white">{set.reps || 0} reps</span>
-                                      {set.rpe > 0 && (
+                                      {(set.rpe !== undefined && set.rpe !== null && set.rpe !== '') && (
                                         <span className="text-[0.6rem] font-black text-accent bg-accent/10 px-2 py-0.5 rounded-md">
-                                          RPE {set.rpe}
+                                          {(set.effortScale || workout.effortScale || 'RPE')} {set.rpe}
                                         </span>
                                       )}
                                     </div>
