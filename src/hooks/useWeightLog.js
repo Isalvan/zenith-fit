@@ -132,12 +132,18 @@ export const useWeightLog = () => {
                 ? Number((latest.weight - firstOfMonth.weight).toFixed(1))
                 : null;
 
-        // Tendencia de los últimos 7 días (media móvil)
-        const cutoff7d = new Date(latest.dateObj);
-        cutoff7d.setDate(cutoff7d.getDate() - 7);
-        const entries7d = entries.filter((e) => e.dateObj >= cutoff7d && e.dateObj <= latest.dateObj);
+        // Tendencia de los últimos 7 días (media móvil de pesajes en los últimos 7 días)
+        const lastDate = new Date(latest.dateObj.getFullYear(), latest.dateObj.getMonth(), latest.dateObj.getDate());
+        const cutoff7d = new Date(lastDate);
+        cutoff7d.setDate(cutoff7d.getDate() - 6); // Incluye hoy + los 6 días anteriores (total 7 días)
+
+        const entries7d = entries.filter((e) => {
+            const ed = new Date(e.dateObj.getFullYear(), e.dateObj.getMonth(), e.dateObj.getDate());
+            return ed >= cutoff7d && ed <= lastDate;
+        });
+
         const trend7d = entries7d.length > 0
-            ? Number((entries7d.reduce((acc, curr) => acc + curr.weight, 0) / entries7d.length).toFixed(1))
+            ? Number((entries7d.reduce((acc, curr) => acc + Number(curr.weight), 0) / entries7d.length).toFixed(1))
             : null;
 
         const weights = entries.map((e) => e.weight);
