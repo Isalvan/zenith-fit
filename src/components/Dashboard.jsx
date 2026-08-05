@@ -10,7 +10,6 @@ import { Badge } from './ui/Badge';
 import { useDashboardMetrics } from '../hooks/useDashboardMetrics';
 import { getAssignedRoutineIdForDate } from '../utils/routineUtils';
 import SingleUseImportModal from './workout-logger/SingleUseImportModal';
-import DashboardWeightCard from './weight/DashboardWeightCard';
 
 /* ─── Quick stat pill ─────────────────────────────────────────────────── */
 const QuickStat = ({ label, value, unit, icon: Icon, color = 'accent' }) => {
@@ -348,7 +347,6 @@ const Dashboard = ({ onNavigate, onViewChange }) => {
 
             <div className="grid grid-cols-1 xl:grid-cols-12 gap-6 md:gap-12 pb-32 md:pb-0" role="main">
                 <aside className="xl:col-span-4 space-y-6 md:space-y-12 order-first md:order-last">
-                    <DashboardWeightCard onNavigate={() => onViewChange('weight')} />
                     <WeeklySummaryCard metrics={metrics} />
                     <AchievementsPreview onViewChange={onViewChange} />
 
