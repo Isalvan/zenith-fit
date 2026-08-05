@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { Info, GripVertical, Trash2, History, X, Plus, Trophy, Clock, Repeat } from 'lucide-react';
+import { Info, GripVertical, Trash2, History, X, Plus, Trophy, Clock, Repeat, RefreshCw } from 'lucide-react';
 import { motion, AnimatePresence, Reorder, useDragControls } from 'framer-motion';
 import { Card } from '../ui/Card';
 import { Badge } from '../ui/Badge';
