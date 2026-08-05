@@ -115,15 +115,17 @@ export const useWeightLog = () => {
                 totalEntries: 0,
             };
         }
-        const latest = entries[entries.length - 1];
-        const previous = entries.length > 1 ? entries[entries.length - 2] : null;
+        // Garantizar ordenación por fecha real
+        const sortedEntries = [...entries].sort((a, b) => a.dateObj.getTime() - b.dateObj.getTime());
+        const latest = sortedEntries[sortedEntries.length - 1];
+        const previous = sortedEntries.length > 1 ? sortedEntries[sortedEntries.length - 2] : null;
 
         const today = new Date();
         const daysSinceLast = daysBetween(latest.dateObj, today);
 
         const firstOfMonthDate = new Date(today.getFullYear(), today.getMonth(), 1);
         const firstOfMonth =
-            entries.find((e) => e.dateObj >= firstOfMonthDate) || null;
+            sortedEntries.find((e) => e.dateObj >= firstOfMonthDate) || null;
 
         const deltaSinceLast = previous
             ? Number((latest.weight - previous.weight).toFixed(1))
@@ -136,11 +138,11 @@ export const useWeightLog = () => {
         // Tendencia de los últimos 7 días (media móvil de pesajes en los últimos 7 días)
         const lastDate = new Date(latest.dateObj.getFullYear(), latest.dateObj.getMonth(), latest.dateObj.getDate());
         const cutoff7d = new Date(lastDate);
-        cutoff7d.setDate(cutoff7d.getDate() - 6); // Incluye hoy + los 6 días anteriores (total 7 días)
+        cutoff7d.setDate(cutoff7d.getDate() - 6);
 
-        const entries7d = entries.filter((e) => {
+        const entries7d = sortedEntries.filter((e) => {
             const ed = new Date(e.dateObj.getFullYear(), e.dateObj.getMonth(), e.dateObj.getDate());
-            return ed >= cutoff7d && ed <= lastDate;
+            return ed.getTime() >= cutoff7d.getTime() && ed.getTime() <= lastDate.getTime();
         });
 
         const trend7d = entries7d.length > 0
