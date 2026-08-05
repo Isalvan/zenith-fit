@@ -60,6 +60,9 @@ const ProfileView = ({ onNavigate }) => {
           setAvailableDays(data.availableDays || []);
           setInjuries(data.injuries || '');
           setDescription(data.description || '');
+          const scale = data.effortScale || 'RPE';
+          setEffortScale(scale);
+          localStorage.setItem('zenith_effort_scale', scale);
         }
       } catch (err) {
         console.error("Error al cargar perfil:", err);
@@ -69,6 +72,9 @@ const ProfileView = ({ onNavigate }) => {
     };
     fetchProfile();
   }, []);
+
+  // Escala de esfuerzo (RPE vs RIR)
+  const [effortScale, setEffortScale] = useState(() => localStorage.getItem('zenith_effort_scale') || 'RPE');
 
   const handleSave = async () => {
     if (!auth.currentUser) return;
@@ -84,9 +90,11 @@ const ProfileView = ({ onNavigate }) => {
         weeklyTarget: availableDays.length,
         injuries,
         description,
+        effortScale,
         updatedAt: new Date()
       }, { merge: true });
 
+      localStorage.setItem('zenith_effort_scale', effortScale);
       toast('¡Perfil actualizado con éxito!', 'success');
     } catch (err) {
       console.error("Error al guardar perfil:", err);
@@ -280,6 +288,41 @@ const ProfileView = ({ onNavigate }) => {
                   <option value="Mantenimiento" className="bg-zinc-900 text-white">Mantenimiento y Salud</option>
                   <option value="Rendimiento" className="bg-zinc-900 text-white">Rendimiento Deportivo</option>
                 </select>
+              </div>
+
+              <div className="space-y-2">
+                <label className="text-[0.65rem] font-black text-white/30 uppercase tracking-[0.2em] block">
+                  Escala de Esfuerzo Preferida
+                </label>
+                <div className="flex bg-white/5 p-1 rounded-xl gap-1">
+                  <button
+                    type="button"
+                    onClick={() => setEffortScale('RPE')}
+                    className={`flex-1 py-2.5 rounded-lg text-xs font-black uppercase tracking-wider transition-all ${
+                      effortScale === 'RPE' 
+                        ? 'bg-accent text-black shadow-[0_0_15px_rgba(var(--accent-rgb),0.3)]' 
+                        : 'text-white/40 hover:text-white'
+                    }`}
+                  >
+                    RPE (Rate of Perceived Exertion)
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setEffortScale('RIR')}
+                    className={`flex-1 py-2.5 rounded-lg text-xs font-black uppercase tracking-wider transition-all ${
+                      effortScale === 'RIR' 
+                        ? 'bg-accent text-black shadow-[0_0_15px_rgba(var(--accent-rgb),0.3)]' 
+                        : 'text-white/40 hover:text-white'
+                    }`}
+                  >
+                    RIR (Reps In Reserve)
+                  </button>
+                </div>
+                <p className="text-[0.6rem] text-white/30 tracking-wide font-medium mt-1">
+                  {effortScale === 'RPE' 
+                    ? 'RPE 10 = fallo muscular, RPE 9 = 1 rep de reserva, RPE 8 = 2 reps de reserva.' 
+                    : 'RIR 0 = fallo muscular, RIR 1 = 1 rep de reserva, RIR 2 = 2 reps de reserva.'}
+                </p>
               </div>
 
               <div className="space-y-4">

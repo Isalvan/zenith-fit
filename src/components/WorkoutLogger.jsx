@@ -133,6 +133,9 @@ const WorkoutLogger = ({ onBack, editData = null, config = null }) => {
                     if (parsed.notes) setNotes(parsed.notes);
                     setIsRestored(true);
                     draftRestored = true;
+                    if (parsed.scrollPosition !== undefined) {
+                        setTimeout(() => window.scrollTo(0, parsed.scrollPosition), 100);
+                    }
                 }
             } catch (e) {
                 console.error("Error restoring draft", e);
@@ -159,6 +162,7 @@ const WorkoutLogger = ({ onBack, editData = null, config = null }) => {
         // Normal workout or new routine - check draft
         const draft = localStorage.getItem('zenith_workout_draft');
         let restoredStart = '';
+        let restoredScroll = undefined;
         if (draft) {
             try {
                 const parsed = JSON.parse(draft);
@@ -170,6 +174,7 @@ const WorkoutLogger = ({ onBack, editData = null, config = null }) => {
                     }
                     if (parsed.endTime) setEndTime(parsed.endTime);
                     if (parsed.notes) setNotes(parsed.notes);
+                    if (parsed.scrollPosition !== undefined) restoredScroll = parsed.scrollPosition;
                 }
             } catch (e) {
                 console.error("Error restoring draft", e);
@@ -179,6 +184,9 @@ const WorkoutLogger = ({ onBack, editData = null, config = null }) => {
             setStartTime(nowHHmm());
         }
         setIsRestored(true);
+        if (restoredScroll !== undefined) {
+            setTimeout(() => window.scrollTo(0, restoredScroll), 100);
+        }
     }
   }, [actualEditData, routineData, isEditingRoutine]);
 
@@ -193,6 +201,7 @@ const WorkoutLogger = ({ onBack, editData = null, config = null }) => {
                 startTime,
                 endTime,
                 notes,
+                scrollPosition: window.scrollY,
                 lastUpdated: Date.now()
             };
             localStorage.setItem('zenith_workout_draft', JSON.stringify(draft));
@@ -216,6 +225,7 @@ const WorkoutLogger = ({ onBack, editData = null, config = null }) => {
                 startTime,
                 endTime,
                 notes,
+                scrollPosition: window.scrollY,
                 lastUpdated: Date.now()
             };
             localStorage.setItem('zenith_workout_draft', JSON.stringify(draft));
@@ -426,12 +436,15 @@ const WorkoutLogger = ({ onBack, editData = null, config = null }) => {
       setEndTime(finalEndTime);
     }
 
+    const activeEffortScale = localStorage.getItem('zenith_effort_scale') || 'RPE';
+
     const dataToSave = {
       userId: auth.currentUser.uid,
       name: isEditingRoutine ? routineData.name : displayDate,
       startTime: isEditingRoutine ? null : (startTime || null),
       endTime: finalEndTime,
       notes: isEditingRoutine ? null : (notes || null),
+      effortScale: activeEffortScale,
       exercises: exercises.map(ex => ({
         name: ex.name,
         muscle: ex.muscle,
@@ -446,6 +459,7 @@ const WorkoutLogger = ({ onBack, editData = null, config = null }) => {
           weight: isEditingRoutine ? s.weight : (Number(s.weight) || 0),
           reps: isEditingRoutine ? s.reps : (Number(s.reps) || 0),
           rpe: isEditingRoutine ? s.rpe : (Number(s.rpe) || 0),
+          effortScale: activeEffortScale,
           setType: s.setType || 'R',
           timestamp: s.timestamp || null
         }))
