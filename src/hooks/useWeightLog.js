@@ -48,11 +48,14 @@ export const useWeightLog = () => {
         const unsub = onSnapshot(
             q,
             (snap) => {
-                const list = snap.docs.map((d) => ({
-                    id: d.id,
-                    ...d.data(),
-                    dateObj: parseDateId(d.id),
-                }));
+                const list = snap.docs.map((d) => {
+                    const data = d.data();
+                    return {
+                        id: d.id,
+                        ...data,
+                        dateObj: parseDateId(data.date || d.id),
+                    };
+                });
                 setEntries(list);
                 setLoading(false);
             },
@@ -115,8 +118,26 @@ export const useWeightLog = () => {
                 totalEntries: 0,
             };
         }
-        // Garantizar ordenación por fecha real
-        const sortedEntries = [...entries].sort((a, b) => a.dateObj.getTime() - b.dateObj.getTime());
+        
+        // Filtrar datos corruptos y garantizar ordenación por fecha real
+        const validEntries = entries.filter((e) => e.dateObj instanceof Date && !isNaN(e.dateObj.valueOf()));
+        
+        if (!validEntries.length) {
+            return {
+                latest: null,
+                previous: null,
+                deltaSinceLast: null,
+                daysSinceLast: null,
+                firstOfMonth: null,
+                deltaSinceFirstOfMonth: null,
+                trend7d: null,
+                min: null,
+                max: null,
+                totalEntries: entries.length, // Devolver la cantidad real aunque haya corruptos
+            };
+        }
+
+        const sortedEntries = [...validEntries].sort((a, b) => a.dateObj.getTime() - b.dateObj.getTime());
         const latest = sortedEntries[sortedEntries.length - 1];
         const previous = sortedEntries.length > 1 ? sortedEntries[sortedEntries.length - 2] : null;
 
