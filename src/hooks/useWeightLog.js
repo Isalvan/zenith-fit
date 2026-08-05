@@ -140,6 +140,10 @@ export const useWeightLog = () => {
             ? Number((entries7d.reduce((acc, curr) => acc + curr.weight, 0) / entries7d.length).toFixed(1))
             : null;
 
+        const weights = entries.map((e) => e.weight);
+        const min = Math.min(...weights);
+        const max = Math.max(...weights);
+
         return {
             latest,
             previous,
