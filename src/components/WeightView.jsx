@@ -138,7 +138,7 @@ const DeltaKPI = ({ label, delta, daysAgo, goalDirection }) => {
 
 /* ─── Hero ────────────────────────────────────────────────────────────── */
 const WeightHero = ({ derived, daysSinceLast, onLog, goalDirection }) => {
-    const { latest, deltaSinceLast, deltaSinceFirstOfMonth, totalEntries } = derived;
+    const { latest, deltaSinceLast, deltaSinceFirstOfMonth, trend7d, totalEntries } = derived;
     const today = new Date();
     const months = ['Ene', 'Feb', 'Mar', 'Abr', 'May', 'Jun', 'Jul', 'Ago', 'Sep', 'Oct', 'Nov', 'Dic'];
     const todayStr = `${today.getDate()} ${months[today.getMonth()]} ${today.getFullYear()}`;
@@ -206,7 +206,7 @@ const WeightHero = ({ derived, daysSinceLast, onLog, goalDirection }) => {
                 <div className="grid grid-cols-2 md:grid-cols-5 gap-4 md:gap-6 p-5 md:p-7 rounded-3xl bg-white/[0.02] border border-white/5">
                     <KPI 
                         label="Peso Tendencial (7D)" 
-                        value={derived.trend7d != null ? `${derived.trend7d.toFixed(1)} kg` : '—'} 
+                        value={trend7d != null ? `${trend7d.toFixed(1)} kg` : '—'} 
                         sub="media 7 días" 
                         accent 
                     />
