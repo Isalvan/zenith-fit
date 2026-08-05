@@ -109,6 +109,7 @@ export const useWeightLog = () => {
                 daysSinceLast: null,
                 firstOfMonth: null,
                 deltaSinceFirstOfMonth: null,
+                trend7d: null,
                 min: null,
                 max: null,
                 totalEntries: 0,
