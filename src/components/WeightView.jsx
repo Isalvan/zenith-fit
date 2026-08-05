@@ -158,7 +158,7 @@ const WeightHero = ({ derived, daysSinceLast, onLog, goalDirection }) => {
                 <div className="flex items-center gap-2">
                     <Scale size={14} className="text-accent" />
                     <span className="text-xs md:text-sm font-black tracking-[0.3em] uppercase text-white/30">
-                        Registro de peso
+                        Registro de peso <span className="text-accent ml-2 text-[10px]">v1.2</span>
                     </span>
                 </div>
                 <Badge variant="muted" className="text-[0.55rem] md:text-xs tracking-[0.2em] font-black uppercase">
@@ -364,6 +364,7 @@ const WeightView = () => {
         previous: weightLog.previous,
         deltaSinceLast: weightLog.deltaSinceLast,
         deltaSinceFirstOfMonth: weightLog.deltaSinceFirstOfMonth,
+        trend7d: weightLog.trend7d,
         min: weightLog.min,
         max: weightLog.max,
         totalEntries: weightLog.totalEntries,
