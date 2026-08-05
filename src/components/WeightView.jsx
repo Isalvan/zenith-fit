@@ -203,7 +203,13 @@ const WeightHero = ({ derived, daysSinceLast, onLog, goalDirection }) => {
             </div>
 
             {latest && (
-                <div className="grid grid-cols-2 md:grid-cols-4 gap-4 md:gap-6 p-5 md:p-7 rounded-3xl bg-white/[0.02] border border-white/5">
+                <div className="grid grid-cols-2 md:grid-cols-5 gap-4 md:gap-6 p-5 md:p-7 rounded-3xl bg-white/[0.02] border border-white/5">
+                    <KPI 
+                        label="Peso Tendencial (7D)" 
+                        value={derived.trend7d != null ? `${derived.trend7d.toFixed(1)} kg` : '—'} 
+                        sub="media 7 días" 
+                        accent 
+                    />
                     <DeltaKPI
                         label="Δ vs anterior"
                         delta={deltaSinceLast}
@@ -221,7 +227,7 @@ const WeightHero = ({ derived, daysSinceLast, onLog, goalDirection }) => {
                         goalDirection={goalDirection}
                     />
                     <KPI label="Mín / Máx" value={`${derived.min?.toFixed(1)} – ${derived.max?.toFixed(1)}`} sub="histórico" />
-                    <KPI label="Registros" value={totalEntries} sub="totales" accent />
+                    <KPI label="Registros" value={totalEntries} sub="totales" />
                 </div>
             )}
 

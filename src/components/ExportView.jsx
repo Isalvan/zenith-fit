@@ -354,6 +354,30 @@ const ExportView = () => {
         return new Date(y, m - 1, d) >= weightCutoffDate;
     }).map(e => ({ fecha: e.date, peso_kg: Number(e.weight) || null, nota: e.note || null }));
 
+    // Cálculo de peso tendencial de los últimos 7 días
+    let pesoTendencial7d = null;
+    if (weightEntries.length > 0) {
+        const sortedAll = [...weightEntries].sort((a, b) => (a.date || '').localeCompare(b.date || ''));
+        const lastEntry = sortedAll[sortedAll.length - 1];
+        if (lastEntry && lastEntry.date) {
+            const [ly, lm, ld] = lastEntry.date.split('-').map(Number);
+            const lastDate = new Date(ly, lm - 1, ld);
+            const cutoff7d = new Date(lastDate);
+            cutoff7d.setDate(cutoff7d.getDate() - 7);
+
+            const last7dDocs = sortedAll.filter(e => {
+                const [ey, em, ed] = (e.date || '').split('-').map(Number);
+                if (!ey) return false;
+                const d = new Date(ey, em - 1, ed);
+                return d >= cutoff7d && d <= lastDate;
+            });
+            if (last7dDocs.length > 0) {
+                const sum = last7dDocs.reduce((acc, curr) => acc + (Number(curr.weight) || 0), 0);
+                pesoTendencial7d = Number((sum / last7dDocs.length).toFixed(1));
+            }
+        }
+    }
+
     const exportObject = {
         meta: {
             formato: "Zenith_AI_Context_V2",
@@ -376,6 +400,7 @@ const ExportView = () => {
             total_registros: filteredWeights.length,
             primer_registro: filteredWeights[0] || null,
             ultimo_registro: filteredWeights[filteredWeights.length - 1] || null,
+            peso_tendencial_7d_kg: pesoTendencial7d,
             historial: filteredWeights,
         }
     };
@@ -427,6 +452,7 @@ const ExportView = () => {
       const pcLine = [`Registros: ${peso_corporal.total_registros}`];
       if (peso_corporal.primer_registro) pcLine.push(`Inicial: ${peso_corporal.primer_registro.peso_kg}kg (${peso_corporal.primer_registro.fecha})`);
       if (peso_corporal.ultimo_registro) pcLine.push(`Último: ${peso_corporal.ultimo_registro.peso_kg}kg (${peso_corporal.ultimo_registro.fecha})`);
+      if (peso_corporal.peso_tendencial_7d_kg) pcLine.push(`Tendencial (7D): ${peso_corporal.peso_tendencial_7d_kg}kg`);
       md += pcLine.join(' | ') + `\n\n`;
       md += `| Fecha | Peso | Nota |\n| :--- | :--- | :--- |\n`;
       peso_corporal.historial.forEach(w => {
