@@ -73,32 +73,46 @@ export const BestSetReference = ({ exerciseName, historyData }) => {
   );
 };
 
-export const RPETooltip = () => (
-  <div className="absolute bottom-full left-0 mb-4 w-64 md:w-72 bg-black border-2 border-accent/40 p-4 md:p-5 rounded-2xl shadow-[0_20px_80px_rgba(0,0,0,1)] z-[100] text-left ring-1 ring-white/10 opacity-[0.98]">
-    <div className="flex items-center gap-2 mb-4">
-        <div className="p-1.5 bg-accent/20 rounded-lg text-accent">
-            <Info size={14} />
-        </div>
-        <p className="text-[0.7rem] font-black text-white tracking-[0.2em] uppercase">¿Cuánto te ha costado?</p>
-    </div>
-    <div className="space-y-1.5">
-      {[
-        { val: '10', title: 'AL LÍMITE', color: 'text-red-500', desc: 'Fallo total' },
-        { val: '8-9', title: 'MUY DURO', color: 'text-orange-500', desc: '1 rep en reserva' },
-        { val: '5-7', title: 'MODERADO', color: 'text-accent', desc: 'Controlado' },
-        { val: '1-4', title: 'SUAVE', color: 'text-white/40', desc: 'Calentamiento' }
-      ].map((item) => (
-        <div key={item.val} className="flex items-center justify-between p-2.5 rounded-xl bg-white/[0.07] border border-white/5">
-          <div className="flex items-center gap-3">
-            <span className={`font-black text-xs ${item.color} w-6`}>{item.val}</span>
-            <span className="text-[0.6rem] font-bold text-white uppercase">{item.title}</span>
+export const RPETooltip = ({ effortScale = 'RPE' }) => {
+  const isRIR = effortScale === 'RIR';
+  const rpeItems = [
+    { val: '10', title: 'AL LÍMITE', color: 'text-red-500', desc: 'Fallo total (0 RIR)' },
+    { val: '8-9', title: 'MUY DURO', color: 'text-orange-500', desc: '1-2 reps reserva' },
+    { val: '5-7', title: 'MODERADO', color: 'text-accent', desc: '3-5 reps reserva' },
+    { val: '1-4', title: 'SUAVE', color: 'text-white/40', desc: 'Calentamiento' }
+  ];
+  const rirItems = [
+    { val: '0', title: 'AL LÍMITE', color: 'text-red-500', desc: 'Fallo total (RPE 10)' },
+    { val: '1-2', title: 'MUY DURO', color: 'text-orange-500', desc: 'RPE 8-9' },
+    { val: '3-5', title: 'MODERADO', color: 'text-accent', desc: 'RPE 5-7' },
+    { val: '6+', title: 'SUAVE', color: 'text-white/40', desc: 'Calentamiento' }
+  ];
+  const items = isRIR ? rirItems : rpeItems;
+
+  return (
+    <div className="absolute bottom-full left-0 mb-4 w-64 md:w-72 bg-black border-2 border-accent/40 p-4 md:p-5 rounded-2xl shadow-[0_20px_80px_rgba(0,0,0,1)] z-[100] text-left ring-1 ring-white/10 opacity-[0.98]">
+      <div className="flex items-center gap-2 mb-4">
+          <div className="p-1.5 bg-accent/20 rounded-lg text-accent">
+              <Info size={14} />
           </div>
-          <span className="text-[0.55rem] text-white/20 italic">{item.desc}</span>
-        </div>
-      ))}
+          <p className="text-[0.7rem] font-black text-white tracking-[0.2em] uppercase">
+            {isRIR ? '¿Cuántas reps te quedaban? (RIR)' : '¿Cuánto te ha costado? (RPE)'}
+          </p>
+      </div>
+      <div className="space-y-1.5">
+        {items.map((item) => (
+          <div key={item.val} className="flex items-center justify-between p-2.5 rounded-xl bg-white/[0.07] border border-white/5">
+            <div className="flex items-center gap-3">
+              <span className={`font-black text-xs ${item.color} w-6`}>{item.val}</span>
+              <span className="text-[0.6rem] font-bold text-white uppercase">{item.title}</span>
+            </div>
+            <span className="text-[0.55rem] text-white/20 italic">{item.desc}</span>
+          </div>
+        ))}
+      </div>
     </div>
-  </div>
-);
+  );
+};
 
 export const SetTypeBadge = ({ type, onClick }) => {
   const configs = {
@@ -133,6 +147,8 @@ export const ExerciseCard = ({
   onSelectExerciseOption
 }) => {
   const [showRPEInfo, setShowRPEInfo] = useState(false);
+  const effortScale = localStorage.getItem('zenith_effort_scale') || 'RPE';
+  const labelScale = isEditingRoutine ? `${effortScale} Obj.` : effortScale;
 
   const cycleSetType = (idx, currentType) => {
     const nextType = { 'W': 'R', 'R': 'F', 'F': 'W' }[currentType] || 'R';
@@ -199,10 +215,10 @@ export const ExerciseCard = ({
           {onOpenAlternativesModal && (
             <button
               onClick={() => onOpenAlternativesModal(exercise.id)}
-              className="px-2.5 py-1 text-[0.6rem] font-black uppercase tracking-wider text-accent bg-accent/10 hover:bg-accent/20 rounded-lg border border-accent/20 transition-all cursor-pointer flex items-center gap-1 active:scale-95"
-              title="Gestionar ejercicios alternativos (máx. 5 por hueco)"
+              className="p-2 text-white/40 hover:text-accent hover:bg-accent/10 rounded-xl transition-all"
+              title="Cambiar versión del ejercicio"
             >
-              <Plus size={12} /> Alternativas
+              <RefreshCw size={14} />
             </button>
           )}
           <button 
@@ -270,7 +286,7 @@ export const ExerciseCard = ({
             onClick={() => setShowRPEInfo(!showRPEInfo)}
             className="flex items-center justify-center gap-1 text-white/30 hover:text-accent transition-colors cursor-help group/rpe w-full"
           >
-            <span className="truncate">{isEditingRoutine ? 'RPE Obj.' : 'RPE'}</span>
+            <span className="truncate">{labelScale}</span>
             <Info size={10} className="group-hover/rpe:scale-110 transition-transform shrink-0" />
           </button>
           <AnimatePresence>
@@ -281,7 +297,7 @@ export const ExerciseCard = ({
                 exit={{ opacity: 0, y: 10, scale: 0.95 }} 
                 className="absolute bottom-full left-1/2 -translate-x-1/2 md:left-0 md:translate-x-0 z-[100] pointer-events-none mb-2"
               >
-                <RPETooltip />
+                <RPETooltip effortScale={effortScale} />
               </motion.div>
             )}
           </AnimatePresence>

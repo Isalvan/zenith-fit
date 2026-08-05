@@ -241,7 +241,7 @@ const ActiveSession = ({
                     </button>
                   )}
                   <div className="flex flex-col gap-1 items-end">
-                    <span className="text-[0.6rem] font-black text-white/40 uppercase tracking-widest">Target RPE</span>
+                    <span className="text-[0.6rem] font-black text-white/40 uppercase tracking-widest">Target {localStorage.getItem('zenith_effort_scale') || 'RPE'}</span>
                     <div className="text-xl font-display font-black text-accent">{currentSet?.targetRpe || '-'}</div>
                   </div>
                 </div>
@@ -279,13 +279,13 @@ const ActiveSession = ({
                   </div>
     
                   <div className="bg-black/50 p-4 rounded-2xl border border-white/10 focus-within:border-accent/50 transition-colors">
-                    <label className="block text-[0.55rem] font-black text-white/40 uppercase tracking-widest mb-2 text-center">Tu RPE Real</label>
+                    <label className="block text-[0.55rem] font-black text-white/40 uppercase tracking-widest mb-2 text-center">Tu {localStorage.getItem('zenith_effort_scale') || 'RPE'} Real</label>
                     <Input 
                       id="focus-rpe"
                       type="tel" 
                       inputMode="decimal"
                       pattern="[0-9.,]*"
-                      placeholder="Ej: 8" 
+                      placeholder={localStorage.getItem('zenith_effort_scale') === 'RIR' ? "Ej: 2" : "Ej: 8"} 
                       className="text-center text-2xl font-display font-black bg-transparent border-none focus:ring-0 p-0 h-10 text-accent"
                       value={currentSet?.rpe || ''}
                       onChange={(e) => onUpdateSet(currentEx.id, currentSetIdx, 'rpe', e.target.value)}
