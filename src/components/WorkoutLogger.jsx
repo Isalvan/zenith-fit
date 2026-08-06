@@ -5,8 +5,8 @@ import { EXERCISES as STATIC_EXERCISES } from '../db/exercises';
 import { db, auth } from '../firebase';
 import { collection, addDoc, serverTimestamp, doc, updateDoc, onSnapshot, query, where, orderBy, limit } from 'firebase/firestore';
 import { checkAchievements } from '../utils/achievementTracker';
-import { normalizeSet, isLastEntryOfSet, getValOrFallback } from '../utils/setMetrics';
-import { createEmptyDrop, createNewDropset, addDropToSet, updateDropInSet, removeDropFromSet, hasPartialDrop } from '../utils/dropSet';
+import { normalizeSet, getValOrFallback } from '../utils/setMetrics';
+import { createNewDropset, addDropToSet, removeDropFromSet, hasPartialDrop } from '../utils/dropSet';
 import { useToast } from './ui/Toast';
 
 // UI Components
@@ -164,13 +164,13 @@ const WorkoutLogger = ({ onBack, editData = null, config = null }) => {
                               weight: s.weight || '',
                               reps: s.reps || '',
                               rpe: '',
-                              targetRpe: s.targetRpe || s.rpe || '',
+                              targetRpe: getValOrFallback(s.targetRpe, getValOrFallback(s.rpe, '')),
                               drops: norm.drops.map(d => ({
                                 ...d,
                                 weight: d.weight || '',
                                 reps: d.reps || '',
                                 rpe: '',
-                                targetRpe: d.targetRpe || d.rpe || ''
+                                targetRpe: getValOrFallback(d.targetRpe, getValOrFallback(d.rpe, ''))
                               }))
                             };
                           })

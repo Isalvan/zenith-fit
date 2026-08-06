@@ -270,6 +270,51 @@ export function generateExportData(workouts, options = {}) {
     };
   }).filter(w => w.sessionType === 'cardio' || w.ejercicios.length > 0);
 
+  // Cutoff para weight_logs alineado con el rango
+  let weightCutoffDate = null;
+  if (dateRange === '30d') weightCutoffDate = new Date(now - 30 * 86400000);
+  else if (dateRange === '90d') weightCutoffDate = new Date(now - 90 * 86400000);
+  else if (dateRange === 'this_week') weightCutoffDate = isoMonday;
+  else if (dateRange === 'lastN') {
+    if (sesiones_detalle.length > 0) {
+      const [y, m, d] = sesiones_detalle[0].fecha.split('-').map(Number);
+      weightCutoffDate = new Date(y, m - 1, d);
+    } else {
+      weightCutoffDate = now;
+    }
+  }
+
+  const filteredWeights = weightEntries.filter(e => {
+    if (!weightCutoffDate) return true;
+    const [y, m, d] = (e.date || '').split('-').map(Number);
+    if (!y) return false;
+    return new Date(y, m - 1, d) >= weightCutoffDate;
+  }).map(e => ({ fecha: e.date, peso_kg: Number(e.weight) || null, nota: e.note || null }));
+
+  // Cálculo de peso tendencial de los últimos 7 días
+  let pesoTendencial7d = null;
+  if (weightEntries.length > 0) {
+    const sortedAll = [...weightEntries].sort((a, b) => (a.date || '').localeCompare(b.date || ''));
+    const lastEntry = sortedAll[sortedAll.length - 1];
+    if (lastEntry && lastEntry.date) {
+      const [ly, lm, ld] = lastEntry.date.split('-').map(Number);
+      const lastDate = new Date(ly, lm - 1, ld);
+      const cutoff7d = new Date(lastDate);
+      cutoff7d.setDate(cutoff7d.getDate() - 7);
+
+      const last7dDocs = sortedAll.filter(e => {
+        const [ey, em, ed] = (e.date || '').split('-').map(Number);
+        if (!ey) return false;
+        const d = new Date(ey, em - 1, ed);
+        return d >= cutoff7d && d <= lastDate;
+      });
+      if (last7dDocs.length > 0) {
+        const sum = last7dDocs.reduce((acc, curr) => acc + (Number(curr.weight) || 0), 0);
+        pesoTendencial7d = Number((sum / last7dDocs.length).toFixed(1));
+      }
+    }
+  }
+
   const exportObject = {
     meta: {
       formato: "Zenith_AI_Context_V2",
@@ -292,7 +337,14 @@ export function generateExportData(workouts, options = {}) {
       fecha_fin: sesiones_detalle.length > 0 ? sesiones_detalle[sesiones_detalle.length - 1].fecha : null,
       prs_historicos: prs_historicos
     },
-    sesiones_detalle: sesiones_detalle
+    sesiones_detalle: sesiones_detalle,
+    peso_corporal: {
+      total_registros: filteredWeights.length,
+      primer_registro: filteredWeights[0] || null,
+      ultimo_registro: filteredWeights[filteredWeights.length - 1] || null,
+      peso_tendencial_7d_kg: pesoTendencial7d,
+      historial: filteredWeights,
+    }
   };
 
   if (selectedStats.includes('volumen_total')) exportObject.resumen_historico.volumen_acumulado_kg = totalVolumeGlobal;

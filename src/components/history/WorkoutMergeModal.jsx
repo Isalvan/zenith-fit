@@ -15,7 +15,8 @@ const WorkoutMergeModal = ({ isOpen, workoutA, workoutB, onClose, onMergeComplet
   const [customDate, setCustomDate] = useState('');
   const [startTimeChoice, setStartTimeChoice] = useState('A'); // 'A', 'B'
   const [endTimeChoice, setEndTimeChoice] = useState('B'); // 'A', 'B'
-  const [notesChoice, setNotesChoice] = useState('both'); // 'A', 'B', 'both', 'none'
+  const [notesChoice, setNotesChoice] = useState('both'); // 'A', 'B', 'both', 'custom'
+  const [customNotes] = useState('');
   const [deleteOriginals, setDeleteOriginals] = useState(false);
 
   // Consolidated exercises state

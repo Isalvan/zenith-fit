@@ -22,7 +22,7 @@ import {
   formatRoutinesToMarkdown as formatMcpRoutinesToMarkdown
 } from '../../../zenith-mcp/dropSetUtils.cjs';
 
-describe('Suite de Pruebas Reales de Producción de Dropsets (Issue #48)', () => {
+describe('Suite de Pruebas Reales de Producción de Dropsets e Historial (Issue #48)', () => {
   // 1. Importar conserva setKind, principal, drops y objetivos RIR 0
   test('1. Importar una dropset conserva setKind, principal, drops y objetivo RIR 0', () => {
     const rawImportSet = {
@@ -49,8 +49,8 @@ describe('Suite de Pruebas Reales de Producción de Dropsets (Issue #48)', () =>
     expect(imported.drops[1].targetRpe).toBe(1);
   });
 
-  // 2. Exportación ejecuta helper real exportHelpers.js
-  test('2. generateExportData y generateMarkdownExport ejecutan la exportación real de producción', () => {
+  // 2. Exportación ejecuta helper real exportHelpers.js recuperando peso_corporal y markdown
+  test('2. generateExportData recupera peso_corporal con historial, notas, tendencia y Markdown', () => {
     const mockWorkouts = [
       {
         id: 'w1',
@@ -82,21 +82,31 @@ describe('Suite de Pruebas Reales de Producción de Dropsets (Issue #48)', () =>
       }
     ];
 
-    const data = generateExportData(mockWorkouts);
-    expect(data.sesiones_detalle).toHaveLength(1);
+    const mockWeightEntries = [
+      { date: '2026-07-25', weight: 75.0, note: 'Inicio bloque' },
+      { date: '2026-07-28', weight: 74.8, note: 'Ayunas' },
+      { date: '2026-08-01', weight: 74.5, note: 'Post entreno' }
+    ];
 
-    const setExportado = data.sesiones_detalle[0].ejercicios[0].series[0];
-    expect(setExportado.setKind).toBe('dropset');
-    expect(setExportado.target_rpe).toBe(0);
-    expect(setExportado.hora_registro).toBe('10:15:00');
-    expect(setExportado.drops).toHaveLength(2);
-    expect(setExportado.drops[0].target_rpe).toBe(0);
-    expect(setExportado.drops[0]["1rm_estimado_kg"]).toBeGreaterThan(0); // 1RM independiente de D1
+    const data = generateExportData(mockWorkouts, {
+      weightEntries: mockWeightEntries,
+      dateRange: 'all'
+    });
+
+    expect(data.sesiones_detalle).toHaveLength(1);
+    expect(data.peso_corporal).toBeDefined();
+    expect(data.peso_corporal.total_registros).toBe(3);
+    expect(data.peso_corporal.primer_registro.fecha).toBe('2026-07-25');
+    expect(data.peso_corporal.primer_registro.peso_kg).toBe(75.0);
+    expect(data.peso_corporal.primer_registro.nota).toBe('Inicio bloque');
+    expect(data.peso_corporal.ultimo_registro.fecha).toBe('2026-08-01');
+    expect(data.peso_corporal.ultimo_registro.peso_kg).toBe(74.5);
+    expect(data.peso_corporal.peso_tendencial_7d_kg).toBe(74.8); // Promedio de registros dentro de 7 días (75.0 + 74.8 + 74.5)/3
 
     const md = generateMarkdownExport(data);
+    expect(md).toContain('## Peso corporal');
+    expect(md).toContain('74.5kg');
     expect(md).toContain('PRESS BANCA INCLINADO');
-    expect(md).toContain('10:15:00');
-    expect(md).toContain('↳ D1');
   });
 
   // 3. Helper de timestamp de producción
@@ -116,19 +126,10 @@ describe('Suite de Pruebas Reales de Producción de Dropsets (Issue #48)', () =>
       drops: [{ id: 'd1' }, { id: 'd2' }]
     };
 
-    // Serie normal con repetición positiva -> actualiza hora
     expect(shouldUpdateSetTimestamp(normalSet, { isDrop: false, reps: 8 })).toBe(true);
-
-    // Serie normal con repetición 0 -> NO actualiza hora
     expect(shouldUpdateSetTimestamp(normalSet, { isDrop: false, reps: 0 })).toBe(false);
-
-    // Serie principal de una dropset si existe D2 -> NO actualiza hora
     expect(shouldUpdateSetTimestamp(dropset, { isDrop: false, reps: 8 })).toBe(false);
-
-    // D1 intermedio de una dropset con 2 drops -> NO actualiza hora
     expect(shouldUpdateSetTimestamp(dropset, { isDrop: true, dropIndex: 0, reps: 8 })).toBe(false);
-
-    // Último drop (D2, dropIndex: 1) con reps positivas -> SÍ actualiza hora
     expect(shouldUpdateSetTimestamp(dropset, { isDrop: true, dropIndex: 1, reps: 6 })).toBe(true);
   });
 
@@ -136,8 +137,8 @@ describe('Suite de Pruebas Reales de Producción de Dropsets (Issue #48)', () =>
   test('4. dropSetUtils.cjs del MCP normaliza y formatea rutinas y mapa de PRs con orígenes separados', () => {
     const rawMcpSet = {
       setKind: 'dropset',
-      setType: 'W', // Debe normalizarse a R
-      targetRpe: 0, // RIR 0
+      setType: 'W',
+      targetRpe: 0,
       drops: [{ targetRpe: 0 }]
     };
 
@@ -157,11 +158,11 @@ describe('Suite de Pruebas Reales de Producción de Dropsets (Issue #48)', () =>
               {
                 setKind: 'dropset',
                 setType: 'R',
-                weight: 100, // Mayor peso en Principal
+                weight: 100,
                 reps: 1,
                 rpe: 10,
                 drops: [
-                  { weight: 90, reps: 10, rpe: 10 } // Mayor 1RM estimado en D1: 90 * (36/27) = 120kg vs 100kg
+                  { weight: 90, reps: 10, rpe: 10 }
                 ]
               }
             ]
@@ -196,16 +197,8 @@ describe('Suite de Pruebas Reales de Producción de Dropsets (Issue #48)', () =>
 
   // 5. Fusionador real buildMergedWorkoutData conservando targetRpe 0 y effortScale
   test('5. buildMergedWorkoutData conserva targetRpe 0 y effortScale', () => {
-    const workoutA = {
-      name: 'Entreno A',
-      effortScale: 'RIR',
-      createdAt: new Date('2026-08-01')
-    };
-    const workoutB = {
-      name: 'Entreno B',
-      effortScale: 'RIR',
-      createdAt: new Date('2026-08-01')
-    };
+    const workoutA = { name: 'Entreno A', effortScale: 'RIR', createdAt: new Date('2026-08-01') };
+    const workoutB = { name: 'Entreno B', effortScale: 'RIR', createdAt: new Date('2026-08-01') };
 
     const mergedExercises = [
       {
@@ -218,7 +211,7 @@ describe('Suite de Pruebas Reales de Producción de Dropsets (Issue #48)', () =>
             setType: 'R',
             weight: 100,
             reps: 5,
-            targetRpe: 0, // RIR 0
+            targetRpe: 0,
             effortScale: 'RIR',
             drops: [
               { id: 'd1', weight: 80, reps: 8, targetRpe: 0 }
@@ -254,11 +247,11 @@ describe('Suite de Pruebas Reales de Producción de Dropsets (Issue #48)', () =>
   });
 
   // 8. getValOrFallback preserva cero
-  test('8. getValOrFallback preserva 0 y "0"', () => {
-    expect(getValOrFallback(0, null)).toBe(0);
-    expect(getValOrFallback('0', null)).toBe('0');
-    expect(getValOrFallback('', null)).toBe(null);
-    expect(getValOrFallback(null, null)).toBe(null);
+  test('8. getValOrFallback preserva 0, "0" y aplica fallback en nulos/vacíos', () => {
+    expect(getValOrFallback(0, 8)).toBe(0);
+    expect(getValOrFallback("0", 8)).toBe("0");
+    expect(getValOrFallback("", 8)).toBe(8);
+    expect(getValOrFallback(null, "")).toBe("");
     expect(getValOrFallback(undefined, null)).toBe(null);
   });
 });

@@ -13,7 +13,6 @@ import UserProfileSettings from './settings/UserProfileSettings';
 import DataLab from './settings/DataLab';
 import LibraryManager from './settings/LibraryManager';
 import { useToast } from './ui/Toast';
-import { getSetCompletionTimestamp, getEligiblePREntries, getValOrFallback } from '../utils/setMetrics';
 import { generateExportData as createExportData, generateMarkdownExport as createMarkdownExport } from '../utils/exportHelpers';
 
 const ExportView = () => {
