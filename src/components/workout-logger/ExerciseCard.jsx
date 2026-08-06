@@ -5,7 +5,7 @@ import { Card } from '../ui/Card';
 import { Badge } from '../ui/Badge';
 import { Input } from '../ui/Input';
 import { Button } from '../ui/Button';
-import { getEligiblePREntries } from '../../utils/setMetrics';
+import { getEligiblePREntries, getValOrFallback } from '../../utils/setMetrics';
 import { createEmptyDrop } from '../../utils/dropSet';
 
 export const BestSetReference = ({ historyData }) => {
@@ -403,7 +403,7 @@ export const ExerciseCard = ({
                           type="number"
                           inputMode="decimal"
                           placeholder={isEditingRoutine ? "Obj" : "-"}
-                          value={isEditingRoutine ? (set.targetRpe || set.rpe) : set.rpe}
+                          value={isEditingRoutine ? getValOrFallback(set.targetRpe, set.rpe) : set.rpe}
                           onChange={(e) => onUpdateSet(exercise.id, idx, isEditingRoutine ? 'targetRpe' : 'rpe', e.target.value)}
                           onKeyDown={(e) => handleKeyDown(e, 'rpe', idx)}
                           className={`select-text h-11 md:h-10 ${isEditingRoutine ? 'text-base bg-white/[0.03]' : 'text-sm border-accent/10 bg-transparent'} text-center px-1 font-bold md:bg-transparent focus:border-accent/40 w-full`}
@@ -488,7 +488,7 @@ export const ExerciseCard = ({
                                   type="number"
                                   inputMode="decimal"
                                   placeholder={isEditingRoutine ? "Obj" : "-"}
-                                  value={isEditingRoutine ? (drop.targetRpe || drop.rpe) : drop.rpe}
+                                  value={isEditingRoutine ? getValOrFallback(drop.targetRpe, drop.rpe) : drop.rpe}
                                   onChange={(e) => onUpdateDrop(exercise.id, idx, drop.id, isEditingRoutine ? 'targetRpe' : 'rpe', e.target.value)}
                                   className="select-text h-10 md:h-9 text-sm text-center px-1 font-bold bg-white/[0.03] md:bg-transparent border-amber-500/10 focus:border-amber-500/40 w-full"
                               />

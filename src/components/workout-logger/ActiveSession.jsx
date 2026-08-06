@@ -6,7 +6,7 @@ import { Button } from '../ui/Button';
 import { Input } from '../ui/Input';
 import { Badge } from '../ui/Badge';
 import { BestSetReference } from './ExerciseCard';
-import { normalizeSet } from '../../utils/setMetrics';
+import { normalizeSet, getValOrFallback } from '../../utils/setMetrics';
 
 const ActiveSession = ({
     exercises,
@@ -54,7 +54,7 @@ const ActiveSession = ({
         isDrop: false,
         label: `SERIE ${setIdx + 1}`,
         typeLabel: norm.setType === 'W' ? 'Calentamiento' : norm.setType === 'F' ? 'Al Fallo' : 'Efectiva',
-        targetRpe: norm.targetRpe || norm.rpe || null,
+        targetRpe: getValOrFallback(norm.targetRpe, getValOrFallback(norm.rpe, null)),
         weight: norm.weight,
         reps: norm.reps,
         rpe: norm.rpe,
@@ -71,7 +71,7 @@ const ActiveSession = ({
             isDrop: true,
             label: `SERIE ${setIdx + 1} • D${dropIdx + 1}`,
             typeLabel: `Drop ${dropIdx + 1}`,
-            targetRpe: d.targetRpe || d.rpe || null,
+            targetRpe: getValOrFallback(d.targetRpe, getValOrFallback(d.rpe, null)),
             weight: d.weight,
             reps: d.reps,
             rpe: d.rpe,
@@ -312,7 +312,7 @@ const ActiveSession = ({
                   {/* Muestra el objetivo correspondiente a CADA entrada (principal o drop) */}
                   <div className="flex flex-col gap-1 items-end">
                     <span className="text-[0.6rem] font-black text-white/40 uppercase tracking-widest">Target {localStorage.getItem('zenith_effort_scale') || 'RPE'}</span>
-                    <div className="text-xl font-display font-black text-accent">{currentEntry.targetRpe || '-'}</div>
+                    <div className="text-xl font-display font-black text-accent">{getValOrFallback(currentEntry.targetRpe, '-')}</div>
                   </div>
                 </div>
 

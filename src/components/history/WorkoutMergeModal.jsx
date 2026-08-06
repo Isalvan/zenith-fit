@@ -1,11 +1,10 @@
 import React, { useState, useEffect, useMemo } from 'react';
-import { motion, AnimatePresence } from 'framer-motion';
 import { X, ArrowRight, ArrowLeft, GitMerge, Check, Trash2, Calendar, Clock, FileText, Dumbbell, Activity, Plus, Sparkles, AlertTriangle } from 'lucide-react';
 import { Card } from '../ui/Card';
 import { Button } from '../ui/Button';
 import { Badge } from '../ui/Badge';
 import { useToast } from '../ui/Toast';
-import { areSetsIdentical, resolveSetConflict } from '../../utils/mergeHelpers';
+import { areSetsIdentical, resolveSetConflict, buildMergedWorkoutData } from '../../utils/mergeHelpers';
 
 const WorkoutMergeModal = ({ isOpen, workoutA, workoutB, onClose, onMergeComplete }) => {
   const toast = useToast();
@@ -17,7 +16,6 @@ const WorkoutMergeModal = ({ isOpen, workoutA, workoutB, onClose, onMergeComplet
   const [startTimeChoice, setStartTimeChoice] = useState('A'); // 'A', 'B'
   const [endTimeChoice, setEndTimeChoice] = useState('B'); // 'A', 'B'
   const [notesChoice, setNotesChoice] = useState('both'); // 'A', 'B', 'both', 'none'
-  const [customNotes, setCustomNotes] = useState('');
   const [deleteOriginals, setDeleteOriginals] = useState(false);
 
   // Consolidated exercises state
@@ -210,66 +208,19 @@ const WorkoutMergeModal = ({ isOpen, workoutA, workoutB, onClose, onMergeComplet
 
     setIsSaving(true);
 
-    // Compute Date
-    let finalDate;
-    if (dateChoice === 'A') {
-      finalDate = workoutA.createdAt instanceof Date ? workoutA.createdAt : workoutA.createdAt.toDate?.() || new Date();
-    } else if (dateChoice === 'B') {
-      finalDate = workoutB.createdAt instanceof Date ? workoutB.createdAt : workoutB.createdAt.toDate?.() || new Date();
-    } else {
-      finalDate = new Date(customDate);
-    }
-
-    // Compute Start/End Time
-    let startTime = startTimeChoice === 'B' ? (workoutB.startTime || null) : (workoutA.startTime || null);
-    let endTime = endTimeChoice === 'A' ? (workoutA.endTime || workoutB.endTime || null) : (workoutB.endTime || workoutA.endTime || null);
-
-    // Compute Notes
-    let notes = '';
-    if (notesChoice === 'A') notes = workoutA.notes || '';
-    else if (notesChoice === 'B') notes = workoutB.notes || '';
-    else if (notesChoice === 'both') {
-      const parts = [workoutA.notes, workoutB.notes].filter(Boolean);
-      notes = parts.join(' | ');
-    } else if (notesChoice === 'custom') {
-      notes = customNotes;
-    }
-
-    const mergedData = {
-      name: `${workoutA.name} + ${workoutB.name}`,
-      sessionType: workoutA.sessionType === 'cardio' && workoutB.sessionType === 'cardio' ? 'cardio' : 'strength',
-      startTime,
-      endTime,
-      notes: notes || null,
-      createdAt: finalDate,
-      exercises: mergedExercises.map(ex => ({
-        name: ex.name,
-        muscle: ex.muscle,
-        type: ex.type,
-        sets: ex.sets.map(s => ({
-          setKind: s.setKind || (Array.isArray(s.drops) && s.drops.length > 0 ? 'dropset' : 'normal'),
-          weight: Number(s.weight) || 0,
-          reps: Number(s.reps) || 0,
-          rpe: Number(s.rpe) || 0,
-          setType: s.setType || 'R',
-          timestamp: s.timestamp || null,
-          drops: Array.isArray(s.drops) ? s.drops.map(d => ({
-            id: d.id,
-            weight: Number(d.weight) || 0,
-            reps: Number(d.reps) || 0,
-            rpe: Number(d.rpe) || 0,
-            targetRpe: d.targetRpe || null
-          })) : []
-        }))
-      })),
-      ...(workoutA.sessionType === 'cardio' || workoutB.sessionType === 'cardio' ? {
-        cardioStats: {
-          duration: (workoutA.cardioStats?.duration || 0) + (workoutB.cardioStats?.duration || 0),
-          distance: (workoutA.cardioStats?.distance || 0) + (workoutB.cardioStats?.distance || 0),
-          calories: (workoutA.cardioStats?.calories || 0) + (workoutB.cardioStats?.calories || 0),
-        }
-      } : {})
-    };
+    const mergedData = buildMergedWorkoutData({
+      workoutA,
+      workoutB,
+      mergedExercises,
+      options: {
+        dateChoice,
+        customDate,
+        startTimeChoice,
+        endTimeChoice,
+        notesChoice,
+        customNotes
+      }
+    });
 
     try {
       await onMergeComplete(mergedData, {

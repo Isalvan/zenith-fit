@@ -2,16 +2,35 @@ export const MAX_DROPS_PER_SET = 14;
 export const MAX_TOTAL_ENTRIES = 15;
 
 /**
- * Normaliza un drop individual (sin timestamp propio)
+ * Retorna el valor si no es null, undefined o cadena vacía (conservando 0 y "0").
+ * De lo contrario, devuelve el fallback.
+ */
+export function getValOrFallback(val, fallback = null) {
+  if (val === null || val === undefined || val === '') return fallback;
+  return val;
+}
+
+/**
+ * Comprueba si un valor de repeticiones es válido y mayor que cero.
+ */
+export function isValidCompletedReps(val) {
+  if (val === undefined || val === null || val === '') return false;
+  const num = Number(val);
+  return !isNaN(num) && num > 0;
+}
+
+/**
+ * Normaliza un drop individual conservando RIR 0 y sin timestamp propio.
  */
 export function normalizeDrop(drop) {
   if (!drop) return null;
+  const targetRpe = getValOrFallback(drop.targetRpe, getValOrFallback(drop.rpe, ''));
   return {
     id: drop.id || crypto.randomUUID(),
     weight: drop.weight !== undefined ? drop.weight : '',
     reps: drop.reps !== undefined ? drop.reps : '',
     rpe: drop.rpe !== undefined ? drop.rpe : '',
-    targetRpe: drop.targetRpe !== undefined ? drop.targetRpe : '',
+    targetRpe,
   };
 }
 
@@ -24,18 +43,15 @@ export function normalizeSet(set) {
   const rawDrops = Array.isArray(set.drops) ? set.drops : [];
   let drops = rawDrops.map(normalizeDrop).filter(Boolean);
 
-  // Límite defensivo: máximo 14 drops (15 entradas totales)
   if (drops.length > MAX_DROPS_PER_SET) {
     drops = drops.slice(0, MAX_DROPS_PER_SET);
   }
 
-  // Determinación explícita y segura de setKind
   let setKind = set.setKind;
   if (setKind !== 'normal' && setKind !== 'dropset') {
     setKind = drops.length > 0 ? 'dropset' : 'normal';
   }
 
-  // Una dropset debe tener al menos un drop (D1)
   if (setKind === 'dropset' && drops.length === 0) {
     drops = [{
       id: crypto.randomUUID(),
@@ -46,11 +62,12 @@ export function normalizeSet(set) {
     }];
   }
 
-  // Restricción: Dropset NO puede ser W (Calentamiento)
   let setType = set.setType || 'R';
   if (setKind === 'dropset' && setType === 'W') {
     setType = 'R';
   }
+
+  const targetRpe = getValOrFallback(set.targetRpe, getValOrFallback(set.rpe, ''));
 
   return {
     ...set,
@@ -60,7 +77,7 @@ export function normalizeSet(set) {
     weight: set.weight !== undefined ? set.weight : '',
     reps: set.reps !== undefined ? set.reps : '',
     rpe: set.rpe !== undefined ? set.rpe : '',
-    targetRpe: set.targetRpe !== undefined ? set.targetRpe : '',
+    targetRpe,
     timestamp: typeof set.timestamp === 'string' ? set.timestamp : (set.timestamp || null),
     drops,
   };
@@ -209,6 +226,18 @@ export function getSetCompletionTimestamp(set) {
  */
 export function isLastEntryOfSet(set, isDrop = false, dropIndex = null) {
   if (!set) return false;
+  const norm = normalizeSet(set);
+  if (norm.setKind !== 'dropset' || !Array.isArray(norm.drops) || norm.drops.length === 0) {
+    return !isDrop;
+  }
+  return isDrop && dropIndex === norm.drops.length - 1;
+}
+
+/**
+ * Helper puro utilizado por WorkoutLogger para determinar si una acción debe registrar o actualizar la hora global de la serie.
+ */
+export function shouldUpdateSetTimestamp(set, { isDrop = false, dropIndex = null, reps = null } = {}) {
+  if (!isValidCompletedReps(reps)) return false;
   const norm = normalizeSet(set);
   if (norm.setKind !== 'dropset' || !Array.isArray(norm.drops) || norm.drops.length === 0) {
     return !isDrop;

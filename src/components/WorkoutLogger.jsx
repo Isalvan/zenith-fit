@@ -5,7 +5,7 @@ import { EXERCISES as STATIC_EXERCISES } from '../db/exercises';
 import { db, auth } from '../firebase';
 import { collection, addDoc, serverTimestamp, doc, updateDoc, onSnapshot, query, where, orderBy, limit } from 'firebase/firestore';
 import { checkAchievements } from '../utils/achievementTracker';
-import { normalizeSet, isLastEntryOfSet } from '../utils/setMetrics';
+import { normalizeSet, isLastEntryOfSet, getValOrFallback } from '../utils/setMetrics';
 import { createEmptyDrop, createNewDropset, addDropToSet, updateDropInSet, removeDropFromSet, hasPartialDrop } from '../utils/dropSet';
 import { useToast } from './ui/Toast';
 
@@ -582,16 +582,16 @@ const WorkoutLogger = ({ onBack, editData = null, config = null }) => {
             setType: norm.setType,
             weight: isEditingRoutine ? norm.weight : (Number(norm.weight) || 0),
             reps: isEditingRoutine ? norm.reps : (Number(norm.reps) || 0),
-            rpe: isEditingRoutine ? norm.rpe : (Number(norm.rpe) || 0),
-            targetRpe: norm.targetRpe || null,
+            rpe: isEditingRoutine ? norm.rpe : (norm.rpe !== '' && norm.rpe !== null && norm.rpe !== undefined ? Number(norm.rpe) : null),
+            targetRpe: getValOrFallback(norm.targetRpe, null),
             effortScale: activeEffortScale,
             timestamp: norm.timestamp || null,
             drops: (norm.drops || []).map(d => ({
               id: d.id,
               weight: isEditingRoutine ? d.weight : (Number(d.weight) || 0),
               reps: isEditingRoutine ? d.reps : (Number(d.reps) || 0),
-              rpe: isEditingRoutine ? d.rpe : (Number(d.rpe) || 0),
-              targetRpe: d.targetRpe || null,
+              rpe: isEditingRoutine ? d.rpe : (d.rpe !== '' && d.rpe !== null && d.rpe !== undefined ? Number(d.rpe) : null),
+              targetRpe: getValOrFallback(d.targetRpe, null),
             }))
           };
         })
