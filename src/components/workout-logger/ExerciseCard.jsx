@@ -5,11 +5,11 @@ import { Card } from '../ui/Card';
 import { Badge } from '../ui/Badge';
 import { Input } from '../ui/Input';
 import { Button } from '../ui/Button';
-import { getEligiblePREntries, getSetEntries } from '../../utils/setMetrics';
+import { getEligiblePREntries } from '../../utils/setMetrics';
 import { createEmptyDrop } from '../../utils/dropSet';
 
-export const BestSetReference = ({ exerciseName, historyData }) => {
-  const [viewMode, setViewMode] = useState('historical'); // 'historical' | 'last_workout'
+export const BestSetReference = ({ historyData }) => {
+  const [viewMode, setViewMode] = useState('historical');
 
   if (!historyData || !historyData.allWorkouts || historyData.allWorkouts.length === 0) {
     return (
@@ -20,7 +20,6 @@ export const BestSetReference = ({ exerciseName, historyData }) => {
     );
   }
 
-  // 1. Mejor serie histórica compitiendo entrada a entrada (main + drops)
   let bestHistorical = { weight: 0, reps: 0, label: 'Principal' };
   historyData.allWorkouts.forEach(w => {
     (w.sets || []).forEach(s => {
@@ -33,7 +32,6 @@ export const BestSetReference = ({ exerciseName, historyData }) => {
     });
   });
 
-  // 2. Mejor serie del último entrenamiento compitiendo entrada a entrada
   const lastWorkout = historyData.allWorkouts[0];
   let bestLastWorkout = { weight: 0, reps: 0, label: 'Principal' };
   if (lastWorkout && lastWorkout.sets) {
@@ -118,7 +116,7 @@ export const RPETooltip = ({ effortScale = 'RPE' }) => {
   );
 };
 
-export const SetTypeBadge = ({ type, isDropset, onClick }) => {
+export const SetTypeBadge = ({ type, onClick }) => {
   const configs = {
     'W': { label: 'W', color: 'text-white/40 bg-white/5 border-white/10', title: 'Calentamiento' },
     'R': { label: 'R', color: 'text-accent bg-accent/10 border-accent/20', title: 'Serie Efectiva' },
@@ -149,7 +147,6 @@ export const ExerciseCard = ({
   dragControls,
   historyData,
   isEditingRoutine,
-  onInjectWarmup,
   onOpenAlternativesModal,
   onSelectExerciseOption
 }) => {
@@ -159,27 +156,23 @@ export const ExerciseCard = ({
   const labelScale = isEditingRoutine ? `${effortScale} Obj.` : effortScale;
 
   const cycleSetType = (idx, currentType, setKind) => {
-    // Si es dropset, NO permite 'W'. Cicla sólo entre 'R' y 'F'.
     let nextType;
     if (setKind === 'dropset') {
       nextType = currentType === 'R' ? 'F' : 'R';
     } else {
       nextType = { 'W': 'R', 'R': 'F', 'F': 'W' }[currentType] || 'R';
     }
-
     onUpdateSet(exercise.id, idx, 'setType', nextType);
   };
 
   const toggleSetKind = (idx, set) => {
     const isDropset = set.setKind === 'dropset' || (Array.isArray(set.drops) && set.drops.length > 0);
     if (isDropset) {
-      // Convertir a normal
       onUpdateSet(exercise.id, idx, {
         setKind: 'normal',
         drops: []
       });
     } else {
-      // Convertir a dropset
       const newType = set.setType === 'W' ? 'R' : set.setType || 'R';
       onUpdateSet(exercise.id, idx, {
         setKind: 'dropset',
@@ -300,7 +293,7 @@ export const ExerciseCard = ({
 
       {/* Referencia Récord: Mejor Serie Histórica / Último Entrenamiento */}
       {!isEditingRoutine && (
-        <BestSetReference exerciseName={exercise.name} historyData={historyData} />
+        <BestSetReference historyData={historyData} />
       )}
       {isEditingRoutine && <div className="mb-4"></div>}
 
@@ -337,7 +330,7 @@ export const ExerciseCard = ({
           </AnimatePresence>
         </div>
         <span className="hidden md:block text-white/30">Hora Global</span>
-        <span className="hidden md:block"></span> {/* Spacer para el botón borrar */}
+        <span className="hidden md:block"></span>
       </div>
 
       {/* Listado de Series */}
@@ -357,7 +350,6 @@ export const ExerciseCard = ({
                   <div className="flex items-center gap-1 shrink-0 w-12 md:w-14">
                       <SetTypeBadge
                         type={set.setType || 'R'}
-                        isDropset={isDropset}
                         onClick={() => cycleSetType(idx, set.setType || 'R', isDropset ? 'dropset' : 'normal')}
                       />
                       <button
@@ -445,10 +437,9 @@ export const ExerciseCard = ({
                   </button>
               </motion.div>
 
-              {/* INTERFAZ DE DROPS (disponible también en rutinas!) */}
+              {/* INTERFAZ DE DROPS */}
               {isDropset && (
                 <div className="pl-6 md:pl-10 mt-1 mb-3">
-                  {/* Contenedor de Drops Existentes */}
                   <AnimatePresence initial={false}>
                     {Array.isArray(set.drops) && set.drops.length > 0 && (
                       <div className="space-y-2 border-l-2 border-amber-500/30 pl-2 ml-2 md:ml-4 py-1">
@@ -460,7 +451,6 @@ export const ExerciseCard = ({
                             exit={{ opacity: 0, x: -10 }}
                             className={`flex items-center md:grid ${gridColsClass} gap-2 md:gap-4`}
                           >
-                            {/* Label Drop */}
                             <div className="flex justify-center shrink-0 w-8 md:w-10">
                               <Badge variant="muted" className="text-[0.6rem] bg-amber-500/10 text-amber-500 border-amber-500/20 px-1 py-1">
                                 D{dropIdx + 1}
@@ -493,7 +483,6 @@ export const ExerciseCard = ({
                               </>
                             )}
 
-                            {/* RPE Objetivo / Real de cada drop */}
                             <div className="flex-1 md:flex-none min-w-0">
                               <Input
                                   type="number"
@@ -505,7 +494,6 @@ export const ExerciseCard = ({
                               />
                             </div>
 
-                            {/* Sin timestamp propio por drop (la hora global reside en la serie principal) */}
                             <div className="hidden md:flex flex-col items-center justify-center text-[0.6rem] text-white/20 italic">
                               (Hora global)
                             </div>
@@ -522,7 +510,6 @@ export const ExerciseCard = ({
                     )}
                   </AnimatePresence>
 
-                  {/* Acciones de Dropset */}
                   <div className="flex ml-4 md:ml-6 mt-1">
                     {Array.isArray(set.drops) && set.drops.length < 14 && (
                       <button
@@ -542,7 +529,6 @@ export const ExerciseCard = ({
         </AnimatePresence>
       </div>
 
-      {/* Botón Añadir Serie con Mini Menú (Normal / Dropset) */}
       <div className="relative mt-4">
         {!showAddMenu ? (
           <Button
