@@ -255,7 +255,9 @@ const ExportView = () => {
                     if (repeticiones_efectivas <= 30) rm_estimado = Math.round(peso * (36 / (37 - repeticiones_efectivas)));
                 }
 
-                if (!prs_historicos[ex.name]) prs_historicos[ex.name] = { peso_max_kg: 0, "1rm_max_kg": 0, ultima_vez: "" };
+                if (!prs_historicos[ex.name]) {
+                    prs_historicos[ex.name] = { peso_max_kg: 0, entrada_peso_max: 'Principal', "1rm_max_kg": 0, entrada_1rm_max: 'Principal', ultima_vez: "" };
+                }
 
                 const eligibleEntries = getEligiblePREntries(s);
                 eligibleEntries.forEach(entry => {
@@ -268,8 +270,14 @@ const ExportView = () => {
                         const effReps = e_reps + rir;
                         if (effReps <= 30) e_rm = Math.round(e_peso * (36 / (37 - effReps)));
                     }
-                    if (e_peso > prs_historicos[ex.name].peso_max_kg) prs_historicos[ex.name].peso_max_kg = e_peso;
-                    if (e_rm > prs_historicos[ex.name]["1rm_max_kg"]) prs_historicos[ex.name]["1rm_max_kg"] = e_rm;
+                    if (e_peso > prs_historicos[ex.name].peso_max_kg) {
+                        prs_historicos[ex.name].peso_max_kg = e_peso;
+                        prs_historicos[ex.name].entrada_peso_max = entry.label;
+                    }
+                    if (e_rm > prs_historicos[ex.name]["1rm_max_kg"]) {
+                        prs_historicos[ex.name]["1rm_max_kg"] = e_rm;
+                        prs_historicos[ex.name].entrada_1rm_max = entry.label;
+                    }
                     prs_historicos[ex.name].ultima_vez = fechaIsoStr;
                 });
 
@@ -284,12 +292,22 @@ const ExportView = () => {
                     sessionVolume += (d_peso * d_reps);
                     totalRepsGlobal += d_reps;
 
+                    let d_rm = null;
+                    if (d_peso > 0 && d_reps > 0) {
+                        let rir = 0;
+                        if (d_rpe !== null && d_rpe >= 1 && d_rpe <= 10) rir = 10 - d_rpe;
+                        const effReps = d_reps + rir;
+                        if (effReps <= 30) d_rm = Math.round(d_peso * (36 / (37 - effReps)));
+                    }
+
                     return {
+                        id: d.id,
                         peso_kg: d_peso,
                         repeticiones_completadas: d_reps,
                         esfuerzo: d_rpe,
                         escala_esfuerzo: s.effortScale || w.effortScale || 'RPE',
-                        target_rpe: d.targetRpe || null
+                        target_rpe: d.targetRpe || null,
+                        "1rm_estimado_kg": d_rm
                     };
                 });
 
@@ -310,10 +328,13 @@ const ExportView = () => {
                 const activeScale = s.effortScale || w.effortScale || 'RPE';
 
                 return {
+                    setKind: s.setKind || (drops_procesadas.length > 0 ? 'dropset' : 'normal'),
+                    setType: s.setType || 'R',
                     tipo_serie,
                     peso_kg: peso,
                     repeticiones_completadas: reps,
                     esfuerzo: rpe,
+                    target_rpe: s.targetRpe || null,
                     escala_esfuerzo: activeScale,
                     esfuerzo_rpe: rpe,
                     "1rm_estimado_kg": rm_estimado,
@@ -506,9 +527,9 @@ const ExportView = () => {
     // PRs
     if (Object.keys(resumen_historico.prs_historicos || {}).length) {
       md += `## Récords (PRs)\n`;
-      md += `| Ejercicio | Peso Máx | 1RM Est. | Última Vez |\n| :--- | :--- | :--- | :--- |\n`;
+      md += `| Ejercicio | Peso Máx | Origen Peso | 1RM Est. | Origen 1RM | Última Vez |\n| :--- | :--- | :--- | :--- | :--- | :--- |\n`;
       Object.entries(resumen_historico.prs_historicos).forEach(([name, pr]) => {
-        md += `| ${name} | ${pr.peso_max_kg}kg | ${pr["1rm_max_kg"]}kg | ${pr.ultima_vez} |\n`;
+        md += `| ${name} | ${pr.peso_max_kg}kg | ${pr.entrada_peso_max || 'Principal'} | ${pr["1rm_max_kg"]}kg | ${pr.entrada_1rm_max || 'Principal'} | ${pr.ultima_vez} |\n`;
       });
       md += `\n`;
     }
@@ -555,7 +576,8 @@ const ExportView = () => {
             if (ser.drops && ser.drops.length > 0) {
                 ser.drops.forEach((d, dIdx) => {
                     const dValEsfuerzo = d.esfuerzo != null ? `${d.esfuerzo} (${d.escala_esfuerzo || 'RPE'})` : '';
-                    md += `| ↳ D${dIdx + 1} | drop | - | ${d.peso_kg}kg | ${d.repeticiones_completadas} | ${dValEsfuerzo} | - | - |\n`;
+                    const dRmStr = d["1rm_estimado_kg"] != null ? `${d["1rm_estimado_kg"]}kg` : '';
+                    md += `| ↳ D${dIdx + 1} | drop | - | ${d.peso_kg}kg | ${d.repeticiones_completadas} | ${dValEsfuerzo} | ${dRmStr} | - |\n`;
                 });
             }
           });

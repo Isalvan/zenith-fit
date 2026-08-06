@@ -25,9 +25,6 @@ try {
 
 const db = admin.firestore();
 
-/**
- * Calcula la edad a partir de una fecha de nacimiento (YYYY-MM-DD)
- */
 function calculateAge(birthDate) {
     if (!birthDate) return null;
     const today = new Date();
@@ -40,14 +37,10 @@ function calculateAge(birthDate) {
     return age;
 }
 
-/**
- * Formateador de perfil de usuario a Markdown
- */
 function formatProfileToMarkdown(profile) {
     if (!profile) return "No se ha configurado el perfil de usuario.";
 
     let md = "# 👤 Perfil del Atleta ZenithFit\n";
-
     const age = calculateAge(profile.birthDate);
 
     md += `\n### 🧬 Datos Físicos\n`;
@@ -72,9 +65,46 @@ function formatProfileToMarkdown(profile) {
     return md;
 }
 
-/**
- * Formateador de entrenamientos a Markdown
- */
+function normalizeMcpSet(s) {
+    if (!s) return null;
+    let rawDrops = Array.isArray(s.drops) ? s.drops : [];
+    let drops = rawDrops.map(d => ({
+        targetRpe: d.targetRpe || d.rpe || null,
+        weight: d.weight !== undefined ? d.weight : null,
+        reps: d.reps !== undefined ? d.reps : null,
+        rpe: d.rpe !== undefined ? d.rpe : null
+    }));
+
+    if (drops.length > 14) {
+        drops = drops.slice(0, 14);
+    }
+
+    let setKind = s.setKind;
+    if (setKind !== 'normal' && setKind !== 'dropset') {
+        setKind = drops.length > 0 ? 'dropset' : 'normal';
+    }
+
+    if (setKind === 'dropset' && drops.length === 0) {
+        drops = [{ targetRpe: s.targetRpe || s.rpe || null }];
+    }
+
+    let setType = s.setType || 'R';
+    if (setKind === 'dropset' && setType === 'W') {
+        setType = 'R';
+    }
+
+    return {
+        ...s,
+        setKind,
+        setType,
+        targetRpe: s.targetRpe || s.rpe || null,
+        reps: s.reps || '',
+        weight: s.weight !== undefined ? s.weight : null,
+        rpe: s.rpe !== undefined ? s.rpe : null,
+        drops
+    };
+}
+
 function formatWorkoutsToMarkdown(workouts) {
     if (!workouts || workouts.length === 0) return "No hay entrenamientos registrados para este periodo.";
 
@@ -92,50 +122,65 @@ function formatWorkoutsToMarkdown(workouts) {
 
         if (w.exercises) {
             w.exercises.forEach(ex => {
-                md += `- **${ex.name}**: `;
-                const sets = ex.sets.map(s => {
+                md += `- **${ex.name}**:\n`;
+                (ex.sets || []).forEach((s, setIdx) => {
                     const weight = Number(s.weight) || 0;
                     const reps = Number(s.reps) || 0;
                     const rpe = Number(s.rpe) || null;
+                    const timestamp = s.timestamp || null;
+
                     sessionVolume += (weight * reps);
 
-                    const entriesToCompare = [{ weight, reps, rpe }, ...(s.drops || []).map(d => ({ weight: Number(d.weight) || 0, reps: Number(d.reps) || 0, rpe: Number(d.rpe) || null }))];
+                    const entriesToCompare = [
+                        { label: 'Principal', weight, reps, rpe },
+                        ...(s.drops || []).map((d, dIdx) => ({ label: `D${dIdx + 1}`, weight: Number(d.weight) || 0, reps: Number(d.reps) || 0, rpe: Number(d.rpe) || null }))
+                    ];
+
                     entriesToCompare.forEach(e => {
-                        if (e.weight > 0 && e.reps > 0) {
+                        if (e.weight > 0 && e.reps > 0 && s.setType !== 'W') {
                             let rir = 0;
                             if (e.rpe !== null && e.rpe >= 1 && e.rpe <= 10) rir = 10 - e.rpe;
                             const effReps = e.reps + rir;
                             const rmEst = effReps <= 30 ? Math.round(e.weight * (36 / (37 - effReps))) : e.weight;
-                            if (!prs[ex.name]) prs[ex.name] = { weight: 0, rm: 0 };
-                            if (e.weight > prs[ex.name].weight) prs[ex.name].weight = e.weight;
+                            if (!prs[ex.name]) prs[ex.name] = { weight: 0, rm: 0, origin: 'Principal' };
+                            if (e.weight > prs[ex.name].weight) {
+                                prs[ex.name].weight = e.weight;
+                                prs[ex.name].origin = e.label;
+                            }
                             if (rmEst > prs[ex.name].rm) prs[ex.name].rm = rmEst;
                         }
                     });
 
-                    let sStr = `${weight}kg x ${reps}${rpe ? ` @RPE${rpe}` : ''}`;
+                    const tsStr = timestamp ? ` [${timestamp}]` : '';
+                    md += `  - Serie ${setIdx + 1} (Principal): ${weight}kg x ${reps}${rpe ? ` @RPE${rpe}` : ''}${tsStr}\n`;
+
                     if (s.drops && s.drops.length > 0) {
-                        const dropsStr = s.drops.map(d => {
-                            sessionVolume += (Number(d.weight) || 0) * (Number(d.reps) || 0);
-                            return `${d.weight}kg x ${d.reps}`;
-                        }).join(' ➔ ');
-                        sStr += ` ➔ ${dropsStr}`;
+                        s.drops.forEach((d, dIdx) => {
+                            const dWeight = Number(d.weight) || 0;
+                            const dReps = Number(d.reps) || 0;
+                            const dRpe = Number(d.rpe) || null;
+                            sessionVolume += (dWeight * dReps);
+                            md += `    ↳ D${dIdx + 1}: ${dWeight}kg x ${dReps}${dRpe ? ` @RPE${dRpe}` : ''}\n`;
+                        });
                     }
-                    return sStr;
                 });
-                md += sets.join(", ") + "\n";
             });
         }
-        md += `**Volumen:** ${sessionVolume}kg\n`;
+        md += `**Volumen de la sesión:** ${sessionVolume}kg\n`;
         totalVolumeGlobal += sessionVolume;
     });
+
+    if (Object.keys(prs).length > 0) {
+        md += `\n### 🏆 Mapa de PRs Históricos\n`;
+        Object.entries(prs).forEach(([exName, data]) => {
+            md += `- **${exName}**: ${data.weight}kg (${data.origin}) | 1RM Est: ${data.rm}kg\n`;
+        });
+    }
 
     md += `\n---\n## 📊 Totales: ${totalVolumeGlobal}kg en ${workouts.length} sesiones.\n`;
     return md;
 }
 
-/**
- * Formateador de rutinas a Markdown
- */
 function formatRoutinesToMarkdown(routines) {
     if (!routines || routines.length === 0) return "No tienes rutinas creadas.";
 
@@ -146,20 +191,27 @@ function formatRoutinesToMarkdown(routines) {
             r.exercises.forEach(ex => {
                 const muscle = ex.muscle || 'OTROS';
                 const type = ex.type || 'N/A';
-                md += `- **${ex.name}** (${muscle} | ${type}): `;
+                md += `- **${ex.name}** (${muscle} | ${type}):\n`;
 
                 if (Array.isArray(ex.sets)) {
-                    const setsDesc = ex.sets.map(s => {
-                        let sStr = `${s.reps} reps`;
-                        if (s.weight) sStr = `${s.weight}kg x ${s.reps}`;
-                        if (s.rpe) sStr += ` @RPE${s.rpe}`;
-                        if (s.setType === 'W') sStr = `[W] ${sStr}`;
-                        if (s.setType === 'F') sStr = `[F] ${sStr}`;
-                        return sStr;
+                    ex.sets.forEach((s, setIdx) => {
+                        const norm = normalizeMcpSet(s);
+                        const isDropset = norm.setKind === 'dropset';
+                        const kindTag = isDropset ? `Dropset (${1 + norm.drops.length} entradas)` : 'Normal';
+                        const typeTag = norm.setType === 'W' ? 'W' : norm.setType === 'F' ? 'F' : 'R';
+                        const targetRpe = norm.targetRpe ? `@RPE${norm.targetRpe}` : '';
+
+                        md += `  - Serie ${setIdx + 1} [${kindTag}, ${typeTag}]: Principal ${norm.reps ? `${norm.reps} reps ` : ''}${targetRpe}\n`;
+
+                        if (isDropset && norm.drops.length > 0) {
+                            norm.drops.forEach((d, dIdx) => {
+                                const dTargetRpe = d.targetRpe ? `@RPE${d.targetRpe}` : '';
+                                md += `    ↳ D${dIdx + 1}: ${d.reps ? `${d.reps} reps ` : ''}${dTargetRpe}\n`;
+                            });
+                        }
                     });
-                    md += setsDesc.join(", ") + "\n";
                 } else {
-                    md += `${ex.sets || '?'} series x ${ex.reps || '?'} reps\n`;
+                    md += `  ${ex.sets || '?'} series x ${ex.reps || '?'} reps\n`;
                 }
             });
         }
@@ -169,7 +221,7 @@ function formatRoutinesToMarkdown(routines) {
 
 const server = new Server({
     name: "zenith-mcp",
-    version: "1.4.0"
+    version: "1.5.0"
 }, {
     capabilities: {
         tools: {}
@@ -203,7 +255,7 @@ server.setRequestHandler(ListToolsRequestSchema, async () => {
             },
             {
                 name: "update_routine",
-                description: "Crea o actualiza una rutina con máximo detalle (series, reps, RPE, grupo muscular).",
+                description: "Crea o actualiza una rutina con máximo detalle (series normales/dropsets, reps, targetRpe, grupo muscular).",
                 inputSchema: {
                     type: "object",
                     properties: {
@@ -222,12 +274,25 @@ server.setRequestHandler(ListToolsRequestSchema, async () => {
                                         items: {
                                             type: "object",
                                             properties: {
+                                                setKind: { type: "string", description: "'normal' o 'dropset'" },
+                                                setType: { type: "string", description: "'W' para calentamiento, 'R' para efectiva, 'F' para fallo." },
                                                 reps: { type: "string", description: "Rango de reps (ej: '10' o '8-12')." },
                                                 weight: { type: "number", description: "Peso sugerido (opcional)." },
-                                                rpe: { type: "string", description: "RPE objetivo (ej: '8')." },
-                                                setType: { type: "string", description: "'W' para calentamiento, 'R' para efectiva, 'F' para fallo." }
-                                            },
-                                            required: ["reps"]
+                                                rpe: { type: "string", description: "RPE u objetivo (ej: '8')." },
+                                                targetRpe: { type: "string", description: "Target RPE de la serie principal." },
+                                                drops: {
+                                                    type: "array",
+                                                    items: {
+                                                        type: "object",
+                                                        properties: {
+                                                            targetRpe: { type: "string", description: "Target RPE de este drop." },
+                                                            weight: { type: "number" },
+                                                            reps: { type: "string" },
+                                                            rpe: { type: "string" }
+                                                        }
+                                                    }
+                                                }
+                                            }
                                         }
                                     }
                                 },
@@ -271,10 +336,16 @@ server.setRequestHandler(CallToolRequestSchema, async (request) => {
 
         case "update_routine": {
             const { routineId, name, exercises } = request.params.arguments;
+
+            const normalizedExercises = (exercises || []).map(ex => ({
+                ...ex,
+                sets: (ex.sets || []).map(s => normalizeMcpSet(s))
+            }));
+
             const routineData = {
                 userId,
                 name,
-                exercises,
+                exercises: normalizedExercises,
                 updatedAt: admin.firestore.FieldValue.serverTimestamp(),
                 mcpModified: true
             };
@@ -284,7 +355,7 @@ server.setRequestHandler(CallToolRequestSchema, async (request) => {
                 routineId: routineId || 'NEW',
                 action: routineId ? 'UPDATE' : 'CREATE',
                 timestamp: admin.firestore.FieldValue.serverTimestamp(),
-                details: { routineName: name, exerciseCount: exercises.length }
+                details: { routineName: name, exerciseCount: normalizedExercises.length }
             });
 
             if (routineId) {
@@ -293,7 +364,7 @@ server.setRequestHandler(CallToolRequestSchema, async (request) => {
                 await db.collection('routines').add({ ...routineData, createdAt: admin.firestore.FieldValue.serverTimestamp() });
             }
 
-            return { content: [{ type: "text", text: `✅ Rutina '${name}' actualizada con éxito. La IA ha configurado ${exercises.length} ejercicios con sus respectivas series detalladas.` }] };
+            return { content: [{ type: "text", text: `✅ Rutina '${name}' actualizada con éxito con ${normalizedExercises.length} ejercicios normalizados.` }] };
         }
 
         default:
@@ -301,10 +372,5 @@ server.setRequestHandler(CallToolRequestSchema, async (request) => {
     }
 });
 
-async function run() {
-    const transport = new StdioServerTransport();
-    await server.connect(transport);
-    console.error("ZenithFit MCP v1.4.0 (Full Schema Routines) running");
-}
-
-run().catch(console.error);
+const transport = new StdioServerTransport();
+server.connect(transport);

@@ -57,6 +57,11 @@ export function removeDropFromSet(set, dropId) {
   if (!set || !Array.isArray(set.drops)) return set;
   const norm = normalizeSet(set);
 
+  // No permitir que una dropset se quede sin D1. Para convertir a normal debe cambiarse explícitamente el setKind.
+  if (norm.setKind === 'dropset' && norm.drops.length <= 1) {
+    return norm;
+  }
+
   return {
     ...norm,
     drops: norm.drops.filter(drop => drop.id !== dropId)
@@ -70,7 +75,6 @@ export function hasPartialDrop(set) {
     const hasWeight = (drop.weight !== '' && drop.weight !== null && drop.weight !== undefined && Number(drop.weight) > 0);
     const hasReps = (drop.reps !== '' && drop.reps !== null && drop.reps !== undefined && Number(drop.reps) > 0);
 
-    // Si tiene peso pero no reps, o tiene reps pero no peso, es parcial
     return (hasWeight && !hasReps) || (!hasWeight && hasReps);
   });
 }

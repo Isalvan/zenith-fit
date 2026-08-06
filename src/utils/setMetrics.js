@@ -16,18 +16,34 @@ export function normalizeDrop(drop) {
 }
 
 /**
- * Normaliza una serie garantizando tipo explícito (setKind), tipo W/R/F y array de drops.
+ * Normaliza una serie garantizando tipo explícito (setKind), tipo W/R/F, array de drops y límites defensivos.
  */
 export function normalizeSet(set) {
   if (!set) return null;
 
   const rawDrops = Array.isArray(set.drops) ? set.drops : [];
-  const drops = rawDrops.map(normalizeDrop).filter(Boolean);
+  let drops = rawDrops.map(normalizeDrop).filter(Boolean);
 
-  // Determinación explícita de setKind (compatibilidad retroactiva)
+  // Límite defensivo: máximo 14 drops (15 entradas totales)
+  if (drops.length > MAX_DROPS_PER_SET) {
+    drops = drops.slice(0, MAX_DROPS_PER_SET);
+  }
+
+  // Determinación explícita y segura de setKind
   let setKind = set.setKind;
-  if (!setKind) {
+  if (setKind !== 'normal' && setKind !== 'dropset') {
     setKind = drops.length > 0 ? 'dropset' : 'normal';
+  }
+
+  // Una dropset debe tener al menos un drop (D1)
+  if (setKind === 'dropset' && drops.length === 0) {
+    drops = [{
+      id: crypto.randomUUID(),
+      weight: '',
+      reps: '',
+      rpe: '',
+      targetRpe: ''
+    }];
   }
 
   // Restricción: Dropset NO puede ser W (Calentamiento)
@@ -147,7 +163,7 @@ export function getSetEntries(set) {
         reps: Number(d.reps) || 0,
         rpe: d.rpe !== '' && d.rpe !== null && d.rpe !== undefined ? Number(d.rpe) : null,
         targetRpe: d.targetRpe,
-        setType: norm.setType, // hereda tipo de la serie
+        setType: norm.setType,
         setKind: 'dropset'
       });
     });
@@ -162,7 +178,7 @@ export function getSetEntries(set) {
 export function getEligiblePREntries(set) {
   if (!set) return [];
   const norm = normalizeSet(set);
-  if (norm.setType === 'W') return []; // Calentamiento no compite por PR
+  if (norm.setType === 'W') return [];
 
   const entries = getSetEntries(norm);
   return entries.filter(e => e.weight > 0 && e.reps > 0);
@@ -189,7 +205,7 @@ export function getSetCompletionTimestamp(set) {
 }
 
 /**
- * Comprueba si una entrada dada (main o drop) es la última entrada existente en la serie.
+ * Comprueba si una entrada dada es la última entrada existente en la serie.
  */
 export function isLastEntryOfSet(set, isDrop = false, dropIndex = null) {
   if (!set) return false;

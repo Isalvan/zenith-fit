@@ -5,6 +5,7 @@ import { Card } from '../ui/Card';
 import { Button } from '../ui/Button';
 import { Badge } from '../ui/Badge';
 import { useToast } from '../ui/Toast';
+import { areSetsIdentical, resolveSetConflict } from '../../utils/mergeHelpers';
 
 const WorkoutMergeModal = ({ isOpen, workoutA, workoutB, onClose, onMergeComplete }) => {
   const toast = useToast();
@@ -71,42 +72,10 @@ const WorkoutMergeModal = ({ isOpen, workoutA, workoutB, onClose, onMergeComplet
         const sA = setsA[i];
         const sB = setsB[i];
 
-        const valA = (Number(sA?.weight) || 0) * (Number(sA?.reps) || 0);
-        const valB = (Number(sB?.weight) || 0) * (Number(sB?.reps) || 0);
-
-        if (sA && !sB) {
-          resolvedSets.push({ ...sA, _source: 'A' });
-          if (valA > 0) countA++;
-        } else if (sB && !sA) {
-          resolvedSets.push({ ...sB, _source: 'B' });
-          if (valB > 0) countB++;
-        } else if (sA && sB) {
-          if (valA > 0 && valB === 0) {
-            resolvedSets.push({ ...sA, _source: 'A' });
-            countA++;
-          } else if (valB > 0 && valA === 0) {
-            resolvedSets.push({ ...sB, _source: 'B' });
-            countB++;
-          } else if (valA > 0 && valB > 0) {
-            // Both filled!
-            const dropsEqual = JSON.stringify(sA.drops || []) === JSON.stringify(sB.drops || []);
-            if (sA.weight === sB.weight && sA.reps === sB.reps && dropsEqual) {
-              resolvedSets.push({ ...sA, _source: 'A' });
-              countA++;
-            } else {
-              // Conflict: choose higher volume / weight, and flag conflict
-              countConflicts++;
-              const chosen = valA >= valB ? { ...sA, _source: 'A' } : { ...sB, _source: 'B' };
-              chosen._hasConflict = true;
-              chosen._conflictDesc = `A: ${sA.weight}kg×${sA.reps} (${sA.drops?.length || 0} drops) vs B: ${sB.weight}kg×${sB.reps} (${sB.drops?.length || 0} drops)`;
-              resolvedSets.push(chosen);
-              if (valA >= valB) countA++; else countB++;
-            }
-          } else {
-            // Both empty
-            resolvedSets.push({ ...sA, _source: 'A' });
-          }
-        }
+        const { chosen, isConflict } = resolveSetConflict(sA, sB);
+        if (isConflict) countConflicts++;
+        if (chosen._source === 'A') countA++; else if (chosen._source === 'B') countB++;
+        resolvedSets.push(chosen);
       }
 
       if (resolvedSets.length > 0) {
@@ -146,9 +115,7 @@ const WorkoutMergeModal = ({ isOpen, workoutA, workoutB, onClose, onMergeComplet
     const targetEx = mergedExercises.find(e => e.name.toUpperCase() === exName.toUpperCase());
     if (!targetEx) return false;
     return targetEx.sets.some(s =>
-      Number(s.weight) === Number(setObj.weight) &&
-      Number(s.reps) === Number(setObj.reps) &&
-      (s._source === source || (!s._source && Number(s.weight) > 0))
+      areSetsIdentical(s, setObj) && (s._source === source || (!s._source && Number(s.weight) > 0))
     );
   };
 
@@ -159,7 +126,7 @@ const WorkoutMergeModal = ({ isOpen, workoutA, workoutB, onClose, onMergeComplet
         return prev.map(ex => {
           if (ex.name.toUpperCase() !== exName.toUpperCase()) return ex;
           const updatedSets = ex.sets.filter(s =>
-            !(Number(s.weight) === Number(setObj.weight) && Number(s.reps) === Number(setObj.reps) && (s._source === source || !s._source))
+            !(areSetsIdentical(s, setObj) && (s._source === source || !s._source))
           );
           return { ...ex, sets: updatedSets };
         }).filter(ex => ex.sets.length > 0);

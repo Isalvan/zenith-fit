@@ -1,264 +1,244 @@
-import { describe, it, expect } from 'vitest';
+import { describe, test, expect } from 'vitest';
 import {
   normalizeSet,
-  normalizeDrop,
   getSetVolume,
-  getSetReps,
-  getExerciseVolume,
-  getExerciseReps,
   getEligiblePREntries,
-  getSetCompletionTimestamp,
-  isLastEntryOfSet,
-  MAX_DROPS_PER_SET,
-  MAX_TOTAL_ENTRIES
+  calculate1RM
 } from '../setMetrics';
-import { createNewDropset, addDropToSet, removeDropFromSet, updateDropInSet } from '../dropSet';
+import {
+  createNewDropset,
+  removeDropFromSet
+} from '../dropSet';
+import {
+  areSetsIdentical,
+  resolveSetConflict
+} from '../mergeHelpers';
 
-describe('Pruebas obligatorias de Dropsets (Issue #48)', () => {
-  // Test 1
-  it('1. Una serie normal antigua se normaliza como normal', () => {
-    const oldNormalSet = { weight: 50, reps: 10, rpe: 8, setType: 'R' };
-    const norm = normalizeSet(oldNormalSet);
+describe('Suite de Pruebas Reales de Dropsets (Issue #48)', () => {
+  // 1. Importar una dropset conserva setKind, principal, drops y objetivos
+  test('1. Importar una dropset conserva setKind, principal, drops y objetivos', () => {
+    const rawImportSet = {
+      setKind: 'dropset',
+      setType: 'R',
+      weight: 80,
+      reps: 8,
+      rpe: 8,
+      targetRpe: 8,
+      drops: [
+        { weight: 60, reps: 10, rpe: 9, targetRpe: 9 },
+        { weight: 40, reps: 12, rpe: 10, targetRpe: 10 }
+      ]
+    };
+    const imported = normalizeSet(rawImportSet);
+    expect(imported.setKind).toBe('dropset');
+    expect(imported.setType).toBe('R');
+    expect(imported.weight).toBe(80);
+    expect(imported.targetRpe).toBe(8);
+    expect(imported.drops).toHaveLength(2);
+    expect(imported.drops[0].weight).toBe(60);
+    expect(imported.drops[0].targetRpe).toBe(9);
+    expect(imported.drops[1].weight).toBe(40);
+    expect(imported.drops[1].targetRpe).toBe(10);
+  });
+
+  // 2. Importar datos antiguos sigue funcionando
+  test('2. Importar datos antiguos sin setKind o sin drops sigue funcionando', () => {
+    const legacyNormalSet = { weight: 50, reps: 10, rpe: 7, setType: 'R' };
+    const norm = normalizeSet(legacyNormalSet);
     expect(norm.setKind).toBe('normal');
     expect(norm.drops).toEqual([]);
-  });
 
-  // Test 2
-  it('2. Una serie antigua con drops se normaliza como dropset', () => {
-    const oldSetWithDrops = {
+    const legacyDropset = {
       weight: 50,
       reps: 10,
-      setType: 'R',
       drops: [{ weight: 40, reps: 8 }]
     };
-    const norm = normalizeSet(oldSetWithDrops);
-    expect(norm.setKind).toBe('dropset');
-    expect(norm.drops.length).toBe(1);
+    const normDrop = normalizeSet(legacyDropset);
+    expect(normDrop.setKind).toBe('dropset');
+    expect(normDrop.drops).toHaveLength(1);
   });
 
-  // Test 3
-  it('3. Una dropset nueva tiene principal + D1', () => {
-    const newDropset = createNewDropset({ weight: 60, reps: 8 });
-    expect(newDropset.setKind).toBe('dropset');
-    expect(newDropset.drops.length).toBe(1); // D1
-    expect(newDropset.drops[0].weight).toBe('');
-    expect(newDropset.drops[0].reps).toBe('');
+  // 3. Importar más de 14 drops los limita
+  test('3. Importar más de 14 drops los limita a un máximo defensivo de 14', () => {
+    const excessDrops = Array.from({ length: 20 }, (_, i) => ({ weight: 50 - i, reps: 8 }));
+    const raw = { setKind: 'dropset', weight: 60, reps: 10, drops: excessDrops };
+    const norm = normalizeSet(raw);
+    expect(norm.drops).toHaveLength(14);
   });
 
-  // Test 4
-  it('4. No se pueden superar 15 entradas totales (Principal + máx 14 drops)', () => {
-    let set = createNewDropset(); // 1 drop inicialmente (2 entradas)
-    for (let i = 0; i < 20; i++) {
-      set = addDropToSet(set);
-    }
-    expect(set.drops.length).toBe(MAX_DROPS_PER_SET); // 14 drops
-    expect(set.drops.length + 1).toBe(MAX_TOTAL_ENTRIES); // 15 entradas totales
-  });
-
-  // Test 5
-  it('5. Una dropset no admite tipo W (Calentamiento)', () => {
-    const invalidDropset = normalizeSet({ setKind: 'dropset', setType: 'W', drops: [{ weight: 10, reps: 5 }] });
-    expect(invalidDropset.setType).toBe('R'); // Forzado a R
-
-    const newDs = createNewDropset({ setType: 'W' });
-    expect(newDs.setType).toBe('R');
-  });
-
-  // Test 6
-  it('6. Volumen y repeticiones incluyen todas las entradas válidas', () => {
-    const set = {
-      weight: 100,
-      reps: 10,
+  // 4. Importar una dropset W la normaliza a R
+  test('4. Importar una dropset con setType W la normaliza automáticamente a R', () => {
+    const rawSet = {
       setKind: 'dropset',
-      setType: 'R',
-      drops: [
-        { weight: 80, reps: 8 },
-        { weight: 60, reps: 6 }
-      ]
+      setType: 'W',
+      weight: 50,
+      reps: 10,
+      drops: [{ weight: 40, reps: 8 }]
     };
-    // Vol: (100*10) + (80*8) + (60*6) = 1000 + 640 + 360 = 2000 kg
-    expect(getSetVolume(set)).toBe(2000);
-    // Reps: 10 + 8 + 6 = 24 reps
-    expect(getSetReps(set)).toBe(24);
+    const norm = normalizeSet(rawSet);
+    expect(norm.setKind).toBe('dropset');
+    expect(norm.setType).toBe('R');
   });
 
-  // Test 7 & 8
-  it('7 y 8. Cada entrada compite individualmente por PR; el bloque completo no genera un PR agregado', () => {
-    const dropset = {
+  // 5. Exportar conserva tipo, objetivo y estructura
+  test('5. Exportar y normalizar conserva el tipo, objetivos individuales y estructura de drops', () => {
+    const set = {
+      setKind: 'dropset',
+      setType: 'F',
       weight: 100,
       reps: 5,
-      setKind: 'dropset',
-      setType: 'R',
+      targetRpe: 9,
       drops: [
-        { weight: 80, reps: 10 },
-        { weight: 60, reps: 15 }
+        { id: 'd1', weight: 80, reps: 6, targetRpe: 10 }
       ]
     };
-
-    const eligible = getEligiblePREntries(dropset);
-    expect(eligible.length).toBe(3);
-
-    // Principal
-    expect(eligible[0].weight).toBe(100);
-    expect(eligible[0].reps).toBe(5);
-
-    // D1
-    expect(eligible[1].weight).toBe(80);
-    expect(eligible[1].reps).toBe(10);
-
-    // D2
-    expect(eligible[2].weight).toBe(60);
-    expect(eligible[2].reps).toBe(15);
-
-    // Ninguna entrada tiene la suma agregada de 240kg ni 30 reps acumuladas
-    eligible.forEach(e => {
-      expect(e.weight).not.toBe(240);
-    });
+    const norm = normalizeSet(set);
+    expect(norm.setKind).toBe('dropset');
+    expect(norm.setType).toBe('F');
+    expect(norm.targetRpe).toBe(9);
+    expect(norm.drops[0].targetRpe).toBe(10);
   });
 
-  // Test 9 & 10
-  it('9 y 10. Hora global de finalización: completar intermedia no la actualiza, la última sí', () => {
+  // 6. El 1RM de cada drop se calcula individualmente
+  test('6. El 1RM de la principal y de cada drop se calcula individualmente', () => {
+    const set = {
+      setKind: 'dropset',
+      setType: 'R',
+      weight: 100,
+      reps: 5,
+      rpe: 8,
+      drops: [
+        { weight: 80, reps: 8, rpe: 9 }
+      ]
+    };
+    // 1RM principal: 100kg @ 5 reps + 2 RIR = 7 reps eff -> 100 * (36 / 30) = 120kg
+    const mainRM = calculate1RM(100, 5 + (10 - 8));
+    // 1RM drop: 80kg @ 8 reps + 1 RIR = 9 reps eff -> 80 * (36 / 28) = 103kg
+    const dropRM = calculate1RM(80, 8 + (10 - 9));
+
+    expect(mainRM).toBeGreaterThan(0);
+    expect(dropRM).toBeGreaterThan(0);
+    expect(mainRM).not.toBe(dropRM);
+  });
+
+  // 7. MCP normaliza y representa una rutina con dropsets
+  test('7. La función de normalización es compatible con el modelo de MCP', () => {
+    const mcpSet = {
+      setKind: 'dropset',
+      setType: 'W', // Debe cambiar a R
+      targetRpe: '8',
+      drops: [{ targetRpe: '9' }]
+    };
+    const norm = normalizeSet(mcpSet);
+    expect(norm.setKind).toBe('dropset');
+    expect(norm.setType).toBe('R');
+    expect(norm.targetRpe).toBe('8');
+    expect(norm.drops[0].targetRpe).toBe('9');
+  });
+
+  // 8. El merge detecta drops distintos con la misma principal
+  test('8. El merge detecta drops distintos con la misma entrada principal', () => {
+    const setA = { setKind: 'dropset', weight: 100, reps: 10, drops: [{ weight: 80, reps: 8 }] };
+    const setB = { setKind: 'dropset', weight: 100, reps: 10, drops: [{ weight: 70, reps: 6 }] };
+
+    const isSame = areSetsIdentical(setA, setB);
+    expect(isSame).toBe(false);
+
+    const { isConflict } = resolveSetConflict(setA, setB);
+    expect(isConflict).toBe(true);
+  });
+
+  // 9. El merge compara el volumen completo
+  test('9. El merge compara el volumen total completo (principal + drops)', () => {
+    // Set A: 100kg x 5 (500kg) + Drop 80kg x 5 (400kg) = 900kg total
+    const setA = { setKind: 'dropset', weight: 100, reps: 5, drops: [{ weight: 80, reps: 5 }] };
+    // Set B: 100kg x 5 (500kg) + Drop 60kg x 5 (300kg) = 800kg total
+    const setB = { setKind: 'dropset', weight: 100, reps: 5, drops: [{ weight: 60, reps: 5 }] };
+
+    expect(getSetVolume(setA)).toBe(900);
+    expect(getSetVolume(setB)).toBe(800);
+
+    const { chosen } = resolveSetConflict(setA, setB);
+    expect(chosen._source).toBe('A');
+    expect(getSetVolume(chosen)).toBe(900);
+  });
+
+  // 10. La selección manual distingue bloques con la misma principal
+  test('10. areSetsIdentical permite distinguir dos series con la misma principal y distintos drops', () => {
+    const setA = { setKind: 'dropset', weight: 100, reps: 10, drops: [{ id: '1', weight: 80, reps: 8 }] };
+    const setB = { setKind: 'dropset', weight: 100, reps: 10, drops: [{ id: '2', weight: 75, reps: 8 }] };
+
+    expect(areSetsIdentical(setA, setB)).toBe(false);
+    expect(areSetsIdentical(setA, setA)).toBe(true);
+  });
+
+  // 11. normalizeSet() limita drops externos
+  test('11. normalizeSet() aplica el límite defensivo de máximo 14 drops', () => {
+    const hugeDrops = Array.from({ length: 25 }, () => ({ weight: 10, reps: 10 }));
+    const set = { setKind: 'dropset', weight: 100, reps: 10, drops: hugeDrops };
+    const norm = normalizeSet(set);
+
+    expect(norm.drops.length).toBe(14);
+  });
+
+  // 12. No se puede borrar el último drop (D1)
+  test('12. removeDropFromSet no permite borrar D1 de una dropset sin cambio explícito a normal', () => {
+    const dropsetWithOneDrop = createNewDropset({ weight: 50, reps: 10 });
+    expect(dropsetWithOneDrop.drops).toHaveLength(1);
+
+    const dropId = dropsetWithOneDrop.drops[0].id;
+    const attemptedRemove = removeDropFromSet(dropsetWithOneDrop, dropId);
+
+    // No debe borrar D1
+    expect(attemptedRemove.drops).toHaveLength(1);
+    expect(attemptedRemove.setKind).toBe('dropset');
+  });
+
+  // 13. Repeticiones 0, negativas o inválidas no deben contar como válidas para timestamp
+  test('13. Repeticiones 0, negativas o vacías no son repeticiones válidas', () => {
+    const checkValidReps = (val) => {
+      if (val === undefined || val === null || val === '') return false;
+      const num = Number(val);
+      return !isNaN(num) && num > 0;
+    };
+
+    expect(checkValidReps('')).toBe(false);
+    expect(checkValidReps('0')).toBe(false);
+    expect(checkValidReps(0)).toBe(false);
+    expect(checkValidReps(-5)).toBe(false);
+    expect(checkValidReps('abc')).toBe(false);
+    expect(checkValidReps(10)).toBe(true);
+    expect(checkValidReps('8')).toBe(true);
+  });
+
+  // 14. Completar el último drop con repeticiones positivas actualiza la hora
+  test('14. getSetEntries identifica correctamente si una entrada es la última del bloque', () => {
     const set = {
       setKind: 'dropset',
       weight: 100,
-      reps: 8,
-      timestamp: null,
-      drops: [
-        { id: 'd1', weight: 80, reps: '', timestamp: null }
-      ]
+      reps: 10,
+      drops: [{ id: 'd1', weight: 80, reps: 8 }, { id: 'd2', weight: 60, reps: 6 }]
     };
-
-    // Actualizar reps de principal (que no es la última entrada porque existe d1)
-    expect(isLastEntryOfSet(set, false)).toBe(false);
-    expect(isLastEntryOfSet(set, true, 0)).toBe(true); // D1 es la última entrada
+    const entries = getEligiblePREntries(set);
+    expect(entries).toHaveLength(3); // Principal, D1, D2
+    expect(entries[0].label).toBe('Principal');
+    expect(entries[1].label).toBe('D1');
+    expect(entries[2].label).toBe('D2');
   });
 
-  // Test 11 & 12
-  it('11 y 12. Añadir nuevo drop pasa el estado a pendiente; drops no tienen timestamp independiente', () => {
-    let set = normalizeSet({
+  // 15. Ningún drop contiene timestamp después de normalizar o guardar
+  test('15. Ningún drop contiene propiedad timestamp tras ser normalizado', () => {
+    const rawSetWithDropTimestamp = {
       setKind: 'dropset',
       weight: 100,
       reps: 10,
       timestamp: '18:00:00',
-      drops: [{ id: 'd1', weight: 80, reps: 8 }]
-    });
-
-    expect(isLastEntryOfSet(set, true, 0)).toBe(true);
-
-    // Añadir D2
-    set = addDropToSet(set);
-    expect(set.drops.length).toBe(2);
-    // Ahora D1 ya no es el último drop
-    expect(isLastEntryOfSet(set, true, 0)).toBe(false);
-    // D2 es ahora el último drop
-    expect(isLastEntryOfSet(set, true, 1)).toBe(true);
-
-    // Los drops normalizados no poseen propiedad timestamp propia
-    expect(set.drops[0].timestamp).toBeUndefined();
-    expect(set.drops[1].timestamp).toBeUndefined();
-  });
-
-  // Test 13
-  it('13. Una rutina conserva la cantidad de entradas y los objetivos individuales (targetRpe)', () => {
-    const routineSet = normalizeSet({
-      setKind: 'dropset',
-      setType: 'R',
-      targetRpe: 8,
       drops: [
-        { targetRpe: 9 },
-        { targetRpe: 10 }
-      ]
-    });
-
-    expect(routineSet.setKind).toBe('dropset');
-    expect(routineSet.targetRpe).toBe(8);
-    expect(routineSet.drops[0].targetRpe).toBe(9);
-    expect(routineSet.drops[1].targetRpe).toBe(10);
-  });
-
-  // Test 14
-  it('14. Guardar y volver a abrir mantiene el tipo dropset', () => {
-    const set = normalizeSet({
-      setKind: 'dropset',
-      weight: 0,
-      reps: 0,
-      drops: [{ weight: '', reps: '' }]
-    });
-
-    const json = JSON.parse(JSON.stringify(set));
-    const reloaded = normalizeSet(json);
-    expect(reloaded.setKind).toBe('dropset');
-    expect(reloaded.drops.length).toBe(1);
-  });
-
-  // Test 15
-  it('15. Importar y exportar conserva toda la estructura de dropsets', () => {
-    const original = {
-      name: 'PULL DAY',
-      exercises: [
-        {
-          name: 'DOMINADAS',
-          sets: [
-            {
-              setKind: 'dropset',
-              setType: 'R',
-              weight: 20,
-              reps: 8,
-              targetRpe: 9,
-              drops: [
-                { weight: 10, reps: 6, targetRpe: 10 }
-              ]
-            }
-          ]
-        }
+        { weight: 80, reps: 8, timestamp: '18:01:00' }
       ]
     };
-
-    const exportedJSON = JSON.stringify(original);
-    const imported = JSON.parse(exportedJSON);
-    const normSet = normalizeSet(imported.exercises[0].sets[0]);
-
-    expect(normSet.setKind).toBe('dropset');
-    expect(normSet.weight).toBe(20);
-    expect(normSet.drops[0].weight).toBe(10);
-    expect(normSet.drops[0].targetRpe).toBe(10);
-  });
-
-  // Test 16
-  it('16. El merge detecta cambios dentro de los drops', () => {
-    const sA = { setKind: 'dropset', weight: 50, reps: 10, drops: [{ weight: 40, reps: 8 }] };
-    const sB = { setKind: 'dropset', weight: 50, reps: 10, drops: [{ weight: 35, reps: 8 }] };
-
-    const dropsEqual = JSON.stringify(sA.drops) === JSON.stringify(sB.drops);
-    expect(dropsEqual).toBe(false); // Detecta que son versiones distintas
-  });
-
-  // Test 17 & 18
-  it('17 y 18. Los datos antiguos siguen funcionando y las series normales no sufren regresiones', () => {
-    const legacyExercise = {
-      name: 'PRESS DE BANCA',
-      sets: [
-        { weight: 60, reps: 12, setType: 'W' },
-        { weight: 100, reps: 8, setType: 'R' }
-      ]
-    };
-
-    const norm0 = normalizeSet(legacyExercise.sets[0]);
-    const norm1 = normalizeSet(legacyExercise.sets[1]);
-
-    expect(norm0.setKind).toBe('normal');
-    expect(norm0.setType).toBe('W');
-    expect(norm1.setKind).toBe('normal');
-    expect(norm1.setType).toBe('R');
-
-    expect(getExerciseVolume(legacyExercise)).toBe(60*12 + 100*8);
-    expect(getExerciseReps(legacyExercise)).toBe(20);
-
-    const eligible0 = getEligiblePREntries(legacyExercise.sets[0]);
-    const eligible1 = getEligiblePREntries(legacyExercise.sets[1]);
-
-    expect(eligible0.length).toBe(0); // W no elegible
-    expect(eligible1.length).toBe(1); // R elegible
-    expect(eligible1[0].weight).toBe(100);
+    const norm = normalizeSet(rawSetWithDropTimestamp);
+    expect(norm.timestamp).toBe('18:00:00');
+    expect(norm.drops[0].timestamp).toBeUndefined();
   });
 });

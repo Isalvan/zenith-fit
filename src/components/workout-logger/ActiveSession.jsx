@@ -86,6 +86,7 @@ const ActiveSession = ({
 
   const totalEntries = exerciseEntries.length;
   const isLastEntryOfEx = activeEntryIdx === totalEntries - 1;
+  const currentEntry = exerciseEntries[activeEntryIdx] || exerciseEntries[0];
 
   // Next entry label for navigation button
   const nextEntryLabel = useMemo(() => {

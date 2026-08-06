@@ -402,12 +402,12 @@ const WorkoutLogger = ({ onBack, editData = null, config = null }) => {
                 updated.setType = 'R';
               }
 
-              // Auto-asignación de hora global (Requirement 5)
-              // Se registra cuando se completan repeticiones de la ÚLTIMA entrada existente del bloque
+              // Auto-asignación de hora global: sólo con repeticiones válidas y > 0 en la última entrada
               if (!isEditingRoutine) {
                 const repVal = typeof fieldOrObj === 'object' ? fieldOrObj.reps : (fieldOrObj === 'reps' ? value : undefined);
-                if (repVal !== undefined && repVal !== '' && repVal !== null) {
-                  // Si la serie NO tiene drops, la entrada principal es la última entrada del bloque
+                const numReps = Number(repVal);
+                const isValidReps = repVal !== undefined && repVal !== '' && repVal !== null && !isNaN(numReps) && numReps > 0;
+                if (isValidReps) {
                   if (!Array.isArray(updated.drops) || updated.drops.length === 0) {
                     updated.timestamp = nowHHmmss();
                   }
@@ -452,9 +452,10 @@ const WorkoutLogger = ({ onBack, editData = null, config = null }) => {
 
               const updatedSet = { ...currentNorm, drops: updatedDrops };
 
-              // Auto-asignación de hora global (Requirement 5):
-              // Si se completan las repeticiones del ÚLTIMO drop existente, se actualiza la hora global en el bloque principal
-              if (!isEditingRoutine && field === 'reps' && value !== '' && value !== null) {
+              // Auto-asignación de hora global: sólo con repeticiones válidas y > 0 en la última entrada del bloque
+              const numReps = Number(value);
+              const isValidReps = value !== '' && value !== null && value !== undefined && !isNaN(numReps) && numReps > 0;
+              if (!isEditingRoutine && field === 'reps' && isValidReps) {
                 if (dropIdx === currentNorm.drops.length - 1) {
                   updatedSet.timestamp = nowHHmmss();
                 }
