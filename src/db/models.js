@@ -47,7 +47,26 @@
  * - startTime: string (HH:mm, training entry time)
  * - endTime: string (HH:mm, training exit time)
  * - totalVolume: number (optional, only strength)
- * - exercises: Array<{...}> (optional, only strength)
+ * - exercises: Array<{
+ *     name: string,
+ *     muscle: string,
+ *     type: string,
+ *     sets: Array<{
+ *       weight: number,
+ *       reps: number,
+ *       rpe: number | null,
+ *       effortScale: string,
+ *       setType: string,
+ *       timestamp: string,
+ *       drops: Array<{
+ *         id: string,
+ *         weight: number,
+ *         reps: number,
+ *         rpe: number | null,
+ *         timestamp: string
+ *       }> // optional, only strength
+ *     }>
+ *   }> (optional, only strength)
  * - cardioStats: {
  *     type: string,
  *     duration: number, // in minutes

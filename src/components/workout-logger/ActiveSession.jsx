@@ -12,6 +12,9 @@ const ActiveSession = ({
     onUpdateSet,
     onComplete,
     onAddSet,
+    onAddDrop,
+    onUpdateDrop,
+    onRemoveDrop,
     onExitFocus,
     startTime,
     setStartTime,
@@ -25,12 +28,14 @@ const ActiveSession = ({
 }) => {
   const [selectedExIdx, setSelectedExIdx] = useState(null);
   const [currentSetIdx, setCurrentSetIdx] = useState(0);
+  const [currentDropIdx, setCurrentDropIdx] = useState(null);
   const [isViewingSummary, setIsViewingSummary] = useState(false);
+  const [showCompleteOverlay, setShowCompleteOverlay] = useState(false);
 
   // Auto-scroll to top when advancing
   useEffect(() => {
     window.scrollTo(0, 0);
-  }, [selectedExIdx, currentSetIdx, isViewingSummary]);
+  }, [selectedExIdx, currentSetIdx, currentDropIdx, isViewingSummary]);
 
   if (!exercises || exercises.length === 0) return null;
 
@@ -41,13 +46,24 @@ const ActiveSession = ({
   const currentSet = currentEx?.sets[currentSetIdx];
   const totalSetsInEx = currentEx?.sets.length || 0;
 
-  const isLastSet = currentSetIdx === totalSetsInEx - 1;
+  const numDrops = currentSet?.drops?.length || 0;
+  const isLastDrop = currentDropIdx === numDrops - 1;
+  const isLastSet = currentSetIdx === totalSetsInEx - 1 && (currentDropIdx === null ? numDrops === 0 : isLastDrop);
 
   const handleNextSet = () => {
-    if (isLastSet) {
-      setSelectedExIdx(null); // Return to list
+    if (currentDropIdx === null && numDrops > 0) {
+      // Avanzar al primer drop
+      setCurrentDropIdx(0);
+    } else if (currentDropIdx !== null && !isLastDrop) {
+      // Avanzar al siguiente drop
+      setCurrentDropIdx(currentDropIdx + 1);
+    } else if (isLastSet) {
+      // Terminar ejercicio
+      setSelectedExIdx(null);
       setCurrentSetIdx(0);
+      setCurrentDropIdx(null);
     } else {
+      // Avanzar a la siguiente serie principal
       const nextSet = currentEx.sets[currentSetIdx + 1];
       const updates = {};
       if (currentSet.weight && (!nextSet.weight || nextSet.weight === '')) {
@@ -60,19 +76,32 @@ const ActiveSession = ({
          onUpdateSet(currentEx.id, currentSetIdx + 1, updates);
       }
       setCurrentSetIdx(currentSetIdx + 1);
+      setCurrentDropIdx(null);
     }
   };
 
   const handlePrevSet = () => {
-    if (currentSetIdx > 0) {
+    if (currentDropIdx !== null && currentDropIdx > 0) {
+      setCurrentDropIdx(currentDropIdx - 1);
+    } else if (currentDropIdx === 0) {
+      setCurrentDropIdx(null);
+    } else if (currentSetIdx > 0) {
       setCurrentSetIdx(currentSetIdx - 1);
+      const prevSet = currentEx.sets[currentSetIdx - 1];
+      const prevDropsCount = prevSet?.drops?.length || 0;
+      setCurrentDropIdx(prevDropsCount > 0 ? prevDropsCount - 1 : null);
     } else {
-      setSelectedExIdx(null); // Return to list
+      setSelectedExIdx(null);
+      setCurrentDropIdx(null);
     }
   };
 
   const getExerciseStatus = (ex) => {
-    const completedSets = ex.sets.filter(s => s.weight !== '' && s.reps !== '').length;
+    const completedSets = ex.sets.filter(s => {
+       const mainDone = s.weight !== '' && s.reps !== '';
+       const dropsDone = Array.isArray(s.drops) ? s.drops.every(d => d.weight !== '' && d.reps !== '') : true;
+       return mainDone && dropsDone;
+    }).length;
     return { completed: completedSets, total: ex.sets.length, isDone: completedSets === ex.sets.length };
   };
 
@@ -155,11 +184,13 @@ const ActiveSession = ({
     return (
         <div className="flex flex-col h-full max-w-md mx-auto relative pt-4 pb-24">
           <div className="flex items-center justify-between mb-8 px-2">
-            <button onClick={() => setSelectedExIdx(null)} className="text-white/40 hover:text-white p-2 text-xs font-black uppercase tracking-widest flex items-center gap-1">
+            <button onClick={() => { setSelectedExIdx(null); setCurrentDropIdx(null); }} className="text-white/40 hover:text-white p-2 text-xs font-black uppercase tracking-widest flex items-center gap-1">
               <ChevronLeft size={16} /> Lista
             </button>
             <div className="text-[0.6rem] font-black tracking-[0.2em] text-accent uppercase">
-              Serie {currentSetIdx + 1} / {totalSetsInEx}
+              {currentDropIdx !== null 
+                ? `DROP ${currentDropIdx + 1} DE ${numDrops}` 
+                : `SERIE ${currentSetIdx + 1} / ${totalSetsInEx}`}
             </div>
           </div>
     
@@ -213,13 +244,13 @@ const ActiveSession = ({
     
           <AnimatePresence mode="wait">
             <motion.div
-              key={`${selectedExIdx}-${currentSetIdx}`}
+              key={`${selectedExIdx}-${currentSetIdx}-${currentDropIdx}`}
               initial={{ opacity: 0, x: 20 }}
               animate={{ opacity: 1, x: 0 }}
               exit={{ opacity: 0, x: -20 }}
               transition={{ duration: 0.2 }}
             >
-              <Card className="p-6 md:p-8 border-accent/20 bg-gradient-to-b from-white/[0.05] to-transparent shadow-xl relative overflow-hidden">
+              <Card className={`p-6 md:p-8 border-accent/20 bg-gradient-to-b ${currentDropIdx !== null ? 'from-amber-500/10' : 'from-white/[0.05]'} to-transparent shadow-xl relative overflow-hidden`}>
                 <div className="absolute top-0 right-0 p-4 opacity-10 pointer-events-none">
                   <Dumbbell size={80} />
                 </div>
@@ -227,11 +258,11 @@ const ActiveSession = ({
                 <div className="flex justify-between items-center mb-8 relative z-10">
                   <div className="flex flex-col gap-1.5">
                     <span className="text-[0.6rem] font-black text-white/40 uppercase tracking-widest">Tipo</span>
-                    <div className={`px-3 py-1.5 rounded-lg border text-[0.65rem] font-black uppercase tracking-widest w-fit ${setConfig.color}`}>
-                      {setConfig.label}
+                    <div className={`px-3 py-1.5 rounded-lg border text-[0.65rem] font-black uppercase tracking-widest w-fit ${currentDropIdx !== null ? 'text-amber-500 bg-amber-500/10 border-amber-500/20' : setConfig.color}`}>
+                      {currentDropIdx !== null ? 'DROP' : setConfig.label}
                     </div>
                   </div>
-                  {currentSetIdx === 0 && historyData && currentSet?.weight === '' && (
+                  {currentDropIdx === null && currentSetIdx === 0 && historyData && currentSet?.weight === '' && (
                     <button 
                         onClick={() => onInjectWarmup(currentEx.id)}
                         className="flex items-center gap-2 px-4 py-2 bg-accent/10 border border-accent/20 text-accent rounded-xl active:scale-95 transition-all animate-pulse hover:animate-none"
@@ -242,7 +273,7 @@ const ActiveSession = ({
                   )}
                   <div className="flex flex-col gap-1 items-end">
                     <span className="text-[0.6rem] font-black text-white/40 uppercase tracking-widest">Target {localStorage.getItem('zenith_effort_scale') || 'RPE'}</span>
-                    <div className="text-xl font-display font-black text-accent">{currentSet?.targetRpe || '-'}</div>
+                    <div className="text-xl font-display font-black text-accent">{currentDropIdx !== null ? '-' : (currentSet?.targetRpe || '-')}</div>
                   </div>
                 </div>
     
@@ -257,8 +288,11 @@ const ActiveSession = ({
                         autoFocus
                         placeholder="0" 
                         className="text-center text-3xl font-display font-black bg-transparent border-none focus:ring-0 p-0 h-12"
-                        value={currentSet?.weight || ''}
-                        onChange={(e) => onUpdateSet(currentEx.id, currentSetIdx, 'weight', e.target.value)}
+                        value={currentDropIdx !== null ? currentSet.drops[currentDropIdx].weight : (currentSet?.weight || '')}
+                        onChange={(e) => {
+                          if (currentDropIdx !== null) onUpdateDrop(currentEx.id, currentSetIdx, currentSet.drops[currentDropIdx].id, 'weight', e.target.value);
+                          else onUpdateSet(currentEx.id, currentSetIdx, 'weight', e.target.value);
+                        }}
                         onKeyDown={(e) => e.key === 'Enter' && document.getElementById('focus-reps').focus()}
                       />
                     </div>
@@ -271,8 +305,11 @@ const ActiveSession = ({
                         pattern="[0-9]*"
                         placeholder="0" 
                         className="text-center text-3xl font-display font-black bg-transparent border-none focus:ring-0 p-0 h-12"
-                        value={currentSet?.reps || ''}
-                        onChange={(e) => onUpdateSet(currentEx.id, currentSetIdx, 'reps', e.target.value)}
+                        value={currentDropIdx !== null ? currentSet.drops[currentDropIdx].reps : (currentSet?.reps || '')}
+                        onChange={(e) => {
+                          if (currentDropIdx !== null) onUpdateDrop(currentEx.id, currentSetIdx, currentSet.drops[currentDropIdx].id, 'reps', e.target.value);
+                          else onUpdateSet(currentEx.id, currentSetIdx, 'reps', e.target.value);
+                        }}
                         onKeyDown={(e) => e.key === 'Enter' && document.getElementById('focus-rpe').focus()}
                       />
                     </div>
@@ -287,19 +324,25 @@ const ActiveSession = ({
                       pattern="[0-9.,]*"
                       placeholder={localStorage.getItem('zenith_effort_scale') === 'RIR' ? "Ej: 2" : "Ej: 8"} 
                       className="text-center text-2xl font-display font-black bg-transparent border-none focus:ring-0 p-0 h-10 text-accent"
-                      value={currentSet?.rpe || ''}
-                      onChange={(e) => onUpdateSet(currentEx.id, currentSetIdx, 'rpe', e.target.value)}
+                      value={currentDropIdx !== null ? currentSet.drops[currentDropIdx].rpe : (currentSet?.rpe || '')}
+                      onChange={(e) => {
+                        if (currentDropIdx !== null) onUpdateDrop(currentEx.id, currentSetIdx, currentSet.drops[currentDropIdx].id, 'rpe', e.target.value);
+                        else onUpdateSet(currentEx.id, currentSetIdx, 'rpe', e.target.value);
+                      }}
                       onKeyDown={(e) => e.key === 'Enter' && handleNextSet()}
                     />
                   </div>
 
                   <div className="bg-black/30 p-3 rounded-2xl border border-white/5 flex items-center justify-between px-4">
-                    <span className="text-[0.55rem] font-black text-white/40 uppercase tracking-widest">Hora de Serie</span>
+                    <span className="text-[0.55rem] font-black text-white/40 uppercase tracking-widest">Hora de {currentDropIdx !== null ? 'Drop' : 'Serie'}</span>
                     <input
                       type="text"
                       placeholder="HH:mm:ss"
-                      value={currentSet?.timestamp || ''}
-                      onChange={(e) => onUpdateSet(currentEx.id, currentSetIdx, 'timestamp', e.target.value)}
+                      value={currentDropIdx !== null ? (currentSet.drops[currentDropIdx].timestamp || '') : (currentSet?.timestamp || '')}
+                      onChange={(e) => {
+                        if (currentDropIdx !== null) onUpdateDrop(currentEx.id, currentSetIdx, currentSet.drops[currentDropIdx].id, 'timestamp', e.target.value);
+                        else onUpdateSet(currentEx.id, currentSetIdx, 'timestamp', e.target.value);
+                      }}
                       className="text-right text-xs font-mono font-bold text-accent bg-transparent border-none outline-none focus:text-white transition-colors"
                     />
                   </div>
@@ -314,22 +357,38 @@ const ActiveSession = ({
                 <ChevronLeft size={24} />
               </Button>
               <Button onClick={handleNextSet} className="flex-1 py-6 bg-accent text-black font-black text-sm uppercase tracking-widest rounded-3xl shadow-[0_10px_30px_rgba(var(--accent-rgb),0.3)] active:scale-95 transition-transform">
-                {isLastSet ? 'TERMINAR EJERCICIO' : 'SIGUIENTE SERIE'} <ChevronRight size={18} className="ml-2 inline" />
+                {isLastSet ? 'TERMINAR EJERCICIO' : (currentDropIdx !== null ? 'SIGUIENTE' : 'SIGUIENTE SERIE')} <ChevronRight size={18} className="ml-2 inline" />
               </Button>
             </div>
             
-            {isLastSet && (
-              <Button 
-                variant="ghost" 
-                onClick={() => { 
-                  onAddSet(currentEx.id); 
-                  setCurrentSetIdx(totalSetsInEx); 
-                }} 
-                className="w-full py-4 text-white/40 hover:text-white border border-dashed border-white/10 rounded-2xl text-[0.65rem] uppercase tracking-widest"
-              >
-                + Añadir serie adicional
-              </Button>
-            )}
+            {/* Opciones Adicionales de Serie */}
+            <div className="flex gap-2">
+              {(currentSet?.setType === 'R' || currentSet?.setType === 'F') && numDrops < 5 && (
+                <Button
+                  variant="ghost"
+                  onClick={() => {
+                    onAddDrop(currentEx.id, currentSetIdx);
+                    setCurrentDropIdx(numDrops);
+                  }}
+                  className="flex-1 py-4 text-amber-500/50 hover:text-amber-500 border border-dashed border-amber-500/20 rounded-2xl text-[0.65rem] uppercase tracking-widest"
+                >
+                  + {numDrops === 0 ? 'Dropset' : 'Drop'}
+                </Button>
+              )}
+              {isLastSet && (
+                <Button 
+                  variant="ghost" 
+                  onClick={() => { 
+                    onAddSet(currentEx.id); 
+                    setCurrentSetIdx(totalSetsInEx);
+                    setCurrentDropIdx(null);
+                  }} 
+                  className="flex-1 py-4 text-white/40 hover:text-white border border-dashed border-white/10 rounded-2xl text-[0.65rem] uppercase tracking-widest"
+                >
+                  + Nueva serie
+                </Button>
+              )}
+            </div>
           </div>
         </div>
     );

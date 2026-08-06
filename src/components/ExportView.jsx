@@ -13,6 +13,7 @@ import UserProfileSettings from './settings/UserProfileSettings';
 import DataLab from './settings/DataLab';
 import LibraryManager from './settings/LibraryManager';
 import { useToast } from './ui/Toast';
+import { getSetCompletionTimestamp } from '../utils/setMetrics';
 
 const ExportView = () => {
   const toast = useToast();
@@ -259,12 +260,33 @@ const ExportView = () => {
                 if (rm_estimado > prs_historicos[ex.name]["1rm_max_kg"]) prs_historicos[ex.name]["1rm_max_kg"] = rm_estimado;
                 prs_historicos[ex.name].ultima_vez = fechaIsoStr;
 
+                const drops_procesadas = (s.drops || []).map((d, dIdx) => {
+                    const d_peso = Number(d.weight) || 0;
+                    const d_reps = Number(d.reps) || 0;
+                    const d_rpe = Number(d.rpe) || null;
+                    if (d_rpe !== null && d_rpe >= 1 && d_rpe <= 10) {
+                        sessionRpeSum += d_rpe;
+                        sessionRpeCount += 1;
+                    }
+                    sessionVolume += (d_peso * d_reps);
+                    totalRepsGlobal += d_reps;
+                    
+                    return {
+                        peso_kg: d_peso,
+                        repeticiones_completadas: d_reps,
+                        esfuerzo: d_rpe,
+                        escala_esfuerzo: s.effortScale || w.effortScale || 'RPE',
+                        hora_registro: d.timestamp || null
+                    };
+                });
+
                 sessionVolume += (peso * reps);
                 totalRepsGlobal += reps;
 
                 let descanso_previo_segundos = null;
                 if (idx > 0) {
-                    const tPrev = parseTs(rawSets[idx - 1]?.timestamp);
+                    const prevTimestamp = getSetCompletionTimestamp(rawSets[idx - 1]);
+                    const tPrev = parseTs(prevTimestamp);
                     const tCurr = parseTs(s.timestamp);
                     if (tPrev && tCurr && tCurr > tPrev) {
                         const diffSec = Math.round((tCurr - tPrev) / 1000);
@@ -283,13 +305,16 @@ const ExportView = () => {
                     esfuerzo_rpe: rpe, 
                     "1rm_estimado_kg": rm_estimado,
                     hora_registro: s.timestamp || null,
-                    descanso_previo_segundos
+                    descanso_previo_segundos,
+                    ...(drops_procesadas.length > 0 ? { drops: drops_procesadas } : {})
                 };
             });
 
             // Calcular hora de fin del ejercicio y descansos
-            const setsWithTime = (ex.sets || []).filter(s => s.timestamp);
-            const hora_fin = setsWithTime.length > 0 ? setsWithTime[setsWithTime.length - 1].timestamp : null;
+            let hora_fin = null;
+            if (rawSets.length > 0) {
+                hora_fin = getSetCompletionTimestamp(rawSets[rawSets.length - 1]);
+            }
 
             return {
                 nombre_ejercicio: ex.name,
@@ -513,6 +538,13 @@ const ExportView = () => {
             const descStr = ser.descanso_previo_segundos != null ? `${ser.descanso_previo_segundos}s` : '-';
             const valEsfuerzo = ser.esfuerzo != null ? `${ser.esfuerzo} (${ser.escala_esfuerzo || 'RPE'})` : (ser.esfuerzo_rpe ?? '');
             md += `| ${i + 1} | ${ser.tipo_serie} | ${ser.hora_registro ?? '-'} | ${ser.peso_kg}kg | ${ser.repeticiones_completadas} | ${valEsfuerzo} | ${ser["1rm_estimado_kg"] ?? ''}${ser["1rm_estimado_kg"] != null ? 'kg' : ''} | ${descStr} |\n`;
+            
+            if (ser.drops && ser.drops.length > 0) {
+                ser.drops.forEach((d, dIdx) => {
+                    const dValEsfuerzo = d.esfuerzo != null ? `${d.esfuerzo} (${d.escala_esfuerzo || 'RPE'})` : '';
+                    md += `| ↳ D${dIdx + 1} | drop | ${d.hora_registro ?? '-'} | ${d.peso_kg}kg | ${d.repeticiones_completadas} | ${dValEsfuerzo} | - | - |\n`;
+                });
+            }
           });
           md += `\n`;
         });

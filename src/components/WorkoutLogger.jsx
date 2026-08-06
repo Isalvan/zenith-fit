@@ -5,6 +5,8 @@ import { EXERCISES as STATIC_EXERCISES } from '../db/exercises';
 import { db, auth } from '../firebase';
 import { collection, addDoc, serverTimestamp, doc, updateDoc, onSnapshot, query, where, orderBy, limit } from 'firebase/firestore';
 import { checkAchievements } from '../utils/achievementTracker';
+import { normalizeSet } from '../utils/setMetrics';
+import { createEmptyDrop, hasPartialDrop } from '../utils/dropSet';
 import { useToast } from './ui/Toast';
 
 // UI Components
@@ -110,7 +112,7 @@ const WorkoutLogger = ({ onBack, editData = null, config = null }) => {
             setExercises(actualEditData.exercises.map((ex, i) => ({
                 id: Date.now() + i,
                 ...ex,
-                sets: Array.isArray(ex.sets) ? ex.sets : []
+                sets: Array.isArray(ex.sets) ? ex.sets.map(normalizeSet) : []
             })));
         }
         if (actualEditData.startTime) setStartTime(actualEditData.startTime);
@@ -150,10 +152,9 @@ const WorkoutLogger = ({ onBack, editData = null, config = null }) => {
                 setExercises(routineData.exercises.map((ex, i) => ({
                     id: Date.now() + i,
                     ...ex,
-                    // Si la rutina tiene series, las copiamos, si no, ponemos una vacía
                     sets: (Array.isArray(ex.sets) && ex.sets.length > 0) 
-                        ? ex.sets.map(s => ({ ...s, weight: s.weight || '', reps: s.reps || '', rpe: '', targetRpe: s.rpe || '', setType: s.setType || 'R' })) 
-                        : [{ weight: '', reps: '', rpe: '', targetRpe: '', setType: 'R' }]
+                        ? ex.sets.map(s => normalizeSet({ ...s, weight: s.weight || '', reps: s.reps || '', rpe: '', targetRpe: s.rpe || '', setType: s.setType || 'R' })) 
+                        : [{ weight: '', reps: '', rpe: '', targetRpe: '', setType: 'R', drops: [] }]
                 })));
             }
             setIsRestored(true);
@@ -324,7 +325,7 @@ const WorkoutLogger = ({ onBack, editData = null, config = null }) => {
         mainMuscle: exercise.muscle,
         mainType: exercise.type || 'FUERZA',
         alternatives: [],
-        sets: [{ weight: '', reps: '', rpe: '', targetRpe: '', setType: 'R' }] 
+        sets: [{ weight: '', reps: '', rpe: '', targetRpe: '', setType: 'R', drops: [] }] 
       }]);
     }
     setShowLibrary(false);
@@ -334,8 +335,8 @@ const WorkoutLogger = ({ onBack, editData = null, config = null }) => {
   const addSet = (exerciseId) => {
     setExercises(exercises.map(ex => {
       if (ex.id === exerciseId) {
-        const lastSet = ex.sets.length > 0 ? ex.sets[ex.sets.length - 1] : { weight: '', reps: '', rpe: '', targetRpe: '', setType: 'R' };
-        return { ...ex, sets: [...ex.sets, { ...lastSet, weight: lastSet.weight, reps: lastSet.reps }] };
+        const lastSet = ex.sets.length > 0 ? ex.sets[ex.sets.length - 1] : { weight: '', reps: '', rpe: '', targetRpe: '', setType: 'R', drops: [] };
+        return { ...ex, sets: [...ex.sets, { ...lastSet, weight: lastSet.weight, reps: lastSet.reps, drops: [] }] };
       }
       return ex;
     }));
@@ -365,6 +366,61 @@ const WorkoutLogger = ({ onBack, editData = null, config = null }) => {
                 }
               }
               return updated;
+            }
+            return set;
+          })}
+        : ex
+    ));
+  };
+
+  const addDrop = (exerciseId, setIndex) => {
+    setExercises(exercises.map(ex => 
+      ex.id === exerciseId
+        ? { ...ex, sets: ex.sets.map((set, idx) => {
+            if (idx === setIndex) {
+              const currentDrops = Array.isArray(set.drops) ? set.drops : [];
+              if (currentDrops.length >= 5) return set;
+              return { ...set, drops: [...currentDrops, createEmptyDrop()] };
+            }
+            return set;
+          })}
+        : ex
+    ));
+  };
+
+  const updateDrop = (exerciseId, setIndex, dropId, field, value) => {
+    setExercises(exercises.map(ex => 
+      ex.id === exerciseId
+        ? { ...ex, sets: ex.sets.map((set, idx) => {
+            if (idx === setIndex && Array.isArray(set.drops)) {
+              return {
+                ...set,
+                drops: set.drops.map(drop => {
+                  if (drop.id === dropId) {
+                    const updatedDrop = { ...drop, [field]: value };
+                    // Auto-assign timestamp if reps are updated and missing timestamp
+                    if (!isEditingRoutine && field === 'reps' && value !== '' && value !== null && !updatedDrop.timestamp) {
+                      const now = new Date();
+                      updatedDrop.timestamp = `${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}:${String(now.getSeconds()).padStart(2, '0')}`;
+                    }
+                    return updatedDrop;
+                  }
+                  return drop;
+                })
+              };
+            }
+            return set;
+          })}
+        : ex
+    ));
+  };
+
+  const removeDrop = (exerciseId, setIndex, dropId) => {
+    setExercises(exercises.map(ex => 
+      ex.id === exerciseId
+        ? { ...ex, sets: ex.sets.map((set, idx) => {
+            if (idx === setIndex && Array.isArray(set.drops)) {
+              return { ...set, drops: set.drops.filter(drop => drop.id !== dropId) };
             }
             return set;
           })}
@@ -429,6 +485,18 @@ const WorkoutLogger = ({ onBack, editData = null, config = null }) => {
 
   const saveWorkout = async () => {
     if (!auth.currentUser || exercises.length === 0 || isSaving) return;
+    
+    // Validar drops parciales
+    for (let i = 0; i < exercises.length; i++) {
+      const ex = exercises[i];
+      for (let j = 0; j < ex.sets.length; j++) {
+        if (hasPartialDrop(ex.sets[j])) {
+          toast(`Error: Drop incompleto en ${ex.name || 'ejercicio'}, serie ${j + 1}.`, 'error');
+          return;
+        }
+      }
+    }
+
     setIsSaving(true);
 
     const finalEndTime = isEditingRoutine ? null : (endTime || nowHHmm());
@@ -461,7 +529,14 @@ const WorkoutLogger = ({ onBack, editData = null, config = null }) => {
           rpe: isEditingRoutine ? s.rpe : (Number(s.rpe) || 0),
           effortScale: activeEffortScale,
           setType: s.setType || 'R',
-          timestamp: s.timestamp || null
+          timestamp: s.timestamp || null,
+          drops: (s.drops || []).filter(d => (Number(d.weight) > 0 && Number(d.reps) > 0) || isEditingRoutine).map(d => ({
+            id: d.id,
+            weight: isEditingRoutine ? d.weight : (Number(d.weight) || 0),
+            reps: isEditingRoutine ? d.reps : (Number(d.reps) || 0),
+            rpe: isEditingRoutine ? d.rpe : (Number(d.rpe) || 0),
+            timestamp: d.timestamp || null
+          }))
         }))
       })),
       updatedAt: serverTimestamp()
@@ -496,6 +571,9 @@ const WorkoutLogger = ({ onBack, editData = null, config = null }) => {
         exercises={exercises}
         onUpdateSet={updateSet}
         onAddSet={addSet}
+        onAddDrop={addDrop}
+        onUpdateDrop={updateDrop}
+        onRemoveDrop={removeDrop}
         onComplete={saveWorkout}
         onExitFocus={() => setIsFocusMode(false)}
         startTime={startTime}
@@ -556,6 +634,9 @@ const WorkoutLogger = ({ onBack, editData = null, config = null }) => {
                         onAddSet={addSet}
                         onUpdateSet={updateSet}
                         onRemoveSet={removeSet}
+                        onAddDrop={addDrop}
+                        onUpdateDrop={updateDrop}
+                        onRemoveDrop={removeDrop}
                         onRemoveExercise={removeExercise}
                         historyData={historyMap[ex.name ? ex.name.trim().toUpperCase() : '']}
                         isEditingRoutine={isEditingRoutine}

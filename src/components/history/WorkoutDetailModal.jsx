@@ -3,6 +3,7 @@ import { motion, AnimatePresence } from 'framer-motion';
 import { X, Calendar, Clock, Dumbbell, Activity, Edit3, Trash2, Route, Flame, Heart, Footprints } from 'lucide-react';
 import { Badge } from '../ui/Badge';
 import { Card } from '../ui/Card';
+import { getExerciseVolume, getSetVolume, getSetCompletionTimestamp } from "../../utils/setMetrics";
 
 const WorkoutDetailModal = ({ isOpen, workout, onClose, onEdit, onDelete }) => {
   if (!isOpen || !workout) return null;
@@ -15,7 +16,7 @@ const WorkoutDetailModal = ({ isOpen, workout, onClose, onEdit, onDelete }) => {
     : 'FECHA DESCONOCIDA';
 
   const totalVolume = isCardio ? 0 : workout.exercises?.reduce((acc, ex) => 
-    acc + (ex.sets?.reduce((sAcc, s) => sAcc + (Number(s.weight) * Number(s.reps) || 0), 0) || 0), 0);
+    acc + getExerciseVolume(ex), 0);
 
   return (
     <AnimatePresence>
@@ -112,9 +113,12 @@ const WorkoutDetailModal = ({ isOpen, workout, onClose, onEdit, onDelete }) => {
                 <h3 className="text-xs font-black text-white/40 uppercase tracking-widest">Desglose de Ejercicios y Descansos</h3>
                 <div className="space-y-4">
                   {workout.exercises.map((ex, exIdx) => {
-                    // Hora de finalización del ejercicio (última serie con timestamp)
-                    const setsWithTime = (ex.sets || []).filter(s => s.timestamp);
-                    const lastSetTime = setsWithTime.length > 0 ? setsWithTime[setsWithTime.length - 1].timestamp : null;
+                    // Hora de finalización del ejercicio (último timestamp válido)
+                    let lastSetTime = null;
+                    if (ex.sets && ex.sets.length > 0) {
+                      const lastSet = ex.sets[ex.sets.length - 1];
+                      lastSetTime = getSetCompletionTimestamp(lastSet);
+                    }
 
                     // Tiempo hasta el comienzo del siguiente ejercicio
                     let restToNextExStr = null;
@@ -160,9 +164,11 @@ const WorkoutDetailModal = ({ isOpen, workout, onClose, onEdit, onDelete }) => {
 
                               // Calcular descanso respecto a la serie anterior
                               let setRestStr = null;
-                              if (setIdx > 0 && set.timestamp && ex.sets[setIdx - 1].timestamp) {
-                                const [h1, m1, s1] = ex.sets[setIdx - 1].timestamp.split(':').map(Number);
-                                const [h2, m2, s2] = set.timestamp.split(':').map(Number);
+                              if (setIdx > 0) {
+                                const prevSetTimestamp = getSetCompletionTimestamp(ex.sets[setIdx - 1]);
+                                if (set.timestamp && prevSetTimestamp) {
+                                  const [h1, m1, s1] = prevSetTimestamp.split(':').map(Number);
+                                  const [h2, m2, s2] = set.timestamp.split(':').map(Number);
                                 const sec1 = h1 * 3600 + m1 * 60 + (s1 || 0);
                                 const sec2 = h2 * 3600 + m2 * 60 + (s2 || 0);
                                 let diffSec = sec2 - sec1;
@@ -170,6 +176,7 @@ const WorkoutDetailModal = ({ isOpen, workout, onClose, onEdit, onDelete }) => {
                                   const mins = Math.floor(diffSec / 60);
                                   const secs = diffSec % 60;
                                   setRestStr = mins > 0 ? `${mins}m ${secs}s` : `${secs}s`;
+                                }
                                 }
                               }
 
@@ -202,6 +209,36 @@ const WorkoutDetailModal = ({ isOpen, workout, onClose, onEdit, onDelete }) => {
                                       )}
                                     </div>
                                   </div>
+                                  
+                                  {/* Renderizado de Drops */}
+                                  {Array.isArray(set.drops) && set.drops.length > 0 && (
+                                    <div className="ml-4 pl-2 border-l border-amber-500/20 space-y-1 mt-1">
+                                      {set.drops.map((drop, dropIdx) => (
+                                        <div key={drop.id} className="flex items-center justify-between text-xs py-1 px-2.5 rounded-lg bg-amber-500/[0.02]">
+                                          <div className="flex items-center gap-2">
+                                            <span className="font-black text-[0.6rem] text-amber-500/80">
+                                              ↳ D{dropIdx + 1}
+                                            </span>
+                                            {drop.timestamp && (
+                                              <span className="text-[0.55rem] font-medium text-white/20">
+                                                {drop.timestamp}
+                                              </span>
+                                            )}
+                                          </div>
+                                          <div className="flex items-center gap-4">
+                                            <span className="font-bold text-white/80">{drop.weight || 0} kg</span>
+                                            <span className="text-white/30">×</span>
+                                            <span className="font-bold text-white/80">{drop.reps || 0} reps</span>
+                                            {(drop.rpe !== undefined && drop.rpe !== null && drop.rpe !== '') && (
+                                              <span className="text-[0.55rem] font-black text-amber-500/70 bg-amber-500/10 px-2 py-0.5 rounded-md">
+                                                {(set.effortScale || workout.effortScale || 'RPE')} {drop.rpe}
+                                              </span>
+                                            )}
+                                          </div>
+                                        </div>
+                                      ))}
+                                    </div>
+                                  )}
                                 </div>
                               );
                             })}

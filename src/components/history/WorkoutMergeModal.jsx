@@ -282,7 +282,8 @@ const WorkoutMergeModal = ({ isOpen, workoutA, workoutB, onClose, onMergeComplet
           weight: Number(s.weight) || 0,
           reps: Number(s.reps) || 0,
           rpe: Number(s.rpe) || 0,
-          setType: s.setType || 'R'
+          setType: s.setType || 'R',
+          ...(Array.isArray(s.drops) && s.drops.length > 0 ? { drops: s.drops } : {})
         }))
       })),
       ...(workoutA.sessionType === 'cardio' || workoutB.sessionType === 'cardio' ? {

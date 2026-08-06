@@ -138,6 +138,9 @@ export const ExerciseCard = ({
   onAddSet, 
   onUpdateSet, 
   onRemoveSet, 
+  onAddDrop,
+  onUpdateDrop,
+  onRemoveDrop,
   onRemoveExercise,
   dragControls,
   historyData,
@@ -152,6 +155,16 @@ export const ExerciseCard = ({
 
   const cycleSetType = (idx, currentType) => {
     const nextType = { 'W': 'R', 'R': 'F', 'F': 'W' }[currentType] || 'R';
+    
+    // Check if changing to 'W' with existing drops
+    const set = exercise.sets[idx];
+    if (nextType === 'W' && set.drops && set.drops.length > 0) {
+      if (!window.confirm('Esta serie tiene drops. Si la cambias a Calentamiento se eliminarán. ¿Continuar?')) {
+        return; // Cancel
+      }
+      onUpdateSet(exercise.id, idx, 'drops', []); // clear drops
+    }
+    
     onUpdateSet(exercise.id, idx, 'setType', nextType);
   };
 
@@ -310,8 +323,8 @@ export const ExerciseCard = ({
       <div className="space-y-3 md:space-y-2">
         <AnimatePresence initial={false}>
           {exercise.sets.map((set, idx) => (
-            <motion.div 
-              key={idx}
+            <React.Fragment key={idx}>
+            <motion.div
               initial={{ opacity: 0, height: 0 }}
               animate={{ opacity: 1, height: 'auto' }}
               exit={{ opacity: 0, x: 20 }}
@@ -394,6 +407,106 @@ export const ExerciseCard = ({
                     <X size={18} className="group-hover/del:scale-125 transition-transform" />
                 </button>
             </motion.div>
+
+            {/* INTERFAZ DE DROPS */}
+            {!isEditingRoutine && (
+              <div className="pl-6 md:pl-10 mt-1 mb-3">
+                {/* Contenedor de Drops Existentes */}
+                <AnimatePresence initial={false}>
+                  {Array.isArray(set.drops) && set.drops.length > 0 && (
+                    <div className="space-y-2 border-l-2 border-amber-500/30 pl-2 ml-2 md:ml-4 py-1">
+                      {set.drops.map((drop, dropIdx) => (
+                        <motion.div
+                          key={drop.id}
+                          initial={{ opacity: 0, height: 0 }}
+                          animate={{ opacity: 1, height: 'auto' }}
+                          exit={{ opacity: 0, x: -10 }}
+                          className={`flex items-center md:grid ${gridColsClass} gap-2 md:gap-4`}
+                        >
+                          {/* Label Drop */}
+                          <div className="flex justify-center shrink-0 w-8 md:w-10">
+                            <Badge variant="muted" className="text-[0.6rem] bg-amber-500/10 text-amber-500 border-amber-500/20 px-1 py-1">
+                              D{dropIdx + 1}
+                            </Badge>
+                          </div>
+                          
+                          <div className="flex-1 md:flex-none min-w-0">
+                            <Input 
+                                type="number" 
+                                inputMode="decimal"
+                                placeholder="0" 
+                                value={drop.weight} 
+                                onChange={(e) => onUpdateDrop(exercise.id, idx, drop.id, 'weight', e.target.value)}
+                                className="select-text h-10 md:h-9 text-sm text-center px-1 font-bold bg-white/[0.03] md:bg-transparent border-amber-500/10 focus:border-amber-500/40"
+                            />
+                          </div>
+                          
+                          <div className="flex-1 md:flex-none min-w-0">
+                            <Input 
+                                type="number" 
+                                inputMode="numeric"
+                                placeholder="0" 
+                                value={drop.reps} 
+                                onChange={(e) => onUpdateDrop(exercise.id, idx, drop.id, 'reps', e.target.value)}
+                                className="select-text h-10 md:h-9 text-sm text-center px-1 font-bold bg-white/[0.03] md:bg-transparent border-amber-500/10 focus:border-amber-500/40"
+                            />
+                          </div>
+                          
+                          <div className="flex-1 md:flex-none min-w-0">
+                            <Input 
+                                type="number" 
+                                inputMode="decimal"
+                                placeholder="-" 
+                                value={drop.rpe} 
+                                onChange={(e) => onUpdateDrop(exercise.id, idx, drop.id, 'rpe', e.target.value)}
+                                className="select-text h-10 md:h-9 text-sm text-center px-1 font-bold bg-white/[0.03] md:bg-transparent border-amber-500/10 focus:border-amber-500/40 w-full"
+                            />
+                          </div>
+                          
+                          <div className="hidden md:flex flex-col items-center justify-center">
+                            <input
+                              type="text"
+                              placeholder="HH:mm:ss"
+                              value={drop.timestamp || ''}
+                              onChange={(e) => onUpdateDrop(exercise.id, idx, drop.id, 'timestamp', e.target.value)}
+                              className="text-center text-[0.6rem] font-bold text-white/40 bg-white/[0.02] hover:bg-white/[0.05] py-1 px-1 rounded-lg border border-white/5 w-full outline-none"
+                            />
+                          </div>
+                          
+                          <button 
+                              onClick={() => onRemoveDrop(exercise.id, idx, drop.id)}
+                              className="flex justify-center items-center w-8 h-8 text-white/20 hover:text-red-400 hover:bg-red-500/10 rounded-xl transition-all shrink-0 active:scale-95"
+                          >
+                              <X size={14} />
+                          </button>
+                        </motion.div>
+                      ))}
+                    </div>
+                  )}
+                </AnimatePresence>
+
+                {/* Acciones de Dropset */}
+                <div className="flex ml-4 md:ml-6 mt-1">
+                  {(!set.drops || set.drops.length === 0) && (set.setType === 'R' || set.setType === 'F') && (
+                    <button
+                      onClick={() => onAddDrop(exercise.id, idx)}
+                      className="text-[0.6rem] font-black tracking-widest uppercase text-amber-500/50 hover:text-amber-500 bg-amber-500/5 hover:bg-amber-500/10 px-2 py-1 rounded-md transition-colors flex items-center gap-1"
+                    >
+                      <Plus size={10} /> Dropset
+                    </button>
+                  )}
+                  {set.drops && set.drops.length > 0 && set.drops.length < 5 && (
+                    <button
+                      onClick={() => onAddDrop(exercise.id, idx)}
+                      className="text-[0.6rem] font-black tracking-widest uppercase text-amber-500/50 hover:text-amber-500 bg-amber-500/5 hover:bg-amber-500/10 px-2 py-1 rounded-md transition-colors flex items-center gap-1 ml-6"
+                    >
+                      <Plus size={10} /> Añadir Drop
+                    </button>
+                  )}
+                </div>
+              </div>
+            )}
+            </React.Fragment>
           ))}
         </AnimatePresence>
       </div>
@@ -410,7 +523,7 @@ export const ExerciseCard = ({
   );
 };
 
-export const DraggableExercise = ({ exercise, onAddSet, onUpdateSet, onRemoveSet, onRemoveExercise, historyData, isEditingRoutine, onInjectWarmup, onOpenAlternativesModal, onSelectExerciseOption }) => {
+export const DraggableExercise = ({ exercise, onAddSet, onUpdateSet, onRemoveSet, onAddDrop, onUpdateDrop, onRemoveDrop, onRemoveExercise, historyData, isEditingRoutine, onInjectWarmup, onOpenAlternativesModal, onSelectExerciseOption }) => {
     const dragControls = useDragControls();
     
     return (
@@ -429,6 +542,9 @@ export const DraggableExercise = ({ exercise, onAddSet, onUpdateSet, onRemoveSet
                 onAddSet={onAddSet}
                 onUpdateSet={onUpdateSet}
                 onRemoveSet={onRemoveSet}
+                onAddDrop={onAddDrop}
+                onUpdateDrop={onUpdateDrop}
+                onRemoveDrop={onRemoveDrop}
                 onRemoveExercise={onRemoveExercise}
                 dragControls={dragControls}
                 historyData={historyData}

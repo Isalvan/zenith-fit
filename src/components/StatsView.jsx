@@ -14,6 +14,7 @@ import { EXERCISES } from '../db/exercises';
 // Modular Components
 import CustomTooltip from './stats/CustomTooltip';
 import MuscleHeatmap from './stats/MuscleHeatmap';
+import { getExerciseVolume, getSetVolume } from '../utils/setMetrics';
 
 const StatsView = ({ embed = false, type = "volume" }) => {
   const [workouts, setWorkouts] = useState([]);
@@ -80,8 +81,8 @@ const StatsView = ({ embed = false, type = "volume" }) => {
             stats[name].max1RM = theoretical1RM;
           }
           
-          sessionVolume += (w_val * r_val);
-          stats[name].totalReps += r_val;
+          sessionVolume += getSetVolume(s);
+          stats[name].totalReps += r_val + (s.drops?.reduce((acc, d) => acc + (Number(d.reps) || 0), 0) || 0);
         });
         
         stats[name].totalVolume += sessionVolume;
@@ -231,7 +232,7 @@ const StatsView = ({ embed = false, type = "volume" }) => {
         workouts.filter(w => w.createdAt >= thirtyDaysAgo).forEach(w => {
             w.exercises?.forEach(ex => {
                 const muscle = exerciseToMuscle[ex.name.toUpperCase()] || 'OTROS';
-                const volume = ex.sets?.reduce((acc, s) => acc + (Number(s.weight) * Number(s.reps) || 0), 0) || 0;
+                const volume = getExerciseVolume(ex);
                 muscleVolume[muscle] = (muscleVolume[muscle] || 0) + volume;
             });
         });
@@ -252,7 +253,7 @@ const StatsView = ({ embed = false, type = "volume" }) => {
 
     const chartData = workouts.map((w, i) => {
         const volume = w.exercises?.reduce((acc, ex) => {
-            return acc + (ex.sets?.reduce((sAcc, s) => sAcc + (Number(s.weight) * Number(s.reps) || 0), 0) || 0);
+            return acc + getExerciseVolume(ex);
         }, 0) || 0;
         return { name: w.createdAt.toLocaleDateString('es-ES', { day: '2-digit', month: '2-digit' }), volumen: volume };
     });

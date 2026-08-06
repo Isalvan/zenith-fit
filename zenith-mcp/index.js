@@ -111,7 +111,15 @@ function formatWorkoutsToMarkdown(workouts) {
                     if (weight > prs[ex.name].weight) prs[ex.name].weight = weight;
                     if (rm_estimado > prs[ex.name].rm) prs[ex.name].rm = rm_estimado;
 
-                    return `${weight}kg x ${reps}${rpe ? ` @RPE${rpe}` : ''}`;
+                    let sStr = `${weight}kg x ${reps}${rpe ? ` @RPE${rpe}` : ''}`;
+                    if (s.drops && s.drops.length > 0) {
+                        const dropsStr = s.drops.map(d => {
+                            sessionVolume += (Number(d.weight) || 0) * (Number(d.reps) || 0);
+                            return `${d.weight}kg x ${d.reps}`;
+                        }).join(' ➔ ');
+                        sStr += ` ➔ ${dropsStr}`;
+                    }
+                    return sStr;
                 });
                 md += sets.join(", ") + "\n";
             });

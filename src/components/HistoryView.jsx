@@ -11,6 +11,7 @@ import { Card } from './ui/Card';
 import { Badge } from './ui/Badge';
 import { Button } from './ui/Button';
 import WorkoutLogger from './WorkoutLogger';
+import { getExerciseVolume } from '../utils/setMetrics';
 
 // Modular Components
 import DeleteConfirmOverlay from './history/DeleteConfirmOverlay';
@@ -202,7 +203,7 @@ const HistoryView = ({ onEditCardio, onEditWorkout }) => {
                 const workout = workouts[index];
                 const isCardio = workout.sessionType === 'cardio';
                 const totalVolume = isCardio ? 0 : workout.exercises?.reduce((acc, ex) => 
-                  acc + (ex.sets?.reduce((sAcc, s) => sAcc + (Number(s.weight) * Number(s.reps) || 0), 0) || 0), 0);
+                  acc + getExerciseVolume(ex), 0);
                 
                 const isConfirming = deleteConfirm === workout.id;
 
