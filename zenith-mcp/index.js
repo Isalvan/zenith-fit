@@ -45,30 +45,30 @@ function calculateAge(birthDate) {
  */
 function formatProfileToMarkdown(profile) {
     if (!profile) return "No se ha configurado el perfil de usuario.";
-    
+
     let md = "# 👤 Perfil del Atleta ZenithFit\n";
-    
+
     const age = calculateAge(profile.birthDate);
-    
+
     md += `\n### 🧬 Datos Físicos\n`;
     md += `- **Edad:** ${age ? `${age} años` : 'No especificada'} (${profile.birthDate || 'N/A'})\n`;
     md += `- **Peso:** ${profile.weight || 'N/A'} kg\n`;
     md += `- **Altura:** ${profile.height || 'N/A'} cm\n`;
-    
+
     md += `\n### 🎯 Objetivos y Planificación\n`;
     md += `- **Meta Principal:** ${profile.goal || 'No definida'}\n`;
-    
+
     const daysMap = { 1: 'Lunes', 2: 'Martes', 3: 'Miércoles', 4: 'Jueves', 5: 'Viernes', 6: 'Sábado', 0: 'Domingo' };
     const availableDays = profile.availableDays?.map(d => daysMap[d]).join(', ') || 'No especificados';
     md += `- **Días disponibles para entrenar:** ${availableDays}\n`;
     md += `- **Objetivo semanal de sesiones:** ${profile.weeklyTarget || 'No definido'}\n`;
-    
+
     md += `\n### ⚠️ Salud y Restricciones\n`;
     md += `- **Lesiones / Molestias:** ${profile.injuries || 'Ninguna reportada.'}\n`;
-    
+
     md += `\n### 📝 Notas Adicionales\n`;
     md += `> ${profile.description || 'Sin notas adicionales.'}\n`;
-    
+
     return md;
 }
 
@@ -77,10 +77,10 @@ function formatProfileToMarkdown(profile) {
  */
 function formatWorkoutsToMarkdown(workouts) {
     if (!workouts || workouts.length === 0) return "No hay entrenamientos registrados para este periodo.";
-    
+
     let md = "# 🚀 ZenithFit Workout History\n";
     workouts.sort((a, b) => (a.createdAt?.toDate?.() || 0) - (b.createdAt?.toDate?.() || 0));
-    
+
     let totalVolumeGlobal = 0;
     const prs = {};
 
@@ -98,18 +98,19 @@ function formatWorkoutsToMarkdown(workouts) {
                     const reps = Number(s.reps) || 0;
                     const rpe = Number(s.rpe) || null;
                     sessionVolume += (weight * reps);
-                    
-                    let rm_estimado = null;
-                    if (weight > 0 && reps > 0) {
-                        let rir = 0;
-                        if (rpe !== null && rpe >= 1 && rpe <= 10) rir = 10 - rpe;
-                        const effective_reps = reps + rir;
-                        if (effective_reps <= 30) rm_estimado = Math.round(weight * (36 / (37 - effective_reps)));
-                    }
 
-                    if (!prs[ex.name]) prs[ex.name] = { weight: 0, rm: 0 };
-                    if (weight > prs[ex.name].weight) prs[ex.name].weight = weight;
-                    if (rm_estimado > prs[ex.name].rm) prs[ex.name].rm = rm_estimado;
+                    const entriesToCompare = [{ weight, reps, rpe }, ...(s.drops || []).map(d => ({ weight: Number(d.weight) || 0, reps: Number(d.reps) || 0, rpe: Number(d.rpe) || null }))];
+                    entriesToCompare.forEach(e => {
+                        if (e.weight > 0 && e.reps > 0) {
+                            let rir = 0;
+                            if (e.rpe !== null && e.rpe >= 1 && e.rpe <= 10) rir = 10 - e.rpe;
+                            const effReps = e.reps + rir;
+                            const rmEst = effReps <= 30 ? Math.round(e.weight * (36 / (37 - effReps))) : e.weight;
+                            if (!prs[ex.name]) prs[ex.name] = { weight: 0, rm: 0 };
+                            if (e.weight > prs[ex.name].weight) prs[ex.name].weight = e.weight;
+                            if (rmEst > prs[ex.name].rm) prs[ex.name].rm = rmEst;
+                        }
+                    });
 
                     let sStr = `${weight}kg x ${reps}${rpe ? ` @RPE${rpe}` : ''}`;
                     if (s.drops && s.drops.length > 0) {
@@ -137,7 +138,7 @@ function formatWorkoutsToMarkdown(workouts) {
  */
 function formatRoutinesToMarkdown(routines) {
     if (!routines || routines.length === 0) return "No tienes rutinas creadas.";
-    
+
     let md = "# 📋 Tus Rutinas ZenithFit\n";
     routines.forEach(r => {
         md += `\n## ID: ${r.id} | ${r.name}\n`;
@@ -146,7 +147,7 @@ function formatRoutinesToMarkdown(routines) {
                 const muscle = ex.muscle || 'OTROS';
                 const type = ex.type || 'N/A';
                 md += `- **${ex.name}** (${muscle} | ${type}): `;
-                
+
                 if (Array.isArray(ex.sets)) {
                     const setsDesc = ex.sets.map(s => {
                         let sStr = `${s.reps} reps`;
@@ -216,7 +217,7 @@ server.setRequestHandler(ListToolsRequestSchema, async () => {
                                     name: { type: "string" },
                                     muscle: { type: "string", description: "Grupo muscular (PECHO, ESPALDA, etc)." },
                                     type: { type: "string", description: "Tipo de equipo (BARRA, MANCUERNA, etc)." },
-                                    sets: { 
+                                    sets: {
                                         type: "array",
                                         items: {
                                             type: "object",
@@ -243,7 +244,7 @@ server.setRequestHandler(ListToolsRequestSchema, async () => {
 
 server.setRequestHandler(CallToolRequestSchema, async (request) => {
     const mcpKey = process.env.ZENITH_MCP_KEY;
-    
+
     const settingsSnapshot = await db.collection('user_settings').where('mcpKey', '==', mcpKey).limit(1).get();
     if (settingsSnapshot.empty) return { content: [{ type: "text", text: "Error: API Key inválida." }], isError: true };
     const userId = settingsSnapshot.docs[0].id;
@@ -253,20 +254,22 @@ server.setRequestHandler(CallToolRequestSchema, async (request) => {
         case "get_user_profile":
             return { content: [{ type: "text", text: formatProfileToMarkdown(userSettings) }] };
 
-        case "get_fitness_history":
+        case "get_fitness_history": {
             let q = db.collection('workouts').where('userId', '==', userId).orderBy('createdAt', 'desc');
             if (request.params.arguments?.startDate) q = q.where('createdAt', '>=', admin.firestore.Timestamp.fromDate(new Date(request.params.arguments.startDate)));
             if (request.params.arguments?.limit) q = q.limit(request.params.arguments.limit);
-            
+
             const wSnap = await q.get();
             return { content: [{ type: "text", text: formatWorkoutsToMarkdown(wSnap.docs.map(d => d.data())) }] };
+        }
 
-        case "get_routines":
+        case "get_routines": {
             const rSnap = await db.collection('routines').where('userId', '==', userId).get();
             const routines = rSnap.docs.map(d => ({ id: d.id, ...d.data() }));
             return { content: [{ type: "text", text: formatRoutinesToMarkdown(routines) }] };
+        }
 
-        case "update_routine":
+        case "update_routine": {
             const { routineId, name, exercises } = request.params.arguments;
             const routineData = {
                 userId,
@@ -291,6 +294,7 @@ server.setRequestHandler(CallToolRequestSchema, async (request) => {
             }
 
             return { content: [{ type: "text", text: `✅ Rutina '${name}' actualizada con éxito. La IA ha configurado ${exercises.length} ejercicios con sus respectivas series detalladas.` }] };
+        }
 
         default:
             throw new Error("Tool not found");

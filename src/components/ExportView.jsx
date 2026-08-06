@@ -13,7 +13,7 @@ import UserProfileSettings from './settings/UserProfileSettings';
 import DataLab from './settings/DataLab';
 import LibraryManager from './settings/LibraryManager';
 import { useToast } from './ui/Toast';
-import { getSetCompletionTimestamp } from '../utils/setMetrics';
+import { getSetCompletionTimestamp, getEligiblePREntries } from '../utils/setMetrics';
 
 const ExportView = () => {
   const toast = useToast();
@@ -23,7 +23,7 @@ const ExportView = () => {
   const [exporting, setIsExporting] = useState(false);
   const [copied, setCopied] = useState(false);
   const [copiedMarkdown, setCopiedMarkdown] = useState(false);
-  
+
   const [weeklyTarget, setWeeklyTarget] = useState(4);
   const [notificationEnabled, setNotificationEnabled] = useState(false);
   const [notificationTime, setNotificationTime] = useState('18:00');
@@ -36,7 +36,7 @@ const ExportView = () => {
   const [selectedMuscles, setSelectedMuscles] = useState([...Object.keys(EXERCISES), 'OTROS']);
   const [selectedStats, setSelectedStats] = useState(['volumen_total', 'repeticiones_totales', 'rpe_promedio', 'frecuencia_semanal']);
   const [selectedExercises, setSelectedExercises] = useState([]);
-  
+
   const [presets, setPresets] = useState([]);
   const [activePresetName, setActivePresetName] = useState('');
   const [weightEntries, setWeightEntries] = useState([]);
@@ -72,10 +72,10 @@ const ExportView = () => {
         } catch (err) {
           console.warn('No weight log entries:', err);
         }
-        
+
         const uniqueEx = new Set();
         const uniqueMuscles = new Set(Object.keys(EXERCISES));
-        
+
         // Pre-map for fallback (static + custom)
         const exerciseToMuscleMap = {};
         Object.values(EXERCISES).flat().forEach(ex => exerciseToMuscleMap[ex.name.toUpperCase()] = ex.muscle);
@@ -89,10 +89,10 @@ const ExportView = () => {
             const m = ex.muscle || ex.muscleGroup || exerciseToMuscleMap[exNameClean.toUpperCase()] || 'OTROS';
             uniqueMuscles.add(m);
         }));
-        
+
         setSelectedExercises(Array.from(uniqueEx));
         setSelectedMuscles(Array.from(uniqueMuscles));
-        
+
         const savedPresets = JSON.parse(localStorage.getItem('zenith_export_presets') || '[]');
         setPresets(savedPresets);
         if (settingsSnap.exists()) {
@@ -256,9 +256,22 @@ const ExportView = () => {
                 }
 
                 if (!prs_historicos[ex.name]) prs_historicos[ex.name] = { peso_max_kg: 0, "1rm_max_kg": 0, ultima_vez: "" };
-                if (peso > prs_historicos[ex.name].peso_max_kg) prs_historicos[ex.name].peso_max_kg = peso;
-                if (rm_estimado > prs_historicos[ex.name]["1rm_max_kg"]) prs_historicos[ex.name]["1rm_max_kg"] = rm_estimado;
-                prs_historicos[ex.name].ultima_vez = fechaIsoStr;
+
+                const eligibleEntries = getEligiblePREntries(s);
+                eligibleEntries.forEach(entry => {
+                    const e_peso = entry.weight;
+                    const e_reps = entry.reps;
+                    let e_rm = null;
+                    if (e_peso > 0 && e_reps > 0) {
+                        let rir = 0;
+                        if (entry.rpe !== null && entry.rpe >= 1 && entry.rpe <= 10) rir = 10 - entry.rpe;
+                        const effReps = e_reps + rir;
+                        if (effReps <= 30) e_rm = Math.round(e_peso * (36 / (37 - effReps)));
+                    }
+                    if (e_peso > prs_historicos[ex.name].peso_max_kg) prs_historicos[ex.name].peso_max_kg = e_peso;
+                    if (e_rm > prs_historicos[ex.name]["1rm_max_kg"]) prs_historicos[ex.name]["1rm_max_kg"] = e_rm;
+                    prs_historicos[ex.name].ultima_vez = fechaIsoStr;
+                });
 
                 const drops_procesadas = (s.drops || []).map((d, dIdx) => {
                     const d_peso = Number(d.weight) || 0;
@@ -270,13 +283,13 @@ const ExportView = () => {
                     }
                     sessionVolume += (d_peso * d_reps);
                     totalRepsGlobal += d_reps;
-                    
+
                     return {
                         peso_kg: d_peso,
                         repeticiones_completadas: d_reps,
                         esfuerzo: d_rpe,
                         escala_esfuerzo: s.effortScale || w.effortScale || 'RPE',
-                        hora_registro: d.timestamp || null
+                        target_rpe: d.targetRpe || null
                     };
                 });
 
@@ -296,13 +309,13 @@ const ExportView = () => {
 
                 const activeScale = s.effortScale || w.effortScale || 'RPE';
 
-                return { 
-                    tipo_serie, 
-                    peso_kg: peso, 
-                    repeticiones_completadas: reps, 
+                return {
+                    tipo_serie,
+                    peso_kg: peso,
+                    repeticiones_completadas: reps,
                     esfuerzo: rpe,
                     escala_esfuerzo: activeScale,
-                    esfuerzo_rpe: rpe, 
+                    esfuerzo_rpe: rpe,
                     "1rm_estimado_kg": rm_estimado,
                     hora_registro: s.timestamp || null,
                     descanso_previo_segundos,
@@ -538,11 +551,11 @@ const ExportView = () => {
             const descStr = ser.descanso_previo_segundos != null ? `${ser.descanso_previo_segundos}s` : '-';
             const valEsfuerzo = ser.esfuerzo != null ? `${ser.esfuerzo} (${ser.escala_esfuerzo || 'RPE'})` : (ser.esfuerzo_rpe ?? '');
             md += `| ${i + 1} | ${ser.tipo_serie} | ${ser.hora_registro ?? '-'} | ${ser.peso_kg}kg | ${ser.repeticiones_completadas} | ${valEsfuerzo} | ${ser["1rm_estimado_kg"] ?? ''}${ser["1rm_estimado_kg"] != null ? 'kg' : ''} | ${descStr} |\n`;
-            
+
             if (ser.drops && ser.drops.length > 0) {
                 ser.drops.forEach((d, dIdx) => {
                     const dValEsfuerzo = d.esfuerzo != null ? `${d.esfuerzo} (${d.escala_esfuerzo || 'RPE'})` : '';
-                    md += `| ↳ D${dIdx + 1} | drop | ${d.hora_registro ?? '-'} | ${d.peso_kg}kg | ${d.repeticiones_completadas} | ${dValEsfuerzo} | - | - |\n`;
+                    md += `| ↳ D${dIdx + 1} | drop | - | ${d.peso_kg}kg | ${d.repeticiones_completadas} | ${dValEsfuerzo} | - | - |\n`;
                 });
             }
           });
@@ -638,7 +651,7 @@ const ExportView = () => {
     customExercises.forEach(ex => {
       if (ex.name) exerciseToMuscleMap[ex.name.trim().toUpperCase()] = ex.muscle;
     });
-    
+
     workouts.forEach(w => w.exercises?.forEach(ex => {
         const exNameClean = ex.name ? ex.name.trim() : '';
         const m = ex.muscle || ex.muscleGroup || exerciseToMuscleMap[exNameClean.toUpperCase()] || 'OTROS';
@@ -669,9 +682,9 @@ const ExportView = () => {
 
       <AnimatePresence mode="wait">
         {activeTab === 'preferences' ? (
-            <UserProfileSettings 
-                weeklyTarget={weeklyTarget} 
-                setWeeklyTarget={setWeeklyTarget} 
+            <UserProfileSettings
+                weeklyTarget={weeklyTarget}
+                setWeeklyTarget={setWeeklyTarget}
                 notificationEnabled={notificationEnabled}
                 setNotificationEnabled={setNotificationEnabled}
                 notificationTime={notificationTime}
@@ -680,8 +693,8 @@ const ExportView = () => {
                 setNotificationDays={setNotificationDays}
                 mcpKey={mcpKey}
                 setMcpKey={setMcpKey}
-                onSave={savePreferences} 
-                isSaving={savingPrefs} 
+                onSave={savePreferences}
+                isSaving={savingPrefs}
             />
         ) : activeTab === 'library' ? (
             <LibraryManager />
@@ -692,17 +705,17 @@ const ExportView = () => {
                 selectedStats={selectedStats} toggleStat={(s) => toggleSelection(selectedStats, setSelectedStats, s)}
                 availableMuscles={getAllUniqueMuscles()}
                 selectedMuscles={selectedMuscles} toggleMuscle={(m) => toggleSelection(selectedMuscles, setSelectedMuscles, m)}
-                uniqueExercises={getAllUniqueExercises()} 
+                uniqueExercises={getAllUniqueExercises()}
                 selectedExercises={selectedExercises} toggleExercise={(e) => toggleSelection(selectedExercises, setSelectedExercises, e)}
-                onExport={handleExport} 
+                onExport={handleExport}
                 onExportMarkdown={handleExportMarkdown}
-                onCopy={handleCopy} 
+                onCopy={handleCopy}
                 onCopyMarkdown={handleCopyMarkdown}
-                exporting={exporting} 
-                copied={copied} 
+                exporting={exporting}
+                copied={copied}
                 copiedMarkdown={copiedMarkdown}
                 activePresetName={activePresetName} setActivePresetName={setActivePresetName} onSavePreset={savePreset}
-                presets={presets} onLoadPreset={loadPreset} 
+                presets={presets} onLoadPreset={loadPreset}
                 onRemovePreset={(n) => {
                     const upd = presets.filter(pr => pr.name !== n);
                     setPresets(upd);

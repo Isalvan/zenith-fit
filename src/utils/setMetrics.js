@@ -1,113 +1,201 @@
-export const MAX_DROPS_PER_SET = 5;
+export const MAX_DROPS_PER_SET = 14;
+export const MAX_TOTAL_ENTRIES = 15;
 
+/**
+ * Normaliza un drop individual (sin timestamp propio)
+ */
 export function normalizeDrop(drop) {
   if (!drop) return null;
   return {
     id: drop.id || crypto.randomUUID(),
-    weight: typeof drop.weight === 'number' ? drop.weight : 0,
-    reps: typeof drop.reps === 'number' ? drop.reps : 0,
-    rpe: typeof drop.rpe === 'number' ? drop.rpe : null,
-    timestamp: typeof drop.timestamp === 'string' ? drop.timestamp : null,
+    weight: drop.weight !== undefined ? drop.weight : '',
+    reps: drop.reps !== undefined ? drop.reps : '',
+    rpe: drop.rpe !== undefined ? drop.rpe : '',
+    targetRpe: drop.targetRpe !== undefined ? drop.targetRpe : '',
   };
 }
 
+/**
+ * Normaliza una serie garantizando tipo explícito (setKind), tipo W/R/F y array de drops.
+ */
 export function normalizeSet(set) {
   if (!set) return null;
+
+  const rawDrops = Array.isArray(set.drops) ? set.drops : [];
+  const drops = rawDrops.map(normalizeDrop).filter(Boolean);
+
+  // Determinación explícita de setKind (compatibilidad retroactiva)
+  let setKind = set.setKind;
+  if (!setKind) {
+    setKind = drops.length > 0 ? 'dropset' : 'normal';
+  }
+
+  // Restricción: Dropset NO puede ser W (Calentamiento)
+  let setType = set.setType || 'R';
+  if (setKind === 'dropset' && setType === 'W') {
+    setType = 'R';
+  }
+
   return {
     ...set,
-    drops: Array.isArray(set.drops) ? set.drops.map(normalizeDrop) : [],
+    id: set.id || crypto.randomUUID(),
+    setKind,
+    setType,
+    weight: set.weight !== undefined ? set.weight : '',
+    reps: set.reps !== undefined ? set.reps : '',
+    rpe: set.rpe !== undefined ? set.rpe : '',
+    targetRpe: set.targetRpe !== undefined ? set.targetRpe : '',
+    timestamp: typeof set.timestamp === 'string' ? set.timestamp : (set.timestamp || null),
+    drops,
   };
 }
 
+/**
+ * Retorna solo los drops válidos (peso > 0 y reps > 0)
+ */
 export function getValidDrops(set) {
   if (!set || !Array.isArray(set.drops)) return [];
-  return set.drops.filter((d) => d && d.weight > 0 && d.reps > 0);
+  return set.drops.filter((d) => d && (Number(d.weight) || 0) > 0 && (Number(d.reps) || 0) > 0);
 }
 
-export function getSetSegments(set, options = { includeMain: true }) {
-  if (!set) return [];
-  const validDrops = getValidDrops(set);
-  
-  if (options.includeMain) {
-    return [set, ...validDrops];
-  }
-  return validDrops;
-}
-
+/**
+ * Calcula el volumen total de una serie (principal + drops válidos)
+ */
 export function getSetVolume(set) {
   if (!set) return 0;
-  
-  // Calculate main set volume if valid
+
   let volume = 0;
-  if (set.weight > 0 && set.reps > 0) {
-    volume += set.weight * set.reps;
+  const mainWeight = Number(set.weight) || 0;
+  const mainReps = Number(set.reps) || 0;
+
+  if (mainWeight > 0 && mainReps > 0) {
+    volume += mainWeight * mainReps;
   }
-  
-  // Add drops volume
+
   const validDrops = getValidDrops(set);
   for (const drop of validDrops) {
-    volume += drop.weight * drop.reps;
+    volume += (Number(drop.weight) || 0) * (Number(drop.reps) || 0);
   }
-  
+
   return volume;
 }
 
+/**
+ * Calcula las repeticiones totales de una serie (principal + drops válidos)
+ */
 export function getSetReps(set) {
   if (!set) return 0;
-  
+
   let reps = 0;
-  if (set.reps > 0) {
-    reps += set.reps;
+  const mainReps = Number(set.reps) || 0;
+  if (mainReps > 0) {
+    reps += mainReps;
   }
-  
+
   const validDrops = getValidDrops(set);
   for (const drop of validDrops) {
-    reps += drop.reps;
+    reps += Number(drop.reps) || 0;
   }
-  
+
   return reps;
 }
 
+/**
+ * Volumen total de un ejercicio
+ */
 export function getExerciseVolume(exercise) {
   if (!exercise || !Array.isArray(exercise.sets)) return 0;
-  
   return exercise.sets.reduce((total, set) => total + getSetVolume(set), 0);
 }
 
+/**
+ * Repeticiones totales de un ejercicio
+ */
 export function getExerciseReps(exercise) {
   if (!exercise || !Array.isArray(exercise.sets)) return 0;
-  
   return exercise.sets.reduce((total, set) => total + getSetReps(set), 0);
 }
 
-export function isMainSetEligibleForPR(set) {
-  if (!set) return false;
-  
-  // Calentamientos no son elegibles
-  if (set.setType === 'W') return false;
-  
-  // 0 kg x 0 reps no es elegible
-  if (set.weight === 0 && set.reps === 0) return false;
-  
-  return true;
+/**
+ * Obtiene todas las entradas de una serie (principal + drops) formateadas
+ */
+export function getSetEntries(set) {
+  if (!set) return [];
+  const norm = normalizeSet(set);
+  const entries = [];
+
+  entries.push({
+    label: 'Principal',
+    isDrop: false,
+    dropIndex: null,
+    weight: Number(norm.weight) || 0,
+    reps: Number(norm.reps) || 0,
+    rpe: norm.rpe !== '' && norm.rpe !== null && norm.rpe !== undefined ? Number(norm.rpe) : null,
+    targetRpe: norm.targetRpe,
+    setType: norm.setType,
+    setKind: norm.setKind
+  });
+
+  if (norm.setKind === 'dropset' && Array.isArray(norm.drops)) {
+    norm.drops.forEach((d, idx) => {
+      entries.push({
+        label: `D${idx + 1}`,
+        isDrop: true,
+        dropIndex: idx,
+        id: d.id,
+        weight: Number(d.weight) || 0,
+        reps: Number(d.reps) || 0,
+        rpe: d.rpe !== '' && d.rpe !== null && d.rpe !== undefined ? Number(d.rpe) : null,
+        targetRpe: d.targetRpe,
+        setType: norm.setType, // hereda tipo de la serie
+        setKind: 'dropset'
+      });
+    });
+  }
+
+  return entries;
 }
 
+/**
+ * Retorna las entradas elegibles para PR individual (peso > 0, reps > 0 y setType != 'W')
+ */
+export function getEligiblePREntries(set) {
+  if (!set) return [];
+  const norm = normalizeSet(set);
+  if (norm.setType === 'W') return []; // Calentamiento no compite por PR
+
+  const entries = getSetEntries(norm);
+  return entries.filter(e => e.weight > 0 && e.reps > 0);
+}
+
+/**
+ * Calcula el 1RM estimado (fórmula Epley)
+ */
+export function calculate1RM(weight, reps) {
+  const w = Number(weight) || 0;
+  const r = Number(reps) || 0;
+  if (w <= 0 || r <= 0) return 0;
+  if (r === 1) return w;
+  const effectiveReps = Math.min(r, 30);
+  return Math.round(w * (36 / (37 - effectiveReps)));
+}
+
+/**
+ * Obtiene la hora global de finalización de la serie
+ */
 export function getSetCompletionTimestamp(set) {
   if (!set) return null;
-  
-  const validDrops = getValidDrops(set);
-  if (validDrops.length > 0) {
-    // Último drop válido con timestamp, o sino buscar anterior
-    for (let i = validDrops.length - 1; i >= 0; i--) {
-      if (validDrops[i].timestamp) {
-        return validDrops[i].timestamp;
-      }
-    }
-  }
-  
   return set.timestamp || null;
 }
 
-// Opcional utilidades de estado de drop (dropSet.js) integradas aqui o separadas, 
-// el plan sugería que puede ir en utils/dropSet.js o setMetrics.js. Las pondré aquí para tener menos archivos compartidos de utilidades o mejor separarlo como dijo.
-// "Añadir también src/utils/dropSet.js si se quiere separar..."
+/**
+ * Comprueba si una entrada dada (main o drop) es la última entrada existente en la serie.
+ */
+export function isLastEntryOfSet(set, isDrop = false, dropIndex = null) {
+  if (!set) return false;
+  const norm = normalizeSet(set);
+  if (norm.setKind !== 'dropset' || !Array.isArray(norm.drops) || norm.drops.length === 0) {
+    return !isDrop;
+  }
+  return isDrop && dropIndex === norm.drops.length - 1;
+}

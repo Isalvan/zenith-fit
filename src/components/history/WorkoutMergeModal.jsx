@@ -89,7 +89,8 @@ const WorkoutMergeModal = ({ isOpen, workoutA, workoutB, onClose, onMergeComplet
             countB++;
           } else if (valA > 0 && valB > 0) {
             // Both filled!
-            if (sA.weight === sB.weight && sA.reps === sB.reps) {
+            const dropsEqual = JSON.stringify(sA.drops || []) === JSON.stringify(sB.drops || []);
+            if (sA.weight === sB.weight && sA.reps === sB.reps && dropsEqual) {
               resolvedSets.push({ ...sA, _source: 'A' });
               countA++;
             } else {
@@ -97,7 +98,7 @@ const WorkoutMergeModal = ({ isOpen, workoutA, workoutB, onClose, onMergeComplet
               countConflicts++;
               const chosen = valA >= valB ? { ...sA, _source: 'A' } : { ...sB, _source: 'B' };
               chosen._hasConflict = true;
-              chosen._conflictDesc = `A: ${sA.weight}kg×${sA.reps} vs B: ${sB.weight}kg×${sB.reps}`;
+              chosen._conflictDesc = `A: ${sA.weight}kg×${sA.reps} (${sA.drops?.length || 0} drops) vs B: ${sB.weight}kg×${sB.reps} (${sB.drops?.length || 0} drops)`;
               resolvedSets.push(chosen);
               if (valA >= valB) countA++; else countB++;
             }
@@ -279,11 +280,19 @@ const WorkoutMergeModal = ({ isOpen, workoutA, workoutB, onClose, onMergeComplet
         muscle: ex.muscle,
         type: ex.type,
         sets: ex.sets.map(s => ({
+          setKind: s.setKind || (Array.isArray(s.drops) && s.drops.length > 0 ? 'dropset' : 'normal'),
           weight: Number(s.weight) || 0,
           reps: Number(s.reps) || 0,
           rpe: Number(s.rpe) || 0,
           setType: s.setType || 'R',
-          ...(Array.isArray(s.drops) && s.drops.length > 0 ? { drops: s.drops } : {})
+          timestamp: s.timestamp || null,
+          drops: Array.isArray(s.drops) ? s.drops.map(d => ({
+            id: d.id,
+            weight: Number(d.weight) || 0,
+            reps: Number(d.reps) || 0,
+            rpe: Number(d.rpe) || 0,
+            targetRpe: d.targetRpe || null
+          })) : []
         }))
       })),
       ...(workoutA.sessionType === 'cardio' || workoutB.sessionType === 'cardio' ? {
@@ -337,7 +346,7 @@ const WorkoutMergeModal = ({ isOpen, workoutA, workoutB, onClose, onMergeComplet
                 </p>
               </div>
             </div>
-            
+
             <div className="flex items-center gap-2">
               <Button
                 variant="secondary"
