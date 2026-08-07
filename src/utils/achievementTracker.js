@@ -1,5 +1,6 @@
 import { doc, getDoc, updateDoc, setDoc, collection, query, where, getDocs, orderBy } from 'firebase/firestore';
 import { db } from '../firebase';
+import { getExerciseVolume, getEligiblePREntries } from './setMetrics';
 
 export const checkAchievements = async (uid, workoutData) => {
   if (!uid) return null;
@@ -16,16 +17,19 @@ export const checkAchievements = async (uid, workoutData) => {
   };
 
   const newUnlocks = [];
-  const sessionVolume = workoutData.exercises.reduce((acc, ex) => 
-    acc + ex.sets.reduce((sAcc, s) => sAcc + (Number(s.weight) * Number(s.reps) || 0), 0), 0);
-  
-  const maxWeightInSession = workoutData.exercises.reduce((acc, ex) => 
-    Math.max(acc, ex.sets.reduce((sAcc, s) => Math.max(sAcc, Number(s.weight) || 0), 0)), 0);
+  const sessionVolume = workoutData.exercises.reduce((acc, ex) =>
+    acc + getExerciseVolume(ex), 0);
+
+  const maxWeightInSession = workoutData.exercises.reduce((acc, ex) =>
+    Math.max(acc, ex.sets?.reduce((sAcc, s) => {
+      const eligible = getEligiblePREntries(s);
+      return Math.max(sAcc, ...eligible.map(e => e.weight), 0);
+    }, 0) || 0), 0);
 
   const totalSetsInSession = workoutData.exercises.reduce((acc, ex) => acc + (ex.sets?.length || 0), 0);
 
   // 1. PR Check (Mocked logic - would need to compare with previous PBs)
-  const prsHitInSession = workoutData.exercises.filter(ex => ex.isPR).length; 
+  const prsHitInSession = workoutData.exercises.filter(ex => ex.isPR).length;
   const totalPRs = (currentStats.prs_beaten_count || 0) + prsHitInSession;
 
   // Update stats
@@ -80,10 +84,13 @@ export const syncRetroactiveAchievements = async (uid) => {
 
   workouts.forEach(w => {
     const volume = w.exercises?.reduce((acc, ex) =>
-      acc + (ex.sets?.reduce((sAcc, s) => sAcc + (Number(s.weight) * Number(s.reps) || 0), 0) || 0), 0) || 0;
+      acc + getExerciseVolume(ex), 0) || 0;
 
     const maxWeight = w.exercises?.reduce((acc, ex) =>
-      Math.max(acc, ex.sets?.reduce((sAcc, s) => Math.max(sAcc, Number(s.weight) || 0), 0) || 0), 0) || 0;
+      Math.max(acc, ex.sets?.reduce((sAcc, s) => {
+        const eligible = getEligiblePREntries(s);
+        return Math.max(sAcc, ...eligible.map(e => e.weight), 0);
+      }, 0) || 0), 0) || 0;
 
     const sessionSets = w.exercises?.reduce((acc, ex) => acc + (ex.sets?.length || 0), 0) || 0;
 

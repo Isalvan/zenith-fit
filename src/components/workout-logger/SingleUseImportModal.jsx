@@ -8,6 +8,7 @@ import { Card } from '../ui/Card';
 import { Button } from '../ui/Button';
 import { Badge } from '../ui/Badge';
 import { useToast } from '../ui/Toast';
+import { normalizeSet } from '../../utils/setMetrics';
 
 const EXAMPLE_SINGLE_USE = {
   "name": "PUNTUAL: PECHO Y BÍCEPS",
@@ -18,8 +19,18 @@ const EXAMPLE_SINGLE_USE = {
       "type": "BARRA",
       "sets": [
         { "setType": "W", "weight": 40, "reps": 10, "rpe": 6 },
-        { "setType": "R", "weight": 70, "reps": 8, "rpe": 8 },
-        { "setType": "F", "weight": 75, "reps": 6, "rpe": 10 }
+        { "setKind": "normal", "setType": "R", "weight": 70, "reps": 8, "rpe": 8 },
+        {
+          "setKind": "dropset",
+          "setType": "F",
+          "weight": 75,
+          "reps": 6,
+          "rpe": 10,
+          "drops": [
+            { "weight": 60, "reps": 8, "rpe": 10 },
+            { "weight": 45, "reps": 10, "rpe": 10 }
+          ]
+        }
       ]
     },
     {
@@ -27,8 +38,8 @@ const EXAMPLE_SINGLE_USE = {
       "muscle": "BRAZOS",
       "type": "BARRA",
       "sets": [
-        { "setType": "R", "weight": 30, "reps": 10, "rpe": 8 },
-        { "setType": "R", "weight": 35, "reps": 8, "rpe": 9 }
+        { "setKind": "normal", "setType": "R", "weight": 30, "reps": 10, "rpe": 8 },
+        { "setKind": "normal", "setType": "R", "weight": 35, "reps": 8, "rpe": 9 }
       ]
     }
   ]
@@ -69,7 +80,7 @@ const SingleUseImportModal = ({ isOpen, onClose, onStartSingleUseWorkout }) => {
 
     try {
       const parsed = JSON.parse(jsonInput);
-      
+
       let workoutName = 'ENTRENO PUNTUAL (1 USO)';
       let rawExercises = [];
 
@@ -122,12 +133,7 @@ const SingleUseImportModal = ({ isOpen, onClose, onStartSingleUseWorkout }) => {
         name: ex.name ? ex.name.toUpperCase() : 'UNKNOWN',
         muscle: ex.muscle || 'OTROS',
         type: ex.type || 'FUERZA',
-        sets: (ex.sets || []).map(s => ({
-          weight: Number(s.weight) || 0,
-          reps: Number(s.reps) || 0,
-          rpe: Number(s.rpe) || 0,
-          setType: s.setType || 'R'
-        }))
+        sets: (ex.sets || []).map(s => normalizeSet(s))
       }));
 
       const singleUseWorkout = {

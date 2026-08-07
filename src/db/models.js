@@ -1,6 +1,6 @@
 /**
  * ZENITHFIT DATA MODELS (Firestore)
- * 
+ *
  * Users Collection:
  * - uid: string (Firebase Auth UID)
  * - email: string
@@ -10,7 +10,7 @@
  *     unit: 'kg' | 'lb',
  *     theme: 'dark'
  *   }
- * 
+ *
  * Routines Collection:
  * - id: string
  * - userId: string
@@ -21,13 +21,23 @@
  *     muscle: string,
  *     type: string,
  *     sets: Array<{
+ *       id: string,
+ *       setKind: 'normal' | 'dropset',
+ *       setType: 'W' | 'R' | 'F' (dropset no admite W),
  *       weight: number | string,
  *       reps: number | string,
  *       rpe: number | string,
- *       setType: string
+ *       targetRpe: number | string,
+ *       drops: Array<{
+ *         id: string,
+ *         weight: number | string,
+ *         reps: number | string,
+ *         rpe: number | string,
+ *         targetRpe: number | string
+ *       }> (máx 14 drops por serie, sin timestamp)
  *     }>
  *   }>
- * 
+ *
  * Weekly Plans Collection:
  * - id: string (Firebase Auth UID)
  * - 0: string | null (routineId for Sunday)
@@ -37,7 +47,7 @@
  * - 4: string | null (routineId for Thursday)
  * - 5: string | null (routineId for Friday)
  * - 6: string | null (routineId for Saturday)
- * 
+ *
  * Workouts Collection:
  * - id: string
  * - userId: string
@@ -47,7 +57,29 @@
  * - startTime: string (HH:mm, training entry time)
  * - endTime: string (HH:mm, training exit time)
  * - totalVolume: number (optional, only strength)
- * - exercises: Array<{...}> (optional, only strength)
+ * - exercises: Array<{
+ *     name: string,
+ *     muscle: string,
+ *     type: string,
+ *     sets: Array<{
+ *       id: string,
+ *       setKind: 'normal' | 'dropset',
+ *       setType: 'W' | 'R' | 'F' (dropset no admite W),
+ *       weight: number,
+ *       reps: number,
+ *       rpe: number | null,
+ *       targetRpe: number | null,
+ *       effortScale: string,
+ *       timestamp: string (hora global del bloque en la serie principal, registrada al completar reps de la última entrada),
+ *       drops: Array<{
+ *         id: string,
+ *         weight: number,
+ *         reps: number,
+ *         rpe: number | null,
+ *         targetRpe: number | null
+ *       }> (máx 14 drops, SIN timestamp propio por drop)
+ *     }>
+ *   }> (optional, only strength)
  * - cardioStats: {
  *     type: string,
  *     duration: number, // in minutes
@@ -56,7 +88,7 @@
  *     heartRate: number,
  *     steps: number
  *   } (optional, only cardio)
- * 
+ *
  * PersonalBests Collection (Subcollection or separate):
  * - userId: string
  * - exerciseName: string

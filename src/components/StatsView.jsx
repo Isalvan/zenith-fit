@@ -1,8 +1,8 @@
 import React, { useState, useEffect, useMemo } from 'react';
 import { db, auth } from '../firebase';
 import { collection, query, where, onSnapshot, orderBy } from 'firebase/firestore';
-import { 
-  AreaChart, Area, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, 
+import {
+  AreaChart, Area, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer,
   BarChart, Bar
 } from 'recharts';
 import { Activity, TrendingUp, Trophy, Target, Search, Dumbbell, ChevronRight, Heart, Timer, Flame, Compass, Footprints, Calendar } from 'lucide-react';
@@ -14,6 +14,7 @@ import { EXERCISES } from '../db/exercises';
 // Modular Components
 import CustomTooltip from './stats/CustomTooltip';
 import MuscleHeatmap from './stats/MuscleHeatmap';
+import { getExerciseVolume, getSetVolume, getSetReps, getEligiblePREntries, calculate1RM } from '../utils/setMetrics';
 
 const StatsView = ({ embed = false, type = "volume" }) => {
   const [workouts, setWorkouts] = useState([]);
@@ -61,29 +62,30 @@ const StatsView = ({ embed = false, type = "volume" }) => {
             muscle: 'Otros'
           };
         }
-        
+
         let sessionMax = 0;
         let sessionMax1RM = 0;
         let sessionVolume = 0;
         ex.sets?.forEach(s => {
-          const w_val = Number(s.weight) || 0;
-          const r_val = Number(s.reps) || 0;
-          
-          // Epley Formula: 1RM = w * (1 + r/30)
-          const theoretical1RM = r_val > 1 ? w_val * (1 + r_val / 30) : w_val;
-          
-          if (w_val > sessionMax) sessionMax = w_val;
-          if (theoretical1RM > sessionMax1RM) sessionMax1RM = theoretical1RM;
-          
-          if (w_val > stats[name].maxWeight) stats[name].maxWeight = w_val;
-          if (!stats[name].max1RM || theoretical1RM > stats[name].max1RM) {
-            stats[name].max1RM = theoretical1RM;
-          }
-          
-          sessionVolume += (w_val * r_val);
-          stats[name].totalReps += r_val;
+          const eligibleEntries = getEligiblePREntries(s);
+          eligibleEntries.forEach(entry => {
+            const w_val = entry.weight;
+            const r_val = entry.reps;
+            const theoretical1RM = calculate1RM(w_val, r_val);
+
+            if (w_val > sessionMax) sessionMax = w_val;
+            if (theoretical1RM > sessionMax1RM) sessionMax1RM = theoretical1RM;
+
+            if (w_val > stats[name].maxWeight) stats[name].maxWeight = w_val;
+            if (!stats[name].max1RM || theoretical1RM > stats[name].max1RM) {
+              stats[name].max1RM = theoretical1RM;
+            }
+          });
+
+          sessionVolume += getSetVolume(s);
+          stats[name].totalReps += getSetReps(s);
         });
-        
+
         stats[name].totalVolume += sessionVolume;
         stats[name].history.push({
           date: w.createdAt.toLocaleDateString('es-ES', { day: '2-digit', month: '2-digit' }),
@@ -135,7 +137,7 @@ const StatsView = ({ embed = false, type = "volume" }) => {
     let steps = 0;
     let heartRatesCount = 0;
     let heartRatesSum = 0;
-    
+
     filteredCardioSessions.forEach(s => {
       duration += s.duration;
       distance += s.distance;
@@ -146,11 +148,11 @@ const StatsView = ({ embed = false, type = "volume" }) => {
         heartRatesCount++;
       }
     });
-    
-    return { 
-      duration, 
-      distance: Math.round(distance * 10) / 10, 
-      calories, 
+
+    return {
+      duration,
+      distance: Math.round(distance * 10) / 10,
+      calories,
       steps,
       avgHeartRate: heartRatesCount > 0 ? Math.round(heartRatesSum / heartRatesCount) : 0
     };
@@ -227,11 +229,11 @@ const StatsView = ({ embed = false, type = "volume" }) => {
 
         const thirtyDaysAgo = new Date();
         thirtyDaysAgo.setDate(thirtyDaysAgo.getDate() - 30);
-        
+
         workouts.filter(w => w.createdAt >= thirtyDaysAgo).forEach(w => {
             w.exercises?.forEach(ex => {
                 const muscle = exerciseToMuscle[ex.name.toUpperCase()] || 'OTROS';
-                const volume = ex.sets?.reduce((acc, s) => acc + (Number(s.weight) * Number(s.reps) || 0), 0) || 0;
+                const volume = getExerciseVolume(ex);
                 muscleVolume[muscle] = (muscleVolume[muscle] || 0) + volume;
             });
         });
@@ -252,7 +254,7 @@ const StatsView = ({ embed = false, type = "volume" }) => {
 
     const chartData = workouts.map((w, i) => {
         const volume = w.exercises?.reduce((acc, ex) => {
-            return acc + (ex.sets?.reduce((sAcc, s) => sAcc + (Number(s.weight) * Number(s.reps) || 0), 0) || 0);
+            return acc + getExerciseVolume(ex);
         }, 0) || 0;
         return { name: w.createdAt.toLocaleDateString('es-ES', { day: '2-digit', month: '2-digit' }), volumen: volume };
     });
@@ -283,9 +285,9 @@ const StatsView = ({ embed = false, type = "volume" }) => {
 
   return (
     <div className="max-w-[1600px] mx-auto px-4 md:px-[5%] py-8 md:py-16 select-none">
-      <motion.div 
-        initial={{ opacity: 0, y: 10 }} 
-        animate={{ opacity: 1, y: 0 }} 
+      <motion.div
+        initial={{ opacity: 0, y: 10 }}
+        animate={{ opacity: 1, y: 0 }}
         className="mb-10 md:mb-16 text-center md:text-left flex flex-col md:flex-row md:items-end md:justify-between gap-6"
       >
         <div className="text-left">
@@ -300,13 +302,13 @@ const StatsView = ({ embed = false, type = "volume" }) => {
 
         {/* Tab Toggle Control */}
         <div className="flex justify-center md:justify-end gap-3 shrink-0">
-          <button 
+          <button
             onClick={() => setActiveTab('strength')}
             className={`px-6 py-3 rounded-2xl font-black text-[0.65rem] tracking-[0.15em] uppercase transition-all duration-300 border ${activeTab === 'strength' ? 'bg-accent text-black border-accent shadow-[0_4px_20px_rgba(var(--accent-rgb),0.25)]' : 'bg-white/[0.02] text-white/40 border-white/5 hover:bg-white/5 hover:border-white/10'}`}
           >
             Fuerza
           </button>
-          <button 
+          <button
             onClick={() => setActiveTab('cardio')}
             className={`px-6 py-3 rounded-2xl font-black text-[0.65rem] tracking-[0.15em] uppercase transition-all duration-300 border ${activeTab === 'cardio' ? 'bg-accent text-black border-accent shadow-[0_4px_20px_rgba(var(--accent-rgb),0.25)]' : 'bg-white/[0.02] text-white/40 border-white/5 hover:bg-white/5 hover:border-white/10'}`}
           >
@@ -317,7 +319,7 @@ const StatsView = ({ embed = false, type = "volume" }) => {
 
       <AnimatePresence mode="wait">
         {activeTab === 'strength' ? (
-          <motion.div 
+          <motion.div
             key="strength-view"
             initial={{ opacity: 0, y: 15 }}
             animate={{ opacity: 1, y: 0 }}
@@ -329,15 +331,15 @@ const StatsView = ({ embed = false, type = "volume" }) => {
                 <div className="sticky top-[72px] md:top-24 z-30 bg-background/50 backdrop-blur-md pb-4 md:pb-0">
                     <div className="relative mb-4">
                         <Search className="absolute left-4 top-1/2 -translate-y-1/2 text-white/20" size={16} />
-                        <input 
-                            type="text" 
-                            placeholder="Buscar ejercicio..." 
+                        <input
+                            type="text"
+                            placeholder="Buscar ejercicio..."
                             value={searchTerm}
                             onChange={(e) => setSearchTerm(e.target.value)}
                             className="w-full bg-white/[0.03] border border-white/10 p-4 pl-12 rounded-2xl text-base md:text-sm outline-none focus:border-accent transition-all placeholder:text-white/10"
                         />
                     </div>
-                    
+
                     <div className="flex lg:flex-col overflow-x-auto lg:overflow-y-auto lg:max-h-[600px] gap-2 pb-2 md:pb-0 md:pr-2 custom-scrollbar no-scrollbar text-left">
                         {uniqueExercisesList.map((ex) => (
                             <button
@@ -460,7 +462,7 @@ const StatsView = ({ embed = false, type = "volume" }) => {
             </div>
           </motion.div>
         ) : (
-          <motion.div 
+          <motion.div
             key="cardio-view"
             initial={{ opacity: 0, y: 15 }}
             animate={{ opacity: 1, y: 0 }}
@@ -473,7 +475,7 @@ const StatsView = ({ embed = false, type = "volume" }) => {
                 <div className="relative mb-6">
                   <p className="text-[0.55rem] md:text-xs font-black uppercase tracking-[0.25em] text-white/40 mb-3">Filtro de Cardio</p>
                 </div>
-                
+
                 <div className="flex lg:flex-col overflow-x-auto lg:overflow-y-auto lg:max-h-[600px] gap-2 pb-2 md:pb-0 md:pr-2 custom-scrollbar no-scrollbar text-left">
                   {uniqueCardioTypes.map((type) => (
                     <button
@@ -507,7 +509,7 @@ const StatsView = ({ embed = false, type = "volume" }) => {
                       <p className="text-[0.5rem] font-black text-white/30 uppercase tracking-[0.2em] mb-1">Duración Total</p>
                       <p className="text-xl md:text-2xl font-display font-black leading-none italic">{cardioTotals.duration}<span className="text-[0.65rem] text-white/20 ml-1 font-sans not-italic font-bold">MIN</span></p>
                     </Card>
-                    
+
                     <Card className="flex flex-col items-center justify-center p-6 border-white/5 bg-white/[0.01] text-center rounded-2xl md:rounded-[1.5rem]">
                       <div className="p-3 bg-accent/10 rounded-2xl text-accent mb-3">
                         <Compass size={20} />
@@ -515,7 +517,7 @@ const StatsView = ({ embed = false, type = "volume" }) => {
                       <p className="text-[0.5rem] font-black text-white/30 uppercase tracking-[0.2em] mb-1">Distancia Total</p>
                       <p className="text-xl md:text-2xl font-display font-black leading-none italic">{cardioTotals.distance}<span className="text-[0.65rem] text-white/20 ml-1 font-sans not-italic font-bold">KM</span></p>
                     </Card>
-                    
+
                     <Card className="flex flex-col items-center justify-center p-6 border-white/5 bg-white/[0.01] text-center rounded-2xl md:rounded-[1.5rem]">
                       <div className="p-3 bg-accent/10 rounded-2xl text-accent mb-3">
                         <Flame size={20} />
@@ -523,7 +525,7 @@ const StatsView = ({ embed = false, type = "volume" }) => {
                       <p className="text-[0.5rem] font-black text-white/30 uppercase tracking-[0.2em] mb-1">Calorías Total</p>
                       <p className="text-xl md:text-2xl font-display font-black leading-none italic">{cardioTotals.calories}<span className="text-[0.65rem] text-white/20 ml-1 font-sans not-italic font-bold">KCAL</span></p>
                     </Card>
-                    
+
                     <Card className="flex flex-col items-center justify-center p-6 border-white/5 bg-white/[0.01] text-center rounded-2xl md:rounded-[1.5rem]">
                       <div className="p-3 bg-accent/10 rounded-2xl text-accent mb-3">
                         {selectedCardioType === 'Caminar' || selectedCardioType === 'TODOS' && cardioTotals.steps > 0 ? (
@@ -570,8 +572,8 @@ const StatsView = ({ embed = false, type = "volume" }) => {
                             <CartesianGrid strokeDasharray="3 3" stroke="rgba(255,255,255,0.03)" vertical={false} />
                             <XAxis dataKey="name" stroke="rgba(255,255,255,0.2)" fontSize={9} tickLine={false} axisLine={false} dy={10} />
                             <YAxis stroke="rgba(255,255,255,0.2)" fontSize={9} tickLine={false} axisLine={false} />
-                            <Tooltip 
-                              content={<CustomTooltip />} 
+                            <Tooltip
+                              content={<CustomTooltip />}
                               contentStyle={{ backgroundColor: '#0A0A0A', borderColor: 'rgba(255,255,255,0.1)' }}
                             />
                             <Area type="monotone" dataKey="duration" name="Duración (min)" stroke="#00EEFF" fillOpacity={1} fill="url(#colorCardioDuration)" strokeWidth={3} />
