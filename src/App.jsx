@@ -32,7 +32,20 @@ const ViewLoadingFallback = () => (
 function App() {
   const { user, loading } = useAuth();
   useNotifications();
-  const [currentView, setCurrentView] = useState('dashboard');
+  const [currentView, setCurrentView] = useState(() => {
+    try {
+      const draft = localStorage.getItem('zenith_workout_draft');
+      if (draft) {
+        const parsed = JSON.parse(draft);
+        if (parsed.exercises && parsed.exercises.length > 0) {
+          return 'logger';
+        }
+      }
+    } catch (e) {
+      console.error('Error reading draft on init', e);
+    }
+    return 'dashboard';
+  });
   const [loggerConfig, setLoggerConfig] = useState(null);
 
   if (loading) {
