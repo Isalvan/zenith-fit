@@ -7,6 +7,7 @@ import { Input } from '../ui/Input';
 import { Badge } from '../ui/Badge';
 import { BestSetReference } from './ExerciseCard';
 import { normalizeSet, getValOrFallback } from '../../utils/setMetrics';
+import { getExerciseGroupingKey } from '../../utils/exerciseResolution';
 
 const ActiveSession = ({
     exercises,
@@ -15,7 +16,6 @@ const ActiveSession = ({
     onAddSet,
     onAddDrop,
     onUpdateDrop,
-    onRemoveDrop,
     onExitFocus,
     startTime,
     setStartTime,
@@ -30,7 +30,6 @@ const ActiveSession = ({
   const [selectedExIdx, setSelectedExIdx] = useState(null);
   const [activeEntryIdx, setActiveEntryIdx] = useState(0);
   const [isViewingSummary, setIsViewingSummary] = useState(false);
-  const [showCompleteOverlay, setShowCompleteOverlay] = useState(false);
   const [showAddMenu, setShowAddMenu] = useState(false);
 
   // Scroll to top when advancing
@@ -39,7 +38,9 @@ const ActiveSession = ({
   }, [selectedExIdx, activeEntryIdx, isViewingSummary]);
 
   const currentEx = (exercises && selectedExIdx !== null) ? exercises[selectedExIdx] : null;
-  const historyData = (currentEx && historyMap) ? historyMap[currentEx.name] : null;
+  const historyData = (currentEx && historyMap)
+    ? (historyMap[getExerciseGroupingKey(currentEx)] || historyMap[currentEx.name ? currentEx.name.trim().toUpperCase() : ''] || historyMap[currentEx.name])
+    : null;
 
   // Flatten entries for current exercise (Main set 1, D1 of set 1, D2 of set 1, Main set 2...)
   const exerciseEntries = useMemo(() => {
@@ -524,7 +525,7 @@ const ActiveSession = ({
             <div className="flex gap-2 max-w-[850px] mx-auto">
                 <Button variant="secondary" onClick={onExitFocus} className="w-16 py-4 rounded-2xl md:rounded-3xl border-transparent md:border-white/10 hover:border-white/20" icon={List}>
                 </Button>
-                <Button onClick={() => setShowCompleteOverlay(true)} className="flex-1 py-4 rounded-2xl md:rounded-3xl font-black bg-accent text-black shadow-[0_10px_30px_rgba(var(--accent-rgb),0.2)] md:shadow-none" icon={CheckCircle2}>
+                <Button onClick={() => setIsViewingSummary(true)} className="flex-1 py-4 rounded-2xl md:rounded-3xl font-black bg-accent text-black shadow-[0_10px_30px_rgba(var(--accent-rgb),0.2)] md:shadow-none" icon={CheckCircle2}>
                     <span className="text-[0.65rem] md:text-xs font-black tracking-widest uppercase">FINALIZAR</span>
                 </Button>
             </div>

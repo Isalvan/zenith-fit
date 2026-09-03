@@ -9,6 +9,7 @@ import { Input } from '../ui/Input';
 import { Badge } from '../ui/Badge';
 import { EXERCISES as STATIC_EXERCISES } from '../../db/exercises';
 import { useToast } from '../ui/Toast';
+import { deduplicateCustomExercises } from '../../utils/exerciseResolution';
 
 const LibraryManager = () => {
     const toast = useToast();
@@ -85,11 +86,13 @@ const LibraryManager = () => {
         setIsCreating(true);
     };
 
+    const visibleCustomExercises = deduplicateCustomExercises(customExercises);
+
     const filteredStatic = Object.entries(STATIC_EXERCISES).flatMap(([muscle, list]) => 
         list.filter(ex => ex.name.toLowerCase().includes(searchQuery.toLowerCase()))
     );
 
-    const filteredCustom = customExercises.filter(ex => 
+    const filteredCustom = visibleCustomExercises.filter(ex => 
         ex.name.toLowerCase().includes(searchQuery.toLowerCase())
     );
 

@@ -1,5 +1,6 @@
 import { getSetCompletionTimestamp, getEligiblePREntries, getValOrFallback } from './setMetrics';
 import { EXERCISES } from '../db/exercises';
+import { resolveExercise, getCanonicalDisplayName } from './exerciseResolution';
 
 export function generateExportData(workouts, options = {}) {
   const {
@@ -97,10 +98,15 @@ export function generateExportData(workouts, options = {}) {
     let exercises = [];
     if (!isCardio) {
       exercises = w.exercises?.filter(ex => {
-        const exNameClean = ex.name ? ex.name.trim() : '';
-        const muscle = ex.muscle || ex.muscleGroup || exerciseToMuscle[exNameClean.toUpperCase()] || 'OTROS';
+        const canonicalName = getCanonicalDisplayName(ex);
+        const resolved = resolveExercise(ex);
+        const muscle = resolved.muscle || ex.muscle || ex.muscleGroup || exerciseToMuscle[canonicalName.toUpperCase()] || 'OTROS';
         const isMuscleSelected = selectedMuscles.includes(muscle);
-        const isExerciseSelected = selectedExercises.length === 0 || selectedExercises.some(sEx => sEx && sEx.trim().toUpperCase() === exNameClean.toUpperCase());
+        const isExerciseSelected = selectedExercises.length === 0 || selectedExercises.some(sEx => {
+          if (!sEx) return false;
+          const sExNorm = sEx.trim().toUpperCase();
+          return sExNorm === canonicalName.toUpperCase() || sExNorm === (ex.name ? ex.name.trim().toUpperCase() : '');
+        });
         return isMuscleSelected && isExerciseSelected;
       }) || [];
     }
@@ -110,6 +116,7 @@ export function generateExportData(workouts, options = {}) {
     let sessionRpeCount = 0;
 
     const ejercicios_procesados = exercises.map(ex => {
+      const canonicalName = getCanonicalDisplayName(ex) || ex.name;
       const rawSets = ex.sets || [];
       const series_procesadas = rawSets.map((s, idx) => {
         const peso = Number(s.weight) || 0;
@@ -130,8 +137,8 @@ export function generateExportData(workouts, options = {}) {
           if (repeticiones_efectivas <= 30) rm_estimado = Math.round(peso * (36 / (37 - repeticiones_efectivas)));
         }
 
-        if (!prs_historicos[ex.name]) {
-          prs_historicos[ex.name] = { peso_max_kg: 0, entrada_peso_max: 'Principal', "1rm_max_kg": 0, entrada_1rm_max: 'Principal', ultima_vez: "" };
+        if (!prs_historicos[canonicalName]) {
+          prs_historicos[canonicalName] = { peso_max_kg: 0, entrada_peso_max: 'Principal', "1rm_max_kg": 0, entrada_1rm_max: 'Principal', ultima_vez: "" };
         }
 
         const eligibleEntries = getEligiblePREntries(s);
@@ -145,15 +152,15 @@ export function generateExportData(workouts, options = {}) {
             const effReps = e_reps + rir;
             if (effReps <= 30) e_rm = Math.round(e_peso * (36 / (37 - effReps)));
           }
-          if (e_peso > prs_historicos[ex.name].peso_max_kg) {
-            prs_historicos[ex.name].peso_max_kg = e_peso;
-            prs_historicos[ex.name].entrada_peso_max = entry.label;
+          if (e_peso > prs_historicos[canonicalName].peso_max_kg) {
+            prs_historicos[canonicalName].peso_max_kg = e_peso;
+            prs_historicos[canonicalName].entrada_peso_max = entry.label;
           }
-          if (e_rm > prs_historicos[ex.name]["1rm_max_kg"]) {
-            prs_historicos[ex.name]["1rm_max_kg"] = e_rm;
-            prs_historicos[ex.name].entrada_1rm_max = entry.label;
+          if (e_rm > prs_historicos[canonicalName]["1rm_max_kg"]) {
+            prs_historicos[canonicalName]["1rm_max_kg"] = e_rm;
+            prs_historicos[canonicalName].entrada_1rm_max = entry.label;
           }
-          prs_historicos[ex.name].ultima_vez = fechaIsoStr;
+          prs_historicos[canonicalName].ultima_vez = fechaIsoStr;
         });
 
         const drops_procesadas = (s.drops || []).map((d) => {

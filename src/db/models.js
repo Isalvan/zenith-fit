@@ -17,9 +17,20 @@
  * - name: string
  * - createdAt: timestamp
  * - exercises: Array<{
- *     name: string,
+ *     exerciseId?: string (ID canónico estable del catálogo o custom persistido),
+ *     name: string (snapshot legible en el momento del guardado),
  *     muscle: string,
  *     type: string,
+ *     mainExerciseId?: string (en ejercicios con opciones/alternativas),
+ *     mainName?: string,
+ *     mainMuscle?: string,
+ *     mainType?: string,
+ *     alternatives?: Array<{
+ *       exerciseId?: string,
+ *       name: string,
+ *       muscle: string,
+ *       type: string
+ *     }>,
  *     sets: Array<{
  *       id: string,
  *       setKind: 'normal' | 'dropset',
@@ -58,7 +69,8 @@
  * - endTime: string (HH:mm, training exit time)
  * - totalVolume: number (optional, only strength)
  * - exercises: Array<{
- *     name: string,
+ *     exerciseId?: string (ID canónico estable del catálogo base o custom persistido),
+ *     name: string (snapshot legible en el momento del registro),
  *     muscle: string,
  *     type: string,
  *     sets: Array<{

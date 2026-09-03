@@ -15,6 +15,7 @@ import { EXERCISES } from '../db/exercises';
 import CustomTooltip from './stats/CustomTooltip';
 import MuscleHeatmap from './stats/MuscleHeatmap';
 import { getExerciseVolume, getSetVolume, getSetReps, getEligiblePREntries, calculate1RM } from '../utils/setMetrics';
+import { getExerciseGroupingKey, getCanonicalDisplayName, resolveExercise } from '../utils/exerciseResolution';
 
 const StatsView = ({ embed = false, type = "volume" }) => {
   const [workouts, setWorkouts] = useState([]);
@@ -51,15 +52,22 @@ const StatsView = ({ embed = false, type = "volume" }) => {
     const stats = {};
     workouts.forEach(w => {
       w.exercises?.forEach(ex => {
-        const name = ex.name.toUpperCase();
-        if (!stats[name]) {
-          stats[name] = {
-            name: ex.name,
+        if (!ex.name && !ex.exerciseId) return;
+        const groupingKey = getExerciseGroupingKey(ex);
+        const resolved = resolveExercise(ex);
+        const canonicalName = resolved.name || ex.name;
+        const muscle = resolved.muscle || ex.muscle || 'Otros';
+
+        if (!stats[groupingKey]) {
+          stats[groupingKey] = {
+            exerciseId: resolved.exerciseId || null,
+            groupingKey,
+            name: canonicalName,
             history: [],
             maxWeight: 0,
             totalVolume: 0,
             totalReps: 0,
-            muscle: 'Otros'
+            muscle
           };
         }
 
@@ -76,18 +84,18 @@ const StatsView = ({ embed = false, type = "volume" }) => {
             if (w_val > sessionMax) sessionMax = w_val;
             if (theoretical1RM > sessionMax1RM) sessionMax1RM = theoretical1RM;
 
-            if (w_val > stats[name].maxWeight) stats[name].maxWeight = w_val;
-            if (!stats[name].max1RM || theoretical1RM > stats[name].max1RM) {
-              stats[name].max1RM = theoretical1RM;
+            if (w_val > stats[groupingKey].maxWeight) stats[groupingKey].maxWeight = w_val;
+            if (!stats[groupingKey].max1RM || theoretical1RM > stats[groupingKey].max1RM) {
+              stats[groupingKey].max1RM = theoretical1RM;
             }
           });
 
           sessionVolume += getSetVolume(s);
-          stats[name].totalReps += getSetReps(s);
+          stats[groupingKey].totalReps += getSetReps(s);
         });
 
-        stats[name].totalVolume += sessionVolume;
-        stats[name].history.push({
+        stats[groupingKey].totalVolume += sessionVolume;
+        stats[groupingKey].history.push({
           date: w.createdAt.toLocaleDateString('es-ES', { day: '2-digit', month: '2-digit' }),
           weight: sessionMax,
           theoretical1RM: Math.round(sessionMax1RM * 10) / 10,

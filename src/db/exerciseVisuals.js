@@ -1,10 +1,8 @@
+import { resolveExercise, normalizeExerciseString } from '../utils/exerciseResolution';
+
 const IMAGE_BASE = 'https://raw.githubusercontent.com/bryllim/workout-guide/main/packages/workout-guide/assets';
 
-const normaliseName = (name = '') => name
-  .normalize('NFD')
-  .replace(/[\u0300-\u036f]/g, '')
-  .trim()
-  .toUpperCase();
+const normaliseName = (name = '') => normalizeExerciseString(name);
 
 const visual = (sourceId, options = {}) => ({
   start: `${IMAGE_BASE}/${sourceId}/frame-1.svg`,
@@ -13,10 +11,48 @@ const visual = (sourceId, options = {}) => ({
   ...options
 });
 
-// The keys deliberately use the names already stored in Zenith. This keeps old
-// workouts and personal-best lookups compatible while giving every current
+// The keys use both canonical exerciseIds and historical/normalized names.
+// This keeps old workouts and personal-best lookups compatible while giving every current
 // library entry a stable visual reference.
 const EXERCISE_VISUALS = {
+  'bench-press': visual('bench-press'),
+  'incline-db-press': visual('incline-dumbbell-press'),
+  'cable-fly': visual('cable-fly'),
+  'chest-press-machine': visual('machine-chest-press'),
+  'pull-ups': visual('pull-up'),
+  'lat-pulldown': visual('wide-grip-lat-pulldown'),
+  'barbell-row': visual('barbell-row'),
+  'seated-cable-row': visual('seated-row'),
+  'squat': visual('squat'),
+  'leg-press': visual('leg-press'),
+  'leg-extension': visual('leg-extension'),
+  'leg-curl': visual('seated-leg-curl'),
+  'calf-raise': visual('standing-calf-raise'),
+  'overhead-press': visual('overhead-press'),
+  'lateral-raise': visual('lateral-raise'),
+  'face-pulls': visual('face-pull'),
+  'bicep-curl-db': visual('bicep-curl'),
+  'tricep-pushdown': visual('rope-tricep-pushdown'),
+  'hammer-curl': visual('hammer-curl'),
+
+  'overhead-cable-tricep-extension': visual('overhead-tricep-extension'),
+  'machine-row': visual('machine-row'),
+  'machine-tricep-extension': visual('tricep-pushdown'),
+  'unilateral-lat-pulldown': visual('lat-pulldown'),
+  'cable-pulldown': visual('close-grip-lat-pulldown'),
+  'machine-hip-thrust': visual('smith-machine-hip-thrust'),
+  'hip-abduction-machine': visual('hip-abduction-machine'),
+  'flat-machine-press': visual('smith-machine-bench-press'),
+  'dumbbell-row': visual('one-arm-dumbbell-row'),
+  'machine-bicep-curl': visual('preacher-curl'),
+  'flat-db-press': visual('dumbbell-bench-press', { label: 'PRESS PLANO MANCUERNAS' }),
+  'chest-fly-machine': visual('dumbbell-fly'),
+  'machine-adductors': visual('hip-adduction-machine', { label: 'ADUCTORES MÁQUINA' }),
+  'incline-machine-press': visual('incline-bench-press'),
+  'underhand-machine-row': visual('machine-row'),
+  'seated-db-overhead-press': visual('seated-dumbbell-press'),
+
+  // Mapeo por nombres normalizados para compatibilidad hacia atrás
   'PRESS DE BANCA': visual('bench-press'),
   'PRESS INCLINADO MANCUERNAS': visual('incline-dumbbell-press'),
   'CRUCES EN POLEA': visual('cable-fly'),
@@ -56,11 +92,22 @@ const EXERCISE_VISUALS = {
 };
 
 export const getExerciseVisual = (exerciseOrName) => {
-  const name = typeof exerciseOrName === 'string' ? exerciseOrName : exerciseOrName?.name;
-  return EXERCISE_VISUALS[normaliseName(name)] || null;
+  if (!exerciseOrName) return null;
+  const resolved = resolveExercise(exerciseOrName);
+  if (resolved.exerciseId && EXERCISE_VISUALS[resolved.exerciseId]) {
+    return EXERCISE_VISUALS[resolved.exerciseId];
+  }
+  const rawName = typeof exerciseOrName === 'string' ? exerciseOrName : exerciseOrName?.name;
+  return EXERCISE_VISUALS[normaliseName(rawName)] || EXERCISE_VISUALS[normaliseName(resolved.name)] || null;
 };
 
 export const getExerciseDisplayName = (exerciseOrName) => {
-  const name = typeof exerciseOrName === 'string' ? exerciseOrName : exerciseOrName?.name;
-  return getExerciseVisual(name)?.label || name;
+  if (!exerciseOrName) return '';
+  const resolved = resolveExercise(exerciseOrName);
+  if (resolved.name) {
+    return resolved.name;
+  }
+  const rawName = typeof exerciseOrName === 'string' ? exerciseOrName : exerciseOrName?.name;
+  return getExerciseVisual(rawName)?.label || rawName;
 };
+

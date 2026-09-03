@@ -9,6 +9,7 @@ import { checkAchievements } from '../utils/achievementTracker';
 import { normalizeSet, getValOrFallback } from '../utils/setMetrics';
 import { createNewDropset, addDropToSet, removeDropFromSet, hasPartialDrop } from '../utils/dropSet';
 import { useToast } from './ui/Toast';
+import { canonicalizeExerciseSnapshot, getExerciseGroupingKey, deduplicateCustomExercises } from '../utils/exerciseResolution';
 
 // UI Components
 import { Card } from './ui/Card';
@@ -86,18 +87,25 @@ const WorkoutLogger = ({ onBack, editData = null, config = null }) => {
                 const data = doc.data();
                 if (data.exercises) {
                     data.exercises.forEach(ex => {
-                        if (!ex.name) return;
-                        const key = ex.name.trim().toUpperCase();
-                        if (!map[key]) {
-                            map[key] = {
+                        if (!ex.name && !ex.exerciseId) return;
+                        const keyName = ex.name ? ex.name.trim().toUpperCase() : '';
+                        const groupingKey = getExerciseGroupingKey(ex);
+
+                        const targetKeys = new Set([groupingKey]);
+                        if (keyName) targetKeys.add(keyName);
+
+                        targetKeys.forEach(k => {
+                            if (!map[k]) {
+                                map[k] = {
+                                    date: data.createdAt,
+                                    sets: ex.sets || [],
+                                    allWorkouts: []
+                                };
+                            }
+                            map[k].allWorkouts.push({
                                 date: data.createdAt,
-                                sets: ex.sets || [],
-                                allWorkouts: []
-                            };
-                        }
-                        map[key].allWorkouts.push({
-                            date: data.createdAt,
-                            sets: ex.sets || []
+                                sets: ex.sets || []
+                            });
                         });
                     });
                 }
@@ -265,10 +273,12 @@ const WorkoutLogger = ({ onBack, editData = null, config = null }) => {
     Object.keys(STATIC_EXERCISES).forEach(key => {
         lib[key] = [...STATIC_EXERCISES[key]];
     });
-    customExercises.forEach(ex => {
-        if (!lib[ex.muscle]) lib[ex.muscle] = [];
-        if (!lib[ex.muscle].find(e => e.name === ex.name)) {
-            lib[ex.muscle].push(ex);
+    const uniqueCustom = deduplicateCustomExercises(customExercises);
+    uniqueCustom.forEach(ex => {
+        const muscle = ex.muscle || 'OTROS';
+        if (!lib[muscle]) lib[muscle] = [];
+        if (!lib[muscle].find(e => getExerciseGroupingKey(e) === getExerciseGroupingKey(ex))) {
+            lib[muscle].push(ex);
         }
     });
 
@@ -308,15 +318,20 @@ const WorkoutLogger = ({ onBack, editData = null, config = null }) => {
   };
 
   const addExerciseFromLibrary = (exercise) => {
+    const canonicalExercise = canonicalizeExerciseSnapshot(exercise);
     if (targetExerciseForAlt) {
       setExercises(exercises.map(ex => {
         if (ex.id === targetExerciseForAlt) {
           const mainName = ex.mainName || ex.name;
           const mainMuscle = ex.mainMuscle || ex.muscle;
           const mainType = ex.mainType || ex.type;
+          const mainExerciseId = ex.mainExerciseId || ex.exerciseId;
           const currentAlts = ex.alternatives || [];
 
-          if (currentAlts.some(a => a.name === exercise.name) || mainName === exercise.name) {
+          const matchesMain = mainName === canonicalExercise.name || (mainExerciseId && canonicalExercise.exerciseId && mainExerciseId === canonicalExercise.exerciseId);
+          const matchesAlt = currentAlts.some(a => a.name === canonicalExercise.name || (a.exerciseId && canonicalExercise.exerciseId && a.exerciseId === canonicalExercise.exerciseId));
+
+          if (matchesMain || matchesAlt) {
             toast("Este ejercicio ya está configurado en el hueco.", 'warning');
             return ex;
           }
@@ -326,29 +341,44 @@ const WorkoutLogger = ({ onBack, editData = null, config = null }) => {
             return ex;
           }
 
+          const altEntry = {
+            name: canonicalExercise.name,
+            muscle: canonicalExercise.muscle,
+            type: canonicalExercise.type || 'FUERZA'
+          };
+          if (canonicalExercise.exerciseId) {
+            altEntry.exerciseId = canonicalExercise.exerciseId;
+          }
+
           return {
             ...ex,
             mainName,
             mainMuscle,
             mainType,
-            alternatives: [...currentAlts, { name: exercise.name, muscle: exercise.muscle, type: exercise.type || 'FUERZA' }]
+            ...(mainExerciseId ? { mainExerciseId } : {}),
+            alternatives: [...currentAlts, altEntry]
           };
         }
         return ex;
       }));
       setTargetExerciseForAlt(null);
     } else {
-      setExercises([...exercises, {
+      const newExEntry = {
         id: Date.now(),
-        name: exercise.name,
-        muscle: exercise.muscle,
-        type: exercise.type || 'FUERZA',
-        mainName: exercise.name,
-        mainMuscle: exercise.muscle,
-        mainType: exercise.type || 'FUERZA',
+        name: canonicalExercise.name,
+        muscle: canonicalExercise.muscle,
+        type: canonicalExercise.type || 'FUERZA',
+        mainName: canonicalExercise.name,
+        mainMuscle: canonicalExercise.muscle,
+        mainType: canonicalExercise.type || 'FUERZA',
         alternatives: [],
         sets: [{ setKind: 'normal', weight: '', reps: '', rpe: '', targetRpe: '', setType: 'R', drops: [] }]
-      }]);
+      };
+      if (canonicalExercise.exerciseId) {
+        newExEntry.exerciseId = canonicalExercise.exerciseId;
+        newExEntry.mainExerciseId = canonicalExercise.exerciseId;
+      }
+      setExercises([...exercises, newExEntry]);
     }
     setShowLibrary(false);
     setSearchQuery('');
@@ -566,37 +596,47 @@ const WorkoutLogger = ({ onBack, editData = null, config = null }) => {
       endTime: finalEndTime,
       notes: isEditingRoutine ? null : (notes || null),
       effortScale: activeEffortScale,
-      exercises: exercises.map(ex => ({
-        name: ex.name,
-        muscle: ex.muscle,
-        type: ex.type,
-        ...(isEditingRoutine ? {
-          mainName: ex.mainName || ex.name,
-          mainMuscle: ex.mainMuscle || ex.muscle,
-          mainType: ex.mainType || ex.type,
-          alternatives: ex.alternatives || []
-        } : {}),
-        sets: ex.sets.map(s => {
-          const norm = normalizeSet(s);
-          return {
-            setKind: norm.setKind,
-            setType: norm.setType,
-            weight: isEditingRoutine ? norm.weight : (Number(norm.weight) || 0),
-            reps: isEditingRoutine ? norm.reps : (Number(norm.reps) || 0),
-            rpe: isEditingRoutine ? norm.rpe : (norm.rpe !== '' && norm.rpe !== null && norm.rpe !== undefined ? Number(norm.rpe) : null),
-            targetRpe: getValOrFallback(norm.targetRpe, null),
-            effortScale: activeEffortScale,
-            timestamp: norm.timestamp || null,
-            drops: (norm.drops || []).map(d => ({
-              id: d.id,
-              weight: isEditingRoutine ? d.weight : (Number(d.weight) || 0),
-              reps: isEditingRoutine ? d.reps : (Number(d.reps) || 0),
-              rpe: isEditingRoutine ? d.rpe : (d.rpe !== '' && d.rpe !== null && d.rpe !== undefined ? Number(d.rpe) : null),
-              targetRpe: getValOrFallback(d.targetRpe, null),
+      exercises: exercises.map(ex => {
+        const canonicalEx = canonicalizeExerciseSnapshot(ex);
+        return {
+          ...(canonicalEx.exerciseId ? { exerciseId: canonicalEx.exerciseId } : {}),
+          name: canonicalEx.name,
+          muscle: canonicalEx.muscle,
+          type: canonicalEx.type,
+          ...(isEditingRoutine ? {
+            ...(canonicalEx.mainExerciseId ? { mainExerciseId: canonicalEx.mainExerciseId } : {}),
+            mainName: canonicalEx.mainName || canonicalEx.name,
+            mainMuscle: canonicalEx.mainMuscle || canonicalEx.muscle,
+            mainType: canonicalEx.mainType || canonicalEx.type,
+            alternatives: (canonicalEx.alternatives || []).map(alt => ({
+              ...(alt.exerciseId ? { exerciseId: alt.exerciseId } : {}),
+              name: alt.name,
+              muscle: alt.muscle,
+              type: alt.type || 'FUERZA'
             }))
-          };
-        })
-      })),
+          } : {}),
+          sets: ex.sets.map(s => {
+            const norm = normalizeSet(s);
+            return {
+              setKind: norm.setKind,
+              setType: norm.setType,
+              weight: isEditingRoutine ? norm.weight : (Number(norm.weight) || 0),
+              reps: isEditingRoutine ? norm.reps : (Number(norm.reps) || 0),
+              rpe: isEditingRoutine ? norm.rpe : (norm.rpe !== '' && norm.rpe !== null && norm.rpe !== undefined ? Number(norm.rpe) : null),
+              targetRpe: getValOrFallback(norm.targetRpe, null),
+              effortScale: activeEffortScale,
+              timestamp: norm.timestamp || null,
+              drops: (norm.drops || []).map(d => ({
+                id: d.id,
+                weight: isEditingRoutine ? d.weight : (Number(d.weight) || 0),
+                reps: isEditingRoutine ? d.reps : (Number(d.reps) || 0),
+                rpe: isEditingRoutine ? d.rpe : (d.rpe !== '' && d.rpe !== null && d.rpe !== undefined ? Number(d.rpe) : null),
+                targetRpe: getValOrFallback(d.targetRpe, null),
+              }))
+            };
+          })
+        };
+      }),
       updatedAt: serverTimestamp()
     };
 
@@ -696,7 +736,7 @@ const WorkoutLogger = ({ onBack, editData = null, config = null }) => {
                         onUpdateDrop={updateDrop}
                         onRemoveDrop={removeDrop}
                         onRemoveExercise={removeExercise}
-                        historyData={historyMap[ex.name ? ex.name.trim().toUpperCase() : '']}
+                        historyData={historyMap[getExerciseGroupingKey(ex)] || historyMap[ex.name ? ex.name.trim().toUpperCase() : '']}
                         isEditingRoutine={isEditingRoutine}
                         onInjectWarmup={handleInjectWarmup}
                         onOpenAlternativesModal={handleOpenAlternativesModal}

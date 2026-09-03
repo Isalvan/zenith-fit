@@ -1,4 +1,5 @@
 import { getSetVolume, normalizeSet, getValOrFallback } from './setMetrics';
+import { canonicalizeExerciseSnapshot } from './exerciseResolution';
 
 /**
  * Compara si dos series son idénticas en su estructura completa (setKind, setType, principal, targetRpe y drops).
@@ -69,7 +70,7 @@ export function resolveSetConflict(sA, sB) {
 }
 
 /**
- * Construye el objeto completo de la sesión fusionada garantizando la preservación de setKind, setType, targetRpe (conservando 0), timestamp global y drops.
+ * Construye el objeto completo de la sesión fusionada garantizando la preservación de exerciseId, setKind, setType, targetRpe (conservando 0), timestamp global y drops.
  */
 export function buildMergedWorkoutData({ workoutA, workoutB, mergedExercises, options = {} }) {
   const { dateChoice = 'A', customDate = '', startTimeChoice = 'A', endTimeChoice = 'B', notesChoice = 'both', customNotes = '' } = options;
@@ -103,31 +104,35 @@ export function buildMergedWorkoutData({ workoutA, workoutB, mergedExercises, op
     endTime,
     notes: notes || null,
     createdAt: finalDate,
-    exercises: (mergedExercises || []).map(ex => ({
-      name: ex.name,
-      muscle: ex.muscle,
-      type: ex.type,
-      sets: (ex.sets || []).map(s => {
-        const norm = normalizeSet(s);
-        return {
-          setKind: norm.setKind,
-          setType: norm.setType,
-          weight: Number(norm.weight) || 0,
-          reps: Number(norm.reps) || 0,
-          rpe: norm.rpe !== '' && norm.rpe !== null && norm.rpe !== undefined ? Number(norm.rpe) : null,
-          targetRpe: getValOrFallback(norm.targetRpe, null),
-          effortScale: norm.effortScale || workoutA?.effortScale || workoutB?.effortScale || 'RPE',
-          timestamp: norm.timestamp || null,
-          drops: (norm.drops || []).map(d => ({
-            id: d.id,
-            weight: Number(d.weight) || 0,
-            reps: Number(d.reps) || 0,
-            rpe: d.rpe !== '' && d.rpe !== null && d.rpe !== undefined ? Number(d.rpe) : null,
-            targetRpe: getValOrFallback(d.targetRpe, null)
-          }))
-        };
-      })
-    })),
+    exercises: (mergedExercises || []).map(ex => {
+      const canonicalEx = canonicalizeExerciseSnapshot(ex);
+      return {
+        ...(canonicalEx.exerciseId ? { exerciseId: canonicalEx.exerciseId } : {}),
+        name: canonicalEx.name,
+        muscle: canonicalEx.muscle,
+        type: canonicalEx.type,
+        sets: (ex.sets || []).map(s => {
+          const norm = normalizeSet(s);
+          return {
+            setKind: norm.setKind,
+            setType: norm.setType,
+            weight: Number(norm.weight) || 0,
+            reps: Number(norm.reps) || 0,
+            rpe: norm.rpe !== '' && norm.rpe !== null && norm.rpe !== undefined ? Number(norm.rpe) : null,
+            targetRpe: getValOrFallback(norm.targetRpe, null),
+            effortScale: norm.effortScale || workoutA?.effortScale || workoutB?.effortScale || 'RPE',
+            timestamp: norm.timestamp || null,
+            drops: (norm.drops || []).map(d => ({
+              id: d.id,
+              weight: Number(d.weight) || 0,
+              reps: Number(d.reps) || 0,
+              rpe: d.rpe !== '' && d.rpe !== null && d.rpe !== undefined ? Number(d.rpe) : null,
+              targetRpe: getValOrFallback(d.targetRpe, null)
+            }))
+          };
+        })
+      };
+    }),
     ...(workoutA?.sessionType === 'cardio' || workoutB?.sessionType === 'cardio' ? {
       cardioStats: {
         duration: (workoutA?.cardioStats?.duration || 0) + (workoutB?.cardioStats?.duration || 0),

@@ -14,6 +14,7 @@ import DataLab from './settings/DataLab';
 import LibraryManager from './settings/LibraryManager';
 import { useToast } from './ui/Toast';
 import { generateExportData as createExportData, generateMarkdownExport as createMarkdownExport } from '../utils/exportHelpers';
+import { getCanonicalDisplayName, resolveExercise } from '../utils/exerciseResolution';
 
 const ExportView = () => {
   const toast = useToast();
@@ -84,9 +85,10 @@ const ExportView = () => {
         });
 
         data.forEach(w => w.exercises?.forEach(ex => {
-            if (ex.name) uniqueEx.add(ex.name.trim());
-            const exNameClean = ex.name ? ex.name.trim() : '';
-            const m = ex.muscle || ex.muscleGroup || exerciseToMuscleMap[exNameClean.toUpperCase()] || 'OTROS';
+            const canonicalName = getCanonicalDisplayName(ex);
+            if (canonicalName) uniqueEx.add(canonicalName.trim());
+            const resolved = resolveExercise(ex);
+            const m = resolved.muscle || ex.muscle || ex.muscleGroup || exerciseToMuscleMap[canonicalName.toUpperCase()] || 'OTROS';
             uniqueMuscles.add(m);
         }));
 

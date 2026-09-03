@@ -1,13 +1,15 @@
-import React from 'react';
+import React, { useState } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { X, Search, Sparkles, Plus, Dumbbell } from 'lucide-react';
 import { Input } from '../ui/Input';
 import { getExerciseDisplayName, getExerciseVisual } from '../../db/exerciseVisuals';
+import { getExerciseGroupingKey } from '../../utils/exerciseResolution';
 
 const ExercisePreview = ({ exercise }) => {
   const media = getExerciseVisual(exercise);
+  const [loadError, setLoadError] = useState(false);
 
-  if (!media) {
+  if (!media || loadError) {
     return (
       <div className="h-28 bg-white/[0.03] flex items-center justify-center text-white/10">
         <Dumbbell size={32} />
@@ -24,9 +26,10 @@ const ExercisePreview = ({ exercise }) => {
         <div key={label} className="relative overflow-hidden first:border-r first:border-black/10">
           <img
             src={src}
-            alt={`${getExerciseDisplayName(exercise)} — ${label.toLowerCase()}`}
+            alt=""
             loading="lazy"
             decoding="async"
+            onError={() => setLoadError(true)}
             className="h-full w-full object-contain p-2 transition-transform duration-300 group-hover:scale-105"
           />
           <span className="absolute bottom-1 left-1 rounded-md bg-black/70 px-1.5 py-0.5 text-[0.45rem] font-black tracking-wider text-white/70">
@@ -100,7 +103,7 @@ const ExerciseLibrary = ({
                   <div className="grid grid-cols-2 gap-3">
                     {list.map((exercise) => (
                       <button
-                        key={exercise.id || exercise.name}
+                        key={exercise.exerciseId || exercise.id || getExerciseGroupingKey(exercise)}
                         onClick={() => onAddExercise(exercise)}
                         className="group min-w-0 overflow-hidden rounded-2xl border border-white/[0.06] bg-white/[0.025] text-left transition-all hover:border-accent/30 hover:bg-white/[0.06] active:scale-[0.98] active:border-accent/50"
                       >
