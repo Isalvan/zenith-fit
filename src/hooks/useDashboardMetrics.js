@@ -1,6 +1,8 @@
-import { useState, useEffect } from 'react';
+﻿import { useState, useEffect } from 'react';
 import { db, auth } from '../firebase';
 import { collection, query, where, onSnapshot, orderBy, doc, limit } from 'firebase/firestore';
+import { COLLECTIONS } from '../db/models';
+import { calculateCanonicalStreak } from '../utils/streakCalculator';
 
 export const useDashboardMetrics = () => {
     const [metrics, setMetrics] = useState({ 
@@ -18,8 +20,9 @@ export const useDashboardMetrics = () => {
 
         let target = 4;
         let localWorkouts = [];
+        let localProtections = [];
 
-        const calculateMetrics = (workoutsData, weeklyTarget) => {
+        const calculateMetrics = (workoutsData, protectionsData, weeklyTarget) => {
             const now = new Date();
             const dayOfWeek = now.getDay(); 
             const diffToMonday = now.getDate() - dayOfWeek + (dayOfWeek === 0 ? -6 : 1);
@@ -37,68 +40,12 @@ export const useDashboardMetrics = () => {
 
             const consistency = Math.min((weekWorkouts.length / weeklyTarget) * 100, 100);
 
-            const today = new Date();
-            today.setHours(0, 0, 0, 0);
-
-            const getMonday = (d) => {
-                const date = new Date(d);
-                const day = date.getDay();
-                const diff = date.getDate() - day + (day === 0 ? -6 : 1);
-                const monday = new Date(date.setDate(diff));
-                monday.setHours(0, 0, 0, 0);
-                return monday;
-            };
-
-            const currentMonday = getMonday(today);
-
-            const getUniqueDaysInWeekRange = (startOfWeek) => {
-                const endOfWeek = new Date(startOfWeek);
-                endOfWeek.setDate(endOfWeek.getDate() + 7);
-                
-                const weekWorkouts = workoutsData.filter(w => {
-                    return w.createdAt >= startOfWeek && w.createdAt < endOfWeek && w.sessionType !== 'cardio';
-                });
-                
-                const uniqueDays = new Set(weekWorkouts.map(w => w.createdAt.toDateString()));
-                return uniqueDays.size;
-            };
-
-            const currentWeekSessions = getUniqueDaysInWeekRange(currentMonday);
-            const needed = weeklyTarget - currentWeekSessions;
-
-            let currentDayOfWeek = today.getDay();
-            if (currentDayOfWeek === 0) currentDayOfWeek = 7; // Monday = 1, Sunday = 7
-
-            const dateStrings = [...new Set(workoutsData.filter(w => w.sessionType !== 'cardio').map(w => w.createdAt.toDateString()))];
-            const trainedToday = dateStrings.includes(today.toDateString());
-            const remainingDaysToTrain = (8 - currentDayOfWeek) - (trainedToday ? 1 : 0);
-
-            let currentStreak = 0;
-            let currentWeekIsAlive = true;
-
-            if (needed > remainingDaysToTrain) {
-                currentWeekIsAlive = false;
-                currentStreak = 0;
-            } else {
-                currentStreak = currentWeekSessions;
-            }
-
-            // Si la semana actual sigue viva, sumamos las sesiones de las semanas consecutivas pasadas completadas
-            if (currentWeekIsAlive) {
-                let i = 1;
-                while (true) {
-                    const pastWeekMonday = new Date(currentMonday);
-                    pastWeekMonday.setDate(pastWeekMonday.getDate() - i * 7);
-                    
-                    const pastWeekSessions = getUniqueDaysInWeekRange(pastWeekMonday);
-                    if (pastWeekSessions >= weeklyTarget) {
-                        currentStreak += pastWeekSessions;
-                        i++;
-                    } else {
-                        break;
-                    }
-                }
-            }
+            const currentStreak = calculateCanonicalStreak({
+                workouts: workoutsData,
+                protections: protectionsData,
+                weeklyTarget,
+                referenceDate: now
+            });
 
             setMetrics({ 
                 effectiveSetsWeek: effectiveSets, 
@@ -121,34 +68,47 @@ export const useDashboardMetrics = () => {
                 } else if (data.monthlyTarget) {
                     target = Math.max(1, Math.round(data.monthlyTarget / 4));
                 }
-
             }
-            if (!loading || localWorkouts.length > 0) {
-                calculateMetrics(localWorkouts, target);
-            }
+            calculateMetrics(localWorkouts, localProtections, target);
         }, (err) => console.error(err));
 
-
-        const q = query(
+        const qWorkouts = query(
             collection(db, 'workouts'),
             where('userId', '==', auth.currentUser.uid),
             orderBy('createdAt', 'desc'),
             limit(100)
         );
-        const unsubWorkouts = onSnapshot(q, (querySnapshot) => {
+        const unsubWorkouts = onSnapshot(qWorkouts, (querySnapshot) => {
             localWorkouts = querySnapshot.docs.map(d => ({
                 ...d.data(),
                 createdAt: d.data().createdAt?.toDate() || new Date()
             }));
-            calculateMetrics(localWorkouts, target);
+            calculateMetrics(localWorkouts, localProtections, target);
         }, (err) => {
             console.error(err);
             setLoading(false);
         });
 
+        const qProtections = query(
+            collection(db, COLLECTIONS.STREAK_PROTECTIONS, auth.currentUser.uid, 'entries'),
+            orderBy('date', 'desc')
+        );
+        const unsubProtections = onSnapshot(qProtections, (querySnapshot) => {
+            localProtections = querySnapshot.docs.map(d => ({
+                id: d.id,
+                ...d.data(),
+                date: d.data().date || d.id
+            }));
+            calculateMetrics(localWorkouts, localProtections, target);
+        }, (err) => {
+            console.error(err);
+            calculateMetrics(localWorkouts, localProtections, target);
+        });
+
         return () => {
             unsubSettings();
             unsubWorkouts();
+            unsubProtections();
         };
     }, []);
 
