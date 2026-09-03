@@ -299,7 +299,7 @@ const WorkoutLogger = ({ onBack, editData = null, config = null }) => {
     return filteredLib;
   }, [customExercises, searchQuery]);
 
-  const createExercise = () => {
+  const createExercise = async () => {
     const trimmedName = newEx.name.trim();
     if (!trimmedName) return toast("Ponle un nombre al ejercicio", 'warning');
     if (trimmedName.length > 60) return toast("El nombre es demasiado largo (máx. 60 caracteres)", 'warning');
