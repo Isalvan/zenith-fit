@@ -9,7 +9,7 @@ import { Button } from '../ui/Button';
 import { Badge } from '../ui/Badge';
 import { useToast } from '../ui/Toast';
 import { normalizeSet } from '../../utils/setMetrics';
-import { resolveExercise, canonicalizeExerciseSnapshot } from '../../utils/exerciseResolution';
+import { resolveExercise, canonicalizeExerciseSnapshot, normalizeExerciseString } from '../../utils/exerciseResolution';
 
 const EXAMPLE_SINGLE_USE = {
   "name": "PUNTUAL: PECHO Y BÍCEPS",
@@ -102,10 +102,14 @@ const SingleUseImportModal = ({ isOpen, onClose, onStartSingleUseWorkout }) => {
       }
 
       // Register any missing custom exercises in Firestore custom_exercises
+      const customIdByName = new Map();
       if (auth.currentUser) {
         const qCustom = query(collection(db, 'custom_exercises'), where('userId', '==', auth.currentUser.uid));
         const snap = await getDocs(qCustom);
-        const customEx = snap.docs.map(d => ({ id: d.id, ...d.data() }));
+        const customEx = snap.docs.map(d => {
+          const data = d.data();
+          return { ...data, docId: d.id, exerciseId: data.exerciseId || data.id || d.id };
+        });
 
         const knownExerciseKeys = new Set();
         Object.values(STATIC_EXERCISES).flat().forEach(ex => {
@@ -114,7 +118,10 @@ const SingleUseImportModal = ({ isOpen, onClose, onStartSingleUseWorkout }) => {
         });
         customEx.forEach(ex => {
           if (ex.exerciseId) knownExerciseKeys.add(ex.exerciseId);
-          if (ex.name) knownExerciseKeys.add(ex.name.toUpperCase());
+          if (ex.name) {
+            knownExerciseKeys.add(ex.name.toUpperCase());
+            customIdByName.set(normalizeExerciseString(ex.name), ex.exerciseId || null);
+          }
         });
 
         for (const ex of rawExercises) {
@@ -125,23 +132,30 @@ const SingleUseImportModal = ({ isOpen, onClose, onStartSingleUseWorkout }) => {
 
           const normName = resolved.name.toUpperCase();
           if (!knownExerciseKeys.has(normName) && (!resolved.exerciseId || !knownExerciseKeys.has(resolved.exerciseId))) {
+            const customExerciseId = `custom-${Date.now()}-${Math.floor(Math.random() * 1000)}`;
             const newExData = {
               name: normName,
               muscle: resolved.muscle || ex.muscle || 'OTROS',
               type: resolved.type || ex.type || 'FUERZA',
               userId: auth.currentUser.uid,
-              id: `custom-${Date.now()}-${Math.floor(Math.random() * 1000)}`
+              exerciseId: customExerciseId,
+              id: customExerciseId
             };
             await addDoc(collection(db, 'custom_exercises'), newExData);
             knownExerciseKeys.add(normName);
-            if (newExData.id) knownExerciseKeys.add(newExData.id);
+            knownExerciseKeys.add(customExerciseId);
+            customIdByName.set(normalizeExerciseString(normName), customExerciseId);
           }
         }
       }
 
       // Process exercises format with canonical snapshots
       const processedExercises = rawExercises.map(ex => {
-        const canonical = canonicalizeExerciseSnapshot(ex);
+        const importedExerciseId = ex.exerciseId || customIdByName.get(normalizeExerciseString(ex.name));
+        const canonical = canonicalizeExerciseSnapshot({
+          ...ex,
+          ...(importedExerciseId ? { exerciseId: importedExerciseId } : {})
+        });
         return {
           ...(canonical.exerciseId ? { exerciseId: canonical.exerciseId } : {}),
           name: canonical.name || 'UNKNOWN',

@@ -251,7 +251,12 @@ const ActiveSession = ({
                 <span className="text-[0.55rem] font-black text-white/30 uppercase tracking-widest">Opción:</span>
                 <button
                   type="button"
-                  onClick={() => onSelectExerciseOption && onSelectExerciseOption(currentEx.id, { name: currentEx.mainName || currentEx.name, muscle: currentEx.mainMuscle || currentEx.muscle, type: currentEx.mainType || currentEx.type })}
+                  onClick={() => onSelectExerciseOption && onSelectExerciseOption(currentEx.id, {
+                    exerciseId: currentEx.mainExerciseId || currentEx.exerciseId,
+                    name: currentEx.mainName || currentEx.name,
+                    muscle: currentEx.mainMuscle || currentEx.muscle,
+                    type: currentEx.mainType || currentEx.type
+                  })}
                   className={`px-2.5 py-1 rounded-lg text-[0.6rem] uppercase transition-all cursor-pointer ${
                     !currentEx.selectedAltIndex && currentEx.selectedAltIndex !== 0
                       ? 'bg-accent text-black font-black shadow-[0_0_15px_rgba(var(--accent-rgb),0.3)]'

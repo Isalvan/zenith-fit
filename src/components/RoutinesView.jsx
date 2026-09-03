@@ -9,7 +9,7 @@ import { motion, AnimatePresence } from 'framer-motion';
 import { EXERCISES as STATIC_EXERCISES } from '../db/exercises';
 import { useToast } from './ui/Toast';
 import { normalizeWeeklyPlan, getCurrentCycleWeek } from '../utils/routineUtils';
-import { resolveExercise, canonicalizeExerciseSnapshot, isBaseExercise, deduplicateCustomExercises } from '../utils/exerciseResolution';
+import { resolveExercise, canonicalizeExerciseSnapshot, deduplicateCustomExercises, normalizeExerciseString } from '../utils/exerciseResolution';
 
 const DAYS_OF_WEEK = [
   { id: 1, label: 'Lunes', short: 'L' },
@@ -97,7 +97,10 @@ const JsonImportExportModal = ({ isOpen, onClose, routines, onImport, onReplaceE
     try {
       const qCustom = query(collection(db, 'custom_exercises'), where('userId', '==', auth.currentUser.uid));
       const snap = await getDocs(qCustom);
-      const customEx = snap.docs.map(d => ({ id: d.id, ...d.data() }));
+      const customEx = snap.docs.map(d => {
+        const data = d.data();
+        return { ...data, docId: d.id, exerciseId: data.exerciseId || data.id || d.id };
+      });
 
       const staticExList = Object.values(STATIC_EXERCISES).flat().map(ex => ({
         exerciseId: ex.exerciseId,
@@ -725,7 +728,10 @@ const RoutinesView = ({ onStartRoutine, onEditRoutine }) => {
       // 1. Fetch current custom exercises
       const qCustom = query(collection(db, 'custom_exercises'), where('userId', '==', auth.currentUser.uid));
       const snap = await getDocs(qCustom);
-      const customEx = snap.docs.map(d => ({ id: d.id, ...d.data() }));
+      const customEx = snap.docs.map(d => {
+        const data = d.data();
+        return { ...data, docId: d.id, exerciseId: data.exerciseId || data.id || d.id };
+      });
 
       // 2. Build a Set of all known exercises (both base and custom)
       const knownExerciseKeys = new Set();
@@ -733,9 +739,13 @@ const RoutinesView = ({ onStartRoutine, onEditRoutine }) => {
         knownExerciseKeys.add(ex.exerciseId);
         knownExerciseKeys.add(ex.name.toUpperCase());
       });
+      const customIdByName = new Map();
       customEx.forEach(ex => {
         if (ex.exerciseId) knownExerciseKeys.add(ex.exerciseId);
-        if (ex.name) knownExerciseKeys.add(ex.name.toUpperCase());
+        if (ex.name) {
+          knownExerciseKeys.add(ex.name.toUpperCase());
+          customIdByName.set(normalizeExerciseString(ex.name), ex.exerciseId || null);
+        }
       });
 
       // 3. Find and create missing exercises only if truly unknown
@@ -749,16 +759,19 @@ const RoutinesView = ({ onStartRoutine, onEditRoutine }) => {
 
           const normName = resolved.name.toUpperCase();
           if (!knownExerciseKeys.has(normName) && (!resolved.exerciseId || !knownExerciseKeys.has(resolved.exerciseId))) {
+            const customExerciseId = `custom-${Date.now()}-${Math.floor(Math.random() * 1000)}`;
             const newExData = {
               name: normName,
               muscle: resolved.muscle || ex.muscle || 'OTROS',
               type: resolved.type || ex.type || 'FUERZA',
               userId: auth.currentUser.uid,
-              id: `custom-${Date.now()}-${Math.floor(Math.random() * 1000)}`
+              exerciseId: customExerciseId,
+              id: customExerciseId
             };
             await addDoc(collection(db, 'custom_exercises'), newExData);
             knownExerciseKeys.add(normName);
-            if (newExData.id) knownExerciseKeys.add(newExData.id);
+            knownExerciseKeys.add(customExerciseId);
+            customIdByName.set(normalizeExerciseString(normName), customExerciseId);
           }
         }
       }
@@ -768,7 +781,11 @@ const RoutinesView = ({ onStartRoutine, onEditRoutine }) => {
         if (!r.name) continue;
         
         const processedExercises = (r.exercises || []).map(ex => {
-          const canonical = canonicalizeExerciseSnapshot(ex);
+          const importedExerciseId = ex.exerciseId || customIdByName.get(normalizeExerciseString(ex.name));
+          const canonical = canonicalizeExerciseSnapshot({
+            ...ex,
+            ...(importedExerciseId ? { exerciseId: importedExerciseId } : {})
+          });
           return {
             ...(canonical.exerciseId ? { exerciseId: canonical.exerciseId } : {}),
             name: canonical.name || 'UNKNOWN',
@@ -830,16 +847,23 @@ const RoutinesView = ({ onStartRoutine, onEditRoutine }) => {
       // 1. Fetch current custom exercises
       const qCustom = query(collection(db, 'custom_exercises'), where('userId', '==', auth.currentUser.uid));
       const snap = await getDocs(qCustom);
-      const customEx = snap.docs.map(d => ({ id: d.id, ...d.data() }));
+      const customEx = snap.docs.map(d => {
+        const data = d.data();
+        return { ...data, docId: d.id, exerciseId: data.exerciseId || data.id || d.id };
+      });
 
       const knownExerciseKeys = new Set();
       Object.values(STATIC_EXERCISES).flat().forEach(ex => {
         knownExerciseKeys.add(ex.exerciseId);
         knownExerciseKeys.add(ex.name.toUpperCase());
       });
+      const customIdByName = new Map();
       customEx.forEach(ex => {
         if (ex.exerciseId) knownExerciseKeys.add(ex.exerciseId);
-        if (ex.name) knownExerciseKeys.add(ex.name.toUpperCase());
+        if (ex.name) {
+          knownExerciseKeys.add(ex.name.toUpperCase());
+          customIdByName.set(normalizeExerciseString(ex.name), ex.exerciseId || null);
+        }
       });
 
       // 2. Create missing custom exercises only if truly unknown
@@ -850,22 +874,29 @@ const RoutinesView = ({ onStartRoutine, onEditRoutine }) => {
 
         const normName = resolved.name.toUpperCase();
         if (!knownExerciseKeys.has(normName) && (!resolved.exerciseId || !knownExerciseKeys.has(resolved.exerciseId))) {
+          const customExerciseId = `custom-${Date.now()}-${Math.floor(Math.random() * 1000)}`;
           const newExData = {
             name: normName,
             muscle: resolved.muscle || ex.muscle || 'OTROS',
             type: resolved.type || ex.type || 'FUERZA',
             userId: auth.currentUser.uid,
-            id: `custom-${Date.now()}-${Math.floor(Math.random() * 1000)}`
+            exerciseId: customExerciseId,
+            id: customExerciseId
           };
           await addDoc(collection(db, 'custom_exercises'), newExData);
           knownExerciseKeys.add(normName);
-          if (newExData.id) knownExerciseKeys.add(newExData.id);
+          knownExerciseKeys.add(customExerciseId);
+          customIdByName.set(normalizeExerciseString(normName), customExerciseId);
         }
       }
 
       // 3. Process exercises with canonical snapshots
       const processedExercises = rawExercises.map(ex => {
-        const canonical = canonicalizeExerciseSnapshot(ex);
+        const importedExerciseId = ex.exerciseId || customIdByName.get(normalizeExerciseString(ex.name));
+        const canonical = canonicalizeExerciseSnapshot({
+          ...ex,
+          ...(importedExerciseId ? { exerciseId: importedExerciseId } : {})
+        });
         return {
           ...(canonical.exerciseId ? { exerciseId: canonical.exerciseId } : {}),
           name: canonical.name || 'UNKNOWN',

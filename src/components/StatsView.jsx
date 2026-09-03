@@ -15,7 +15,7 @@ import { EXERCISES } from '../db/exercises';
 import CustomTooltip from './stats/CustomTooltip';
 import MuscleHeatmap from './stats/MuscleHeatmap';
 import { getExerciseVolume, getSetVolume, getSetReps, getEligiblePREntries, calculate1RM } from '../utils/setMetrics';
-import { getExerciseGroupingKey, getCanonicalDisplayName, resolveExercise } from '../utils/exerciseResolution';
+import { getExerciseGroupingKey, resolveExercise } from '../utils/exerciseResolution';
 
 const StatsView = ({ embed = false, type = "volume" }) => {
   const [workouts, setWorkouts] = useState([]);
@@ -187,7 +187,7 @@ const StatsView = ({ embed = false, type = "volume" }) => {
 
   useEffect(() => {
     if (!selectedExercise && uniqueExercisesList.length > 0) {
-      setSelectedExercise(uniqueExercisesList[0].name.toUpperCase());
+      setSelectedExercise(uniqueExercisesList[0].groupingKey);
     }
   }, [uniqueExercisesList, selectedExercise]);
 
@@ -351,17 +351,17 @@ const StatsView = ({ embed = false, type = "volume" }) => {
                     <div className="flex lg:flex-col overflow-x-auto lg:overflow-y-auto lg:max-h-[600px] gap-2 pb-2 md:pb-0 md:pr-2 custom-scrollbar no-scrollbar text-left">
                         {uniqueExercisesList.map((ex) => (
                             <button
-                                key={ex.name}
-                                onClick={() => setSelectedExercise(ex.name.toUpperCase())}
-                                className={`whitespace-nowrap lg:whitespace-normal shrink-0 lg:w-full text-left p-4 lg:p-5 rounded-2xl transition-all flex items-center justify-between group cursor-pointer border ${selectedExercise === ex.name.toUpperCase() ? 'bg-accent text-black border-accent shadow-[0_10px_30px_rgba(var(--accent-rgb),0.3)]' : 'bg-white/[0.02] text-white/40 border-white/5 hover:bg-white/5 hover:border-white/10'}`}
+                                key={ex.groupingKey}
+                                onClick={() => setSelectedExercise(ex.groupingKey)}
+                                className={`whitespace-nowrap lg:whitespace-normal shrink-0 lg:w-full text-left p-4 lg:p-5 rounded-2xl transition-all flex items-center justify-between group cursor-pointer border ${selectedExercise === ex.groupingKey ? 'bg-accent text-black border-accent shadow-[0_10px_30px_rgba(var(--accent-rgb),0.3)]' : 'bg-white/[0.02] text-white/40 border-white/5 hover:bg-white/5 hover:border-white/10'}`}
                             >
                                 <div className="pr-4">
-                                    <p className={`text-[0.7rem] md:text-xs font-black uppercase tracking-tight leading-none ${selectedExercise === ex.name.toUpperCase() ? 'text-black' : 'text-white/80'}`}>{ex.name}</p>
-                                    <p className={`text-[0.55rem] mt-2 font-black tracking-widest uppercase ${selectedExercise === ex.name.toUpperCase() ? 'text-black/40' : 'text-white/10'}`}>
+                                    <p className={`text-[0.7rem] md:text-xs font-black uppercase tracking-tight leading-none ${selectedExercise === ex.groupingKey ? 'text-black' : 'text-white/80'}`}>{ex.name}</p>
+                                    <p className={`text-[0.55rem] mt-2 font-black tracking-widest uppercase ${selectedExercise === ex.groupingKey ? 'text-black/40' : 'text-white/10'}`}>
                                         {(ex.totalVolume / 1000).toFixed(1)}T <span className="hidden md:inline">MOVILIZADAS</span>
                                     </p>
                                 </div>
-                                <ChevronRight size={14} className={`hidden lg:block ${selectedExercise === ex.name.toUpperCase() ? 'text-black' : 'text-white/10 group-hover:translate-x-1 transition-transform'}`} />
+                                <ChevronRight size={14} className={`hidden lg:block ${selectedExercise === ex.groupingKey ? 'text-black' : 'text-white/10 group-hover:translate-x-1 transition-transform'}`} />
                             </button>
                         ))}
                     </div>

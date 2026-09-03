@@ -6,6 +6,7 @@ import {
   getCanonicalDisplayName,
   getExerciseGroupingKey,
   canonicalizeExerciseSnapshot,
+  applySelectedExerciseOption,
   deduplicateCustomExercises,
   isBaseExercise
 } from '../exerciseResolution';
@@ -308,5 +309,36 @@ describe('Exercise Resolution and Identity Architecture', () => {
     expect(prs['PRESS PLANO']).toBeUndefined();
     // El peso máximo histórico debe ser 30kg (del segundo entreno)
     expect(prs['PRESS PLANO MANCUERNAS'].peso_max_kg).toBe(30);
+  });
+
+  test('13. cambiar de alternativa sustituye exerciseId y conserva series e id de UI', () => {
+    const slot = {
+      id: 123456,
+      exerciseId: 'bench-press',
+      mainExerciseId: 'bench-press',
+      name: 'PRESS DE BANCA',
+      muscle: 'PECHO',
+      type: 'BARRA',
+      sets: [{ weight: 60, reps: 6 }]
+    };
+    const alternative = applySelectedExerciseOption(slot, {
+      exerciseId: 'incline-db-press',
+      name: 'PRESS INCLINADO MANCUERNAS',
+      muscle: 'PECHO',
+      type: 'MANCUERNA'
+    }, 0);
+    expect(alternative.exerciseId).toBe('incline-db-press');
+    expect(alternative.name).toBe('PRESS INCLINADO MANCUERNAS');
+    expect(alternative.id).toBe(123456);
+    expect(alternative.sets).toEqual(slot.sets);
+
+    const main = applySelectedExerciseOption(alternative, {
+      exerciseId: slot.mainExerciseId,
+      name: 'PRESS DE BANCA',
+      muscle: 'PECHO',
+      type: 'BARRA'
+    }, null);
+    expect(main.exerciseId).toBe('bench-press');
+    expect(main.name).toBe('PRESS DE BANCA');
   });
 });

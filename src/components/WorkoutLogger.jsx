@@ -9,7 +9,7 @@ import { checkAchievements } from '../utils/achievementTracker';
 import { normalizeSet, getValOrFallback } from '../utils/setMetrics';
 import { createNewDropset, addDropToSet, removeDropFromSet, hasPartialDrop } from '../utils/dropSet';
 import { useToast } from './ui/Toast';
-import { canonicalizeExerciseSnapshot, getExerciseGroupingKey, deduplicateCustomExercises } from '../utils/exerciseResolution';
+import { canonicalizeExerciseSnapshot, getExerciseGroupingKey, deduplicateCustomExercises, applySelectedExerciseOption } from '../utils/exerciseResolution';
 
 // UI Components
 import { Card } from './ui/Card';
@@ -70,7 +70,10 @@ const WorkoutLogger = ({ onBack, editData = null, config = null }) => {
     // Fetch Custom Exercises
     const qCustom = query(collection(db, 'custom_exercises'), where('userId', '==', auth.currentUser.uid));
     const unsubCustom = onSnapshot(qCustom, (snap) => {
-        setCustomExercises(snap.docs.map(doc => doc.data()));
+        setCustomExercises(snap.docs.map(customDoc => {
+            const data = customDoc.data();
+            return { ...data, docId: customDoc.id, exerciseId: data.exerciseId || data.id || customDoc.id };
+        }));
     }, (err) => console.error(err));
 
     // Fetch History for Best Set references
@@ -301,13 +304,16 @@ const WorkoutLogger = ({ onBack, editData = null, config = null }) => {
     if (!trimmedName) return toast("Ponle un nombre al ejercicio", 'warning');
     if (trimmedName.length > 60) return toast("El nombre es demasiado largo (máx. 60 caracteres)", 'warning');
     const normalizedName = trimmedName.toUpperCase();
-    const alreadyExists = customExercises.some(e => e.name === normalizedName) ||
-      Object.values(STATIC_EXERCISES).flat().some(e => e.name === normalizedName);
+    const candidate = { ...newEx, name: normalizedName };
+    const candidateKey = getExerciseGroupingKey(candidate);
+    const alreadyExists = [...customExercises, ...Object.values(STATIC_EXERCISES).flat()]
+      .some(e => getExerciseGroupingKey(e) === candidateKey);
     if (alreadyExists) return toast("Ya existe un ejercicio con ese nombre", 'warning');
-    const exercise = { ...newEx, name: normalizedName, id: `custom-${Date.now()}`, userId: auth.currentUser.uid };
+    const customExerciseId = `custom-${Date.now()}`;
+    const exercise = { ...candidate, exerciseId: customExerciseId, id: customExerciseId, userId: auth.currentUser.uid };
     try {
-        addDoc(collection(db, 'custom_exercises'), exercise).catch(console.error);
-        setCustomExercises([...customExercises, exercise]);
+        const createdDoc = await addDoc(collection(db, 'custom_exercises'), exercise);
+        setCustomExercises(prev => [...prev, { ...exercise, docId: createdDoc.id }]);
         setIsCreatingExercise(false);
         setNewEx({ name: '', muscle: 'PECHO', type: 'MANCUERNA' });
         toast("Ejercicio creado", 'success');
@@ -531,13 +537,7 @@ const WorkoutLogger = ({ onBack, editData = null, config = null }) => {
   const handleSelectExerciseOption = (exerciseId, selectedOpt, altIndex = null) => {
     setExercises(exercises.map(ex => {
       if (ex.id === exerciseId) {
-        return {
-          ...ex,
-          name: selectedOpt.name,
-          muscle: selectedOpt.muscle,
-          type: selectedOpt.type,
-          selectedAltIndex: altIndex
-        };
+        return applySelectedExerciseOption(ex, selectedOpt, altIndex);
       }
       return ex;
     }));
@@ -546,7 +546,10 @@ const WorkoutLogger = ({ onBack, editData = null, config = null }) => {
   const handleInjectWarmup = (exerciseId) => {
     setExercises(exercises.map(ex => {
       if (ex.id === exerciseId) {
-        const targetSet = ex.sets.find(s => Number(s.weight) > 0) || (historyMap[ex.name]?.sets[0]);
+        const historyData = historyMap[getExerciseGroupingKey(ex)]
+          || historyMap[ex.name ? ex.name.trim().toUpperCase() : '']
+          || historyMap[ex.name];
+        const targetSet = ex.sets.find(s => Number(s.weight) > 0) || historyData?.sets?.[0];
         const targetWeight = Number(targetSet?.weight) || 0;
 
         if (targetWeight <= 0) {

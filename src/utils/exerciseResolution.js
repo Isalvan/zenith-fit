@@ -283,6 +283,25 @@ export const canonicalizeExerciseSnapshot = (exercise) => {
 };
 
 /**
+ * Aplica una opción principal/alternativa a una tarjeta activa sin mezclar
+ * el id temporal de UI con la identidad persistente del ejercicio.
+ */
+export const applySelectedExerciseOption = (exercise, selectedOption, altIndex = null) => {
+  if (!exercise || typeof exercise !== 'object') return exercise;
+  const selected = canonicalizeExerciseSnapshot(selectedOption);
+  const next = {
+    ...exercise,
+    name: selected?.name || '',
+    muscle: selected?.muscle || 'OTROS',
+    type: selected?.type || 'FUERZA',
+    selectedAltIndex: altIndex
+  };
+  if (selected?.exerciseId) next.exerciseId = selected.exerciseId;
+  else delete next.exerciseId;
+  return next;
+};
+
+/**
  * Filtra la lista de ejercicios personalizados del usuario para no mostrar
  * duplicados que ya existan o resuelvan al catálogo base.
  *
