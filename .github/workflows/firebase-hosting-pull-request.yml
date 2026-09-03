@@ -13,7 +13,29 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - run: npm ci && npm test -- --run && npx eslint src/utils/exerciseResolution.js src/utils/__tests__/exerciseResolution.test.js && npm run build
+      - name: Set up Java 21 for Firebase Emulator
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+      - name: Install dependencies
+        run: npm ci
+      - name: Run unit tests
+        run: npm test -- --run
+      - name: Test Firestore rules
+        run: npm run test:rules
+      - name: Lint streak protection changes
+        run: >-
+          npx eslint
+          src/components/streak/ProtectStreakModal.jsx
+          src/hooks/useStreakProtections.js
+          src/utils/dateUtils.js
+          src/utils/streakCalculator.js
+          src/utils/__tests__/dateUtils.test.js
+          src/utils/__tests__/streakCalculator.test.js
+          src/utils/__tests__/firestoreRules.test.js
+      - name: Build
+        run: npm run build
       - uses: FirebaseExtended/action-hosting-deploy@v0
         with:
           repoToken: ${{ secrets.GITHUB_TOKEN }}

@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { Zap, PieChart, TrendingUp, BarChart3, Flame, Plus, Trophy, ChevronRight, Lock, Target, Dumbbell, Activity, UploadCloud } from 'lucide-react';
+import { Zap, PieChart, TrendingUp, BarChart3, Flame, Plus, Trophy, ChevronRight, Lock, Target, Dumbbell, Activity, UploadCloud, ShieldCheck } from 'lucide-react';
 import { motion } from 'framer-motion';
 import { doc, getDoc } from 'firebase/firestore';
 import { db, auth } from '../firebase';
@@ -8,8 +8,10 @@ import { Card } from './ui/Card';
 import { Button } from './ui/Button';
 import { Badge } from './ui/Badge';
 import { useDashboardMetrics } from '../hooks/useDashboardMetrics';
+import { useStreakProtections } from '../hooks/useStreakProtections';
 import { getAssignedRoutineIdForDate } from '../utils/routineUtils';
 import SingleUseImportModal from './workout-logger/SingleUseImportModal';
+import ProtectStreakModal from './streak/ProtectStreakModal';
 
 /* ─── Quick stat pill ─────────────────────────────────────────────────── */
 const QuickStat = ({ label, value, unit, icon: Icon, color = 'accent' }) => {
@@ -127,7 +129,7 @@ const DashboardHero = ({ onNavigate, onViewChange, metrics, todaysRoutine }) => 
 };
 
 /* ─── Weekly summary ──────────────────────────────────────────────────── */
-const WeeklySummaryCard = ({ metrics }) => (
+const WeeklySummaryCard = ({ metrics, onProtectDay }) => (
     <Card className="border-accent/10 bg-gradient-to-br from-white/[0.03] to-transparent p-8 md:p-10 rounded-3xl md:rounded-[2.5rem]">
         <div className="flex justify-between items-center mb-8">
             <h2 className="text-xs md:text-sm font-black text-white/30 tracking-[0.3em] uppercase">META SEMANAL</h2>
@@ -167,7 +169,7 @@ const WeeklySummaryCard = ({ metrics }) => (
             </div>
         </div>
 
-        <div className="mt-8 border-t border-white/5 pt-8 flex items-center justify-between">
+        <div className="mt-8 border-t border-white/5 pt-8 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
             <div className="flex items-center gap-3">
                 <div className="p-3 bg-orange-500/10 rounded-xl text-orange-500">
                     <Flame size={20} className={metrics.currentStreak > 0 ? 'animate-pulse' : ''} />
@@ -180,11 +182,22 @@ const WeeklySummaryCard = ({ metrics }) => (
                     </p>
                 </div>
             </div>
-            {metrics.currentStreak > 2 && (
-                <Badge variant="primary" className="bg-orange-500/20 text-orange-500 border-orange-500/30">
-                    ¡ON FIRE!
-                </Badge>
-            )}
+
+            <div className="flex items-center gap-3">
+                {metrics.currentStreak > 2 && (
+                    <Badge variant="primary" className="bg-orange-500/20 text-orange-500 border-orange-500/30">
+                        ¡ON FIRE!
+                    </Badge>
+                )}
+                <button
+                    type="button"
+                    onClick={onProtectDay}
+                    className="px-4 py-2.5 rounded-xl bg-accent/10 border border-accent/20 hover:bg-accent/20 text-accent font-black text-xs uppercase tracking-wider flex items-center gap-2 transition-all cursor-pointer active:scale-95 shadow-[0_0_15px_rgba(var(--accent-rgb),0.15)]"
+                >
+                    <ShieldCheck size={16} />
+                    <span>Proteger día</span>
+                </button>
+            </div>
         </div>
     </Card>
 );
@@ -227,9 +240,11 @@ const AchievementsPreview = ({ onViewChange }) => (
 
 /* ─── Dashboard ───────────────────────────────────────────────────────── */
 const Dashboard = ({ onNavigate, onViewChange }) => {
-    const { metrics, loading } = useDashboardMetrics();
+    const { protections, protectionsMap, addProtection, updateProtection, deleteProtection } = useStreakProtections();
+    const { metrics, loading } = useDashboardMetrics(protections);
     const [todaysRoutine, setTodaysRoutine] = useState(null);
     const [isMobileTrainingMenuOpen, setIsMobileTrainingMenuOpen] = useState(false);
+    const [protectModalOpen, setProtectModalOpen] = useState(false);
 
     useEffect(() => {
         const fetchTodaysRoutine = async () => {
@@ -347,7 +362,7 @@ const Dashboard = ({ onNavigate, onViewChange }) => {
 
             <div className="grid grid-cols-1 xl:grid-cols-12 gap-6 md:gap-12 pb-32 md:pb-0" role="main">
                 <aside className="xl:col-span-4 space-y-6 md:space-y-12 order-first md:order-last">
-                    <WeeklySummaryCard metrics={metrics} />
+                    <WeeklySummaryCard metrics={metrics} onProtectDay={() => setProtectModalOpen(true)} />
                     <AchievementsPreview onViewChange={onViewChange} />
 
                     <Card className="p-0 overflow-hidden min-h-[350px] md:min-h-[450px] rounded-3xl md:rounded-[2.5rem] border-white/5 bg-white/[0.01]">
@@ -391,6 +406,22 @@ const Dashboard = ({ onNavigate, onViewChange }) => {
                     </Card>
                 </section>
             </div>
+
+            <ProtectStreakModal
+                isOpen={protectModalOpen}
+                onClose={() => setProtectModalOpen(false)}
+                existingProtectionsMap={protectionsMap}
+                onSave={async ({ date, reason, notes, isEditing }) => {
+                    if (isEditing) {
+                        await updateProtection({ date, reason, notes });
+                    } else {
+                        await addProtection({ date, reason, notes });
+                    }
+                }}
+                onDelete={async (date) => {
+                    await deleteProtection(date);
+                }}
+            />
         </div>
     );
 };

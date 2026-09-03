@@ -115,6 +115,16 @@
  * - note: string (optional)
  * - createdAt: timestamp
  * - updatedAt: timestamp
+ *
+ * Streak Protections Collection (subcollection per user):
+ * Path: streak_protections/{uid}/entries/{YYYY-MM-DD}
+ * - id: string (YYYY-MM-DD, matches date and doc id)
+ * - userId: string (Firebase Auth UID)
+ * - date: string (YYYY-MM-DD local date)
+ * - reason: 'sick' | 'vacation' | 'personal' | 'other'
+ * - notes: string (optional, max 500 chars)
+ * - createdAt: timestamp
+ * - updatedAt: timestamp
  */
 
 export const COLLECTIONS = {
@@ -124,5 +134,6 @@ export const COLLECTIONS = {
   WEEKLY_TEMPLATES: 'weekly_templates',
   WORKOUTS: 'workouts',
   PBS: 'personalBests',
-  WEIGHT_LOGS: 'weight_logs'
+  WEIGHT_LOGS: 'weight_logs',
+  STREAK_PROTECTIONS: 'streak_protections'
 };

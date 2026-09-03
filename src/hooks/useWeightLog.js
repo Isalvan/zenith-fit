@@ -12,25 +12,8 @@ import {
 import { db, auth } from '../firebase';
 import { COLLECTIONS } from '../db/models';
 
-export const toDateId = (date) => {
-    const d = date instanceof Date ? date : new Date(date);
-    const y = d.getFullYear();
-    const m = String(d.getMonth() + 1).padStart(2, '0');
-    const day = String(d.getDate()).padStart(2, '0');
-    return `${y}-${m}-${day}`;
-};
-
-const parseDateId = (id) => {
-    const [y, m, d] = id.split('-').map(Number);
-    return new Date(y, m - 1, d);
-};
-
-const daysBetween = (a, b) => {
-    const ms = 1000 * 60 * 60 * 24;
-    const da = new Date(a.getFullYear(), a.getMonth(), a.getDate());
-    const dbb = new Date(b.getFullYear(), b.getMonth(), b.getDate());
-    return Math.round((dbb - da) / ms);
-};
+import { toDateId, parseDateId, daysBetween } from '../utils/dateUtils';
+export { toDateId, parseDateId, daysBetween };
 
 export const useWeightLog = () => {
     const [entries, setEntries] = useState([]);
