@@ -2,11 +2,6 @@ import { readFile } from 'node:fs/promises';
 import process from 'node:process';
 import { beforeAll, afterAll, beforeEach, describe, expect, it } from 'vitest';
 import {
-    assertFails,
-    assertSucceeds,
-    initializeTestEnvironment
-} from '@firebase/rules-unit-testing';
-import {
     deleteDoc,
     doc,
     getDoc,
@@ -15,10 +10,20 @@ import {
     updateDoc
 } from 'firebase/firestore';
 
-const describeWithEmulator = process.env.FIRESTORE_EMULATOR_HOST ? describe : describe.skip;
+let rulesTesting = null;
+try {
+    rulesTesting = await import('@firebase/rules-unit-testing');
+} catch {
+    // Package only required when running emulator tests via test:rules
+}
+
+const describeWithEmulator = (process.env.FIRESTORE_EMULATOR_HOST && rulesTesting) ? describe : describe.skip;
 const ownerId = 'rules-owner';
 const allowedEmail = 'isalvan12345@gmail.com';
 const entryId = '2026-09-03';
+
+const assertFails = (promise) => rulesTesting?.assertFails(promise);
+const assertSucceeds = (promise) => rulesTesting?.assertSucceeds(promise);
 
 const validProtection = (overrides = {}) => ({
     id: entryId,
@@ -35,7 +40,7 @@ describeWithEmulator('firestore.rules streak protections', () => {
     let testEnv;
 
     beforeAll(async () => {
-        testEnv = await initializeTestEnvironment({
+        testEnv = await rulesTesting.initializeTestEnvironment({
             projectId: 'zenithfit-rules-test',
             firestore: {
                 rules: await readFile('firestore.rules', 'utf8')
