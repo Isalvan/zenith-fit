@@ -1,7 +1,7 @@
 import React, { useState, useEffect, useMemo, useRef } from 'react';
 import { db, auth } from '../firebase';
 import { collection, query, where, onSnapshot, orderBy, deleteDoc, doc, addDoc } from 'firebase/firestore';
-import { Trash2, Edit3, Calendar, Clock, X, GitMerge, Check, ShieldCheck } from 'lucide-react';
+import { Trash2, Edit3, Calendar, Clock, X, GitMerge, Check, ShieldCheck, LayoutGrid, List as ListIcon } from 'lucide-react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { List } from 'react-window';
 import { useToast } from './ui/Toast';
@@ -20,6 +20,7 @@ import ProtectStreakModal from './streak/ProtectStreakModal';
 import DeleteConfirmOverlay from './history/DeleteConfirmOverlay';
 import WorkoutDetailModal from './history/WorkoutDetailModal';
 import WorkoutMergeModal from './history/WorkoutMergeModal';
+import WorkoutHeatmap from './history/WorkoutHeatmap';
 
 const HistoryView = ({ onEditCardio, onEditWorkout }) => {
   const toast = useToast();
@@ -32,6 +33,9 @@ const HistoryView = ({ onEditCardio, onEditWorkout }) => {
   const [isMergeMode, setIsMergeMode] = useState(false);
   const [selectedMergeIds, setSelectedMergeIds] = useState([]);
   const [showMergeModal, setShowMergeModal] = useState(false);
+
+  // View Mode: 'list' | 'heatmap'
+  const [viewMode, setViewMode] = useState('list');
 
   // Protections state
   const { protections, protectionsMap, addProtection, updateProtection, deleteProtection } = useStreakProtections();
@@ -183,7 +187,48 @@ const HistoryView = ({ onEditCardio, onEditWorkout }) => {
             <Badge variant="muted" className="text-[0.55rem] md:text-xs tracking-[0.2em] uppercase font-black">Archivo de Sesiones</Badge>
           </div>
           
-          <div className="flex items-center gap-3">
+          <div className="flex flex-wrap items-center gap-3">
+            {/* Selector de modo de vista */}
+            <div className="flex items-center p-1 bg-white/5 border border-white/10 rounded-2xl">
+              <button
+                type="button"
+                onClick={() => setViewMode('list')}
+                className={`flex items-center gap-2 px-3.5 py-2 rounded-xl text-xs font-black uppercase tracking-wider transition-all cursor-pointer ${
+                  viewMode === 'list'
+                    ? 'bg-accent text-black shadow-[0_0_15px_rgba(var(--accent-rgb),0.3)]'
+                    : 'text-white/40 hover:text-white'
+                }`}
+              >
+                <ListIcon size={14} />
+                <span>Lista</span>
+              </button>
+
+              <button
+                type="button"
+                onClick={() => setViewMode('heatmap')}
+                className={`flex items-center gap-2 px-3.5 py-2 rounded-xl text-xs font-black uppercase tracking-wider transition-all cursor-pointer ${
+                  viewMode === 'heatmap'
+                    ? 'bg-accent text-black shadow-[0_0_15px_rgba(var(--accent-rgb),0.3)]'
+                    : 'text-white/40 hover:text-white'
+                }`}
+              >
+                <LayoutGrid size={14} />
+                <span>Heatmap</span>
+              </button>
+            </div>
+
+            <Button
+              variant="secondary"
+              onClick={() => {
+                setEditingProtectionDate(null);
+                setProtectModalOpen(true);
+              }}
+              icon={ShieldCheck}
+              className="text-xs font-black uppercase tracking-wider"
+            >
+              PROTEGER DÍA
+            </Button>
+
             <Button
               variant={isMergeMode ? 'primary' : 'secondary'}
               onClick={() => {
@@ -217,6 +262,18 @@ const HistoryView = ({ onEditCardio, onEditWorkout }) => {
             className="w-10 h-10 border-2 border-accent/20 border-t-accent rounded-full mx-auto mb-6 shadow-[0_0_20px_rgba(var(--accent-rgb),0.2)]" 
           />
           Sincronizando archivo...
+        </div>
+      ) : viewMode === 'heatmap' ? (
+        <div className="space-y-8">
+          <WorkoutHeatmap
+            workouts={workouts}
+            protections={protections}
+            onSelectWorkout={(workout) => setSelectedWorkout(workout)}
+            onSelectProtection={(date) => {
+              setEditingProtectionDate(date);
+              setProtectModalOpen(true);
+            }}
+          />
         </div>
       ) : combinedTimeline.length === 0 ? (
         <Card className="py-24 md:py-32 text-center border-dashed border-white/5 bg-white/[0.01]">
