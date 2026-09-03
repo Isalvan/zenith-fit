@@ -2,6 +2,7 @@ import React, { useState, useEffect, useMemo } from 'react';
 import { Plus, Save, ChevronLeft, Dumbbell, Calendar, ClipboardList, Focus } from 'lucide-react';
 import { motion, AnimatePresence, Reorder } from 'framer-motion';
 import { EXERCISES as STATIC_EXERCISES } from '../db/exercises';
+import { getExerciseDisplayName } from '../db/exerciseVisuals';
 import { db, auth } from '../firebase';
 import { collection, addDoc, serverTimestamp, doc, updateDoc, onSnapshot, query, where, orderBy, limit } from 'firebase/firestore';
 import { checkAchievements } from '../utils/achievementTracker';
@@ -277,7 +278,7 @@ const WorkoutLogger = ({ onBack, editData = null, config = null }) => {
     const queryLower = searchQuery.toLowerCase();
 
     Object.entries(lib).forEach(([category, list]) => {
-        const filteredList = list.filter(ex => ex.name.toLowerCase().includes(queryLower));
+        const filteredList = list.filter(ex => getExerciseDisplayName(ex).toLowerCase().includes(queryLower));
         if (filteredList.length > 0) {
             filteredLib[category] = filteredList;
         }
