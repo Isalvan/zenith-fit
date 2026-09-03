@@ -5,6 +5,7 @@ import { Button } from '../ui/Button';
 import { Badge } from '../ui/Badge';
 import { useToast } from '../ui/Toast';
 import { areSetsIdentical, resolveSetConflict, buildMergedWorkoutData } from '../../utils/mergeHelpers';
+import { getExerciseGroupingKey, canonicalizeExerciseSnapshot } from '../../utils/exerciseResolution';
 
 const WorkoutMergeModal = ({ isOpen, workoutA, workoutB, onClose, onMergeComplete }) => {
   const toast = useToast();
@@ -23,16 +24,16 @@ const WorkoutMergeModal = ({ isOpen, workoutA, workoutB, onClose, onMergeComplet
   const [mergedExercises, setMergedExercises] = useState([]);
   const [proposalStats, setProposalStats] = useState({ filledA: 0, filledB: 0, conflicts: 0 });
 
-  // Union of all exercise names preserving sequence order
-  const allExNames = useMemo(() => {
+  // Union of all exercise grouping keys preserving sequence order
+  const allExGroupingKeys = useMemo(() => {
     const list = [];
     (workoutA?.exercises || []).forEach(ex => {
-      const nameKey = ex.name.toUpperCase();
-      if (!list.includes(nameKey)) list.push(nameKey);
+      const gKey = getExerciseGroupingKey(ex);
+      if (!list.includes(gKey)) list.push(gKey);
     });
     (workoutB?.exercises || []).forEach(ex => {
-      const nameKey = ex.name.toUpperCase();
-      if (!list.includes(nameKey)) list.push(nameKey);
+      const gKey = getExerciseGroupingKey(ex);
+      if (!list.includes(gKey)) list.push(gKey);
     });
     return list;
   }, [workoutA, workoutB]);
@@ -47,12 +48,13 @@ const WorkoutMergeModal = ({ isOpen, workoutA, workoutB, onClose, onMergeComplet
 
     const proposedList = [];
 
-    allExNames.forEach(nameKey => {
-      const exA = workoutA?.exercises?.find(e => e.name.toUpperCase() === nameKey);
-      const exB = workoutB?.exercises?.find(e => e.name.toUpperCase() === nameKey);
+    allExGroupingKeys.forEach(gKey => {
+      const exA = workoutA?.exercises?.find(e => getExerciseGroupingKey(e) === gKey);
+      const exB = workoutB?.exercises?.find(e => getExerciseGroupingKey(e) === gKey);
 
-      const muscle = exA?.muscle || exB?.muscle || 'OTROS';
-      const type = exA?.type || exB?.type || 'FUERZA';
+      const baseEx = canonicalizeExerciseSnapshot(exA || exB);
+      const muscle = exA?.muscle || exB?.muscle || baseEx.muscle || 'OTROS';
+      const type = exA?.type || exB?.type || baseEx.type || 'FUERZA';
 
       const rawSetsA = exA?.sets || [];
       const rawSetsB = exB?.sets || [];
@@ -78,13 +80,17 @@ const WorkoutMergeModal = ({ isOpen, workoutA, workoutB, onClose, onMergeComplet
       }
 
       if (resolvedSets.length > 0) {
-        proposedList.push({
+        const proposedEx = {
           id: Date.now() + Math.random(),
-          name: exA?.name || exB?.name || nameKey,
+          name: baseEx.name || exA?.name || exB?.name || 'EJERCICIO',
           muscle,
           type,
           sets: resolvedSets
-        });
+        };
+        if (baseEx.exerciseId) {
+          proposedEx.exerciseId = baseEx.exerciseId;
+        }
+        proposedList.push(proposedEx);
       }
     });
 
@@ -110,20 +116,22 @@ const WorkoutMergeModal = ({ isOpen, workoutA, workoutB, onClose, onMergeComplet
     return date.toLocaleDateString('es-ES', { day: 'numeric', month: 'short', year: 'numeric' });
   };
 
-  const isSetIncluded = (exName, setObj, source) => {
-    const targetEx = mergedExercises.find(e => e.name.toUpperCase() === exName.toUpperCase());
+  const isSetIncluded = (exObj, setObj, source) => {
+    const gKey = getExerciseGroupingKey(exObj);
+    const targetEx = mergedExercises.find(e => getExerciseGroupingKey(e) === gKey);
     if (!targetEx) return false;
     return targetEx.sets.some(s =>
       areSetsIdentical(s, setObj) && (s._source === source || (!s._source && Number(s.weight) > 0))
     );
   };
 
-  const toggleSet = (exName, setObj, source) => {
-    const included = isSetIncluded(exName, setObj, source);
+  const toggleSet = (exObj, setObj, source) => {
+    const gKey = getExerciseGroupingKey(exObj);
+    const included = isSetIncluded(exObj, setObj, source);
     if (included) {
       setMergedExercises(prev => {
         return prev.map(ex => {
-          if (ex.name.toUpperCase() !== exName.toUpperCase()) return ex;
+          if (getExerciseGroupingKey(ex) !== gKey) return ex;
           const updatedSets = ex.sets.filter(s =>
             !(areSetsIdentical(s, setObj) && (s._source === source || !s._source))
           );
@@ -132,15 +140,17 @@ const WorkoutMergeModal = ({ isOpen, workoutA, workoutB, onClose, onMergeComplet
       });
       toast(`Deseleccionada serie ${setObj.weight || 0}kg × ${setObj.reps || 0}`, 'info');
     } else {
-      transferSet(exName, setObj, source);
+      transferSet(exObj, setObj, source);
       toast(`Añadida serie ${setObj.weight || 0}kg × ${setObj.reps || 0}`, 'info');
     }
   };
 
   // Transfer an entire exercise from A or B into Merged
   const transferExercise = (ex, source) => {
+    const gKey = getExerciseGroupingKey(ex);
+    const canonical = canonicalizeExerciseSnapshot(ex);
     setMergedExercises((prev) => {
-      const existingIdx = prev.findIndex(e => e.name.toUpperCase() === ex.name.toUpperCase());
+      const existingIdx = prev.findIndex(e => getExerciseGroupingKey(e) === gKey);
       if (existingIdx >= 0) {
         const updated = [...prev];
         const newSets = (ex.sets || []).map(s => ({ ...s, _source: source }));
@@ -150,22 +160,28 @@ const WorkoutMergeModal = ({ isOpen, workoutA, workoutB, onClose, onMergeComplet
         };
         return updated;
       } else {
-        return [...prev, {
+        const newMerged = {
           id: Date.now() + Math.random(),
-          name: ex.name,
-          muscle: ex.muscle || 'OTROS',
-          type: ex.type || 'FUERZA',
+          name: canonical.name || ex.name,
+          muscle: canonical.muscle || ex.muscle || 'OTROS',
+          type: canonical.type || ex.type || 'FUERZA',
           sets: (ex.sets || []).map(s => ({ ...s, _source: source }))
-        }];
+        };
+        if (canonical.exerciseId) {
+          newMerged.exerciseId = canonical.exerciseId;
+        }
+        return [...prev, newMerged];
       }
     });
     toast(`Añadido "${ex.name}" a la fusión desde ${source}`, 'info');
   };
 
   // Transfer a single set from A or B into Merged exercise
-  const transferSet = (exName, setObj, source) => {
+  const transferSet = (exObj, setObj, source) => {
+    const gKey = getExerciseGroupingKey(exObj);
+    const canonical = canonicalizeExerciseSnapshot(exObj);
     setMergedExercises((prev) => {
-      const existingIdx = prev.findIndex(e => e.name.toUpperCase() === exName.toUpperCase());
+      const existingIdx = prev.findIndex(e => getExerciseGroupingKey(e) === gKey);
       if (existingIdx >= 0) {
         const updated = [...prev];
         updated[existingIdx] = {
@@ -174,13 +190,17 @@ const WorkoutMergeModal = ({ isOpen, workoutA, workoutB, onClose, onMergeComplet
         };
         return updated;
       } else {
-        return [...prev, {
+        const newMerged = {
           id: Date.now() + Math.random(),
-          name: exName,
-          muscle: 'OTROS',
-          type: 'FUERZA',
+          name: canonical.name || exObj.name || (typeof exObj === 'string' ? exObj : 'EJERCICIO'),
+          muscle: canonical.muscle || exObj.muscle || 'OTROS',
+          type: canonical.type || exObj.type || 'FUERZA',
           sets: [{ ...setObj, _source: source }]
-        }];
+        };
+        if (canonical.exerciseId) {
+          newMerged.exerciseId = canonical.exerciseId;
+        }
+        return [...prev, newMerged];
       }
     });
   };
@@ -466,14 +486,16 @@ const WorkoutMergeModal = ({ isOpen, workoutA, workoutB, onClose, onMergeComplet
               </div>
 
               {/* SYMMETRIC EXERCISES MATRIX ROW BY ROW */}
+              {/* SYMMETRIC EXERCISES MATRIX ROW BY ROW */}
               <div className="space-y-4">
                 <div className="text-[0.6rem] font-black text-white/40 uppercase tracking-widest border-b border-white/10 pb-2">
-                  Matriz Simétrica de Ejercicios ({allExNames.length} Ejercicios Totales)
+                  Matriz Simétrica de Ejercicios ({allExGroupingKeys.length} Ejercicios Totales)
                 </div>
 
-                {allExNames.map((nameKey, exRowIdx) => {
-                  const exA = workoutA?.exercises?.find(e => e.name.toUpperCase() === nameKey);
-                  const exB = workoutB?.exercises?.find(e => e.name.toUpperCase() === nameKey);
+                {allExGroupingKeys.map((gKey, exRowIdx) => {
+                  const exA = workoutA?.exercises?.find(e => getExerciseGroupingKey(e) === gKey);
+                  const exB = workoutB?.exercises?.find(e => getExerciseGroupingKey(e) === gKey);
+                  const displayLabel = exA?.name || exB?.name || gKey;
 
                   return (
                     <div key={exRowIdx} className="grid grid-cols-1 lg:grid-cols-2 gap-6 items-stretch">
@@ -494,11 +516,11 @@ const WorkoutMergeModal = ({ isOpen, workoutA, workoutB, onClose, onMergeComplet
                             <div className="space-y-1">
                               {(exA.sets || []).map((s, sIdx) => {
                                 const isRelleno = (Number(s.weight) || 0) > 0 || (Number(s.reps) || 0) > 0;
-                                const selected = isSetIncluded(exA.name, s, 'A');
+                                const selected = isSetIncluded(exA, s, 'A');
                                 return (
                                   <div
                                     key={sIdx}
-                                    onClick={() => toggleSet(exA.name, s, 'A')}
+                                    onClick={() => toggleSet(exA, s, 'A')}
                                     className={`flex items-center justify-between text-[0.7rem] p-1.5 rounded-lg border cursor-pointer transition-all ${
                                       selected
                                         ? 'bg-accent/20 border-accent text-accent font-bold shadow-[0_0_12px_rgba(var(--accent-rgb),0.2)]'
@@ -521,7 +543,7 @@ const WorkoutMergeModal = ({ isOpen, workoutA, workoutB, onClose, onMergeComplet
                       ) : (
                         /* Empty Placeholder Card A */
                         <div className="p-4 rounded-2xl border border-dashed border-white/10 bg-white/[0.01] flex flex-col items-center justify-center min-h-[100px] text-center space-y-1">
-                          <span className="font-bold text-xs uppercase text-white/30">{nameKey}</span>
+                          <span className="font-bold text-xs uppercase text-white/30">{displayLabel}</span>
                           <span className="text-[0.6rem] text-white/20 font-bold uppercase tracking-widest">
                             [ Sin datos en Sesión A ]
                           </span>
@@ -545,11 +567,11 @@ const WorkoutMergeModal = ({ isOpen, workoutA, workoutB, onClose, onMergeComplet
                             <div className="space-y-1">
                               {(exB.sets || []).map((s, sIdx) => {
                                 const isRelleno = (Number(s.weight) || 0) > 0 || (Number(s.reps) || 0) > 0;
-                                const selected = isSetIncluded(exB.name, s, 'B');
+                                const selected = isSetIncluded(exB, s, 'B');
                                 return (
                                   <div
                                     key={sIdx}
-                                    onClick={() => toggleSet(exB.name, s, 'B')}
+                                    onClick={() => toggleSet(exB, s, 'B')}
                                     className={`flex items-center justify-between text-[0.7rem] p-1.5 rounded-lg border cursor-pointer transition-all ${
                                       selected
                                         ? 'bg-purple-500/20 border-purple-400 text-purple-300 font-bold shadow-[0_0_12px_rgba(168,85,247,0.2)]'
@@ -572,7 +594,7 @@ const WorkoutMergeModal = ({ isOpen, workoutA, workoutB, onClose, onMergeComplet
                       ) : (
                         /* Empty Placeholder Card B */
                         <div className="p-4 rounded-2xl border border-dashed border-white/10 bg-white/[0.01] flex flex-col items-center justify-center min-h-[100px] text-center space-y-1">
-                          <span className="font-bold text-xs uppercase text-white/30">{nameKey}</span>
+                          <span className="font-bold text-xs uppercase text-white/30">{displayLabel}</span>
                           <span className="text-[0.6rem] text-white/20 font-bold uppercase tracking-widest">
                             [ Sin datos en Sesión B ]
                           </span>

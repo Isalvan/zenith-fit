@@ -9,6 +9,7 @@ import { Input } from '../ui/Input';
 import { Badge } from '../ui/Badge';
 import { EXERCISES as STATIC_EXERCISES } from '../../db/exercises';
 import { useToast } from '../ui/Toast';
+import { deduplicateCustomExercises } from '../../utils/exerciseResolution';
 
 const LibraryManager = () => {
     const toast = useToast();
@@ -29,7 +30,10 @@ const LibraryManager = () => {
         
         const q = query(collection(db, 'custom_exercises'), where('userId', '==', auth.currentUser.uid));
         const unsub = onSnapshot(q, (snap) => {
-            setCustomExercises(snap.docs.map(doc => ({ id: doc.id, ...doc.data() })));
+            setCustomExercises(snap.docs.map(customDoc => {
+                const data = customDoc.data();
+                return { ...data, docId: customDoc.id, exerciseId: data.exerciseId || data.id || customDoc.id };
+            }));
             setLoading(false);
         }, (err) => {
             console.error(err);
@@ -64,7 +68,7 @@ const LibraryManager = () => {
             };
 
             if (editingEx) {
-                await setDoc(doc(db, 'custom_exercises', editingEx.id), data, { merge: true });
+                await setDoc(doc(db, 'custom_exercises', editingEx.docId), data, { merge: true });
             } else {
                 await addDoc(collection(db, 'custom_exercises'), data);
             }
@@ -85,11 +89,13 @@ const LibraryManager = () => {
         setIsCreating(true);
     };
 
+    const visibleCustomExercises = deduplicateCustomExercises(customExercises);
+
     const filteredStatic = Object.entries(STATIC_EXERCISES).flatMap(([muscle, list]) => 
         list.filter(ex => ex.name.toLowerCase().includes(searchQuery.toLowerCase()))
     );
 
-    const filteredCustom = customExercises.filter(ex => 
+    const filteredCustom = visibleCustomExercises.filter(ex => 
         ex.name.toLowerCase().includes(searchQuery.toLowerCase())
     );
 
@@ -126,7 +132,7 @@ const LibraryManager = () => {
 
                     <div className="space-y-2">
                         {filteredCustom.map(ex => (
-                            <Card key={ex.id} className="p-4 bg-white/[0.02] border-white/5 flex items-center justify-between group hover:border-accent/20 transition-all">
+                            <Card key={ex.docId} className="p-4 bg-white/[0.02] border-white/5 flex items-center justify-between group hover:border-accent/20 transition-all">
                                 <div className="flex flex-col">
                                     <span className="text-[0.85rem] font-black text-white uppercase tracking-tight">{ex.name}</span>
                                     <div className="flex gap-2 mt-1">
@@ -137,7 +143,7 @@ const LibraryManager = () => {
                                 </div>
                                 <div className="flex gap-2 opacity-0 group-hover:opacity-100 transition-opacity">
                                     <button onClick={() => startEdit(ex)} className="p-2 text-white/40 hover:text-accent transition-colors"><Edit2 size={16} /></button>
-                                    <button onClick={() => handleDelete(ex.id)} className="p-2 text-white/40 hover:text-red-500 transition-colors"><Trash2 size={16} /></button>
+                                    <button onClick={() => handleDelete(ex.docId)} className="p-2 text-white/40 hover:text-red-500 transition-colors"><Trash2 size={16} /></button>
                                 </div>
                             </Card>
                         ))}

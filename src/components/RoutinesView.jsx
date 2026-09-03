@@ -9,6 +9,7 @@ import { motion, AnimatePresence } from 'framer-motion';
 import { EXERCISES as STATIC_EXERCISES } from '../db/exercises';
 import { useToast } from './ui/Toast';
 import { normalizeWeeklyPlan, getCurrentCycleWeek } from '../utils/routineUtils';
+import { resolveExercise, canonicalizeExerciseSnapshot, deduplicateCustomExercises, normalizeExerciseString } from '../utils/exerciseResolution';
 
 const DAYS_OF_WEEK = [
   { id: 1, label: 'Lunes', short: 'L' },
@@ -96,15 +97,21 @@ const JsonImportExportModal = ({ isOpen, onClose, routines, onImport, onReplaceE
     try {
       const qCustom = query(collection(db, 'custom_exercises'), where('userId', '==', auth.currentUser.uid));
       const snap = await getDocs(qCustom);
-      const customEx = snap.docs.map(d => d.data());
+      const customEx = snap.docs.map(d => {
+        const data = d.data();
+        return { ...data, docId: d.id, exerciseId: data.exerciseId || data.id || d.id };
+      });
 
       const staticExList = Object.values(STATIC_EXERCISES).flat().map(ex => ({
+        exerciseId: ex.exerciseId,
         name: ex.name,
         muscle: ex.muscle,
         type: ex.type
       }));
 
-      const customExList = customEx.map(ex => ({
+      const uniqueCustom = deduplicateCustomExercises(customEx);
+      const customExList = uniqueCustom.map(ex => ({
+        ...(ex.exerciseId ? { exerciseId: ex.exerciseId } : {}),
         name: ex.name,
         muscle: ex.muscle,
         type: ex.type,
@@ -721,63 +728,85 @@ const RoutinesView = ({ onStartRoutine, onEditRoutine }) => {
       // 1. Fetch current custom exercises
       const qCustom = query(collection(db, 'custom_exercises'), where('userId', '==', auth.currentUser.uid));
       const snap = await getDocs(qCustom);
-      const customEx = snap.docs.map(d => d.data());
+      const customEx = snap.docs.map(d => {
+        const data = d.data();
+        return { ...data, docId: d.id, exerciseId: data.exerciseId || data.id || d.id };
+      });
 
-      // 2. Build a Set of all known exercise names (uppercase for normalization)
-      const knownExerciseNames = new Set();
-      
-      // Add static exercises
+      // 2. Build a Set of all known exercises (both base and custom)
+      const knownExerciseKeys = new Set();
       Object.values(STATIC_EXERCISES).flat().forEach(ex => {
-        knownExerciseNames.add(ex.name.toUpperCase());
+        knownExerciseKeys.add(ex.exerciseId);
+        knownExerciseKeys.add(ex.name.toUpperCase());
       });
-      
-      // Add custom exercises
+      const customIdByName = new Map();
       customEx.forEach(ex => {
-        if (ex.name) knownExerciseNames.add(ex.name.toUpperCase());
+        if (ex.exerciseId) knownExerciseKeys.add(ex.exerciseId);
+        if (ex.name) {
+          knownExerciseKeys.add(ex.name.toUpperCase());
+          customIdByName.set(normalizeExerciseString(ex.name), ex.exerciseId || null);
+        }
       });
 
-      // 3. Find and create missing exercises
+      // 3. Find and create missing exercises only if truly unknown
       for (const r of parsedRoutines) {
         if (!r.exercises) continue;
         for (const ex of r.exercises) {
-          if (!ex.name) continue;
-          
-          const normalizedName = ex.name.toUpperCase();
-          if (!knownExerciseNames.has(normalizedName)) {
-            // It's a new exercise, let's create it
+          if (!ex.name && !ex.exerciseId) continue;
+          const resolved = resolveExercise(ex);
+          // Si es base, nunca crearlo en custom_exercises
+          if (resolved.isBase) continue;
+
+          const normName = resolved.name.toUpperCase();
+          if (!knownExerciseKeys.has(normName) && (!resolved.exerciseId || !knownExerciseKeys.has(resolved.exerciseId))) {
+            const customExerciseId = `custom-${Date.now()}-${Math.floor(Math.random() * 1000)}`;
             const newExData = {
-              name: normalizedName,
-              muscle: ex.muscle || 'OTROS',
-              type: ex.type || 'FUERZA',
+              name: normName,
+              muscle: resolved.muscle || ex.muscle || 'OTROS',
+              type: resolved.type || ex.type || 'FUERZA',
               userId: auth.currentUser.uid,
-              id: `custom-${Date.now()}-${Math.floor(Math.random() * 1000)}`
+              exerciseId: customExerciseId,
+              id: customExerciseId
             };
-            
             await addDoc(collection(db, 'custom_exercises'), newExData);
-            knownExerciseNames.add(normalizedName); // Add to set so we don't duplicate it if it appears again
+            knownExerciseKeys.add(normName);
+            knownExerciseKeys.add(customExerciseId);
+            customIdByName.set(normalizeExerciseString(normName), customExerciseId);
           }
         }
       }
 
-      // 4. Import the routines
+      // 4. Import the routines with canonical snapshots
       for (const r of parsedRoutines) {
         if (!r.name) continue;
         
-        // Ensure exercise names are stored uppercase to match dictionary
-        const processedExercises = (r.exercises || []).map(ex => ({
-          ...ex,
-          name: ex.name ? ex.name.toUpperCase() : 'UNKNOWN',
-          muscle: ex.muscle || 'OTROS',
-          type: ex.type || 'FUERZA',
-          mainName: ex.mainName ? ex.mainName.toUpperCase() : (ex.name ? ex.name.toUpperCase() : 'UNKNOWN'),
-          mainMuscle: ex.mainMuscle || ex.muscle || 'OTROS',
-          mainType: ex.mainType || ex.type || 'FUERZA',
-          alternatives: (ex.alternatives || []).map(alt => ({
-            name: alt.name ? alt.name.toUpperCase() : '',
-            muscle: alt.muscle || 'OTROS',
-            type: alt.type || 'FUERZA'
-          }))
-        }));
+        const processedExercises = (r.exercises || []).map(ex => {
+          const importedExerciseId = ex.exerciseId || customIdByName.get(normalizeExerciseString(ex.name));
+          const canonical = canonicalizeExerciseSnapshot({
+            ...ex,
+            ...(importedExerciseId ? { exerciseId: importedExerciseId } : {})
+          });
+          return {
+            ...(canonical.exerciseId ? { exerciseId: canonical.exerciseId } : {}),
+            name: canonical.name || 'UNKNOWN',
+            muscle: canonical.muscle || 'OTROS',
+            type: canonical.type || 'FUERZA',
+            mainName: canonical.mainName || canonical.name || 'UNKNOWN',
+            mainMuscle: canonical.mainMuscle || canonical.muscle || 'OTROS',
+            mainType: canonical.mainType || canonical.type || 'FUERZA',
+            ...(canonical.mainExerciseId ? { mainExerciseId: canonical.mainExerciseId } : {}),
+            alternatives: (canonical.alternatives || []).map(alt => {
+              const canonAlt = canonicalizeExerciseSnapshot(alt);
+              return {
+                ...(canonAlt.exerciseId ? { exerciseId: canonAlt.exerciseId } : {}),
+                name: canonAlt.name || '',
+                muscle: canonAlt.muscle || 'OTROS',
+                type: canonAlt.type || 'FUERZA'
+              };
+            }),
+            sets: ex.sets || []
+          };
+        });
 
         await addDoc(collection(db, 'routines'), {
           userId: auth.currentUser.uid,
@@ -818,44 +847,77 @@ const RoutinesView = ({ onStartRoutine, onEditRoutine }) => {
       // 1. Fetch current custom exercises
       const qCustom = query(collection(db, 'custom_exercises'), where('userId', '==', auth.currentUser.uid));
       const snap = await getDocs(qCustom);
-      const customEx = snap.docs.map(d => d.data());
+      const customEx = snap.docs.map(d => {
+        const data = d.data();
+        return { ...data, docId: d.id, exerciseId: data.exerciseId || data.id || d.id };
+      });
 
-      const knownExerciseNames = new Set();
-      Object.values(STATIC_EXERCISES).flat().forEach(ex => knownExerciseNames.add(ex.name.toUpperCase()));
-      customEx.forEach(ex => { if (ex.name) knownExerciseNames.add(ex.name.toUpperCase()); });
+      const knownExerciseKeys = new Set();
+      Object.values(STATIC_EXERCISES).flat().forEach(ex => {
+        knownExerciseKeys.add(ex.exerciseId);
+        knownExerciseKeys.add(ex.name.toUpperCase());
+      });
+      const customIdByName = new Map();
+      customEx.forEach(ex => {
+        if (ex.exerciseId) knownExerciseKeys.add(ex.exerciseId);
+        if (ex.name) {
+          knownExerciseKeys.add(ex.name.toUpperCase());
+          customIdByName.set(normalizeExerciseString(ex.name), ex.exerciseId || null);
+        }
+      });
 
-      // 2. Create missing custom exercises
+      // 2. Create missing custom exercises only if truly unknown
       for (const ex of rawExercises) {
-        if (!ex.name) continue;
-        const normalizedName = ex.name.toUpperCase();
-        if (!knownExerciseNames.has(normalizedName)) {
+        if (!ex.name && !ex.exerciseId) continue;
+        const resolved = resolveExercise(ex);
+        if (resolved.isBase) continue;
+
+        const normName = resolved.name.toUpperCase();
+        if (!knownExerciseKeys.has(normName) && (!resolved.exerciseId || !knownExerciseKeys.has(resolved.exerciseId))) {
+          const customExerciseId = `custom-${Date.now()}-${Math.floor(Math.random() * 1000)}`;
           const newExData = {
-            name: normalizedName,
-            muscle: ex.muscle || 'OTROS',
-            type: ex.type || 'FUERZA',
+            name: normName,
+            muscle: resolved.muscle || ex.muscle || 'OTROS',
+            type: resolved.type || ex.type || 'FUERZA',
             userId: auth.currentUser.uid,
-            id: `custom-${Date.now()}-${Math.floor(Math.random() * 1000)}`
+            exerciseId: customExerciseId,
+            id: customExerciseId
           };
           await addDoc(collection(db, 'custom_exercises'), newExData);
-          knownExerciseNames.add(normalizedName);
+          knownExerciseKeys.add(normName);
+          knownExerciseKeys.add(customExerciseId);
+          customIdByName.set(normalizeExerciseString(normName), customExerciseId);
         }
       }
 
-      // 3. Process exercises
-      const processedExercises = rawExercises.map(ex => ({
-        ...ex,
-        name: ex.name ? ex.name.toUpperCase() : 'UNKNOWN',
-        muscle: ex.muscle || 'OTROS',
-        type: ex.type || 'FUERZA',
-        mainName: ex.mainName ? ex.mainName.toUpperCase() : (ex.name ? ex.name.toUpperCase() : 'UNKNOWN'),
-        mainMuscle: ex.mainMuscle || ex.muscle || 'OTROS',
-        mainType: ex.mainType || ex.type || 'FUERZA',
-        alternatives: (ex.alternatives || []).map(alt => ({
-          name: alt.name ? alt.name.toUpperCase() : '',
-          muscle: alt.muscle || 'OTROS',
-          type: alt.type || 'FUERZA'
-        }))
-      }));
+      // 3. Process exercises with canonical snapshots
+      const processedExercises = rawExercises.map(ex => {
+        const importedExerciseId = ex.exerciseId || customIdByName.get(normalizeExerciseString(ex.name));
+        const canonical = canonicalizeExerciseSnapshot({
+          ...ex,
+          ...(importedExerciseId ? { exerciseId: importedExerciseId } : {})
+        });
+        return {
+          ...(canonical.exerciseId ? { exerciseId: canonical.exerciseId } : {}),
+          name: canonical.name || 'UNKNOWN',
+          muscle: canonical.muscle || 'OTROS',
+          type: canonical.type || 'FUERZA',
+          mainName: canonical.mainName || canonical.name || 'UNKNOWN',
+          mainMuscle: canonical.mainMuscle || canonical.muscle || 'OTROS',
+          mainType: canonical.mainType || canonical.type || 'FUERZA',
+          ...(canonical.mainExerciseId ? { mainExerciseId: canonical.mainExerciseId } : {}),
+          alternatives: (canonical.alternatives || []).map(alt => {
+            const canonAlt = canonicalizeExerciseSnapshot(alt);
+            return {
+              ...(canonAlt.exerciseId ? { exerciseId: canonAlt.exerciseId } : {}),
+              name: canonAlt.name || '',
+              muscle: canonAlt.muscle || 'OTROS',
+              type: canonAlt.type || 'FUERZA'
+            };
+          }),
+          sets: ex.sets || []
+        };
+      });
 
       // 4. Update ONLY exercises on the target routine
       await updateDoc(doc(db, 'routines', targetRoutineId), {
