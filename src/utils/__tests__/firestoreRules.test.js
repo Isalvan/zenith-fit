@@ -1,0 +1,131 @@
+import { readFile } from 'node:fs/promises';
+import process from 'node:process';
+import { beforeAll, afterAll, beforeEach, describe, expect, it } from 'vitest';
+import {
+    assertFails,
+    assertSucceeds,
+    initializeTestEnvironment
+} from '@firebase/rules-unit-testing';
+import {
+    deleteDoc,
+    doc,
+    getDoc,
+    serverTimestamp,
+    setDoc,
+    updateDoc
+} from 'firebase/firestore';
+
+const describeWithEmulator = process.env.FIRESTORE_EMULATOR_HOST ? describe : describe.skip;
+const ownerId = 'rules-owner';
+const allowedEmail = 'isalvan12345@gmail.com';
+const entryId = '2026-09-03';
+
+const validProtection = (overrides = {}) => ({
+    id: entryId,
+    userId: ownerId,
+    date: entryId,
+    reason: 'sick',
+    notes: 'Reposo',
+    createdAt: serverTimestamp(),
+    updatedAt: serverTimestamp(),
+    ...overrides
+});
+
+describeWithEmulator('firestore.rules streak protections', () => {
+    let testEnv;
+
+    beforeAll(async () => {
+        testEnv = await initializeTestEnvironment({
+            projectId: 'zenithfit-rules-test',
+            firestore: {
+                rules: await readFile('firestore.rules', 'utf8')
+            }
+        });
+    });
+
+    beforeEach(async () => {
+        await testEnv.clearFirestore();
+    });
+
+    afterAll(async () => {
+        await testEnv?.cleanup();
+    });
+
+    const ownerDb = () => testEnv
+        .authenticatedContext(ownerId, { email: allowedEmail })
+        .firestore();
+    const otherDb = () => testEnv
+        .authenticatedContext('other-user', { email: allowedEmail })
+        .firestore();
+    const protectionRef = (database = ownerDb(), id = entryId) => doc(
+        database,
+        'streak_protections',
+        ownerId,
+        'entries',
+        id
+    );
+
+    it('allows the owner to create, read, update and delete a valid protection', async () => {
+        const ref = protectionRef();
+        await assertSucceeds(setDoc(ref, validProtection()));
+        await assertSucceeds(getDoc(ref));
+        await assertSucceeds(updateDoc(ref, {
+            reason: 'vacation',
+            notes: 'Viaje',
+            updatedAt: serverTimestamp()
+        }));
+        await assertSucceeds(deleteDoc(ref));
+    });
+
+    it('denies access from another user', async () => {
+        const ownerRef = protectionRef();
+        await assertSucceeds(setDoc(ownerRef, validProtection()));
+
+        const foreignRef = protectionRef(otherDb());
+        await assertFails(getDoc(foreignRef));
+        await assertFails(updateDoc(foreignRef, {
+            reason: 'personal',
+            updatedAt: serverTimestamp()
+        }));
+        await assertFails(deleteDoc(foreignRef));
+    });
+
+    it('rejects invalid ids, reasons, oversized notes and unexpected fields', async () => {
+        await assertFails(setDoc(
+            protectionRef(ownerDb(), 'different-id'),
+            validProtection()
+        ));
+        await assertFails(setDoc(
+            protectionRef(),
+            validProtection({ reason: 'invalid' })
+        ));
+        await assertFails(setDoc(
+            protectionRef(),
+            validProtection({ notes: 'a'.repeat(501) })
+        ));
+        await assertFails(setDoc(
+            protectionRef(),
+            validProtection({ premium: true })
+        ));
+    });
+
+    it('keeps id, userId, date and createdAt immutable', async () => {
+        const ref = protectionRef();
+        await assertSucceeds(setDoc(ref, validProtection()));
+        const snapshot = await getDoc(ref);
+        const createdAt = snapshot.data().createdAt;
+
+        await assertFails(setDoc(ref, {
+            ...snapshot.data(),
+            date: '2026-09-04',
+            updatedAt: serverTimestamp()
+        }));
+        await assertFails(setDoc(ref, {
+            ...snapshot.data(),
+            createdAt: serverTimestamp(),
+            updatedAt: serverTimestamp()
+        }));
+
+        expect(createdAt).toBeDefined();
+    });
+});

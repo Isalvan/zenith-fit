@@ -185,18 +185,6 @@ const HistoryView = ({ onEditCardio, onEditWorkout }) => {
           
           <div className="flex items-center gap-3">
             <Button
-              variant="secondary"
-              onClick={() => {
-                setEditingProtectionDate(null);
-                setProtectModalOpen(true);
-              }}
-              icon={ShieldCheck}
-              className="text-xs font-black uppercase tracking-wider"
-            >
-              PROTEGER DÍA
-            </Button>
-
-            <Button
               variant={isMergeMode ? 'primary' : 'secondary'}
               onClick={() => {
                 setIsMergeMode(!isMergeMode);
@@ -258,6 +246,16 @@ const HistoryView = ({ onEditCardio, onEditWorkout }) => {
                   const protection = item.data;
                   const isConfirmingDelete = protectionToDelete === protection.date;
                   const reasonLabel = REASON_LABELS[protection.reason] || protection.reason || 'Día Protegido';
+                  const todayId = toDateId(new Date());
+                  const isFuture = protection.date > todayId;
+                  const hasStrengthWorkout = workouts.some(
+                    (workout) => workout.sessionType !== 'cardio' && toDateId(workout.createdAt) === protection.date
+                  );
+                  const protectionStatus = hasStrengthWorkout
+                    ? 'Sin efecto: entrenaste ese día'
+                    : isFuture
+                      ? 'Protección programada'
+                      : 'Racha preservada (día neutral)';
 
                   return (
                     <div style={{ ...style, paddingBottom: '16px' }}>
@@ -297,7 +295,7 @@ const HistoryView = ({ onEditCardio, onEditWorkout }) => {
                                       {reasonLabel}
                                     </h3>
                                     <p className="text-xs text-accent font-bold uppercase tracking-wider mt-1.5">
-                                      Racha preservada (Día neutral)
+                                      {protectionStatus}
                                     </p>
                                   </div>
 
@@ -325,7 +323,7 @@ const HistoryView = ({ onEditCardio, onEditWorkout }) => {
                               </div>
 
                               {protection.notes && (
-                                <div className="mt-4 p-3 rounded-xl bg-white/[0.02] border border-white/5 text-xs text-white/70 italic">
+                                <div className="mt-4 p-3 rounded-xl bg-white/[0.02] border border-white/5 text-xs text-white/70 italic break-words line-clamp-3" title={protection.notes}>
                                   "{protection.notes}"
                                 </div>
                               )}
@@ -357,9 +355,15 @@ const HistoryView = ({ onEditCardio, onEditWorkout }) => {
                         <DeleteConfirmOverlay
                           isVisible={isConfirmingDelete}
                           onConfirm={async () => {
-                            await deleteProtection(protection.date);
-                            setProtectionToDelete(null);
-                            toast('Protección eliminada', 'success');
+                            try {
+                              await deleteProtection(protection.date);
+                              setProtectionToDelete(null);
+                              toast('Protección eliminada', 'success');
+                            } catch (err) {
+                              console.error('Error deleting streak protection:', err);
+                              setProtectionToDelete(null);
+                              toast('No se pudo eliminar la protección', 'error');
+                            }
                           }}
                           onCancel={() => setProtectionToDelete(null)}
                         />

@@ -5,9 +5,10 @@ import {
     onSnapshot,
     orderBy,
     query,
-    setDoc,
     updateDoc,
     deleteDoc,
+    deleteField,
+    runTransaction,
     serverTimestamp
 } from 'firebase/firestore';
 import { db, auth } from '../firebase';
@@ -102,7 +103,11 @@ export const useStreakProtections = () => {
             data.notes = trimmedNotes;
         }
 
-        await setDoc(ref, data);
+        await runTransaction(db, async (transaction) => {
+            const existing = await transaction.get(ref);
+            if (existing.exists()) throw new Error('PROTECTION_ALREADY_EXISTS');
+            transaction.set(ref, data);
+        });
         return dateId;
     }, []);
 
@@ -136,7 +141,7 @@ export const useStreakProtections = () => {
             updates.notes = trimmedNotes;
         } else {
             // Delete notes field if emptied
-            updates.notes = '';
+            updates.notes = deleteField();
         }
 
         await updateDoc(ref, updates);
@@ -145,7 +150,7 @@ export const useStreakProtections = () => {
 
     const deleteProtection = useCallback(async (dateOrId) => {
         if (!auth.currentUser) throw new Error('AUTH_REQUIRED');
-        const dateId = typeof dateOrId === 'string' && dateOrId.includes('-') ? dateOrId : toDateId(dateOrId);
+        const dateId = toDateId(dateOrId);
         const ref = doc(
             db,
             COLLECTIONS.STREAK_PROTECTIONS,
@@ -159,7 +164,7 @@ export const useStreakProtections = () => {
 
     const getProtectionForDate = useCallback(
         (dateOrId) => {
-            const dateId = typeof dateOrId === 'string' && dateOrId.includes('-') ? dateOrId : toDateId(dateOrId);
+            const dateId = toDateId(dateOrId);
             return protectionsMap.get(dateId) || null;
         },
         [protectionsMap]

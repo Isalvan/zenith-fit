@@ -1,10 +1,9 @@
 ﻿import { useState, useEffect } from 'react';
 import { db, auth } from '../firebase';
 import { collection, query, where, onSnapshot, orderBy, doc, limit } from 'firebase/firestore';
-import { COLLECTIONS } from '../db/models';
 import { calculateCanonicalStreak } from '../utils/streakCalculator';
 
-export const useDashboardMetrics = () => {
+export const useDashboardMetrics = (protections = []) => {
     const [metrics, setMetrics] = useState({ 
         effectiveSetsWeek: 0, 
         sessionsWeek: 0,
@@ -20,7 +19,7 @@ export const useDashboardMetrics = () => {
 
         let target = 4;
         let localWorkouts = [];
-        let localProtections = [];
+        let midnightTimer;
 
         const calculateMetrics = (workoutsData, protectionsData, weeklyTarget) => {
             const now = new Date();
@@ -69,7 +68,7 @@ export const useDashboardMetrics = () => {
                     target = Math.max(1, Math.round(data.monthlyTarget / 4));
                 }
             }
-            calculateMetrics(localWorkouts, localProtections, target);
+            calculateMetrics(localWorkouts, protections, target);
         }, (err) => console.error(err));
 
         const qWorkouts = query(
@@ -83,34 +82,35 @@ export const useDashboardMetrics = () => {
                 ...d.data(),
                 createdAt: d.data().createdAt?.toDate() || new Date()
             }));
-            calculateMetrics(localWorkouts, localProtections, target);
+            calculateMetrics(localWorkouts, protections, target);
         }, (err) => {
             console.error(err);
             setLoading(false);
         });
 
-        const qProtections = query(
-            collection(db, COLLECTIONS.STREAK_PROTECTIONS, auth.currentUser.uid, 'entries'),
-            orderBy('date', 'desc')
-        );
-        const unsubProtections = onSnapshot(qProtections, (querySnapshot) => {
-            localProtections = querySnapshot.docs.map(d => ({
-                id: d.id,
-                ...d.data(),
-                date: d.data().date || d.id
-            }));
-            calculateMetrics(localWorkouts, localProtections, target);
-        }, (err) => {
-            console.error(err);
-            calculateMetrics(localWorkouts, localProtections, target);
-        });
+        const scheduleMidnightRecalculation = () => {
+            const now = new Date();
+            const nextMidnight = new Date(
+                now.getFullYear(),
+                now.getMonth(),
+                now.getDate() + 1,
+                0,
+                0,
+                1
+            );
+            midnightTimer = window.setTimeout(() => {
+                calculateMetrics(localWorkouts, protections, target);
+                scheduleMidnightRecalculation();
+            }, nextMidnight.getTime() - now.getTime());
+        };
+        scheduleMidnightRecalculation();
 
         return () => {
+            window.clearTimeout(midnightTimer);
             unsubSettings();
             unsubWorkouts();
-            unsubProtections();
         };
-    }, []);
+    }, [protections]);
 
     return { metrics, loading };
 };

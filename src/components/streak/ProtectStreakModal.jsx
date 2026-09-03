@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { AnimatePresence } from 'framer-motion';
+import { AnimatePresence, motion as Motion } from 'framer-motion';
 import { ShieldCheck, Calendar, AlertCircle, Trash2, X, Check } from 'lucide-react';
 import { Button } from '../ui/Button';
 import { Badge } from '../ui/Badge';
@@ -24,7 +24,7 @@ export const ProtectStreakModal = ({
 }) => {
     const toast = useToast();
     const [selectedDate, setSelectedDate] = useState(() => toDateId(new Date()));
-    const [reason, setReason] = useState('personal');
+    const [reason, setReason] = useState('');
     const [notes, setNotes] = useState('');
     const [isSaving, setIsSaving] = useState(false);
     const [isDeleting, setIsDeleting] = useState(false);
@@ -48,7 +48,7 @@ export const ProtectStreakModal = ({
             setReason(existingProtection.reason || 'personal');
             setNotes(existingProtection.notes || '');
         } else {
-            setReason('personal');
+            setReason('');
             setNotes('');
         }
         setShowDeleteConfirm(false);
@@ -111,7 +111,7 @@ export const ProtectStreakModal = ({
     return (
         <AnimatePresence>
             <div className="fixed inset-0 z-[200] flex items-center justify-center p-4 bg-black/80 backdrop-blur-md">
-                <motion.div
+                <Motion.div
                     initial={{ opacity: 0, scale: 0.95, y: 20 }}
                     animate={{ opacity: 1, scale: 1, y: 0 }}
                     exit={{ opacity: 0, scale: 0.95, y: 20 }}
@@ -275,7 +275,7 @@ export const ProtectStreakModal = ({
                             )}
                         </div>
                     </form>
-                </motion.div>
+                </Motion.div>
             </div>
         </AnimatePresence>
     );

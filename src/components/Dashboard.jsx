@@ -240,8 +240,8 @@ const AchievementsPreview = ({ onViewChange }) => (
 
 /* ─── Dashboard ───────────────────────────────────────────────────────── */
 const Dashboard = ({ onNavigate, onViewChange }) => {
-    const { metrics, loading } = useDashboardMetrics();
-    const { protectionsMap, addProtection, updateProtection, deleteProtection } = useStreakProtections();
+    const { protections, protectionsMap, addProtection, updateProtection, deleteProtection } = useStreakProtections();
+    const { metrics, loading } = useDashboardMetrics(protections);
     const [todaysRoutine, setTodaysRoutine] = useState(null);
     const [isMobileTrainingMenuOpen, setIsMobileTrainingMenuOpen] = useState(false);
     const [protectModalOpen, setProtectModalOpen] = useState(false);

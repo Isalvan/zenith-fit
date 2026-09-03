@@ -107,9 +107,6 @@ service cloud.firestore {
 
     // Streak protections entries (subcollection keyed by UID → entries → YYYY-MM-DD)
     match /streak_protections/{uid} {
-      allow read, delete: if isDocOwner(uid);
-      allow create, update: if isDocOwner(uid) && isSafeWrite();
-
       match /entries/{entryId} {
         allow read, delete: if isDocOwner(uid);
 
@@ -123,17 +120,23 @@ service cloud.firestore {
           && (!('notes' in request.resource.data) || (request.resource.data.notes is string && request.resource.data.notes.size() <= 500))
           && request.resource.data.createdAt is timestamp
           && request.resource.data.updatedAt is timestamp
+          && request.resource.data.createdAt == request.time
+          && request.resource.data.updatedAt == request.time
           && request.resource.data.keys().hasOnly(['id', 'userId', 'date', 'reason', 'notes', 'createdAt', 'updatedAt']);
 
         allow update: if isDocOwner(uid)
           && isSafeWrite()
           && request.resource.data.userId == uid
+          && request.resource.data.userId == resource.data.userId
+          && request.resource.data.id == entryId
           && request.resource.data.id == resource.data.id
+          && request.resource.data.date == entryId
           && request.resource.data.date == resource.data.date
           && request.resource.data.createdAt == resource.data.createdAt
           && request.resource.data.reason in ['sick', 'vacation', 'personal', 'other']
           && (!('notes' in request.resource.data) || (request.resource.data.notes is string && request.resource.data.notes.size() <= 500))
           && request.resource.data.updatedAt is timestamp
+          && request.resource.data.updatedAt == request.time
           && request.resource.data.keys().hasOnly(['id', 'userId', 'date', 'reason', 'notes', 'createdAt', 'updatedAt']);
       }
     }
