@@ -1,4 +1,4 @@
-const IMAGE_BASE = 'https://cdn.jsdelivr.net/npm/@bryllim/workout-guide@1.0.0/assets';
+const IMAGE_BASE = 'https://raw.githubusercontent.com/bryllim/workout-guide/main/packages/workout-guide/assets';
 
 const normaliseName = (name = '') => name
   .normalize('NFD')
