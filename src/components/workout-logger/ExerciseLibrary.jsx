@@ -16,7 +16,7 @@ const ExercisePreview = ({ exercise }) => {
   }
 
   return (
-    <div className="grid grid-cols-2 h-28 bg-white/[0.03] overflow-hidden">
+    <div className="grid grid-cols-2 h-28 bg-black/80 overflow-hidden">
       {[
         ['INICIO', media.start],
         ['FINAL', media.end]
@@ -27,7 +27,7 @@ const ExercisePreview = ({ exercise }) => {
             alt={`${getExerciseDisplayName(exercise)} — ${label.toLowerCase()}`}
             loading="lazy"
             decoding="async"
-            className="h-full w-full object-cover transition-transform duration-300 group-hover:scale-105"
+            className="h-full w-full object-contain p-2 transition-transform duration-300 group-hover:scale-105"
           />
           <span className="absolute bottom-1 left-1 rounded-md bg-black/70 px-1.5 py-0.5 text-[0.45rem] font-black tracking-wider text-white/70">
             {label}
@@ -124,6 +124,9 @@ const ExerciseLibrary = ({
                 </section>
               ))
             )}
+            <p className="mt-8 pb-2 text-center text-[0.48rem] font-bold uppercase tracking-wider text-white/15">
+              Ilustraciones de Workout Guide · CC BY-SA 4.0
+            </p>
             <div className="h-20 md:hidden" />
           </div>
         </motion.div>
