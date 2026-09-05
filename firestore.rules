@@ -141,6 +141,16 @@ service cloud.firestore {
       }
     }
 
+    // MCP Tokens collection (keyed by tokenHash, contains userId)
+    match /mcp_tokens/{tokenHash} {
+      allow read, delete: if isAuthenticated() && resource.data.userId == request.auth.uid;
+      allow create: if isAuthenticated() && request.resource.data.userId == request.auth.uid && isSafeWrite();
+      allow update: if isAuthenticated() 
+        && resource.data.userId == request.auth.uid 
+        && request.resource.data.userId == request.auth.uid
+        && isSafeWrite();
+    }
+
     // Default: Deny everything else
     match /{document=**} {
       allow read, write: if false;

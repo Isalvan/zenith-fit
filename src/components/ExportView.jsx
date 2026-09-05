@@ -7,6 +7,8 @@ import { motion, AnimatePresence } from 'framer-motion';
 // UI Components
 import { Badge } from './ui/Badge';
 import { EXERCISES } from '../db/exercises';
+import { COLLECTIONS } from '../db/models';
+import { hashMcpToken, MCP_SCOPES } from '../mcp/tokenUtils';
 
 // Modular Components
 import UserProfileSettings from './settings/UserProfileSettings';
@@ -127,6 +129,30 @@ const ExportView = () => {
               mcpKey,
               updatedAt: new Date()
           }, { merge: true });
+
+          // Si el usuario configuró o cambió la clave MCP, registrar el hash en mcp_tokens
+          if (mcpKey && mcpKey.startsWith('zf_sk_')) {
+              try {
+                  const tokenHash = await hashMcpToken(mcpKey);
+                  const tokenRef = doc(db, COLLECTIONS.MCP_TOKENS, tokenHash);
+                  const expDate = new Date();
+                  expDate.setDate(expDate.getDate() + 90);
+
+                  await setDoc(tokenRef, {
+                      tokenHash,
+                      userId: auth.currentUser.uid,
+                      name: 'ChatGPT / Cloudflare Worker Token',
+                      scopes: [MCP_SCOPES.READ, MCP_SCOPES.WRITE],
+                      createdAt: new Date().toISOString(),
+                      expiresAt: expDate.toISOString(),
+                      revokedAt: null,
+                      lastUsedAt: null
+                  }, { merge: true });
+              } catch (tokenErr) {
+                  console.warn('Error al guardar hash del token MCP:', tokenErr);
+              }
+          }
+
           toast('Preferencias guardadas.', 'success');
       } catch (e) {
           console.error(e);

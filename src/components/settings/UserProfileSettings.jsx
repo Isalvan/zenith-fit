@@ -103,15 +103,28 @@ const UserProfileSettings = ({
             <Key size={18} className="text-accent" />
           </div>
           <div className="flex flex-col">
-            <h2 className="text-sm md:text-lg font-black tracking-[0.2em] uppercase text-white/60">Zenith AI Sync (MCP)</h2>
-            <p className="text-[0.6rem] text-accent uppercase tracking-widest font-black mt-1">Conecta con Claude / Cursor</p>
+            <h2 className="text-sm md:text-lg font-black tracking-[0.2em] uppercase text-white/60">Zenith AI Sync (MCP Cloud & ChatGPT)</h2>
+            <p className="text-[0.6rem] text-accent uppercase tracking-widest font-black mt-1">Conecta con ChatGPT / Claude en Cloudflare Workers Free</p>
           </div>
         </div>
 
         <div className="space-y-4">
           <p className="text-xs text-white/50 mb-4 leading-relaxed">
-            Genera una API Key para que tu servidor MCP local pueda acceder de forma segura a tu historial de entrenamientos y hacer de Coach Personal con IA.
+            Genera un Bearer Token seguro con scopes y expiración para conectar ChatGPT directamente a tu servidor MCP en la nube, sin PC encendido ni costes de hosting.
           </p>
+
+          <div className="p-4 rounded-2xl bg-white/[0.02] border border-white/5 space-y-3">
+            <div className="flex items-center justify-between">
+              <span className="text-[0.65rem] font-black uppercase tracking-widest text-white/70">Permisos (Scopes)</span>
+              <div className="flex gap-2">
+                <span className="px-2 py-1 rounded-md bg-accent/20 text-accent text-[0.6rem] font-bold">Lectura (Perfil/Historial/Rutinas)</span>
+                <span className="px-2 py-1 rounded-md bg-white/10 text-white/80 text-[0.6rem] font-bold">Escritura (Crear/Editar Rutinas)</span>
+              </div>
+            </div>
+            <p className="text-[0.65rem] text-white/40">
+              💡 <strong>Instrucciones para ChatGPT:</strong> En ChatGPT ve a <em>Ajustes &gt; Funciones avanzadas / MCP</em> o crea una <em>Acción</em> hacia <code>https://zenith-mcp.&lt;tu-subdominio&gt;.workers.dev/mcp</code> con autenticación <code>Bearer</code> usando esta clave.
+            </p>
+          </div>
           
           <div className="flex items-center gap-2">
             <div className="relative flex-1">
@@ -119,12 +132,13 @@ const UserProfileSettings = ({
                 type="text" 
                 value={mcpKey || 'No hay clave generada...'} 
                 readOnly
-                className="font-mono text-sm h-14 bg-black/40 border-white/10 text-white/70 pr-12"
+                className="font-mono text-xs md:text-sm h-14 bg-black/40 border-white/10 text-white/70 pr-12"
               />
               {mcpKey && (
                 <button 
                   onClick={copyKey}
                   className="absolute right-3 top-1/2 -translate-y-1/2 p-2 text-white/40 hover:text-accent transition-colors"
+                  title="Copiar Clave"
                 >
                   {copiedKey ? <Check size={16} className="text-green-400" /> : <Copy size={16} />}
                 </button>
@@ -133,14 +147,19 @@ const UserProfileSettings = ({
             <button 
               onClick={generateNewKey}
               className="h-14 aspect-square flex items-center justify-center bg-white/5 hover:bg-white/10 border border-white/10 rounded-xl transition-all text-white/60 hover:text-white"
-              title="Generar Nueva API Key"
+              title="Generar Nuevo Token Seguro"
             >
               <RefreshCw size={18} />
             </button>
           </div>
+          {mcpKey && (
+            <p className="text-[0.65rem] text-accent/80 font-bold tracking-wider mt-1">
+              🔒 Clave generada con scopes: lectura y escritura. Pulsa &quot;Aplicar Ajustes&quot; para registrarla.
+            </p>
+          )}
           {!mcpKey && (
             <p className="text-[0.65rem] text-orange-400/80 uppercase font-bold tracking-wider mt-2">
-              ⚠️ Necesitas generar una clave y guardar los ajustes.
+              ⚠️ Necesitas generar un token seguro y guardar los ajustes.
             </p>
           )}
         </div>
