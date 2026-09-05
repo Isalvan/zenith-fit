@@ -1,4 +1,4 @@
-﻿/**
+/**
  * Zenith MCP Cloudflare Worker Entry Point
  * Implements WebStandardStreamableHTTPServerTransport and JSON-RPC 2.0 handling.
  * Compatible con ChatGPT Custom Actions / MCP Connect.
@@ -116,15 +116,16 @@ export default {
     }
 
     const isInitialize = reqBody?.method === 'initialize';
+    const isListTools = reqBody?.method === 'tools/list';
     const isCallTool = reqBody?.method === 'tools/call';
     const toolName = reqBody?.params?.name;
 
     const requiresWrite = isCallTool && (toolName === 'create_routine' || toolName === 'update_routine');
     const requiredScope = requiresWrite ? MCP_SCOPES.WRITE : MCP_SCOPES.READ;
 
-    // Initialize permite verificar transporte o autenticar si el cliente envía Authorization
+    // Permitir initialize y tools/list sin autenticación para descubrimiento de conectores (ChatGPT/Claude)
     let authContext = null;
-    if (!isInitialize || authHeader) {
+    if (authHeader) {
       const authResult = await service.authenticateToken(authHeader, requiredScope);
       if (!authResult.authenticated) {
         return new Response(JSON.stringify({
@@ -143,6 +144,22 @@ export default {
         });
       }
       authContext = { userId: authResult.userId };
+    } else if (isCallTool) {
+      // tools/call exige autenticación obligatoria
+      return new Response(JSON.stringify({
+        jsonrpc: '2.0',
+        id: reqBody?.id ?? null,
+        error: {
+          code: -32001,
+          message: 'Authentication required: Se requiere token Bearer válido para ejecutar herramientas'
+        }
+      }), {
+        status: 401,
+        headers: {
+          'Content-Type': 'application/json',
+          'Access-Control-Allow-Origin': '*'
+        }
+      });
     }
 
     // 4. Instanciar Servidor MCP y procesar petición
