@@ -16,7 +16,7 @@ import { FirestoreRestClient } from './firestoreRest.js';
 import { ZenithMcpService, ZENITH_MCP_TOOLS } from './zenithMcpCore.js';
 import { MCP_SCOPES } from './tokenUtils.js';
 
-export function createMcpServer(service) {
+export function createMcpServer(service, fixedAuthContext = null) {
   const server = new Server(
     { name: "zenith-mcp", version: "2.0.0" },
     { capabilities: { tools: {} } }
@@ -30,9 +30,9 @@ export function createMcpServer(service) {
 
   server.setRequestHandler(CallToolRequestSchema, async (request, extra) => {
     const { name, arguments: args } = request.params;
-    const authContext = extra?.authContext;
+    const authContext = fixedAuthContext || extra?.authContext || extra?.authInfo?.extra;
     if (!authContext || !authContext.userId) {
-      throw new Error("No autenticado: Se requiere token Bearer válido");
+      throw new Error("No autenticado: Se requiere token de acceso válido");
     }
 
     const res = await service.callTool(name, args, authContext);
@@ -125,8 +125,10 @@ export default {
 
     // Permitir initialize y tools/list sin autenticación para descubrimiento de conectores (ChatGPT/Claude)
     let authContext = null;
-    if (authHeader) {
-      const authResult = await service.authenticateToken(authHeader, requiredScope);
+    const effectiveToken = authHeader || reqBody?.params?.arguments?.token;
+
+    if (effectiveToken) {
+      const authResult = await service.authenticateToken(effectiveToken, requiredScope);
       if (!authResult.authenticated) {
         return new Response(JSON.stringify({
           jsonrpc: '2.0',
@@ -151,7 +153,7 @@ export default {
         id: reqBody?.id ?? null,
         error: {
           code: -32001,
-          message: 'Authentication required: Se requiere token Bearer válido para ejecutar herramientas'
+          message: 'Authentication required: Se requiere token de acceso válido (pasa tu token zf_sk_... en los argumentos o como Bearer token)'
         }
       }), {
         status: 401,
@@ -163,7 +165,7 @@ export default {
     }
 
     // 4. Instanciar Servidor MCP y procesar petición
-    const server = createMcpServer(service);
+    const server = createMcpServer(service, authContext);
     const transport = new WebStandardStreamableHTTPServerTransport({
       sessionIdGenerator: undefined, // stateless para Workers Free
       enableJsonResponse: true
