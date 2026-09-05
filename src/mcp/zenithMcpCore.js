@@ -1,4 +1,4 @@
-﻿/**
+/**
  * Zenith MCP Server Core
  * Centraliza la definición de herramientas, validación de permisos, acceso a Firestore y respuestas.
  * Sin dependencias de Node.js, compatible con Cloudflare Workers y testing local.
@@ -25,6 +25,12 @@ export const ZENITH_MCP_TOOLS = [
     inputSchema: {
       type: "object",
       properties: {}
+    },
+    annotations: {
+      readOnlyHint: true,
+      destructiveHint: false,
+      idempotentHint: true,
+      openWorldHint: false
     }
   },
   {
@@ -38,6 +44,12 @@ export const ZENITH_MCP_TOOLS = [
         endDate: { type: "string", description: "Fecha final en formato ISO o YYYY-MM-DD (excluye registros posteriores)." },
         cursor: { type: "string", description: "Cursor para paginación estable." }
       }
+    },
+    annotations: {
+      readOnlyHint: true,
+      destructiveHint: false,
+      idempotentHint: true,
+      openWorldHint: false
     }
   },
   {
@@ -49,6 +61,12 @@ export const ZENITH_MCP_TOOLS = [
         category: { type: "string", description: "Filtrar por grupo muscular (PECHO, ESPALDA, PIERNAS, HOMBROS, BRAZOS, CORE, etc.)." },
         search: { type: "string", description: "Término de búsqueda opcional." }
       }
+    },
+    annotations: {
+      readOnlyHint: true,
+      destructiveHint: false,
+      idempotentHint: true,
+      openWorldHint: false
     }
   },
   {
@@ -59,6 +77,12 @@ export const ZENITH_MCP_TOOLS = [
       properties: {
         limit: { type: "integer", minimum: 1, maximum: 100, description: "Máximo de entradas (default: 30, max: 100)." }
       }
+    },
+    annotations: {
+      readOnlyHint: true,
+      destructiveHint: false,
+      idempotentHint: true,
+      openWorldHint: false
     }
   },
   {
@@ -67,6 +91,12 @@ export const ZENITH_MCP_TOOLS = [
     inputSchema: {
       type: "object",
       properties: {}
+    },
+    annotations: {
+      readOnlyHint: true,
+      destructiveHint: false,
+      idempotentHint: true,
+      openWorldHint: false
     }
   },
   {
@@ -75,6 +105,12 @@ export const ZENITH_MCP_TOOLS = [
     inputSchema: {
       type: "object",
       properties: {}
+    },
+    annotations: {
+      readOnlyHint: true,
+      destructiveHint: false,
+      idempotentHint: true,
+      openWorldHint: false
     }
   },
   {
@@ -141,6 +177,12 @@ export const ZENITH_MCP_TOOLS = [
         }
       },
       required: ["name", "exercises"]
+    },
+    annotations: {
+      readOnlyHint: false,
+      destructiveHint: false,
+      idempotentHint: false,
+      openWorldHint: false
     }
   },
   {
@@ -168,6 +210,12 @@ export const ZENITH_MCP_TOOLS = [
         }
       },
       required: ["routineId", "name", "exercises"]
+    },
+    annotations: {
+      readOnlyHint: false,
+      destructiveHint: false,
+      idempotentHint: true,
+      openWorldHint: false
     }
   }
 ];
