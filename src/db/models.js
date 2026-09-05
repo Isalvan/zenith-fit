@@ -135,5 +135,6 @@ export const COLLECTIONS = {
   WORKOUTS: 'workouts',
   PBS: 'personalBests',
   WEIGHT_LOGS: 'weight_logs',
-  STREAK_PROTECTIONS: 'streak_protections'
+  STREAK_PROTECTIONS: 'streak_protections',
+  MCP_TOKENS: 'mcp_tokens'
 };

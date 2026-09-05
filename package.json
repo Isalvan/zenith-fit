@@ -9,6 +9,7 @@
     "lint": "eslint .",
     "preview": "vite preview",
     "test": "vitest",
+    "test:mcp": "vitest run src/mcp/__tests__/",
     "test:rules": "firebase emulators:exec --only firestore \"vitest run src/utils/__tests__/firestoreRules.test.js\" --project zenithfit-rules-test",
     "deploy:rules": "firebase deploy --only firestore:rules"
   },

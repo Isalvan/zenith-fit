@@ -1,0 +1,182 @@
+﻿/**
+ * Zenith MCP Cloudflare Worker Entry Point
+ * Implements WebStandardStreamableHTTPServerTransport and JSON-RPC 2.0 handling.
+ * Compatible con ChatGPT Custom Actions / MCP Connect.
+ */
+
+import { Server } from '@modelcontextprotocol/sdk/server/index.js';
+import { WebStandardStreamableHTTPServerTransport } from '@modelcontextprotocol/sdk/server/webStandardStreamableHttp.js';
+import {
+  CallToolRequestSchema,
+  ListToolsRequestSchema
+} from '@modelcontextprotocol/sdk/types.js';
+
+import { GoogleAuthClient } from './googleAuth.js';
+import { FirestoreRestClient } from './firestoreRest.js';
+import { ZenithMcpService, ZENITH_MCP_TOOLS } from './zenithMcpCore.js';
+import { MCP_SCOPES } from './tokenUtils.js';
+
+export function createMcpServer(service) {
+  const server = new Server(
+    { name: "zenith-mcp", version: "2.0.0" },
+    { capabilities: { tools: {} } }
+  );
+
+  server.setRequestHandler(ListToolsRequestSchema, async () => {
+    return {
+      tools: ZENITH_MCP_TOOLS
+    };
+  });
+
+  server.setRequestHandler(CallToolRequestSchema, async (request, extra) => {
+    const { name, arguments: args } = request.params;
+    const authContext = extra?.authContext;
+    if (!authContext || !authContext.userId) {
+      throw new Error("No autenticado: Se requiere token Bearer válido");
+    }
+
+    const res = await service.callTool(name, args, authContext);
+    return res;
+  });
+
+  return server;
+}
+
+export default {
+  async fetch(request, env) {
+    // 1. Manejo de preflight CORS para clientes Web / ChatGPT
+    if (request.method === 'OPTIONS') {
+      return new Response(null, {
+        status: 204,
+        headers: {
+          'Access-Control-Allow-Origin': '*',
+          'Access-Control-Allow-Methods': 'GET, POST, DELETE, OPTIONS',
+          'Access-Control-Allow-Headers': 'Content-Type, Authorization, Accept, MCP-Protocol-Version, X-Session-Id'
+        }
+      });
+    }
+
+    const url = new URL(request.url);
+
+    // Health check endpoint
+    if (url.pathname === '/health' || url.pathname === '/') {
+      return new Response(JSON.stringify({
+        status: 'healthy',
+        server: 'zenith-mcp',
+        version: '2.0.0',
+        timestamp: new Date().toISOString()
+      }), {
+        headers: { 'Content-Type': 'application/json', 'Access-Control-Allow-Origin': '*' }
+      });
+    }
+
+    if (url.pathname !== '/mcp') {
+      return new Response('Not Found', { status: 404 });
+    }
+
+    // 2. Resolver credenciales de servicio (Service Account de Firebase almacenada en env de Worker)
+    let serviceAccount = null;
+    if (env.FIREBASE_SERVICE_ACCOUNT) {
+      try {
+        serviceAccount = typeof env.FIREBASE_SERVICE_ACCOUNT === 'string'
+          ? JSON.parse(env.FIREBASE_SERVICE_ACCOUNT)
+          : env.FIREBASE_SERVICE_ACCOUNT;
+      } catch {
+        return new Response(JSON.stringify({ error: 'Configuración inválida de Firebase en Worker' }), {
+          status: 500,
+          headers: { 'Content-Type': 'application/json' }
+        });
+      }
+    }
+
+    const projectId = serviceAccount?.project_id || env.FIREBASE_PROJECT_ID || 'zenithfit-gym';
+    let getAccessToken = null;
+
+    if (serviceAccount) {
+      const authClient = new GoogleAuthClient(serviceAccount);
+      getAccessToken = () => authClient.getAccessToken();
+    } else {
+      getAccessToken = () => Promise.resolve(env.FIREBASE_AUTH_TOKEN || '');
+    }
+
+    const db = new FirestoreRestClient({ projectId, getAccessToken });
+    const service = new ZenithMcpService({ db });
+
+    // 3. Autenticación Bearer
+    const authHeader = request.headers.get('Authorization') || '';
+    const isPost = request.method === 'POST';
+
+    let reqBody = null;
+    if (isPost) {
+      try {
+        reqBody = await request.clone().json();
+      } catch {
+        // Puede no ser JSON válido aún
+      }
+    }
+
+    const isInitialize = reqBody?.method === 'initialize';
+    const isCallTool = reqBody?.method === 'tools/call';
+    const toolName = reqBody?.params?.name;
+
+    const requiresWrite = isCallTool && (toolName === 'create_routine' || toolName === 'update_routine');
+    const requiredScope = requiresWrite ? MCP_SCOPES.WRITE : MCP_SCOPES.READ;
+
+    // Initialize permite verificar transporte o autenticar si el cliente envía Authorization
+    let authContext = null;
+    if (!isInitialize || authHeader) {
+      const authResult = await service.authenticateToken(authHeader, requiredScope);
+      if (!authResult.authenticated) {
+        return new Response(JSON.stringify({
+          jsonrpc: '2.0',
+          id: reqBody?.id ?? null,
+          error: {
+            code: -32001,
+            message: authResult.error || 'Authentication required'
+          }
+        }), {
+          status: authResult.status || 401,
+          headers: {
+            'Content-Type': 'application/json',
+            'Access-Control-Allow-Origin': '*'
+          }
+        });
+      }
+      authContext = { userId: authResult.userId };
+    }
+
+    // 4. Instanciar Servidor MCP y procesar petición
+    const server = createMcpServer(service);
+    const transport = new WebStandardStreamableHTTPServerTransport({
+      sessionIdGenerator: undefined, // stateless para Workers Free
+      enableJsonResponse: true
+    });
+
+    await server.connect(transport);
+
+    // Ajustar encabezados para permitir JSON responses estándar si el cliente omite text/event-stream
+    let modifiedRequest = request;
+    const acceptHeader = request.headers.get('accept') || '';
+    if (!acceptHeader.includes('text/event-stream') || !acceptHeader.includes('application/json')) {
+      const newHeaders = new Headers(request.headers);
+      newHeaders.set('accept', 'application/json, text/event-stream');
+      modifiedRequest = new Request(request, { headers: newHeaders });
+    }
+
+    const response = await transport.handleRequest(modifiedRequest, {
+      parsedBody: reqBody,
+      authInfo: authContext ? { clientId: authContext.userId, extra: authContext } : undefined
+    });
+
+    // Inyectar CORS a la respuesta
+    const resHeaders = new Headers(response.headers);
+    resHeaders.set('Access-Control-Allow-Origin', '*');
+    resHeaders.set('Access-Control-Allow-Methods', 'GET, POST, DELETE, OPTIONS');
+
+    return new Response(response.body, {
+      status: response.status,
+      statusText: response.statusText,
+      headers: resHeaders
+    });
+  }
+};
