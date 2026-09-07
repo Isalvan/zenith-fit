@@ -2,38 +2,24 @@ from typing import List, Dict, Any, Optional
 from datetime import datetime, timezone
 from firebase_admin import firestore
 from google.cloud.firestore_v1.base_query import FieldFilter
-from src.evaluator import APP_TIMEZONE
+from src.evaluator import APP_TIMEZONE, classify_workout_validity, WorkoutValidity
 
 
 
-def is_valid_completed_workout(workout_data: Dict[str, Any]) -> bool:
+def is_valid_candidate_workout(workout_data: Dict[str, Any]) -> bool:
     """
-    Determina si un documento de entrenamiento corresponde a un entrenamiento realmente completado.
-    - Si existe un campo 'status' o 'state', debe ser 'completed', 'finished', o 'done'.
-    - Si status indica 'cancelled', 'in_progress', 'draft', 'abandoned', se rechaza.
-    - Si el diccionario está vacío o sin datos significativos, se rechaza.
+    Filtra documentos de entrenamiento inequívocamente inválidos (vacíos, cancelados,
+    borradores o abandonados) delegando en classify_workout_validity.
+    Los documentos ambiguos o válidos se conservan para que el evaluador fail-closed
+    tome la decisión de seguridad correspondiente.
     """
     if not workout_data:
         return False
+    validity = classify_workout_validity(workout_data)
+    return validity != WorkoutValidity.INVALID
 
-    status = str(workout_data.get("status") or workout_data.get("state") or "").lower().strip()
-    if status in ["cancelled", "canceled", "in_progress", "draft", "abandoned", "pending"]:
-        return False
 
-    # Si hay un indicador explicito de completado
-    if status in ["completed", "finished", "done", "completado"]:
-        return True
-
-    # Si no hay campo status explicito pero tiene ejercicios/series o titulo o fecha valida, lo consideramos valido
-    # (respetando la regla de ZenithFit de contabilizar asistencias guardadas sin obligar a esquema especifico)
-    has_exercises = bool(workout_data.get("exercises") or workout_data.get("series") or workout_data.get("workout_data"))
-    has_completed_at = bool(workout_data.get("completedAt") or workout_data.get("completed_at") or workout_data.get("endTime"))
-    
-    # Si status no esta presente y no hay campos invalidantes, se considera valido si tiene fecha u otros datos
-    if not status:
-        return True
-
-    return True
+is_valid_completed_workout = is_valid_candidate_workout
 
 
 class ZenithService:
@@ -77,7 +63,7 @@ class ZenithService:
         )
         if not has_active_days:
             templates_ref = self.db.collection("weekly_templates")
-            query = templates_ref.where(filter=FieldFilter("userId", "==", user_id))
+            query = templates_ref.where(filter=FieldFilter("userId", "==", user_id)).limit(10)
             docs = list(query.stream())
             if docs:
                 # Ordenar por campo temporal de forma descendente si existe (updatedAt, createdAt, timestamp)
