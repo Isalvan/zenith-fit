@@ -25,6 +25,7 @@ DEFAULT_CONFIG = {
     "max_penalty_amount": 1000.0,
     "lookback_days": 30,
     "plan_effective_from": "2026-07-27",
+    "flexible_weekly": True,
     "flowt_key_path": str(CREDENTIALS_DIR / "flowt_serviceAccountKey.json"),
     "zenith_key_path": str(CREDENTIALS_DIR / "zenithfit_serviceAccountKey.json")
 }
@@ -77,6 +78,10 @@ def load_config() -> dict:
             merged["lookback_days"] = int(os.environ["LOOKBACK_DAYS"])
         except ValueError:
             pass
+
+    if os.getenv("FLEXIBLE_WEEKLY") is not None:
+        merged["flexible_weekly"] = os.getenv("FLEXIBLE_WEEKLY").strip().lower() in ["true", "1", "yes"]
+
 
     legacy_user_id = merged.get("user_id", "")
     if not merged.get("zenith_user_id"):

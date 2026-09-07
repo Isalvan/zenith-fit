@@ -91,8 +91,10 @@ def phase_2_evaluate(
         start_date=start_date_local,
         min_start_date=min_start_date,
         ignore_min_date=ignore_min_date,
-        streak_protections=streak_protections
+        streak_protections=streak_protections,
+        flexible_weekly=config.get("flexible_weekly", True)
     )
+
 
     if verbose:
         effective_start = start_date_local if ignore_min_date else max(start_date_local, min_start_date)

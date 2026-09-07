@@ -147,12 +147,15 @@ def evaluate_workouts(
     start_date: Optional[date] = None,
     min_start_date: date = date(2026, 7, 27),
     ignore_min_date: bool = False,
-    streak_protections: Optional[Dict[str, Dict[str, Any]]] = None
+    streak_protections: Optional[Dict[str, Dict[str, Any]]] = None,
+    flexible_weekly: bool = False
 ) -> EvaluationResult:
+
     """
     Evalúa los entrenamientos realizados contra los días programados.
     Garantiza idempotencia real sin reutilizar entrenamientos consumidos.
-    Soporta protecciones de racha (streak_protections) y reversiones retroactivas.
+    Soporta protecciones de racha (streak_protections), reversiones retroactivas
+    y cuota flexible semanal (flexible_weekly=True) con detección de déficit inevitable.
     """
     if streak_protections is None:
         streak_protections = {}
@@ -287,27 +290,100 @@ def evaluate_workouts(
 
     expired_scheduled_days.sort()
 
-    # 6. Algoritmo 1-a-1: Priorizar día pendiente más antiguo
+    # 6. Algoritmo Semanal Flexible (Any-Day Quota) con Detección de Déficit Inevitable
+    # Primero: Emparejamiento directo/semanal de entrenamientos realizados
+    # Para cada día programado vencido, buscamos primero en su ventana directa (Día y Día+1);
+    # si no hay entreno directo, buscamos cualquier entreno libre de esa misma semana (Lunes a Domingo).
     for s_date in expired_scheduled_days:
         date_str = s_date.strftime("%Y-%m-%d")
         window_start = datetime.combine(s_date, time(0, 0, 0), tzinfo=APP_TIMEZONE)
         window_end = get_deadline_for_scheduled_day(s_date)
 
+        # 6.1 Intento de coincidencia directa en ventana (s_date -> s_date+1)
         matched_w = None
         for w in available_workouts:
             if not w["used"] and window_start <= w["date"] <= window_end:
                 matched_w = w
                 break
 
+        # 6.2 Si flexible_weekly está activo y no hay entreno en la ventana directa,
+        # buscar cualquier entreno libre de la misma semana (Lun 00:00 -> Dom 23:59)
+        if matched_w is None and flexible_weekly:
+            monday_week = s_date - timedelta(days=s_date.weekday())
+            sunday_week = monday_week + timedelta(days=6)
+            week_start_dt = datetime.combine(monday_week, time(0, 0, 0), tzinfo=APP_TIMEZONE)
+            week_end_dt = datetime.combine(sunday_week, time(23, 59, 59, 999999), tzinfo=APP_TIMEZONE)
+
+            for w in available_workouts:
+                if not w["used"] and week_start_dt <= w["date"] <= week_end_dt:
+                    matched_w = w
+                    break
+
         if matched_w is not None:
             matched_w["used"] = True
             result.completed.append(CompletedMatch(scheduled_date=s_date, workout_id=matched_w["id"]))
         elif date_str in streak_protections:
-            # Día protegido por ZenithFit: no se multa y se marca como PROTEGIDO
+            # Día protegido por ZenithFit: exento de multa
             prot_info = streak_protections[date_str]
             result.protected.append(ProtectedMatch(scheduled_date=s_date, reason=prot_info.get("reason", "other")))
         else:
-            result.penalized.append(s_date)
+            # Si flexible_weekly no está activo, penalización estricta directa
+            if not flexible_weekly:
+                result.penalized.append(s_date)
+            else:
+                # 6.3 Evaluación de Imposibilidad Matemática de Cumplir la Cuota Semanal:
+                monday_week = s_date - timedelta(days=s_date.weekday())
+                sunday_week = monday_week + timedelta(days=6)
+                week_start_dt = datetime.combine(monday_week, time(0, 0, 0), tzinfo=APP_TIMEZONE)
+                week_end_dt = datetime.combine(sunday_week, time(23, 59, 59, 999999), tzinfo=APP_TIMEZONE)
+
+                if today > sunday_week:
+                    result.penalized.append(s_date)
+                else:
+                    # Cuántos días programados totales tiene esta semana
+                    total_scheduled_in_week = sum(
+                        1 for i in range(7)
+                        if is_day_scheduled(monday_week + timedelta(days=i), weekly_plan)
+                    )
+
+                    # Cuántos ya están resueltos (completados o protegidos)
+                    resolved_count = sum(
+                        1 for m in result.completed if monday_week <= m.scheduled_date <= sunday_week
+                    ) + sum(
+                        1 for p in result.protected if monday_week <= p.scheduled_date <= sunday_week
+                    )
+
+                    # Días en los que aún es posible entrenar desde hoy hasta el domingo:
+                    future_available_days = max(0, (sunday_week - today).days)
+                    today_has_workout = any(
+                        datetime.combine(today, time(0, 0, 0), tzinfo=APP_TIMEZONE) <= w["date"] <= datetime.combine(today, time(23, 59, 59, 999999), tzinfo=APP_TIMEZONE)
+                        for w in available_workouts
+                    )
+                    if not today_has_workout and today <= sunday_week:
+                        future_available_days += 1
+
+                    unused_workouts_in_week = sum(
+                        1 for w in available_workouts
+                        if not w["used"] and week_start_dt <= w["date"] <= week_end_dt
+                    )
+
+                    # Máximo total de entrenamientos alcanzables esta semana
+                    max_achievable = resolved_count + future_available_days + unused_workouts_in_week
+
+                    # Cuántas multas ya hemos asignado esta semana antes de s_date
+                    already_penalized_in_week = sum(
+                        1 for pen_d in result.penalized if monday_week <= pen_d < s_date
+                    )
+
+                    # Si el máximo alcanzable es inferior a la cuota total, y aún no hemos
+                    # penalizado suficientes sesiones para compensar el déficit inevitable:
+                    inevitable_deficit = max(0, total_scheduled_in_week - max_achievable)
+                    if inevitable_deficit > already_penalized_in_week:
+                        result.penalized.append(s_date)
+
+
+                # Si aún quedan días u opciones suficientes en la semana, no se penaliza todavía (se espera a los días restantes)
+
 
     return result
 
