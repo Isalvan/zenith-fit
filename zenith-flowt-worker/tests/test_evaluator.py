@@ -291,3 +291,23 @@ def test_first_day_range_from_midnight():
     )
     
     assert result.completed == [CompletedMatch(scheduled_date=monday, workout_id="w_early")]
+
+
+def test_is_valid_candidate_workout_consistency():
+    """is_valid_candidate_workout en zenith_service es consistente con classify_workout_validity."""
+    from src.zenith_service import is_valid_candidate_workout
+
+    # Inválidos inequívocos
+    assert is_valid_candidate_workout({}) is False
+    assert is_valid_candidate_workout({"status": "cancelled"}) is False
+    assert is_valid_candidate_workout({"status": "draft"}) is False
+    assert is_valid_candidate_workout({"status": "abandoned"}) is False
+
+    # Válidos
+    assert is_valid_candidate_workout({"status": "completed", "date": "2026-08-04"}) is True
+    assert is_valid_candidate_workout({"status": "finished", "date": "2026-08-04"}) is True
+
+    # Ambiguos (se conservan como candidatos para fail-closed del evaluador)
+    assert is_valid_candidate_workout({"status": "unknown", "date": "2026-08-04"}) is True
+    assert is_valid_candidate_workout({"date": "2026-08-04"}) is True
+
