@@ -456,8 +456,17 @@ class FlowtService:
             audit_snap = self.db.collection("penalty_audit_logs").document(audit_doc_id).get()
             if audit_snap.exists:
                 adata = audit_snap.to_dict() or {}
-                if adata.get("status") == "PROTEGIDO":
+                status = adata.get("status")
+                if status == "PROTEGIDO":
                     return OperationStatus.ALREADY_PROCESSED
+                elif status in ["COMPLETADO", "MULTADO"]:
+                    raise AuditConflictError(
+                        f"Conflicto de auditoría para el día {date_str}: Ya está registrado como '{status}'."
+                    )
+                else:
+                    raise AuditConflictError(
+                        f"Conflicto de auditoría para el día {date_str}: estado desconocido '{status}'."
+                    )
             print(f"   [DRY-RUN] Se registraría el día {date_str} como PROTEGIDO (motivo: {reason}).")
             return OperationStatus.SIMULATED
 
@@ -468,8 +477,17 @@ class FlowtService:
 
             if audit_snap.exists:
                 adata = audit_snap.to_dict() or {}
-                if adata.get("status") == "PROTEGIDO":
+                status = adata.get("status")
+                if status == "PROTEGIDO":
                     return OperationStatus.ALREADY_PROCESSED
+                elif status in ["COMPLETADO", "MULTADO"]:
+                    raise AuditConflictError(
+                        f"Conflicto de auditoría para el día {date_str}: Ya está registrado como '{status}'."
+                    )
+                else:
+                    raise AuditConflictError(
+                        f"Conflicto de auditoría para el día {date_str}: estado desconocido '{status}'."
+                    )
 
             audit_data = {
                 "userId": user_id,
@@ -498,8 +516,9 @@ class FlowtService:
         """
         Reversión retroactiva de una multa previa cuando el usuario registró una protección a posteriori:
         1. Localiza los movimientos de la multa previa en Flowt (gasto en origen, ingreso en destino).
-        2. Elimina los movimientos en una transacción atómica.
-        3. Actualiza el log de auditoría a status='PROTEGIDO' con su motivo.
+        2. Verifica que ambos movimientos existan y pertenezcan de forma coherente a la auditoría.
+        3. Elimina los movimientos en una transacción atómica.
+        4. Actualiza el log de auditoría a status='PROTEGIDO' con su motivo.
         Retorna (OperationStatus, importe_revertido).
         """
         if not user_id or not isinstance(user_id, str) or not user_id.strip():
@@ -520,7 +539,41 @@ class FlowtService:
             if adata.get("status") != "MULTADO":
                 return (OperationStatus.ALREADY_PROCESSED, 0.0)
 
-            penalty_amt = float(adata.get("penalty_amount", 0.0))
+            penalty_amt = round(float(adata.get("penalty_amount", 0.0)), 2)
+            outgoing_snap = self.db.collection("movimientos").document(outgoing_doc_id).get()
+            incoming_snap = self.db.collection("movimientos").document(incoming_doc_id).get()
+
+            if not outgoing_snap.exists or not incoming_snap.exists:
+                raise AuditConflictError(
+                    f"Inconsistencia en el reembolso del día {date_str}: se esperaba encontrar ambos movimientos "
+                    f"({outgoing_doc_id} y {incoming_doc_id}), pero falta al menos uno."
+                )
+
+            out_data = outgoing_snap.to_dict() or {}
+            in_data = incoming_snap.to_dict() or {}
+
+            for mov_name, mdata, expected_type in [
+                ("outgoing", out_data, "gasto"),
+                ("incoming", in_data, "ingreso")
+            ]:
+                mov_user = mdata.get("id_propietario") or mdata.get("userId")
+                if mov_user != user_id:
+                    raise AuditConflictError(
+                        f"Inconsistencia en movimiento {mov_name} del día {date_str}: el propietario '{mov_user}' no coincide con '{user_id}'."
+                    )
+                if mdata.get("transfer_id") != transfer_id:
+                    raise AuditConflictError(
+                        f"Inconsistencia en movimiento {mov_name} del día {date_str}: transfer_id '{mdata.get('transfer_id')}' no coincide con '{transfer_id}'."
+                    )
+                if round(float(mdata.get("importe", 0.0)), 2) != penalty_amt:
+                    raise AuditConflictError(
+                        f"Inconsistencia en movimiento {mov_name} del día {date_str}: importe {mdata.get('importe')} no coincide con la multa ({penalty_amt})."
+                    )
+                if mdata.get("tipo") != expected_type:
+                    raise AuditConflictError(
+                        f"Inconsistencia en movimiento {mov_name} del día {date_str}: tipo '{mdata.get('tipo')}' no coincide con '{expected_type}'."
+                    )
+
             print(
                 f"   [DRY-RUN] Se revertiría la multa del día {date_str} ({penalty_amt:.2f}€): "
                 f"eliminando movimientos {outgoing_doc_id} y {incoming_doc_id} y actualizando auditoría a PROTEGIDO."
@@ -544,13 +597,43 @@ class FlowtService:
             if adata.get("status") != "MULTADO":
                 return (OperationStatus.ALREADY_PROCESSED, 0.0)
 
-            penalty_amt = float(adata.get("penalty_amount", 0.0))
+            penalty_amt = round(float(adata.get("penalty_amount", 0.0)), 2)
 
-            # Eliminar los movimientos asociados
-            if outgoing_snap.exists:
-                transaction.delete(outgoing_ref)
-            if incoming_snap.exists:
-                transaction.delete(incoming_ref)
+            # Exigir estrictamente que ambos movimientos existan
+            if not outgoing_snap.exists or not incoming_snap.exists:
+                raise AuditConflictError(
+                    f"Inconsistencia en el reembolso del día {date_str}: se esperaba encontrar ambos movimientos "
+                    f"({outgoing_doc_id} y {incoming_doc_id}), pero falta al menos uno."
+                )
+
+            out_data = outgoing_snap.to_dict() or {}
+            in_data = incoming_snap.to_dict() or {}
+
+            for mov_name, mdata, expected_type in [
+                ("outgoing", out_data, "gasto"),
+                ("incoming", in_data, "ingreso")
+            ]:
+                mov_user = mdata.get("id_propietario") or mdata.get("userId")
+                if mov_user != user_id:
+                    raise AuditConflictError(
+                        f"Inconsistencia en movimiento {mov_name} del día {date_str}: el propietario '{mov_user}' no coincide con '{user_id}'."
+                    )
+                if mdata.get("transfer_id") != transfer_id:
+                    raise AuditConflictError(
+                        f"Inconsistencia en movimiento {mov_name} del día {date_str}: transfer_id '{mdata.get('transfer_id')}' no coincide con '{transfer_id}'."
+                    )
+                if round(float(mdata.get("importe", 0.0)), 2) != penalty_amt:
+                    raise AuditConflictError(
+                        f"Inconsistencia en movimiento {mov_name} del día {date_str}: importe {mdata.get('importe')} no coincide con la multa ({penalty_amt})."
+                    )
+                if mdata.get("tipo") != expected_type:
+                    raise AuditConflictError(
+                        f"Inconsistencia en movimiento {mov_name} del día {date_str}: tipo '{mdata.get('tipo')}' no coincide con '{expected_type}'."
+                    )
+
+            # Eliminar ambos movimientos asociados de forma atómica
+            transaction.delete(outgoing_ref)
+            transaction.delete(incoming_ref)
 
             # Actualizar la auditoría a PROTEGIDO
             new_audit_data = dict(adata)
