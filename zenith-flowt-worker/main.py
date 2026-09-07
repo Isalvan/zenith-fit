@@ -25,10 +25,11 @@ from src.evaluator import evaluate_workouts, is_day_scheduled, get_deadline_for_
 
 
 
-def phase_1_load_and_validate(dry_run: bool, lookback_days: int) -> Tuple[Optional[dict], Optional[FlowtService], Optional[ZenithService], int]:
+def phase_1_load_and_validate(dry_run: bool, lookback_days: Optional[int] = None) -> Tuple[Optional[dict], Optional[FlowtService], Optional[ZenithService], int]:
     """FASE 1: Carga y validación estricta de configuración y conexión a Firebase."""
     config = load_config()
-    config["lookback_days"] = lookback_days
+    if lookback_days is not None:
+        config["lookback_days"] = lookback_days
 
     if not validate_config(config):
         print("\n❌ La configuración no es válida o está incompleta.")
@@ -279,7 +280,7 @@ phase_5_execute_penalties = phase_7_execute_penalties
 
 
 
-def run_worker(dry_run: bool = False, lookback_days: int = 30, ignore_min_date: bool = False, verbose: bool = False) -> int:
+def run_worker(dry_run: bool = False, lookback_days: Optional[int] = None, ignore_min_date: bool = False, verbose: bool = False) -> int:
     print("=" * 60)
     print(" 🚀  ZENITH-FLOWT WORKER - EJECUCIÓN DE EVALUACIÓN  🚀")
     if dry_run:
@@ -293,8 +294,10 @@ def run_worker(dry_run: bool = False, lookback_days: int = 30, ignore_min_date: 
     if err1 != 0:
         return 1
 
+    effective_lookback = int(config.get("lookback_days", 30))
+
     # FASE 2
-    eval_result, err2 = phase_2_evaluate(config, flowt_service, zenith_service, lookback_days, ignore_min_date, verbose)
+    eval_result, err2 = phase_2_evaluate(config, flowt_service, zenith_service, effective_lookback, ignore_min_date, verbose)
     if err2 != 0:
         return 1
 
@@ -338,7 +341,7 @@ def run_worker(dry_run: bool = False, lookback_days: int = 30, ignore_min_date: 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description="Zenith-Flowt Worker")
     parser.add_argument("--dry-run", action="store_true", help="Simular ejecución sin modificar Firestore")
-    parser.add_argument("--lookback", type=int, default=30, help="Días pasados a analizar (default: 30)")
+    parser.add_argument("--lookback", type=int, default=None, help="Días pasados a analizar (default: según config/entorno o 30)")
     parser.add_argument("--ignore-min-date", action="store_true", help="Ignorar la fecha de corte")
     parser.add_argument("--verbose", action="store_true", help="Mostrar el plan, fechas y decisiones de la evaluación")
     args = parser.parse_args()
