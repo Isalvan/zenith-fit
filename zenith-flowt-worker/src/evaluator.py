@@ -1,0 +1,285 @@
+from typing import List, Dict, Any, Tuple, Optional, Set
+from datetime import datetime, date, timedelta, time
+from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
+
+from src.exceptions import WorkerError, ValidationError
+from src.types import WorkoutValidity, CompletedMatch, EvaluationResult
+
+try:
+    APP_TIMEZONE = ZoneInfo("Europe/Madrid")
+except ZoneInfoNotFoundError as e:
+    raise WorkerError("No se encontró la zona horaria 'Europe/Madrid'. Instala el paquete 'tzdata' mediante: pip install tzdata") from e
+
+
+def get_scheduled_routine(day_date: date, weekly_plan: Dict[str, Any]) -> Optional[str]:
+    """
+    Devuelve la rutina asignada a una fecha concreta.
+
+    Soporta tanto el esquema histórico plano (claves "0" a "6") como el
+    esquema multisemana actual de ZenithFit::
+
+        {"startDate": "YYYY-MM-DD", "weeks": {"0": {...}, "1": {...}}}
+
+    En planes multisemana la semana se calcula desde ``startDate`` y rota entre
+    las semanas realmente presentes. Esto es importante al evaluar fechas
+    históricas: no se puede usar la semana activa de hoy para todo el lookback.
+
+    Python weekday(): Lun=0, Mar=1, Mié=2, Jue=3, Vie=4, Sáb=5, Dom=6.
+    En ZenithFit: Dom="0", Lun="1", Mar="2", Mié="3", Jue="4", Vie="5", Sáb="6".
+    """
+    zenith_day_map = {
+        0: "1", # Lunes
+        1: "2", # Martes
+        2: "3", # Miércoles
+        3: "4", # Jueves
+        4: "5", # Viernes
+        5: "6", # Sábado
+        6: "0", # Domingo
+    }
+    zenith_day_str = zenith_day_map[day_date.weekday()]
+
+    weeks = weekly_plan.get("weeks")
+    if isinstance(weeks, dict) and weeks:
+        week_keys = sorted(
+            (key for key, value in weeks.items() if isinstance(value, dict)),
+            key=lambda key: (0, int(key)) if str(key).isdigit() else (1, str(key))
+        )
+        if not week_keys:
+            return None
+
+        start_date_raw = weekly_plan.get("startDate") or weekly_plan.get("start_date")
+        try:
+            plan_start = datetime.strptime(str(start_date_raw), "%Y-%m-%d").date()
+        except (TypeError, ValueError):
+            return None
+
+        if day_date < plan_start:
+            return None
+
+        elapsed_weeks = (day_date - plan_start).days // 7
+        selected_week_key = week_keys[elapsed_weeks % len(week_keys)]
+        return weeks[selected_week_key].get(zenith_day_str)
+
+    return weekly_plan.get(zenith_day_str)
+
+
+def is_day_scheduled(day_date: date, weekly_plan: Dict[str, Any]) -> bool:
+    """Comprueba si una fecha concreta tenía una rutina asignada."""
+    return bool(get_scheduled_routine(day_date, weekly_plan))
+
+
+def get_deadline_for_scheduled_day(scheduled_date: date) -> datetime:
+    """
+    El plazo para el día S vence el día S+1 a las 23:59:59.999999 en Europe/Madrid.
+    """
+    next_day = scheduled_date + timedelta(days=1)
+    return datetime.combine(next_day, time(23, 59, 59, 999999), tzinfo=APP_TIMEZONE)
+
+
+def normalize_datetime_to_madrid(dt_val: Any) -> Optional[datetime]:
+    """Convierte un datetime o ISO string a datetime consciente en Europe/Madrid."""
+    if dt_val is None:
+        return None
+    if isinstance(dt_val, str):
+        try:
+            dt_val = datetime.fromisoformat(dt_val.replace("Z", "+00:00"))
+        except ValueError:
+            return None
+    if hasattr(dt_val, "to_datetime"):
+        dt_val = dt_val.to_datetime()
+    if isinstance(dt_val, datetime):
+        if dt_val.tzinfo is None:
+            return dt_val.replace(tzinfo=APP_TIMEZONE)
+        return dt_val.astimezone(APP_TIMEZONE)
+    return None
+
+
+def classify_workout_validity(workout_data: Dict[str, Any]) -> WorkoutValidity:
+    """
+    Clasifica un documento de entrenamiento en VALID, INVALID o AMBIGUOUS:
+    - Documento vacío -> INVALID
+    - Estado cancelled, draft, in_progress, abandoned, pending -> INVALID
+    - Estado explícito completed, finished, done, completado y fecha válida -> VALID
+    - Estado no reconocido -> AMBIGUOUS
+    - Sin estado: fecha válida + evidencia significativa (exercises, series, completedAt) -> VALID.
+      De lo contrario -> AMBIGUOUS.
+    """
+    if not workout_data:
+        return WorkoutValidity.INVALID
+
+    status_raw = workout_data.get("status") or workout_data.get("state")
+    raw_date = workout_data.get("date") or workout_data.get("completedAt") or workout_data.get("createdAt")
+    has_valid_date = normalize_datetime_to_madrid(raw_date) is not None
+
+    if status_raw is not None:
+        status_str = str(status_raw).lower().strip()
+        if status_str in ["cancelled", "canceled", "draft", "pending", "in_progress", "abandoned"]:
+            return WorkoutValidity.INVALID
+        elif status_str in ["completed", "finished", "done", "completado"]:
+            return WorkoutValidity.VALID if has_valid_date else WorkoutValidity.INVALID
+        else:
+            return WorkoutValidity.AMBIGUOUS
+
+    # Sin estado explícito
+    if not has_valid_date:
+        return WorkoutValidity.INVALID
+
+    has_evidence = bool(
+        workout_data.get("exercises") or
+        workout_data.get("series") or
+        workout_data.get("completedAt") or
+        workout_data.get("workout_data")
+    )
+    if has_evidence:
+        return WorkoutValidity.VALID
+    
+    # Si solo tiene fecha o título simple sin evidencia clara de finalización
+    return WorkoutValidity.AMBIGUOUS
+
+
+def evaluate_workouts(
+    weekly_plan: Dict[str, Any],
+    workouts: List[Dict[str, Any]],
+    audited_dates: Dict[str, Dict[str, Any]],
+    current_time: datetime,
+    lookback_days: int = 30,
+    start_date: Optional[date] = None,
+    min_start_date: date = date(2026, 7, 27),
+    ignore_min_date: bool = False
+) -> EvaluationResult:
+    """
+    Evalúa los entrenamientos realizados contra los días programados.
+    Garantiza idempotencia real sin reutilizar entrenamientos consumidos.
+    """
+    result = EvaluationResult(
+        completed=[],
+        penalized=[],
+        legacy_backfills=[],
+        warnings=[],
+        errors=[],
+        ambiguous_workouts=[]
+    )
+
+    current_time_madrid = normalize_datetime_to_madrid(current_time)
+    if current_time_madrid is None:
+        current_time_madrid = datetime.now(APP_TIMEZONE)
+
+    today = current_time_madrid.date()
+
+    if start_date is None:
+        start_date = today - timedelta(days=lookback_days)
+
+    if not ignore_min_date and start_date < min_start_date:
+        start_date = min_start_date
+
+    # 1. Extraer entrenamientos consumidos y auditorías antiguas
+    consumed_workout_ids: Set[str] = set()
+    legacy_completed_dates: List[date] = []
+
+    for date_str, audit in audited_dates.items():
+        matched_id = audit.get("matched_workout_id")
+        status = audit.get("status")
+        if matched_id:
+            consumed_workout_ids.add(str(matched_id))
+        elif status == "COMPLETADO":
+            try:
+                dt_obj = datetime.strptime(date_str, "%Y-%m-%d").date()
+                legacy_completed_dates.append(dt_obj)
+            except ValueError:
+                pass
+
+    legacy_completed_dates.sort()
+
+    # 2. Filtrar y clasificar todos los entrenamientos
+    available_workouts = []
+    for w in workouts:
+        w_id = str(w["id"])
+        raw_data = w.get("raw_data") or w
+        validity = classify_workout_validity(raw_data)
+
+        if validity == WorkoutValidity.INVALID:
+            continue
+        elif validity == WorkoutValidity.AMBIGUOUS:
+            result.ambiguous_workouts.append(w_id)
+            err_msg = f"Entrenamiento ambiguo detectado '{w_id}' sin estado ni evidencia clara. Se bloquea la evaluación para evitar movimientos económicos incorrectos."
+            result.errors.append(err_msg)
+            continue
+
+        w_dt = normalize_datetime_to_madrid(w.get("date") or raw_data.get("date"))
+        if w_dt is not None:
+            available_workouts.append({
+                "id": w_id,
+                "date": w_dt,
+                "used": w_id in consumed_workout_ids
+            })
+
+    available_workouts.sort(key=lambda x: x["date"])
+
+    # Si se detectaron entrenamientos ambiguos, detener la evaluación
+    if result.errors:
+        return result
+
+    # 3. Reconciliación determinista de auditorías antiguas COMPLETADO
+    for s_date in legacy_completed_dates:
+        window_start = datetime.combine(s_date, time(0, 0, 0), tzinfo=APP_TIMEZONE)
+        window_end = get_deadline_for_scheduled_day(s_date)
+
+        matched_w = None
+        for w in available_workouts:
+            if not w["used"] and window_start <= w["date"] <= window_end:
+                matched_w = w
+                break
+
+        if matched_w is not None:
+            matched_w["used"] = True
+            result.legacy_backfills.append(CompletedMatch(scheduled_date=s_date, workout_id=matched_w["id"]))
+        else:
+            err_msg = (
+                f"No se pudo reconciliar deterministamente la auditoría antigua del día {s_date.strftime('%Y-%m-%d')}: "
+                "no hay entrenamientos disponibles dentro de su ventana."
+            )
+            result.errors.append(err_msg)
+
+    if result.errors:
+        return result
+
+    # 4. Identificar días programados pendientes cuya ventana venció
+    expired_scheduled_days: List[date] = []
+    scheduled_days_found = 0
+    curr = start_date
+    while curr <= today:
+        date_str = curr.strftime("%Y-%m-%d")
+        if is_day_scheduled(curr, weekly_plan):
+            scheduled_days_found += 1
+            deadline = get_deadline_for_scheduled_day(curr)
+            if current_time_madrid > deadline and date_str not in audited_dates:
+                expired_scheduled_days.append(curr)
+        curr += timedelta(days=1)
+
+    if scheduled_days_found == 0:
+        result.errors.append(
+            "No se encontró ningún día programado en el rango evaluado. "
+            "Se bloquea la ejecución porque el plan semanal puede estar vacío o usar un esquema no compatible."
+        )
+        return result
+
+    expired_scheduled_days.sort()
+
+    # 5. Algoritmo 1-a-1: Priorizar día pendiente más antiguo
+    for s_date in expired_scheduled_days:
+        window_start = datetime.combine(s_date, time(0, 0, 0), tzinfo=APP_TIMEZONE)
+        window_end = get_deadline_for_scheduled_day(s_date)
+
+        matched_w = None
+        for w in available_workouts:
+            if not w["used"] and window_start <= w["date"] <= window_end:
+                matched_w = w
+                break
+
+        if matched_w is not None:
+            matched_w["used"] = True
+            result.completed.append(CompletedMatch(scheduled_date=s_date, workout_id=matched_w["id"]))
+        else:
+            result.penalized.append(s_date)
+
+    return result

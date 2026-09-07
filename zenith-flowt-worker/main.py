@@ -1,0 +1,267 @@
+import sys
+import os
+os.environ["PROTOCOL_BUFFERS_PYTHON_IMPLEMENTATION"] = "python"
+if hasattr(sys.stdout, "reconfigure"):
+    sys.stdout.reconfigure(encoding="utf-8")
+if hasattr(sys.stderr, "reconfigure"):
+    sys.stderr.reconfigure(encoding="utf-8")
+
+import argparse
+from datetime import datetime, timezone, timedelta, time
+from zoneinfo import ZoneInfo
+from pathlib import Path
+from typing import Tuple, Optional, List
+
+# Añadir el directorio raíz al path de Python
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+
+from src.exceptions import WorkerError, ValidationError
+from src.types import OperationStatus, EvaluationResult, CompletedMatch
+from src.config import load_config, validate_config
+from src.firebase_client import get_firebase_clients
+from src.flowt_service import FlowtService
+from src.zenith_service import ZenithService
+from src.evaluator import evaluate_workouts, is_day_scheduled, get_deadline_for_scheduled_day, APP_TIMEZONE
+
+
+def phase_1_load_and_validate(dry_run: bool, lookback_days: int) -> Tuple[Optional[dict], Optional[FlowtService], Optional[ZenithService], int]:
+    """FASE 1: Carga y validación estricta de configuración y conexión a Firebase."""
+    config = load_config()
+    config["lookback_days"] = lookback_days
+
+    if not validate_config(config):
+        print("\n❌ La configuración no es válida o está incompleta.")
+        return None, None, None, 1
+
+    try:
+        flowt_db, zenith_db = get_firebase_clients(
+            config.get("flowt_key_path"),
+            config.get("zenith_key_path")
+        )
+        flowt_service = FlowtService(flowt_db)
+        zenith_service = ZenithService(zenith_db)
+        return config, flowt_service, zenith_service, 0
+    except Exception as e:
+        print(f"❌ Error al conectar a Firebase: {e}")
+        return None, None, None, 1
+
+
+def phase_2_evaluate(
+    config: dict,
+    flowt_service: FlowtService,
+    zenith_service: ZenithService,
+    lookback_days: int,
+    ignore_min_date: bool,
+    verbose: bool = False
+) -> Tuple[Optional[EvaluationResult], int]:
+    """FASE 2: Lectura de datos y evaluación pura (Fail-Closed)."""
+    zenith_user_id = config["zenith_user_id"]
+    flowt_user_id = config["flowt_user_id"]
+    plan_effective_from_str = config.get("plan_effective_from", "2026-07-27")
+    
+    try:
+        min_start_date = datetime.strptime(plan_effective_from_str, "%Y-%m-%d").date()
+    except ValueError:
+        print(f"❌ Fecha de vigencia del plan inválida '{plan_effective_from_str}'.")
+        return None, 1
+
+    current_time = datetime.now(APP_TIMEZONE)
+    today = current_time.date()
+    start_date_local = today - timedelta(days=lookback_days)
+    
+    start_dt_local = datetime.combine(start_date_local, time(0, 0, 0), tzinfo=APP_TIMEZONE)
+    query_start_dt = start_dt_local - timedelta(days=2)
+
+    try:
+        weekly_plan = zenith_service.get_weekly_plan(zenith_user_id)
+        workouts = zenith_service.get_user_workouts(zenith_user_id, query_start_dt, current_time)
+        audited_dates = flowt_service.get_audited_dates(flowt_user_id)
+    except Exception as e:
+        print(f"❌ Error al leer datos de ZenithFit/Flowt: {e}")
+        return None, 1
+
+    result = evaluate_workouts(
+        weekly_plan,
+        workouts,
+        audited_dates,
+        current_time,
+        lookback_days=lookback_days,
+        start_date=start_date_local,
+        min_start_date=min_start_date,
+        ignore_min_date=ignore_min_date
+    )
+
+    if verbose:
+        effective_start = start_date_local if ignore_min_date else max(start_date_local, min_start_date)
+        scheduled_dates = []
+        pending_dates = []
+        curr = effective_start
+        while curr <= today:
+            if is_day_scheduled(curr, weekly_plan):
+                scheduled_dates.append(curr)
+                if current_time <= get_deadline_for_scheduled_day(curr):
+                    pending_dates.append(curr)
+            curr += timedelta(days=1)
+
+        plan_kind = "multisemana" if isinstance(weekly_plan.get("weeks"), dict) else "plano"
+        print("\n🔎 DIAGNÓSTICO VERBOSE:")
+        print(f"   • UID Zenith: {zenith_user_id}")
+        print(f"   • UID Flowt: {flowt_user_id}")
+        print(f"   • Hora de evaluación: {current_time.isoformat()}")
+        print(f"   • Rango efectivo: {effective_start} → {today}")
+        print(f"   • Formato del plan: {plan_kind}")
+        if plan_kind == "multisemana":
+            print(f"   • Inicio del plan: {weekly_plan.get('startDate')}")
+            print(f"   • Semanas detectadas: {sorted(weekly_plan.get('weeks', {}).keys())}")
+        print(f"   • Días programados: {[d.isoformat() for d in scheduled_dates]}")
+        print(f"   • Entrenamientos válidos leídos: {[(w['id'], w['date'].isoformat()) for w in workouts]}")
+        print(f"   • Días ya auditados: {sorted(audited_dates.keys())}")
+        print(f"   • Ventanas todavía abiertas: {[d.isoformat() for d in pending_dates]}")
+        print(f"   • Completados nuevos: {[(m.scheduled_date.isoformat(), m.workout_id) for m in result.completed]}")
+        print(f"   • Multas pendientes: {[d.isoformat() for d in result.penalized]}")
+        print(f"   • Backfills pendientes: {[(m.scheduled_date.isoformat(), m.workout_id) for m in result.legacy_backfills]}")
+
+    if result.errors:
+        print("\n❌ ERRORES DE EVALUACIÓN BLOQUEANTES:")
+        for err in result.errors:
+            print(f"   • {err}")
+        print("\n⚠️ El proceso se detiene sin realizar escrituras para proteger los fondos.")
+        return None, 1
+
+    return result, 0
+
+
+def phase_3_execute_backfills(
+    flowt_service: FlowtService,
+    user_id: str,
+    legacy_backfills: List[CompletedMatch],
+    dry_run: bool
+) -> int:
+    """FASE 3: Ejecutar todos los backfills antiguos de forma atómica. Detiene el proceso si alguno falla."""
+    if not legacy_backfills:
+        return 0
+
+    print("\n🔄 Reconciliando auditorías antiguas:")
+    for backfill in legacy_backfills:
+        date_str = backfill.scheduled_date.strftime("%Y-%m-%d")
+        try:
+            status = flowt_service.backfill_legacy_audit(user_id, date_str, backfill.workout_id, dry_run=dry_run)
+            print(f"   • Día {date_str}: Reconciliado con workout '{backfill.workout_id}' [{status.value}]")
+        except Exception as e:
+            print(f"   ❌ ERROR CRÍTICO en backfill para día {date_str}: {e}")
+            print("⚠️ Se detiene la ejecución inmediatamente sin registrar completados ni aplicar multas.")
+            return 1
+    return 0
+
+
+def phase_4_execute_completed(
+    flowt_service: FlowtService,
+    user_id: str,
+    completed_matches: List[CompletedMatch],
+    dry_run: bool
+) -> int:
+    """FASE 4: Registrar todos los días cumplidos nuevos. Detiene el proceso si alguno falla."""
+    if not completed_matches:
+        return 0
+
+    print("\n✅ Registrando días cumplidos:")
+    for match in completed_matches:
+        date_str = match.scheduled_date.strftime("%Y-%m-%d")
+        try:
+            status = flowt_service.record_completed_audit(user_id, date_str, match.workout_id, dry_run=dry_run)
+            print(f"   ✔ Día {date_str}: Registrado como COMPLETADO con workout '{match.workout_id}' [{status.value}]")
+        except Exception as e:
+            print(f"   ❌ ERROR CRÍTICO al registrar día cumplido {date_str}: {e}")
+            print("⚠️ Se detiene la ejecución inmediatamente sin aplicar multas.")
+            return 1
+    return 0
+
+
+def phase_5_execute_penalties(
+    flowt_service: FlowtService,
+    user_id: str,
+    source_hucha_id: str,
+    target_hucha_id: str,
+    penalty_amount: float,
+    penalized_days: List[datetime.date],
+    dry_run: bool
+) -> int:
+    """FASE 5: Procesar multas financieramente. Solo se invoca si las fases 3 y 4 terminaron sin ningún error."""
+    if not penalized_days:
+        return 0
+
+    print("\n💸 APLICANDO MULTAS POR INCUMPLIMIENTO:")
+    for p_day in penalized_days:
+        date_str = p_day.strftime("%Y-%m-%d")
+        print(f"   🚨 Día {date_str}: Procesando multa de {penalty_amount:.2f} €...")
+        try:
+            status, mov_id = flowt_service.apply_penalty(
+                user_id=user_id,
+                date_str=date_str,
+                source_hucha_id=source_hucha_id,
+                target_hucha_id=target_hucha_id,
+                amount=penalty_amount,
+                dry_run=dry_run
+            )
+            print(f"      -> [{status.value}] Movimiento ID: {mov_id}")
+        except Exception as e:
+            print(f"      ❌ ERROR al aplicar multa para {date_str}: {e}")
+            return 1
+    return 0
+
+
+def run_worker(dry_run: bool = False, lookback_days: int = 30, ignore_min_date: bool = False, verbose: bool = False) -> int:
+    print("=" * 60)
+    print(" 🚀  ZENITH-FLOWT WORKER - EJECUCIÓN DE EVALUACIÓN  🚀")
+    if dry_run:
+        print(" ⚠️  MODO SIMULACIÓN (--dry-run) ACTIVADO: No se modificarán datos")
+    if ignore_min_date:
+        print(" ⚠️  OPCIÓN --ignore-min-date ACTIVADA: Ignorando fecha de corte de seguridad")
+    print("=" * 60)
+
+    # FASE 1
+    config, flowt_service, zenith_service, err1 = phase_1_load_and_validate(dry_run, lookback_days)
+    if err1 != 0:
+        return 1
+
+    # FASE 2
+    eval_result, err2 = phase_2_evaluate(config, flowt_service, zenith_service, lookback_days, ignore_min_date, verbose)
+    if err2 != 0:
+        return 1
+
+    flowt_user_id = config["flowt_user_id"]
+    source_id = config["source_hucha_id"]
+    target_id = config["target_hucha_id"]
+    penalty_amount = float(config.get("penalty_amount", 10.0))
+
+    # FASE 3
+    err3 = phase_3_execute_backfills(flowt_service, flowt_user_id, eval_result.legacy_backfills, dry_run)
+    if err3 != 0:
+        return 1
+
+    # FASE 4
+    err4 = phase_4_execute_completed(flowt_service, flowt_user_id, eval_result.completed, dry_run)
+    if err4 != 0:
+        return 1
+
+    # FASE 5
+    err5 = phase_5_execute_penalties(flowt_service, flowt_user_id, source_id, target_id, penalty_amount, eval_result.penalized, dry_run)
+    if err5 != 0:
+        return 1
+
+    print("\n" + "=" * 60)
+    print(" ✨  PROCESO COMPLETADO EXITOSAMENTE  ✨")
+    print("=" * 60 + "\n")
+    return 0
+
+
+if __name__ == "__main__":
+    parser = argparse.ArgumentParser(description="Zenith-Flowt Worker")
+    parser.add_argument("--dry-run", action="store_true", help="Simular ejecución sin modificar Firestore")
+    parser.add_argument("--lookback", type=int, default=30, help="Días pasados a analizar (default: 30)")
+    parser.add_argument("--ignore-min-date", action="store_true", help="Ignorar la fecha de corte")
+    parser.add_argument("--verbose", action="store_true", help="Mostrar el plan, fechas y decisiones de la evaluación")
+    args = parser.parse_args()
+
+    exit_code = run_worker(dry_run=args.dry_run, lookback_days=args.lookback, ignore_min_date=args.ignore_min_date, verbose=args.verbose)
+    sys.exit(exit_code)

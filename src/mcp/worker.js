@@ -115,8 +115,6 @@ export default {
       }
     }
 
-    const isInitialize = reqBody?.method === 'initialize';
-    const isListTools = reqBody?.method === 'tools/list';
     const isCallTool = reqBody?.method === 'tools/call';
     const toolName = reqBody?.params?.name;
 
