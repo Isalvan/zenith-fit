@@ -16,12 +16,13 @@ from typing import Tuple, Optional, List
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 from src.exceptions import WorkerError, ValidationError
-from src.types import OperationStatus, EvaluationResult, CompletedMatch
+from src.types import OperationStatus, EvaluationResult, CompletedMatch, ProtectedMatch
 from src.config import load_config, validate_config
 from src.firebase_client import get_firebase_clients
 from src.flowt_service import FlowtService
 from src.zenith_service import ZenithService
 from src.evaluator import evaluate_workouts, is_day_scheduled, get_deadline_for_scheduled_day, APP_TIMEZONE
+
 
 
 def phase_1_load_and_validate(dry_run: bool, lookback_days: int) -> Tuple[Optional[dict], Optional[FlowtService], Optional[ZenithService], int]:
@@ -75,6 +76,7 @@ def phase_2_evaluate(
     try:
         weekly_plan = zenith_service.get_weekly_plan(zenith_user_id)
         workouts = zenith_service.get_user_workouts(zenith_user_id, query_start_dt, current_time)
+        streak_protections = zenith_service.get_streak_protections(zenith_user_id)
         audited_dates = flowt_service.get_audited_dates(flowt_user_id)
     except Exception as e:
         print(f"❌ Error al leer datos de ZenithFit/Flowt: {e}")
@@ -88,7 +90,8 @@ def phase_2_evaluate(
         lookback_days=lookback_days,
         start_date=start_date_local,
         min_start_date=min_start_date,
-        ignore_min_date=ignore_min_date
+        ignore_min_date=ignore_min_date,
+        streak_protections=streak_protections
     )
 
     if verbose:
@@ -115,9 +118,12 @@ def phase_2_evaluate(
             print(f"   • Semanas detectadas: {sorted(weekly_plan.get('weeks', {}).keys())}")
         print(f"   • Días programados: {[d.isoformat() for d in scheduled_dates]}")
         print(f"   • Entrenamientos válidos leídos: {[(w['id'], w['date'].isoformat()) for w in workouts]}")
+        print(f"   • Protecciones de racha detectadas: {list(streak_protections.keys())}")
         print(f"   • Días ya auditados: {sorted(audited_dates.keys())}")
         print(f"   • Ventanas todavía abiertas: {[d.isoformat() for d in pending_dates]}")
         print(f"   • Completados nuevos: {[(m.scheduled_date.isoformat(), m.workout_id) for m in result.completed]}")
+        print(f"   • Días protegidos nuevos: {[(p.scheduled_date.isoformat(), p.reason) for p in result.protected]}")
+        print(f"   • Devoluciones / Reversiones: {[(r.scheduled_date.isoformat(), r.reason) for r in result.refunded]}")
         print(f"   • Multas pendientes: {[d.isoformat() for d in result.penalized]}")
         print(f"   • Backfills pendientes: {[(m.scheduled_date.isoformat(), m.workout_id) for m in result.legacy_backfills]}")
 
@@ -154,13 +160,68 @@ def phase_3_execute_backfills(
     return 0
 
 
-def phase_4_execute_completed(
+def phase_4_execute_refunds(
+    flowt_service: FlowtService,
+    user_id: str,
+    refunds: List[ProtectedMatch],
+    dry_run: bool
+) -> int:
+    """FASE 4: Revertir multas previas si se han registrado protecciones de racha retroactivas."""
+    if not refunds:
+        return 0
+
+    print("\n↩️ REVIRTIENDO MULTAS POR PROTECCIÓN RETROACTIVA:")
+    for ref_match in refunds:
+        date_str = ref_match.scheduled_date.strftime("%Y-%m-%d")
+        try:
+            status, amount = flowt_service.refund_penalty(
+                user_id=user_id,
+                date_str=date_str,
+                reason=ref_match.reason,
+                dry_run=dry_run
+            )
+            print(f"   ✔ Día {date_str}: Multa de {amount:.2f}€ revertida ({ref_match.reason}) [{status.value}]")
+        except Exception as e:
+            print(f"   ❌ ERROR CRÍTICO al revertir multa del día {date_str}: {e}")
+            print("⚠️ Se detiene la ejecución inmediatamente.")
+            return 1
+    return 0
+
+
+def phase_5_execute_protected(
+    flowt_service: FlowtService,
+    user_id: str,
+    protected_matches: List[ProtectedMatch],
+    dry_run: bool
+) -> int:
+    """FASE 5: Registrar días protegidos/justificados (vacaciones/enfermedad) sin aplicar penalización."""
+    if not protected_matches:
+        return 0
+
+    print("\n🛡️ Registrando días protegidos (exentos de penalización):")
+    for match in protected_matches:
+        date_str = match.scheduled_date.strftime("%Y-%m-%d")
+        try:
+            status = flowt_service.record_protected_audit(
+                user_id=user_id,
+                date_str=date_str,
+                reason=match.reason,
+                dry_run=dry_run
+            )
+            print(f"   ✔ Día {date_str}: Marcado como PROTEGIDO ({match.reason}) [{status.value}]")
+        except Exception as e:
+            print(f"   ❌ ERROR CRÍTICO al registrar protección para {date_str}: {e}")
+            return 1
+    return 0
+
+
+def phase_6_execute_completed(
     flowt_service: FlowtService,
     user_id: str,
     completed_matches: List[CompletedMatch],
     dry_run: bool
 ) -> int:
-    """FASE 4: Registrar todos los días cumplidos nuevos. Detiene el proceso si alguno falla."""
+    """FASE 6: Registrar todos los días cumplidos nuevos. Detiene el proceso si alguno falla."""
     if not completed_matches:
         return 0
 
@@ -177,7 +238,7 @@ def phase_4_execute_completed(
     return 0
 
 
-def phase_5_execute_penalties(
+def phase_7_execute_penalties(
     flowt_service: FlowtService,
     user_id: str,
     source_hucha_id: str,
@@ -186,7 +247,7 @@ def phase_5_execute_penalties(
     penalized_days: List[datetime.date],
     dry_run: bool
 ) -> int:
-    """FASE 5: Procesar multas financieramente. Solo se invoca si las fases 3 y 4 terminaron sin ningún error."""
+    """FASE 7: Procesar multas financieramente."""
     if not penalized_days:
         return 0
 
@@ -208,6 +269,12 @@ def phase_5_execute_penalties(
             print(f"      ❌ ERROR al aplicar multa para {date_str}: {e}")
             return 1
     return 0
+
+
+# Compatibilidad hacia atrás con nombres anteriores de fases
+phase_4_execute_completed = phase_6_execute_completed
+phase_5_execute_penalties = phase_7_execute_penalties
+
 
 
 def run_worker(dry_run: bool = False, lookback_days: int = 30, ignore_min_date: bool = False, verbose: bool = False) -> int:
@@ -234,20 +301,31 @@ def run_worker(dry_run: bool = False, lookback_days: int = 30, ignore_min_date: 
     target_id = config["target_hucha_id"]
     penalty_amount = float(config.get("penalty_amount", 10.0))
 
-    # FASE 3
+    # FASE 3: Backfills antiguos
     err3 = phase_3_execute_backfills(flowt_service, flowt_user_id, eval_result.legacy_backfills, dry_run)
     if err3 != 0:
         return 1
 
-    # FASE 4
-    err4 = phase_4_execute_completed(flowt_service, flowt_user_id, eval_result.completed, dry_run)
+    # FASE 4: Reversiones retroactivas por protecciones nuevas
+    err4 = phase_4_execute_refunds(flowt_service, flowt_user_id, eval_result.refunded, dry_run)
     if err4 != 0:
         return 1
 
-    # FASE 5
-    err5 = phase_5_execute_penalties(flowt_service, flowt_user_id, source_id, target_id, penalty_amount, eval_result.penalized, dry_run)
+    # FASE 5: Días protegidos nuevos
+    err5 = phase_5_execute_protected(flowt_service, flowt_user_id, eval_result.protected, dry_run)
     if err5 != 0:
         return 1
+
+    # FASE 6: Entrenamientos completados
+    err6 = phase_6_execute_completed(flowt_service, flowt_user_id, eval_result.completed, dry_run)
+    if err6 != 0:
+        return 1
+
+    # FASE 7: Multas pendientes
+    err7 = phase_7_execute_penalties(flowt_service, flowt_user_id, source_id, target_id, penalty_amount, eval_result.penalized, dry_run)
+    if err7 != 0:
+        return 1
+
 
     print("\n" + "=" * 60)
     print(" ✨  PROCESO COMPLETADO EXITOSAMENTE  ✨")

@@ -47,6 +47,14 @@ class FakeDocRef:
                 raise KeyError(f"Document {self.id} does not exist for update")
             col[self.id].update(copy.deepcopy(data))
 
+    def delete(self, transaction=None):
+        if transaction is not None:
+            transaction.delete(self)
+        else:
+            col = self.db_store.get(self.collection_name, {})
+            col.pop(self.id, None)
+
+
 
 class FakeCollection:
     def __init__(self, name: str, db_store: dict):
@@ -122,11 +130,14 @@ class StagedTransaction:
         self.reads_count += 1
         for op, col_name, doc_id, data in reversed(self._staged_writes):
             if col_name == ref.collection_name and doc_id == ref.id:
+                if op == 'delete':
+                    return FakeSnap(False, None, ref.id)
                 return FakeSnap(True, data, doc_id)
         col = self.db_store.get(ref.collection_name, {})
         if ref.id in col:
             return FakeSnap(True, col[ref.id], ref.id)
         return FakeSnap(False, None, ref.id)
+
 
     def set(self, ref: FakeDocRef, data: dict):
         self.writes_count += 1
@@ -145,6 +156,10 @@ class StagedTransaction:
         current.update(copy.deepcopy(data))
         self._staged_writes.append(('set', ref.collection_name, ref.id, current))
 
+    def delete(self, ref: FakeDocRef):
+        self.writes_count += 1
+        self._staged_writes.append(('delete', ref.collection_name, ref.id, None))
+
     def _clean_up(self):
         pass
 
@@ -157,9 +172,13 @@ class StagedTransaction:
     def _commit(self):
         for op, col_name, doc_id, data in self._staged_writes:
             col = self.db_store.setdefault(col_name, {})
-            col[doc_id] = copy.deepcopy(data)
+            if op == 'delete':
+                col.pop(doc_id, None)
+            else:
+                col[doc_id] = copy.deepcopy(data)
         self.commits_count += 1
         self._staged_writes.clear()
+
 
 
 class FakeFirestoreDB:

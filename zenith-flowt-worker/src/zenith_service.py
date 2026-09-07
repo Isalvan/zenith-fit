@@ -180,3 +180,31 @@ class ZenithService:
                 "displayName": data.get("displayName", doc.id)
             })
         return users
+
+    def get_streak_protections(self, user_id: str) -> Dict[str, Dict[str, Any]]:
+        """
+        Obtiene las protecciones de racha del usuario en ZenithFit:
+        streak_protections/{user_id}/entries/{dateId (YYYY-MM-DD)}
+        Retorna diccionario indexado por date_str (YYYY-MM-DD):
+        { "2026-09-02": {"reason": "sick", "date": "2026-09-02", ...} }
+        """
+        if not user_id:
+            return {}
+
+        entries_ref = self.db.collection("streak_protections").document(user_id).collection("entries")
+        docs = entries_ref.stream()
+
+        protections = {}
+        for doc in docs:
+            data = doc.to_dict() or {}
+            date_key = str(data.get("date") or doc.id)
+            protections[date_key] = {
+                "id": doc.id,
+                "date": date_key,
+                "reason": data.get("reason", "other"),
+                "notes": data.get("notes", ""),
+                "raw_data": data
+            }
+
+        return protections
+
