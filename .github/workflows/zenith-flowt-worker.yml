@@ -48,7 +48,7 @@ jobs:
 
       - name: Run automated tests
         run: |
-          pytest -v
+          python -m pytest -v
 
   run-worker:
     name: Run Production Worker
