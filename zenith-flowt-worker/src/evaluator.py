@@ -219,7 +219,9 @@ def evaluate_workouts(
     available_workouts = []
     for w in workouts:
         w_id = str(w["id"])
-        raw_data = w.get("raw_data") or w
+        raw_data = dict(w.get("raw_data") or w)
+        if "date" not in raw_data and "date" in w:
+            raw_data["date"] = w["date"]
         validity = classify_workout_validity(raw_data)
 
         if validity == WorkoutValidity.INVALID:
@@ -290,30 +292,39 @@ def evaluate_workouts(
 
     expired_scheduled_days.sort()
 
+    # Rastrear qué protecciones de racha ya han sido utilizadas (incluyendo reembolsos)
+    used_streak_protections: Set[str] = set()
+    for ref_item in result.refunded:
+        used_streak_protections.add(ref_item.scheduled_date.strftime("%Y-%m-%d"))
+
     # 6. Algoritmo Semanal Flexible (Any-Day Quota) con Detección de Déficit Inevitable
-    # Primero: Emparejamiento directo/semanal de entrenamientos realizados
-    # Para cada día programado vencido, buscamos primero en su ventana directa (Día y Día+1);
-    # si no hay entreno directo, buscamos cualquier entreno libre de esa misma semana (Lunes a Domingo).
     for s_date in expired_scheduled_days:
         date_str = s_date.strftime("%Y-%m-%d")
         window_start = datetime.combine(s_date, time(0, 0, 0), tzinfo=APP_TIMEZONE)
         window_end = get_deadline_for_scheduled_day(s_date)
+        monday_week = s_date - timedelta(days=s_date.weekday())
+        sunday_week = monday_week + timedelta(days=6)
+        week_start_dt = datetime.combine(monday_week, time(0, 0, 0), tzinfo=APP_TIMEZONE)
+        week_end_dt = datetime.combine(sunday_week, time(23, 59, 59, 999999), tzinfo=APP_TIMEZONE)
 
-        # 6.1 Intento de coincidencia directa en ventana (s_date -> s_date+1)
+        # 6.1 Protección de racha directa: si el día programado tiene protección explícita,
+        # se respeta sin consumir entrenamientos realizados.
+        if date_str in streak_protections and date_str not in used_streak_protections:
+            used_streak_protections.add(date_str)
+            prot_info = streak_protections[date_str]
+            result.protected.append(ProtectedMatch(scheduled_date=s_date, reason=prot_info.get("reason", "other")))
+            continue
+
+        # 6.2 Intento de coincidencia directa de entreno en ventana (s_date -> s_date+1)
         matched_w = None
         for w in available_workouts:
             if not w["used"] and window_start <= w["date"] <= window_end:
                 matched_w = w
                 break
 
-        # 6.2 Si flexible_weekly está activo y no hay entreno en la ventana directa,
+        # 6.3 Si flexible_weekly está activo y no hay entreno en la ventana directa,
         # buscar cualquier entreno libre de la misma semana (Lun 00:00 -> Dom 23:59)
         if matched_w is None and flexible_weekly:
-            monday_week = s_date - timedelta(days=s_date.weekday())
-            sunday_week = monday_week + timedelta(days=6)
-            week_start_dt = datetime.combine(monday_week, time(0, 0, 0), tzinfo=APP_TIMEZONE)
-            week_end_dt = datetime.combine(sunday_week, time(23, 59, 59, 999999), tzinfo=APP_TIMEZONE)
-
             for w in available_workouts:
                 if not w["used"] and week_start_dt <= w["date"] <= week_end_dt:
                     matched_w = w
@@ -322,68 +333,104 @@ def evaluate_workouts(
         if matched_w is not None:
             matched_w["used"] = True
             result.completed.append(CompletedMatch(scheduled_date=s_date, workout_id=matched_w["id"]))
-        elif date_str in streak_protections:
-            # Día protegido por ZenithFit: exento de multa
-            prot_info = streak_protections[date_str]
-            result.protected.append(ProtectedMatch(scheduled_date=s_date, reason=prot_info.get("reason", "other")))
+            continue
+
+        # 6.4 En modo flexible, comprobar si hay alguna protección de racha no consumida en la misma semana
+        if flexible_weekly:
+            matched_prot_date = None
+            for p_str in streak_protections:
+                if p_str not in used_streak_protections:
+                    try:
+                        p_dt = datetime.strptime(p_str, "%Y-%m-%d").date()
+                        if monday_week <= p_dt <= sunday_week:
+                            matched_prot_date = p_str
+                            break
+                    except ValueError:
+                        pass
+            if matched_prot_date is not None:
+                used_streak_protections.add(matched_prot_date)
+                prot_info = streak_protections[matched_prot_date]
+                result.protected.append(ProtectedMatch(scheduled_date=s_date, reason=prot_info.get("reason", "other")))
+                continue
+
+        # 6.5 Si no se ha resuelto con entreno ni protección:
+        if not flexible_weekly:
+            result.penalized.append(s_date)
         else:
-            # Si flexible_weekly no está activo, penalización estricta directa
-            if not flexible_weekly:
+            # 6.6 Evaluación de Imposibilidad Matemática de Cumplir la Cuota Semanal:
+            if today > sunday_week:
                 result.penalized.append(s_date)
             else:
-                # 6.3 Evaluación de Imposibilidad Matemática de Cumplir la Cuota Semanal:
-                monday_week = s_date - timedelta(days=s_date.weekday())
-                sunday_week = monday_week + timedelta(days=6)
-                week_start_dt = datetime.combine(monday_week, time(0, 0, 0), tzinfo=APP_TIMEZONE)
-                week_end_dt = datetime.combine(sunday_week, time(23, 59, 59, 999999), tzinfo=APP_TIMEZONE)
+                # Cuántos días programados totales tiene esta semana
+                total_scheduled_in_week = sum(
+                    1 for i in range(7)
+                    if is_day_scheduled(monday_week + timedelta(days=i), weekly_plan)
+                )
 
-                if today > sunday_week:
+                # Cuántos ya están resueltos (completados o protegidos) en ejecuciones previas de esta semana
+                previously_resolved_in_week = 0
+                previously_penalized_in_week = 0
+                for aud_d_str, aud in audited_dates.items():
+                    try:
+                        aud_d = datetime.strptime(aud_d_str, "%Y-%m-%d").date()
+                    except ValueError:
+                        continue
+                    if monday_week <= aud_d <= sunday_week:
+                        st = aud.get("status")
+                        if st in ["COMPLETADO", "PROTEGIDO"]:
+                            previously_resolved_in_week += 1
+                        elif st == "MULTADO":
+                            # Si fue multado pero se está reembolsando en esta ejecución, no cuenta como penalizado
+                            if not any(r.scheduled_date == aud_d for r in result.refunded):
+                                previously_penalized_in_week += 1
+
+                # Total resueltos en la semana: previos + los resueltos en esta ejecución
+                resolved_count = (
+                    previously_resolved_in_week
+                    + sum(1 for r in result.refunded if monday_week <= r.scheduled_date <= sunday_week)
+                    + sum(1 for m in result.completed if monday_week <= m.scheduled_date <= sunday_week)
+                    + sum(1 for p in result.protected if monday_week <= p.scheduled_date <= sunday_week)
+                )
+
+                # Días en los que aún es posible entrenar desde hoy hasta el domingo:
+                future_available_days = max(0, (sunday_week - today).days)
+                today_has_workout = any(
+                    datetime.combine(today, time(0, 0, 0), tzinfo=APP_TIMEZONE) <= w["date"] <= datetime.combine(today, time(23, 59, 59, 999999), tzinfo=APP_TIMEZONE)
+                    for w in available_workouts
+                )
+                if not today_has_workout and today <= sunday_week:
+                    future_available_days += 1
+
+                unused_workouts_in_week = sum(
+                    1 for w in available_workouts
+                    if not w["used"] and week_start_dt <= w["date"] <= week_end_dt
+                )
+
+                # Protecciones libres en la misma semana que no se hayan asignado todavía
+                unused_protections_in_week = 0
+                for p_str in streak_protections:
+                    if p_str not in used_streak_protections:
+                        try:
+                            p_dt = datetime.strptime(p_str, "%Y-%m-%d").date()
+                            if monday_week <= p_dt <= sunday_week:
+                                unused_protections_in_week += 1
+                        except ValueError:
+                            pass
+
+                # Máximo total de entrenamientos o justificaciones alcanzables esta semana
+                max_achievable = resolved_count + future_available_days + unused_workouts_in_week + unused_protections_in_week
+
+                # Cuántas multas ya existen en la semana (previas + asignadas en esta ejecución antes de s_date)
+                already_penalized_in_week = (
+                    previously_penalized_in_week
+                    + sum(1 for pen_d in result.penalized if monday_week <= pen_d < s_date)
+                )
+
+                # Si el máximo alcanzable es inferior a la cuota total, y aún no hemos
+                # penalizado suficientes sesiones para compensar el déficit inevitable:
+                inevitable_deficit = max(0, total_scheduled_in_week - max_achievable)
+                if inevitable_deficit > already_penalized_in_week:
                     result.penalized.append(s_date)
-                else:
-                    # Cuántos días programados totales tiene esta semana
-                    total_scheduled_in_week = sum(
-                        1 for i in range(7)
-                        if is_day_scheduled(monday_week + timedelta(days=i), weekly_plan)
-                    )
-
-                    # Cuántos ya están resueltos (completados o protegidos)
-                    resolved_count = sum(
-                        1 for m in result.completed if monday_week <= m.scheduled_date <= sunday_week
-                    ) + sum(
-                        1 for p in result.protected if monday_week <= p.scheduled_date <= sunday_week
-                    )
-
-                    # Días en los que aún es posible entrenar desde hoy hasta el domingo:
-                    future_available_days = max(0, (sunday_week - today).days)
-                    today_has_workout = any(
-                        datetime.combine(today, time(0, 0, 0), tzinfo=APP_TIMEZONE) <= w["date"] <= datetime.combine(today, time(23, 59, 59, 999999), tzinfo=APP_TIMEZONE)
-                        for w in available_workouts
-                    )
-                    if not today_has_workout and today <= sunday_week:
-                        future_available_days += 1
-
-                    unused_workouts_in_week = sum(
-                        1 for w in available_workouts
-                        if not w["used"] and week_start_dt <= w["date"] <= week_end_dt
-                    )
-
-                    # Máximo total de entrenamientos alcanzables esta semana
-                    max_achievable = resolved_count + future_available_days + unused_workouts_in_week
-
-                    # Cuántas multas ya hemos asignado esta semana antes de s_date
-                    already_penalized_in_week = sum(
-                        1 for pen_d in result.penalized if monday_week <= pen_d < s_date
-                    )
-
-                    # Si el máximo alcanzable es inferior a la cuota total, y aún no hemos
-                    # penalizado suficientes sesiones para compensar el déficit inevitable:
-                    inevitable_deficit = max(0, total_scheduled_in_week - max_achievable)
-                    if inevitable_deficit > already_penalized_in_week:
-                        result.penalized.append(s_date)
-
-
-                # Si aún quedan días u opciones suficientes en la semana, no se penaliza todavía (se espera a los días restantes)
-
 
     return result
 
