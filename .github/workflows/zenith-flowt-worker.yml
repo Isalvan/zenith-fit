@@ -1,4 +1,4 @@
-﻿name: Zenith-Flowt Daily Worker
+name: Zenith-Flowt Daily Worker
 
 on:
   schedule:
@@ -15,9 +15,45 @@ on:
         description: 'Dias hacia atras para auditar'
         required: false
         default: '7'
+  pull_request:
+    branches: [ main ]
+    paths:
+      - 'zenith-flowt-worker/**'
+      - '.github/workflows/zenith-flowt-worker.yml'
 
 jobs:
+  test:
+    name: Run Test Suite Barrier
+    runs-on: ubuntu-latest
+
+    defaults:
+      run:
+        working-directory: zenith-flowt-worker
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+          cache: 'pip'
+          cache-dependency-path: 'zenith-flowt-worker/requirements.txt'
+
+      - name: Install dependencies
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r requirements.txt
+
+      - name: Run automated tests
+        run: |
+          pytest -v
+
   run-worker:
+    name: Run Production Worker
+    needs: test
+    if: github.event_name != 'pull_request'
     runs-on: ubuntu-latest
 
     defaults:
@@ -59,7 +95,7 @@ jobs:
           if [ "${{ github.event.inputs.dry_run }}" = "true" ]; then
             ARGS="$ARGS --dry-run"
           fi
-          if [ -n "${{ github.event.inputs.lookback }}" ]; then
-            ARGS="$ARGS --lookback ${{ github.event.inputs.lookback }}"
-          fi
+          LOOKBACK_VAL="${{ github.event.inputs.lookback || '7' }}"
+          ARGS="$ARGS --lookback $LOOKBACK_VAL"
           python main.py $ARGS
+
