@@ -3,6 +3,8 @@ from datetime import datetime, date, timedelta, time
 from zoneinfo import ZoneInfo
 from unittest.mock import MagicMock
 
+import threading
+from src.exceptions import AuditConflictError
 from src.evaluator import evaluate_workouts, APP_TIMEZONE
 from src.types import OperationStatus
 from src.flowt_service import FlowtService, sanitize_doc_id
@@ -140,3 +142,114 @@ def test_flowt_service_refund_penalty_deletes_movements_and_updates_audit():
     assert audit_after.to_dict()["status"] == "PROTEGIDO"
     assert audit_after.to_dict()["protection_reason"] == "vacation"
     assert audit_after.to_dict()["reverted_penalty_amount"] == 10.0
+
+
+def test_record_protected_audit_rejects_completed_or_penalized_day():
+    """record_protected_audit no debe machacar días COMPLETADO ni MULTADO."""
+    db = FakeFirestoreDB()
+    service = FlowtService(db)
+
+    # 1. Caso COMPLETADO previo
+    db.collection("penalty_audit_logs").document("user1_2026-08-04").set({
+        "userId": "user1",
+        "date_str": "2026-08-04",
+        "status": "COMPLETADO",
+        "matched_workout_id": "w123"
+    })
+    with pytest.raises(AuditConflictError):
+        service.record_protected_audit("user1", "2026-08-04", "sick")
+
+    # 2. Caso MULTADO previo
+    db.collection("penalty_audit_logs").document("user1_2026-08-05").set({
+        "userId": "user1",
+        "date_str": "2026-08-05",
+        "status": "MULTADO",
+        "penalty_amount": 10.0
+    })
+    with pytest.raises(AuditConflictError):
+        service.record_protected_audit("user1", "2026-08-05", "sick")
+
+
+def test_refund_penalty_fails_when_movements_missing_or_corrupted():
+    """refund_penalty debe abortar fail-closed si falta alguno de los dos movimientos."""
+    db = FakeFirestoreDB()
+    service = FlowtService(db)
+
+    user_id = "user1"
+    date_str = "2026-08-04"
+    transfer_id = sanitize_doc_id(f"zenith_penalty_{user_id}_{date_str}")
+    audit_id = f"{user_id}_{date_str}"
+
+    db.collection("penalty_audit_logs").document(audit_id).set({
+        "userId": user_id,
+        "date_str": date_str,
+        "status": "MULTADO",
+        "penalty_amount": 10.0,
+        "movement_id": transfer_id
+    })
+
+    # Falta outgoing y incoming
+    with pytest.raises(AuditConflictError):
+        service.refund_penalty(user_id, date_str, "vacation")
+
+    # Solo existe outgoing
+    db.collection("movimientos").document(f"{transfer_id}_out").set({
+        "id_propietario": user_id,
+        "tipo": "gasto",
+        "importe": 10.0,
+        "transfer_id": transfer_id
+    })
+    with pytest.raises(AuditConflictError):
+        service.refund_penalty(user_id, date_str, "vacation")
+
+    # Existe incoming pero con importe incoherente
+    db.collection("movimientos").document(f"{transfer_id}_in").set({
+        "id_propietario": user_id,
+        "tipo": "ingreso",
+        "importe": 25.0, # Diferente de los 10.0 de la auditoría
+        "transfer_id": transfer_id
+    })
+    with pytest.raises(AuditConflictError):
+        service.refund_penalty(user_id, date_str, "vacation")
+
+
+def test_concurrent_completed_vs_protected_race():
+    """Prueba concurrente entre record_completed_audit y record_protected_audit sobre el mismo día."""
+    db = FakeFirestoreDB()
+    service = FlowtService(db)
+    user_id = "u1"
+    date_str = "2026-08-04"
+
+    results = []
+    errors = []
+    barrier = threading.Barrier(2)
+
+    def worker_completed():
+        try:
+            barrier.wait(timeout=2.0)
+            res = service.record_completed_audit(user_id, date_str, "w1")
+            results.append(("completed", res))
+        except Exception as e:
+            errors.append(("completed", e))
+
+    def worker_protected():
+        try:
+            barrier.wait(timeout=2.0)
+            res = service.record_protected_audit(user_id, date_str, "sick")
+            results.append(("protected", res))
+        except Exception as e:
+            errors.append(("protected", e))
+
+    t1 = threading.Thread(target=worker_completed)
+    t2 = threading.Thread(target=worker_protected)
+
+    t1.start()
+    t2.start()
+    t1.join()
+    t2.join()
+
+    # Exactamente uno debió tener éxito y el otro lanzar AuditConflictError
+    assert len(results) == 1
+    assert len(errors) == 1
+    assert isinstance(errors[0][1], AuditConflictError)
+
