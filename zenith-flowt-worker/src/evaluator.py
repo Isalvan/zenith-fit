@@ -3,12 +3,13 @@ from datetime import datetime, date, timedelta, time
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
 from src.exceptions import WorkerError, ValidationError
-from src.types import WorkoutValidity, CompletedMatch, EvaluationResult
+from src.types import WorkoutValidity, CompletedMatch, ProtectedMatch, EvaluationResult
 
 try:
     APP_TIMEZONE = ZoneInfo("Europe/Madrid")
 except ZoneInfoNotFoundError as e:
     raise WorkerError("No se encontró la zona horaria 'Europe/Madrid'. Instala el paquete 'tzdata' mediante: pip install tzdata") from e
+
 
 
 def get_scheduled_routine(day_date: date, weekly_plan: Dict[str, Any]) -> Optional[str]:
@@ -145,15 +146,22 @@ def evaluate_workouts(
     lookback_days: int = 30,
     start_date: Optional[date] = None,
     min_start_date: date = date(2026, 7, 27),
-    ignore_min_date: bool = False
+    ignore_min_date: bool = False,
+    streak_protections: Optional[Dict[str, Dict[str, Any]]] = None
 ) -> EvaluationResult:
     """
     Evalúa los entrenamientos realizados contra los días programados.
     Garantiza idempotencia real sin reutilizar entrenamientos consumidos.
+    Soporta protecciones de racha (streak_protections) y reversiones retroactivas.
     """
+    if streak_protections is None:
+        streak_protections = {}
+
     result = EvaluationResult(
         completed=[],
         penalized=[],
+        protected=[],
+        refunded=[],
         legacy_backfills=[],
         warnings=[],
         errors=[],
@@ -172,7 +180,21 @@ def evaluate_workouts(
     if not ignore_min_date and start_date < min_start_date:
         start_date = min_start_date
 
-    # 1. Extraer entrenamientos consumidos y auditorías antiguas
+    # 1. Detectar devoluciones retroactivas: días auditados como MULTADO que ahora tienen protección
+    for date_str, audit in audited_dates.items():
+        if audit.get("status") == "MULTADO" and date_str in streak_protections:
+            try:
+                d_obj = datetime.strptime(date_str, "%Y-%m-%d").date()
+                if d_obj >= start_date:
+                    prot_info = streak_protections[date_str]
+                    result.refunded.append(ProtectedMatch(
+                        scheduled_date=d_obj,
+                        reason=prot_info.get("reason", "other")
+                    ))
+            except ValueError:
+                pass
+
+    # 2. Extraer entrenamientos consumidos y auditorías antiguas
     consumed_workout_ids: Set[str] = set()
     legacy_completed_dates: List[date] = []
 
@@ -190,7 +212,7 @@ def evaluate_workouts(
 
     legacy_completed_dates.sort()
 
-    # 2. Filtrar y clasificar todos los entrenamientos
+    # 3. Filtrar y clasificar todos los entrenamientos
     available_workouts = []
     for w in workouts:
         w_id = str(w["id"])
@@ -219,7 +241,7 @@ def evaluate_workouts(
     if result.errors:
         return result
 
-    # 3. Reconciliación determinista de auditorías antiguas COMPLETADO
+    # 4. Reconciliación determinista de auditorías antiguas COMPLETADO
     for s_date in legacy_completed_dates:
         window_start = datetime.combine(s_date, time(0, 0, 0), tzinfo=APP_TIMEZONE)
         window_end = get_deadline_for_scheduled_day(s_date)
@@ -243,7 +265,7 @@ def evaluate_workouts(
     if result.errors:
         return result
 
-    # 4. Identificar días programados pendientes cuya ventana venció
+    # 5. Identificar días programados pendientes cuya ventana venció
     expired_scheduled_days: List[date] = []
     scheduled_days_found = 0
     curr = start_date
@@ -265,8 +287,9 @@ def evaluate_workouts(
 
     expired_scheduled_days.sort()
 
-    # 5. Algoritmo 1-a-1: Priorizar día pendiente más antiguo
+    # 6. Algoritmo 1-a-1: Priorizar día pendiente más antiguo
     for s_date in expired_scheduled_days:
+        date_str = s_date.strftime("%Y-%m-%d")
         window_start = datetime.combine(s_date, time(0, 0, 0), tzinfo=APP_TIMEZONE)
         window_end = get_deadline_for_scheduled_day(s_date)
 
@@ -279,7 +302,12 @@ def evaluate_workouts(
         if matched_w is not None:
             matched_w["used"] = True
             result.completed.append(CompletedMatch(scheduled_date=s_date, workout_id=matched_w["id"]))
+        elif date_str in streak_protections:
+            # Día protegido por ZenithFit: no se multa y se marca como PROTEGIDO
+            prot_info = streak_protections[date_str]
+            result.protected.append(ProtectedMatch(scheduled_date=s_date, reason=prot_info.get("reason", "other")))
         else:
             result.penalized.append(s_date)
 
     return result
+

@@ -434,3 +434,137 @@ class FlowtService:
 
         transaction = self.db.transaction()
         return _transactional_backfill(transaction)
+
+    def record_protected_audit(
+        self,
+        user_id: str,
+        date_str: str,
+        reason: str = "other",
+        dry_run: bool = False
+    ) -> OperationStatus:
+        """
+        Registra un día justificado/protegido en penalty_audit_logs.
+        Idempotente y atómico.
+        """
+        if not user_id or not isinstance(user_id, str) or not user_id.strip():
+            raise ValidationError("El user_id es obligatorio.")
+        validate_date_str(date_str)
+
+        audit_doc_id = f"{user_id}_{date_str}"
+
+        if dry_run:
+            audit_snap = self.db.collection("penalty_audit_logs").document(audit_doc_id).get()
+            if audit_snap.exists:
+                adata = audit_snap.to_dict() or {}
+                if adata.get("status") == "PROTEGIDO":
+                    return OperationStatus.ALREADY_PROCESSED
+            print(f"   [DRY-RUN] Se registraría el día {date_str} como PROTEGIDO (motivo: {reason}).")
+            return OperationStatus.SIMULATED
+
+        @firestore.transactional
+        def _transactional_protected(transaction):
+            audit_ref = self.db.collection("penalty_audit_logs").document(audit_doc_id)
+            audit_snap = audit_ref.get(transaction=transaction)
+
+            if audit_snap.exists:
+                adata = audit_snap.to_dict() or {}
+                if adata.get("status") == "PROTEGIDO":
+                    return OperationStatus.ALREADY_PROCESSED
+
+            audit_data = {
+                "userId": user_id,
+                "date_str": date_str,
+                "status": "PROTEGIDO",
+                "protection_reason": reason,
+                "penalty_amount": 0.0,
+                "movement_id": None,
+                "movement_ids": [],
+                "matched_workout_id": None,
+                "timestamp": firestore.SERVER_TIMESTAMP
+            }
+            transaction.set(audit_ref, audit_data)
+            return OperationStatus.CREATED
+
+        transaction = self.db.transaction()
+        return _transactional_protected(transaction)
+
+    def refund_penalty(
+        self,
+        user_id: str,
+        date_str: str,
+        reason: str = "other",
+        dry_run: bool = False
+    ) -> Tuple[OperationStatus, float]:
+        """
+        Reversión retroactiva de una multa previa cuando el usuario registró una protección a posteriori:
+        1. Localiza los movimientos de la multa previa en Flowt (gasto en origen, ingreso en destino).
+        2. Elimina los movimientos en una transacción atómica.
+        3. Actualiza el log de auditoría a status='PROTEGIDO' con su motivo.
+        Retorna (OperationStatus, importe_revertido).
+        """
+        if not user_id or not isinstance(user_id, str) or not user_id.strip():
+            raise ValidationError("El user_id es obligatorio.")
+        validate_date_str(date_str)
+
+        audit_doc_id = f"{user_id}_{date_str}"
+        transfer_id = sanitize_doc_id(f"zenith_penalty_{user_id}_{date_str}")
+        outgoing_doc_id = f"{transfer_id}_out"
+        incoming_doc_id = f"{transfer_id}_in"
+
+        if dry_run:
+            audit_snap = self.db.collection("penalty_audit_logs").document(audit_doc_id).get()
+            if not audit_snap.exists:
+                return (OperationStatus.ALREADY_PROCESSED, 0.0)
+
+            adata = audit_snap.to_dict() or {}
+            if adata.get("status") != "MULTADO":
+                return (OperationStatus.ALREADY_PROCESSED, 0.0)
+
+            penalty_amt = float(adata.get("penalty_amount", 0.0))
+            print(
+                f"   [DRY-RUN] Se revertiría la multa del día {date_str} ({penalty_amt:.2f}€): "
+                f"eliminando movimientos {outgoing_doc_id} y {incoming_doc_id} y actualizando auditoría a PROTEGIDO."
+            )
+            return (OperationStatus.SIMULATED, penalty_amt)
+
+        @firestore.transactional
+        def _transactional_refund(transaction):
+            audit_ref = self.db.collection("penalty_audit_logs").document(audit_doc_id)
+            outgoing_ref = self.db.collection("movimientos").document(outgoing_doc_id)
+            incoming_ref = self.db.collection("movimientos").document(incoming_doc_id)
+
+            audit_snap = audit_ref.get(transaction=transaction)
+            outgoing_snap = outgoing_ref.get(transaction=transaction)
+            incoming_snap = incoming_ref.get(transaction=transaction)
+
+            if not audit_snap.exists:
+                return (OperationStatus.ALREADY_PROCESSED, 0.0)
+
+            adata = audit_snap.to_dict() or {}
+            if adata.get("status") != "MULTADO":
+                return (OperationStatus.ALREADY_PROCESSED, 0.0)
+
+            penalty_amt = float(adata.get("penalty_amount", 0.0))
+
+            # Eliminar los movimientos asociados
+            if outgoing_snap.exists:
+                transaction.delete(outgoing_ref)
+            if incoming_snap.exists:
+                transaction.delete(incoming_ref)
+
+            # Actualizar la auditoría a PROTEGIDO
+            new_audit_data = dict(adata)
+            new_audit_data.update({
+                "status": "PROTEGIDO",
+                "protection_reason": reason,
+                "reverted_penalty_amount": penalty_amt,
+                "reverted_at": firestore.SERVER_TIMESTAMP,
+                "reverted_movements": [outgoing_doc_id, incoming_doc_id]
+            })
+            transaction.set(audit_ref, new_audit_data)
+
+            return (OperationStatus.REVERTED, penalty_amt)
+
+        transaction = self.db.transaction()
+        return _transactional_refund(transaction)
+
