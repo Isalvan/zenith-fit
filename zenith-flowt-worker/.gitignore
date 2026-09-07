@@ -1,0 +1,17 @@
+__pycache__/
+*.py[cod]
+*$py.class
+.venv/
+env/
+venv/
+ENV/
+.env
+config.json
+credentials/*.json
+!credentials/.gitkeep
+!credentials/README.md
+.pytest_cache/
+.coverage
+htmlcov/
+*.log
+*.zip

@@ -1,0 +1,122 @@
+# Zenith-Flowt Worker 🤖💸
+
+Servicio en Python para la auditoría automatizada e integración estricta entre **ZenithFit** (seguimiento deportivo) y **Flowt** (gestión financiera).
+
+## 🎯 Propósito
+
+El worker verifica si el usuario ha cumplido con su plan semanal de entrenamiento en **ZenithFit**. Si el usuario incumple un entrenamiento dentro de su ventana límite (hasta el día siguiente a las 23:59:59.999999 en la zona horaria `Europe/Madrid`), el worker aplica automáticamente una **multa financiera** transfiriendo un importe desde la hucha de uso diario hacia una hucha de ahorro o penalización en **Flowt**.
+
+## 🚀 Características Principales y Garantías de Seguridad
+
+- **Zona Horaria Estricta (`Europe/Madrid`):** Plazos, fechas y búsquedas se evalúan en hora local española (`Europe/Madrid`), adaptándose dinámicamente al horario de invierno (UTC+1) y verano (UTC+2). Requiere el paquete `tzdata` y no utiliza zonas fijas aproximadas.
+- **Reserva Global de Entrenamientos (`penalty_workout_claims`):** Cada entrenamiento utilizado se registra atómicamente en la colección `penalty_workout_claims` mediante un ID determinista SHA-256 (`sha256(user_id:workout_id)`). Un mismo entrenamiento jamás puede ser reutilizado para dos días diferentes.
+- **Idempotencia Real & Transacciones Atómicas:** 
+  - La aplicación de multas y el registro de días cumplidos leen el documento de auditoría `{user_id}_{date_str}` y la reserva dentro de la transacción de Firestore antes de realizar escrituras.
+  - El movimiento generado tiene un ID determinista SHA-256 (`zenith_penalty_{user_id}_{date_str}`).
+  - Múltiples ejecuciones simultáneas detectan idempotencia y no duplican movimientos.
+- **Validación de Autodefensa & Propietarios:** Comprueba que ambas huchas pertenezcan exactamente al usuario evaluado (`id_propietario == user_id`), rechaza huchas sin propietario, prohíbe origen y destino idénticos y valida importes estrictos (finitos, positivos y <= máximo).
+- **Modo parche sin validación de saldo:** El worker temporal no intenta reconstruir
+  el saldo de Flowt ni bloquea una multa por fondos insuficientes. Inserta la
+  transferencia y deja que Flowt la refleje mediante sus movimientos.
+- **Transferencia interna compatible con Flowt:** Cada multa crea atómicamente
+  un `gasto` en la hucha origen y un `ingreso` en la destino, ambos marcados
+  `es_interno: true` y unidos por un `transfer_id` determinista.
+- **Ejecución por Fases Estrictas (Fail-Closed):**
+  - **Fase 1:** Carga y Validación.
+  - **Fase 2:** Evaluación Pura.
+  - **Fase 3:** Reconciliación de Backfills antiguos.
+  - **Fase 4:** Registro de Días Completados.
+  - **Fase 5:** Aplicación de Multas (**solo se ejecuta si las fases 3 y 4 finalizaron sin ningún error**).
+- **Clasificación Estricta de Entrenamientos (`WorkoutValidity`):** Clasifica los documentos en `VALID`, `INVALID` o `AMBIGUOUS`. Ante cualquier documento ambiguo en el rango evaluado, la ejecución se detiene sin realizar escrituras ni multas.
+- **Modo Simulación (`--dry-run`):** Realiza comprobaciones pre-flight completas en modo lectura sin ejecutar ninguna escritura (`0` escrituras).
+- **Empaquetado Seguro (`scripts/package_project.py`):** Script para empaquetar el proyecto en un archivo ZIP excluyendo obligatoriamente credenciales (`credentials/*.json`), configuraciones locales (`config.json`), entornos virtuales y cachés.
+
+## 🏗️ Arquitectura de Archivos
+
+```text
+zenith-flowt-worker/
+├── config.json              # Configuración local (excluida de git y zip)
+├── configure.py             # Asistente CLI para configurar credenciales e IDs
+├── main.py                  # Punto de entrada principal por fases
+├── requirements.txt         # Dependencias Python (firebase-admin, tzdata, pytest)
+├── scripts/
+│   └── package_project.py   # Script de empaquetado seguro sin secretos
+├── credentials/             # Claves de servicio de Firebase (no versionadas)
+│   └── README.md
+├── src/
+│   ├── config.py            # Carga y validación estricta de config.json
+│   ├── evaluator.py         # Algoritmo de evaluación, clasificación y zona horaria Madrid
+│   ├── exceptions.py        # Excepciones de dominio (AuditConflictError, InsufficientBalanceError, etc.)
+│   ├── firebase_client.py   # Conexión dual con las bases de datos Firestore
+│   ├── flowt_service.py     # Transacciones e idempotencia en colecciones de Flowt
+│   ├── types.py             # Tipos y Enums explícitos (OperationStatus, WorkoutValidity)
+│   └── zenith_service.py    # Lectura y ordenación de plantillas/entrenamientos en ZenithFit
+└── tests/                   # Suite completa de pruebas automatizadas
+    ├── fake_firestore.py    # Fake de Firestore con transacciones staged reales
+    ├── test_evaluator.py
+    ├── test_flowt_service.py
+    ├── test_integration.py
+    └── test_regression.py   # Pruebas de regresión para los 17 escenarios confirmados
+```
+
+## 🛠️ Instalación y Uso
+
+> **Importante:** Zenith y Flowt pueden asignar UID distintos al mismo correo
+> porque usan proyectos Firebase Authentication separados. El worker configura
+> y utiliza `zenith_user_id` para leer planes/entrenamientos y `flowt_user_id`
+> para leer huchas, auditorías y aplicar movimientos.
+
+### 1. Entorno de Python
+```bash
+python -m venv .venv
+# En Windows:
+.venv\Scripts\activate
+# En Linux/macOS:
+source .venv/bin/activate
+
+pip install -r requirements.txt
+```
+
+### 2. Pruebas Automatizadas
+```bash
+python -m pytest
+```
+
+### 3. Configuración
+Ejecuta el configurador interactivo:
+```bash
+python configure.py
+```
+
+### 4. Empaquetado Seguro (Sin Secretos)
+```bash
+python scripts/package_project.py
+```
+
+### 5. Ejecución
+
+#### Modo Simulación (Sin modificar datos)
+```bash
+python main.py --dry-run
+```
+
+#### Simulación con diagnóstico detallado
+```bash
+python main.py --dry-run --verbose
+```
+
+El modo verbose muestra el formato y semanas del plan, el rango efectivo,
+entrenamientos leídos, auditorías existentes, ventanas abiertas y el resultado
+de cada decisión. Los planes multisemana se rotan desde `startDate` para evaluar
+cada fecha con la semana que realmente le correspondía.
+
+#### Ejecución Real (Aplica multas y registra auditoría)
+```bash
+python main.py
+```
+
+## 📄 Reglas de Negocio
+
+1. **Plazo de cumplimiento:** Un entrenamiento programado para el día `D` se puede realizar desde las 00:00:00 del día `D` hasta las 23:59:59.999999 del día `D+1` en `Europe/Madrid`.
+2. **Asignación 1-a-1:** Cada entrenamiento realizado satisface un único día programado, priorizando el día pendiente más antiguo.
+3. **Planes Históricos:** La opción `plan_effective_from` (por defecto `2026-07-27`) limita el análisis para no reevaluar retroactivamente días pasados. Modificar el plan de entrenamiento requiere actualizar esta fecha en la configuración.

@@ -1,0 +1,65 @@
+﻿name: Zenith-Flowt Daily Worker
+
+on:
+  schedule:
+    # Se ejecuta todos los dias a las 02:00 UTC (04:00 hora espaniola peninsular)
+    - cron: '0 2 * * *'
+  workflow_dispatch:
+    inputs:
+      dry_run:
+        description: 'Ejecutar en modo simulacion (Dry Run) sin modificar base de datos'
+        required: false
+        type: boolean
+        default: false
+      lookback_days:
+        description: 'Dias hacia atras para auditar'
+        required: false
+        default: '7'
+
+jobs:
+  run-worker:
+    runs-on: ubuntu-latest
+
+    defaults:
+      run:
+        working-directory: zenith-flowt-worker
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+          cache: 'pip'
+          cache-dependency-path: 'zenith-flowt-worker/requirements.txt'
+
+      - name: Install dependencies
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r requirements.txt
+
+      - name: Run worker
+        env:
+          FLOWT_SERVICE_ACCOUNT_JSON: ${{ secrets.FLOWT_SERVICE_ACCOUNT_JSON }}
+          ZENITH_SERVICE_ACCOUNT_JSON: ${{ secrets.ZENITH_SERVICE_ACCOUNT_JSON }}
+          ZENITH_USER_ID: ${{ secrets.ZENITH_USER_ID }}
+          FLOWT_USER_ID: ${{ secrets.FLOWT_USER_ID }}
+          SOURCE_HUCHA_ID: ${{ secrets.SOURCE_HUCHA_ID }}
+          SOURCE_HUCHA_NAME: ${{ vars.SOURCE_HUCHA_NAME || 'Personal' }}
+          TARGET_HUCHA_ID: ${{ secrets.TARGET_HUCHA_ID }}
+          TARGET_HUCHA_NAME: ${{ vars.TARGET_HUCHA_NAME || 'Ahorros' }}
+          PENALTY_AMOUNT: ${{ vars.PENALTY_AMOUNT || '10.0' }}
+          MAX_PENALTY_AMOUNT: ${{ vars.MAX_PENALTY_AMOUNT || '1000.0' }}
+          PLAN_EFFECTIVE_FROM: ${{ vars.PLAN_EFFECTIVE_FROM || '2026-07-27' }}
+          LOOKBACK_DAYS: ${{ github.event.inputs.lookback_days || '7' }}
+        run: |
+          ARGS=""
+          if [ "${{ github.event.inputs.dry_run }}" = "true" ]; then
+            ARGS="$ARGS --dry-run"
+          fi
+          if [ -n "${{ github.event.inputs.lookback_days }}" ]; then
+            ARGS="$ARGS --lookback-days ${{ github.event.inputs.lookback_days }}"
+          fi
+          python main.py $ARGS
