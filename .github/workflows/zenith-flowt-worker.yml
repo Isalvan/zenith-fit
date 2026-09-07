@@ -2,7 +2,7 @@
 
 on:
   schedule:
-    # Se ejecuta todos los dias a las 02:00 UTC (04:00 hora espaniola peninsular)
+    # Se ejecuta todos los dias a las 02:00 UTC (04:00 hora espanola peninsular)
     - cron: '0 2 * * *'
   workflow_dispatch:
     inputs:
@@ -11,7 +11,7 @@ on:
         required: false
         type: boolean
         default: false
-      lookback_days:
+      lookback:
         description: 'Dias hacia atras para auditar'
         required: false
         default: '7'
@@ -53,13 +53,13 @@ jobs:
           PENALTY_AMOUNT: ${{ vars.PENALTY_AMOUNT || '10.0' }}
           MAX_PENALTY_AMOUNT: ${{ vars.MAX_PENALTY_AMOUNT || '1000.0' }}
           PLAN_EFFECTIVE_FROM: ${{ vars.PLAN_EFFECTIVE_FROM || '2026-07-27' }}
-          LOOKBACK_DAYS: ${{ github.event.inputs.lookback_days || '7' }}
+          LOOKBACK_DAYS: ${{ github.event.inputs.lookback || '7' }}
         run: |
           ARGS=""
           if [ "${{ github.event.inputs.dry_run }}" = "true" ]; then
             ARGS="$ARGS --dry-run"
           fi
-          if [ -n "${{ github.event.inputs.lookback_days }}" ]; then
-            ARGS="$ARGS --lookback-days ${{ github.event.inputs.lookback_days }}"
+          if [ -n "${{ github.event.inputs.lookback }}" ]; then
+            ARGS="$ARGS --lookback ${{ github.event.inputs.lookback }}"
           fi
           python main.py $ARGS
