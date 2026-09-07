@@ -1,4 +1,4 @@
-﻿/**
+/**
  * Zenith MCP Cloudflare Worker Entry Point
  * Implements WebStandardStreamableHTTPServerTransport and JSON-RPC 2.0 handling.
  * Compatible con ChatGPT Custom Actions / MCP Connect.
@@ -16,7 +16,7 @@ import { FirestoreRestClient } from './firestoreRest.js';
 import { ZenithMcpService, ZENITH_MCP_TOOLS } from './zenithMcpCore.js';
 import { MCP_SCOPES } from './tokenUtils.js';
 
-export function createMcpServer(service) {
+export function createMcpServer(service, fixedAuthContext = null) {
   const server = new Server(
     { name: "zenith-mcp", version: "2.0.0" },
     { capabilities: { tools: {} } }
@@ -30,9 +30,9 @@ export function createMcpServer(service) {
 
   server.setRequestHandler(CallToolRequestSchema, async (request, extra) => {
     const { name, arguments: args } = request.params;
-    const authContext = extra?.authContext;
+    const authContext = fixedAuthContext || extra?.authContext || extra?.authInfo?.extra;
     if (!authContext || !authContext.userId) {
-      throw new Error("No autenticado: Se requiere token Bearer válido");
+      throw new Error("No autenticado: Se requiere token de acceso válido");
     }
 
     const res = await service.callTool(name, args, authContext);
@@ -116,16 +116,19 @@ export default {
     }
 
     const isInitialize = reqBody?.method === 'initialize';
+    const isListTools = reqBody?.method === 'tools/list';
     const isCallTool = reqBody?.method === 'tools/call';
     const toolName = reqBody?.params?.name;
 
     const requiresWrite = isCallTool && (toolName === 'create_routine' || toolName === 'update_routine');
     const requiredScope = requiresWrite ? MCP_SCOPES.WRITE : MCP_SCOPES.READ;
 
-    // Initialize permite verificar transporte o autenticar si el cliente envía Authorization
+    // Permitir initialize y tools/list sin autenticación para descubrimiento de conectores (ChatGPT/Claude)
     let authContext = null;
-    if (!isInitialize || authHeader) {
-      const authResult = await service.authenticateToken(authHeader, requiredScope);
+    const effectiveToken = authHeader || reqBody?.params?.arguments?.token;
+
+    if (effectiveToken) {
+      const authResult = await service.authenticateToken(effectiveToken, requiredScope);
       if (!authResult.authenticated) {
         return new Response(JSON.stringify({
           jsonrpc: '2.0',
@@ -143,10 +146,26 @@ export default {
         });
       }
       authContext = { userId: authResult.userId };
+    } else if (isCallTool) {
+      // tools/call exige autenticación obligatoria
+      return new Response(JSON.stringify({
+        jsonrpc: '2.0',
+        id: reqBody?.id ?? null,
+        error: {
+          code: -32001,
+          message: 'Authentication required: Se requiere token de acceso válido (pasa tu token zf_sk_... en los argumentos o como Bearer token)'
+        }
+      }), {
+        status: 401,
+        headers: {
+          'Content-Type': 'application/json',
+          'Access-Control-Allow-Origin': '*'
+        }
+      });
     }
 
     // 4. Instanciar Servidor MCP y procesar petición
-    const server = createMcpServer(service);
+    const server = createMcpServer(service, authContext);
     const transport = new WebStandardStreamableHTTPServerTransport({
       sessionIdGenerator: undefined, // stateless para Workers Free
       enableJsonResponse: true

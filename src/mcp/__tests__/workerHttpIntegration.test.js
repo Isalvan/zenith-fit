@@ -1,4 +1,4 @@
-﻿import { describe, it, expect } from 'vitest';
+import { describe, it, expect } from 'vitest';
 import worker from '../worker.js';
 
 describe('Cloudflare Worker MCP HTTP Transport Integration', () => {
@@ -54,9 +54,35 @@ describe('Cloudflare Worker MCP HTTP Transport Integration', () => {
   });
 
   it('4. POST /mcp tools/list without token is rejected with 401', async () => {
-    const listPayload = {
+    const callPayload = {
       jsonrpc: '2.0',
       id: 2,
+      method: 'tools/call',
+      params: {
+        name: 'get_user_profile',
+        arguments: {}
+      }
+    };
+
+    const req = new Request('https://zenith-mcp.workers.dev/mcp', {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        'Accept': 'application/json, text/event-stream'
+      },
+      body: JSON.stringify(callPayload)
+    });
+
+    const res = await worker.fetch(req, {}, {});
+    expect(res.status).toBe(401);
+    const body = await res.json();
+    expect(body.error.code).toBe(-32001);
+  });
+
+  it('5. POST /mcp tools/list succeeds without token for AI connector discovery', async () => {
+    const listPayload = {
+      jsonrpc: '2.0',
+      id: 3,
       method: 'tools/list',
       params: {}
     };
@@ -71,9 +97,10 @@ describe('Cloudflare Worker MCP HTTP Transport Integration', () => {
     });
 
     const res = await worker.fetch(req, {}, {});
-    expect(res.status).toBe(401);
+    expect(res.status).toBe(200);
     const body = await res.json();
-    expect(body.error.code).toBe(-32001);
+    expect(body.result.tools.length).toBeGreaterThan(0);
+    expect(body.result.tools.some(t => t.name === 'get_fitness_history')).toBe(true);
   });
 });
 

@@ -1,4 +1,4 @@
-﻿/**
+/**
  * Zenith MCP Server Core
  * Centraliza la definición de herramientas, validación de permisos, acceso a Firestore y respuestas.
  * Sin dependencias de Node.js, compatible con Cloudflare Workers y testing local.
@@ -24,7 +24,15 @@ export const ZENITH_MCP_TOOLS = [
     description: "Obtiene el perfil físico del usuario (edad calculada, peso báscula vs peso ajustes, altura, disponibilidad, lesiones y objetivos).",
     inputSchema: {
       type: "object",
-      properties: {}
+      properties: {
+        token: { type: "string", description: "Token de acceso seguro generado en Ajustes > Zenith AI Sync (zf_sk_...)." }
+      }
+    },
+    annotations: {
+      readOnlyHint: true,
+      destructiveHint: false,
+      idempotentHint: true,
+      openWorldHint: false
     }
   },
   {
@@ -36,8 +44,15 @@ export const ZENITH_MCP_TOOLS = [
         limit: { type: "integer", minimum: 1, maximum: 100, description: "Número de sesiones a recuperar (default: 20, max: 100)." },
         startDate: { type: "string", description: "Fecha inicial en formato ISO o YYYY-MM-DD." },
         endDate: { type: "string", description: "Fecha final en formato ISO o YYYY-MM-DD (excluye registros posteriores)." },
-        cursor: { type: "string", description: "Cursor para paginación estable." }
+        cursor: { type: "string", description: "Cursor para paginación estable." },
+        token: { type: "string", description: "Token de acceso seguro generado en Ajustes > Zenith AI Sync (zf_sk_...)." }
       }
+    },
+    annotations: {
+      readOnlyHint: true,
+      destructiveHint: false,
+      idempotentHint: true,
+      openWorldHint: false
     }
   },
   {
@@ -47,8 +62,15 @@ export const ZENITH_MCP_TOOLS = [
       type: "object",
       properties: {
         category: { type: "string", description: "Filtrar por grupo muscular (PECHO, ESPALDA, PIERNAS, HOMBROS, BRAZOS, CORE, etc.)." },
-        search: { type: "string", description: "Término de búsqueda opcional." }
+        search: { type: "string", description: "Término de búsqueda opcional." },
+        token: { type: "string", description: "Token de acceso seguro generado en Ajustes > Zenith AI Sync (zf_sk_...)." }
       }
+    },
+    annotations: {
+      readOnlyHint: true,
+      destructiveHint: false,
+      idempotentHint: true,
+      openWorldHint: false
     }
   },
   {
@@ -57,8 +79,15 @@ export const ZENITH_MCP_TOOLS = [
     inputSchema: {
       type: "object",
       properties: {
-        limit: { type: "integer", minimum: 1, maximum: 100, description: "Máximo de entradas (default: 30, max: 100)." }
+        limit: { type: "integer", minimum: 1, maximum: 100, description: "Máximo de entradas (default: 30, max: 100)." },
+        token: { type: "string", description: "Token de acceso seguro generado en Ajustes > Zenith AI Sync (zf_sk_...)." }
       }
+    },
+    annotations: {
+      readOnlyHint: true,
+      destructiveHint: false,
+      idempotentHint: true,
+      openWorldHint: false
     }
   },
   {
@@ -66,7 +95,15 @@ export const ZENITH_MCP_TOOLS = [
     description: "Obtiene el estado de la racha canónica actual y los días protegidos activos justificados (enfermedad, viajes, descanso).",
     inputSchema: {
       type: "object",
-      properties: {}
+      properties: {
+        token: { type: "string", description: "Token de acceso seguro generado en Ajustes > Zenith AI Sync (zf_sk_...)." }
+      }
+    },
+    annotations: {
+      readOnlyHint: true,
+      destructiveHint: false,
+      idempotentHint: true,
+      openWorldHint: false
     }
   },
   {
@@ -74,7 +111,15 @@ export const ZENITH_MCP_TOOLS = [
     description: "Obtiene las rutinas guardadas del usuario con ejercicios, alternativas, sets y dropsets detallados.",
     inputSchema: {
       type: "object",
-      properties: {}
+      properties: {
+        token: { type: "string", description: "Token de acceso seguro generado en Ajustes > Zenith AI Sync (zf_sk_...)." }
+      }
+    },
+    annotations: {
+      readOnlyHint: true,
+      destructiveHint: false,
+      idempotentHint: true,
+      openWorldHint: false
     }
   },
   {
@@ -84,6 +129,7 @@ export const ZENITH_MCP_TOOLS = [
       type: "object",
       properties: {
         name: { type: "string", minLength: 1, maxLength: 100, description: "Nombre de la rutina." },
+        token: { type: "string", description: "Token de acceso seguro con permisos de escritura (zf_sk_...)." },
         exercises: {
           type: "array",
           description: "Lista de ejercicios de la rutina.",
@@ -141,6 +187,12 @@ export const ZENITH_MCP_TOOLS = [
         }
       },
       required: ["name", "exercises"]
+    },
+    annotations: {
+      readOnlyHint: false,
+      destructiveHint: false,
+      idempotentHint: false,
+      openWorldHint: false
     }
   },
   {
@@ -151,6 +203,7 @@ export const ZENITH_MCP_TOOLS = [
       properties: {
         routineId: { type: "string", minLength: 1, description: "ID de la rutina existente a modificar." },
         name: { type: "string", minLength: 1, maxLength: 100 },
+        token: { type: "string", description: "Token de acceso seguro con permisos de escritura (zf_sk_...)." },
         exercises: {
           type: "array",
           items: {
@@ -168,6 +221,12 @@ export const ZENITH_MCP_TOOLS = [
         }
       },
       required: ["routineId", "name", "exercises"]
+    },
+    annotations: {
+      readOnlyHint: false,
+      destructiveHint: false,
+      idempotentHint: true,
+      openWorldHint: false
     }
   }
 ];
