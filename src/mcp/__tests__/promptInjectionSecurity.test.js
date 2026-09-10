@@ -3,8 +3,6 @@ import { ZenithMcpService } from '../zenithMcpCore.js';
 import { generateMcpTokenPair, MCP_SCOPES } from '../tokenUtils.js';
 import {
   sanitizeString,
-  wrapUntrustedData,
-  validateAndSanitizeRoutine,
   validateAndSanitizeRoutinesList
 } from '../../utils/sanitizer.js';
 
@@ -23,7 +21,7 @@ class MockFirestoreRestClient {
     return JSON.parse(JSON.stringify(this.docs.get(norm)));
   }
 
-  async runQuery({ parent = '', collectionId, where = null, orderBy = null, limit = null }) {
+  async runQuery({ parent = '', collectionId, where = null, limit = null }) {
     let list = [];
     const prefix = parent ? `${this._normalizePath(parent)}/${collectionId}/` : `${collectionId}/`;
     for (const [key, val] of this.docs.entries()) {
@@ -80,7 +78,7 @@ class MockFirestoreRestClient {
 describe('Prompt Injection Security & Input Sanitization Suite', () => {
   let db;
   let service;
-  let userAReadToken, userAWriteToken;
+  let userAReadToken;
 
   const userA = 'user_victim_123';
   const userB = 'user_attacker_456';
@@ -150,7 +148,6 @@ describe('Prompt Injection Security & Input Sanitization Suite', () => {
     db.docs.set(`mcp_tokens/${pairRead.tokenHash}`, pairRead.tokenMeta);
 
     const pairWrite = await generateMcpTokenPair({ userId: userA, scopes: [MCP_SCOPES.READ, MCP_SCOPES.WRITE] });
-    userAWriteToken = pairWrite.rawToken;
     db.docs.set(`mcp_tokens/${pairWrite.tokenHash}`, pairWrite.tokenMeta);
   });
 

@@ -9,7 +9,6 @@ import {
   resolveExercise,
   deduplicateCustomExercises
 } from '../utils/exerciseResolution.js';
-import { normalizeSet } from '../utils/setMetrics.js';
 import { calculateCanonicalStreak } from '../utils/streakCalculator.js';
 import {
   formatProfileToMarkdown,

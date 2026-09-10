@@ -1,3 +1,4 @@
+/* eslint-disable no-control-regex */
 /**
  * Security and Input Sanitization Utilities for ZenithFit
  * Prevents stored prompt injection, strips control characters, and enforces strict schema limits.
