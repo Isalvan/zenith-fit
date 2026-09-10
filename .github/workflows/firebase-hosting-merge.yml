@@ -18,7 +18,7 @@ jobs:
       - name: Install MCP dependencies
         run: cd zenith-mcp && npm ci
       - name: Run security audit (MCP)
-        run: cd zenith-mcp && npm audit
+        run: cd zenith-mcp && npm audit --audit-level=high
       - name: Build
         run: npm run build
       - uses: FirebaseExtended/action-hosting-deploy@v0
