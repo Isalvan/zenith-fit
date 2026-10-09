@@ -2,7 +2,9 @@ import { useState, useEffect } from 'react';
 import { auth } from '../firebase';
 import { onAuthStateChanged } from 'firebase/auth';
 
-export const ALLOWED_EMAILS = ['aberodiag@gmail.com', 'isalvan12345@gmail.com'];
+import { ALLOWED_EMAILS } from '../shared/allowedUsers';
+
+export { ALLOWED_EMAILS };
 
 /**
  * Mirrors firestore.rules: only verified Google accounts on the allowlist.

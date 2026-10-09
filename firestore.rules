@@ -349,6 +349,40 @@ service cloud.firestore {
         && isMcpTokenRevocation();
     }
 
+    // OAuth del MCP: el Worker (credencial de servidor) crea las solicitudes de autorización;
+    // el usuario solo puede leerlas y decidir una vez, en su propio nombre.
+    match /mcp_oauth_requests/{requestId} {
+      allow read: if isAuthenticated() && resource.data.expiresAt > request.time;
+      allow update: if isAuthenticated()
+        && resource.data.decision == null
+        && resource.data.expiresAt > request.time
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['decision', 'approvedBy', 'grantedScopes', 'approvedAt'])
+        && request.resource.data.approvedAt == request.time
+        && request.resource.data.grantedScopes is list
+        && request.resource.data.grantedScopes.hasOnly(resource.data.scopes)
+        && (
+          (request.resource.data.decision == 'approve'
+            && request.resource.data.approvedBy == request.auth.uid
+            && request.resource.data.grantedScopes.hasAll(['read']))
+          || (request.resource.data.decision == 'deny'
+            && request.resource.data.approvedBy == null)
+        );
+      allow create, delete: if false;
+    }
+
+    // Conexiones OAuth (apps conectadas): el usuario las ve y puede revocarlas una vez.
+    match /mcp_oauth_grants/{grantId} {
+      allow read: if isAuthenticated() && resource.data.userId == request.auth.uid;
+      allow update: if isAuthenticated()
+        && resource.data.userId == request.auth.uid
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['revokedAt'])
+        && resource.data.revokedAt == null
+        && request.resource.data.revokedAt == request.time;
+      allow create, delete: if false;
+    }
+
+    // mcp_oauth_clients y mcp_oauth_codes: solo el Worker (regla por defecto: denegar).
+
     // Default: Deny everything else
     match /{document=**} {
       allow read, write: if false;

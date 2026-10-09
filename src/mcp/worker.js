@@ -16,6 +16,7 @@ import { FirestoreRestClient } from './firestoreRest.js';
 import { ZenithMcpService, ZENITH_MCP_TOOLS, READ_TOOL_NAMES } from './zenithMcpCore.js';
 import { MCP_SCOPES, requiredScopeForTool } from './tokenUtils.js';
 import { createRateLimiter } from './rateLimiter.js';
+import { OAuthServer, SUPPORTED_SCOPES } from './oauth/oauthServer.js';
 
 export function createMcpServer(service, fixedAuthContext = null) {
   const server = new Server(
@@ -83,116 +84,158 @@ export function requiredScopeForBody(body) {
   return needsWrite ? MCP_SCOPES.WRITE : MCP_SCOPES.READ;
 }
 
-export default {
-  async fetch(request, env) {
-    // 1. Manejo de preflight CORS para clientes Web / ChatGPT
-    if (request.method === 'OPTIONS') {
-      return new Response(null, {
-        status: 204,
+const DEFAULT_APP_URL = 'https://zenithfit-gym.web.app';
+const MCP_CORS = {
+  'Access-Control-Allow-Origin': '*',
+  'Access-Control-Allow-Methods': 'GET, POST, DELETE, OPTIONS',
+  'Access-Control-Allow-Headers': 'Content-Type, Authorization, Accept, MCP-Protocol-Version, Mcp-Session-Id',
+  'Access-Control-Expose-Headers': 'WWW-Authenticate, Mcp-Session-Id'
+};
+
+const jsonResponse = (body, status = 200, headers = {}) => new Response(JSON.stringify(body), {
+  status,
+  headers: { 'Content-Type': 'application/json', 'Cache-Control': 'no-store', ...headers }
+});
+
+function resolveDb(env) {
+  let serviceAccount = null;
+  if (env.FIREBASE_SERVICE_ACCOUNT) {
+    serviceAccount = typeof env.FIREBASE_SERVICE_ACCOUNT === 'string'
+      ? JSON.parse(env.FIREBASE_SERVICE_ACCOUNT)
+      : env.FIREBASE_SERVICE_ACCOUNT;
+  }
+  const projectId = serviceAccount?.project_id || env.FIREBASE_PROJECT_ID || 'zenithfit-gym';
+  const getAccessToken = serviceAccount
+    ? (() => { const c = new GoogleAuthClient(serviceAccount); return () => c.getAccessToken(); })()
+    : () => Promise.resolve(env.FIREBASE_AUTH_TOKEN || '');
+  return { db: new FirestoreRestClient({ projectId, getAccessToken }), projectId };
+}
+
+/**
+ * Crea el Worker. `deps.now` permite controlar el reloj en los tests.
+ * @param {{ now?: () => number }} [deps]
+ */
+export function createWorker(deps = {}) {
+  const now = deps.now || (() => Date.now());
+
+  return {
+    async fetch(request, env = {}) {
+      const url = new URL(request.url);
+      const issuer = (env.PUBLIC_ORIGIN || url.origin).replace(/\/$/, '');
+      const appUrl = (env.APP_URL || DEFAULT_APP_URL).replace(/\/$/, '');
+      const path = url.pathname.replace(/\/+$/, '') || '/';
+
+      if (request.method === 'OPTIONS') {
+        return new Response(null, { status: 204, headers: MCP_CORS });
+      }
+
+      if (path === '/' || path === '/health') {
+        return jsonResponse({ status: 'healthy', server: 'zenith-mcp', version: '2.1.0', timestamp: new Date().toISOString() }, 200, { 'Access-Control-Allow-Origin': '*' });
+      }
+
+      const known = ['/mcp', '/register', '/authorize', '/authorize/complete', '/token',
+        '/.well-known/oauth-protected-resource', '/.well-known/oauth-protected-resource/mcp',
+        '/.well-known/oauth-authorization-server'];
+      if (!known.includes(path)) return new Response('Not Found', { status: 404 });
+
+      const clientIp = request.headers.get('CF-Connecting-IP') || 'unknown';
+      const ipCheck = ipLimiter.check(`ip:${clientIp}`);
+      if (!ipCheck.allowed) {
+        console.warn(JSON.stringify({ event: 'mcp_rate_limited', scope: 'ip' }));
+        return tooManyRequests(null, ipCheck.retryAfterSec);
+      }
+
+      let db;
+      try {
+        ({ db } = resolveDb(env));
+      } catch {
+        return jsonResponse({ error: 'server_error', error_description: 'Configuración inválida de Firebase en Worker' }, 500);
+      }
+      const oauth = new OAuthServer({ db, issuer, appUrl, now });
+      const resourceMetadataUrl = `${issuer}/.well-known/oauth-protected-resource`;
+
+      // ───── Metadatos OAuth (públicos) ─────
+      if (path.startsWith('/.well-known/oauth-protected-resource')) {
+        return jsonResponse(oauth.protectedResourceMetadata(), 200, { 'Access-Control-Allow-Origin': '*' });
+      }
+      if (path === '/.well-known/oauth-authorization-server') {
+        return jsonResponse(oauth.authorizationServerMetadata(), 200, { 'Access-Control-Allow-Origin': '*' });
+      }
+
+      try {
+        // ───── Registro dinámico de clientes ─────
+        if (path === '/register') {
+          if (request.method !== 'POST') return jsonResponse({ error: 'invalid_request' }, 405);
+          const body = await request.json().catch(() => null);
+          const res = await oauth.registerClient(body);
+          return jsonResponse(res.json, res.status, { 'Access-Control-Allow-Origin': '*' });
+        }
+
+        // ───── Autorización: solicitud pendiente + consentimiento en la app ─────
+        if (path === '/authorize' || path === '/authorize/complete') {
+          const res = path === '/authorize'
+            ? await oauth.authorize(url.searchParams)
+            : await oauth.completeAuthorization(url.searchParams);
+          if (res.location) return new Response(null, { status: 302, headers: { Location: res.location, 'Cache-Control': 'no-store' } });
+          return new Response(res.text, { status: res.status, headers: { 'Content-Type': 'text/plain; charset=utf-8', 'Cache-Control': 'no-store' } });
+        }
+
+        // ───── Token endpoint ─────
+        if (path === '/token') {
+          if (request.method !== 'POST') return jsonResponse({ error: 'invalid_request' }, 405);
+          const type = request.headers.get('Content-Type') || '';
+          const form = type.includes('application/json')
+            ? await request.json().catch(() => ({}))
+            : new URLSearchParams(await request.text());
+          const res = await oauth.token(form);
+          return jsonResponse(res.json, res.status, { 'Access-Control-Allow-Origin': '*', Pragma: 'no-cache' });
+        }
+      } catch (err) {
+        console.error(JSON.stringify({ event: 'oauth_error', path, message: err?.message }));
+        return jsonResponse({ error: 'server_error', error_description: 'Unexpected error.' }, 500);
+      }
+
+      // ───── MCP (Streamable HTTP): siempre autenticado ─────
+      const service = new ZenithMcpService({ db });
+      let reqBody = null;
+      if (request.method === 'POST') {
+        reqBody = await request.clone().json().catch(() => null);
+      }
+      const messages = toMessages(reqBody);
+      const isCallTool = messages.some(m => m.method === 'tools/call');
+      const requiredScope = requiredScopeForBody(reqBody);
+
+      const unauthorized = (status, message, extra = '') => new Response(JSON.stringify({
+        jsonrpc: '2.0',
+        id: Array.isArray(reqBody) ? null : reqBody?.id ?? null,
+        error: { code: -32001, message }
+      }), {
+        status,
         headers: {
-          'Access-Control-Allow-Origin': '*',
-          'Access-Control-Allow-Methods': 'GET, POST, DELETE, OPTIONS',
-          'Access-Control-Allow-Headers': 'Content-Type, Authorization, Accept, MCP-Protocol-Version, X-Session-Id'
+          ...MCP_CORS,
+          'Content-Type': 'application/json',
+          // Descubrimiento OAuth (RFC 9728): el cliente encuentra aquí cómo autenticarse.
+          'WWW-Authenticate': `Bearer resource_metadata="${resourceMetadataUrl}"${extra}`
         }
       });
-    }
 
-    const url = new URL(request.url);
-
-    // Health check endpoint
-    if (url.pathname === '/health' || url.pathname === '/') {
-      return new Response(JSON.stringify({
-        status: 'healthy',
-        server: 'zenith-mcp',
-        version: '2.0.0',
-        timestamp: new Date().toISOString()
-      }), {
-        headers: { 'Content-Type': 'application/json', 'Access-Control-Allow-Origin': '*' }
-      });
-    }
-
-    if (url.pathname !== '/mcp') {
-      return new Response('Not Found', { status: 404 });
-    }
-
-    const clientIp = request.headers.get('CF-Connecting-IP') || 'unknown';
-    const ipCheck = ipLimiter.check(`ip:${clientIp}`);
-    if (!ipCheck.allowed) {
-      console.warn(JSON.stringify({ event: 'mcp_rate_limited', scope: 'ip' }));
-      return tooManyRequests(null, ipCheck.retryAfterSec);
-    }
-
-    // 2. Resolver credenciales de servicio (Service Account de Firebase almacenada en env de Worker)
-    let serviceAccount = null;
-    if (env.FIREBASE_SERVICE_ACCOUNT) {
-      try {
-        serviceAccount = typeof env.FIREBASE_SERVICE_ACCOUNT === 'string'
-          ? JSON.parse(env.FIREBASE_SERVICE_ACCOUNT)
-          : env.FIREBASE_SERVICE_ACCOUNT;
-      } catch {
-        return new Response(JSON.stringify({ error: 'Configuración inválida de Firebase en Worker' }), {
-          status: 500,
-          headers: { 'Content-Type': 'application/json' }
-        });
+      const authHeader = request.headers.get('Authorization') || '';
+      if (!/^Bearer\s+\S+/i.test(authHeader)) {
+        return unauthorized(401, 'Authentication required.');
       }
-    }
 
-    const projectId = serviceAccount?.project_id || env.FIREBASE_PROJECT_ID || 'zenithfit-gym';
-    let getAccessToken = null;
-
-    if (serviceAccount) {
-      const authClient = new GoogleAuthClient(serviceAccount);
-      getAccessToken = () => authClient.getAccessToken();
-    } else {
-      getAccessToken = () => Promise.resolve(env.FIREBASE_AUTH_TOKEN || '');
-    }
-
-    const db = new FirestoreRestClient({ projectId, getAccessToken });
-    const service = new ZenithMcpService({ db });
-
-    // 3. Autenticación Bearer
-    const authHeader = request.headers.get('Authorization') || '';
-    const isPost = request.method === 'POST';
-
-    let reqBody = null;
-    if (isPost) {
-      try {
-        reqBody = await request.clone().json();
-      } catch {
-        // Puede no ser JSON válido aún
-      }
-    }
-
-    const messages = toMessages(reqBody);
-    const isCallTool = messages.some(m => m.method === 'tools/call');
-    const requiredScope = requiredScopeForBody(reqBody);
-
-    // Permitir initialize y tools/list sin autenticación para descubrimiento de conectores (ChatGPT/Claude)
-    let authContext = null;
-    const argToken = messages.map(m => m.params?.arguments?.token).find(t => typeof t === 'string' && t);
-    const effectiveToken = authHeader || argToken;
-
-    if (effectiveToken) {
-      const authResult = await service.authenticateToken(effectiveToken, requiredScope);
+      const authResult = await service.authenticateToken(authHeader, requiredScope);
       if (!authResult.authenticated) {
         // Auditoría sin credenciales: nunca se registra el token.
         console.warn(JSON.stringify({ event: 'mcp_auth_denied', status: authResult.status || 401, reason: authResult.error || 'unknown' }));
-        return new Response(JSON.stringify({
-          jsonrpc: '2.0',
-          id: reqBody?.id ?? null,
-          error: {
-            code: -32001,
-            message: authResult.error || 'Authentication required'
-          }
-        }), {
-          status: authResult.status || 401,
-          headers: {
-            'Content-Type': 'application/json',
-            'Access-Control-Allow-Origin': '*'
-          }
-        });
+        const status = authResult.status || 401;
+        const extra = status === 403
+          ? `, error="insufficient_scope", scope="${SUPPORTED_SCOPES.join(' ')}"`
+          : status === 401 ? ', error="invalid_token"' : '';
+        return unauthorized(status, authResult.error || 'Authentication required.', extra);
       }
-      authContext = { userId: authResult.userId, scopes: authResult.scopes || [] };
+
+      const authContext = { userId: authResult.userId, scopes: authResult.scopes || [] };
       if (isCallTool) {
         const userCheck = userLimiter.check(`user:${authResult.userId}`);
         if (!userCheck.allowed) {
@@ -202,56 +245,33 @@ export default {
         const tools = messages.filter(m => m.method === 'tools/call').map(m => m.params?.name);
         console.log(JSON.stringify({ event: 'mcp_tool_call', userId: authResult.userId, tools }));
       }
-    } else if (isCallTool) {
-      // tools/call exige autenticación obligatoria
-      return new Response(JSON.stringify({
-        jsonrpc: '2.0',
-        id: reqBody?.id ?? null,
-        error: {
-          code: -32001,
-          message: 'Authentication required: Se requiere token de acceso válido (pasa tu token zf_sk_... en los argumentos o como Bearer token)'
-        }
-      }), {
-        status: 401,
-        headers: {
-          'Content-Type': 'application/json',
-          'Access-Control-Allow-Origin': '*'
-        }
+
+      const server = createMcpServer(service, authContext);
+      const transport = new WebStandardStreamableHTTPServerTransport({
+        sessionIdGenerator: undefined, // stateless para Workers Free
+        enableJsonResponse: true
       });
+      await server.connect(transport);
+
+      // Admitir clientes que no envían ambos tipos en Accept
+      let modifiedRequest = request;
+      const acceptHeader = request.headers.get('accept') || '';
+      if (!acceptHeader.includes('text/event-stream') || !acceptHeader.includes('application/json')) {
+        const newHeaders = new Headers(request.headers);
+        newHeaders.set('accept', 'application/json, text/event-stream');
+        modifiedRequest = new Request(request, { headers: newHeaders });
+      }
+
+      const response = await transport.handleRequest(modifiedRequest, {
+        parsedBody: reqBody,
+        authInfo: { clientId: authContext.userId, extra: authContext }
+      });
+
+      const resHeaders = new Headers(response.headers);
+      for (const [k, v] of Object.entries(MCP_CORS)) resHeaders.set(k, v);
+      return new Response(response.body, { status: response.status, statusText: response.statusText, headers: resHeaders });
     }
+  };
+}
 
-    // 4. Instanciar Servidor MCP y procesar petición
-    const server = createMcpServer(service, authContext);
-    const transport = new WebStandardStreamableHTTPServerTransport({
-      sessionIdGenerator: undefined, // stateless para Workers Free
-      enableJsonResponse: true
-    });
-
-    await server.connect(transport);
-
-    // Ajustar encabezados para permitir JSON responses estándar si el cliente omite text/event-stream
-    let modifiedRequest = request;
-    const acceptHeader = request.headers.get('accept') || '';
-    if (!acceptHeader.includes('text/event-stream') || !acceptHeader.includes('application/json')) {
-      const newHeaders = new Headers(request.headers);
-      newHeaders.set('accept', 'application/json, text/event-stream');
-      modifiedRequest = new Request(request, { headers: newHeaders });
-    }
-
-    const response = await transport.handleRequest(modifiedRequest, {
-      parsedBody: reqBody,
-      authInfo: authContext ? { clientId: authContext.userId, extra: authContext } : undefined
-    });
-
-    // Inyectar CORS a la respuesta
-    const resHeaders = new Headers(response.headers);
-    resHeaders.set('Access-Control-Allow-Origin', '*');
-    resHeaders.set('Access-Control-Allow-Methods', 'GET, POST, DELETE, OPTIONS');
-
-    return new Response(response.body, {
-      status: response.status,
-      statusText: response.statusText,
-      headers: resHeaders
-    });
-  }
-};
+export default createWorker();

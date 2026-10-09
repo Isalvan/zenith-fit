@@ -27,7 +27,6 @@ export const ZENITH_MCP_TOOLS = [
     inputSchema: {
       type: "object",
       properties: {
-        token: { type: "string", description: "Token de acceso seguro generado en Ajustes > Zenith AI Sync (zf_sk_...)." }
       }
     },
     annotations: {
@@ -47,7 +46,6 @@ export const ZENITH_MCP_TOOLS = [
         startDate: { type: "string", description: "Fecha inicial en formato ISO o YYYY-MM-DD." },
         endDate: { type: "string", description: "Fecha final en formato ISO o YYYY-MM-DD (excluye registros posteriores)." },
         cursor: { type: "string", description: "Cursor para paginación estable." },
-        token: { type: "string", description: "Token de acceso seguro generado en Ajustes > Zenith AI Sync (zf_sk_...)." }
       }
     },
     annotations: {
@@ -65,7 +63,6 @@ export const ZENITH_MCP_TOOLS = [
       properties: {
         category: { type: "string", description: "Filtrar por grupo muscular (PECHO, ESPALDA, PIERNAS, HOMBROS, BRAZOS, CORE, etc.)." },
         search: { type: "string", description: "Término de búsqueda opcional." },
-        token: { type: "string", description: "Token de acceso seguro generado en Ajustes > Zenith AI Sync (zf_sk_...)." }
       }
     },
     annotations: {
@@ -82,7 +79,6 @@ export const ZENITH_MCP_TOOLS = [
       type: "object",
       properties: {
         limit: { type: "integer", minimum: 1, maximum: 100, description: "Máximo de entradas (default: 30, max: 100)." },
-        token: { type: "string", description: "Token de acceso seguro generado en Ajustes > Zenith AI Sync (zf_sk_...)." }
       }
     },
     annotations: {
@@ -98,7 +94,6 @@ export const ZENITH_MCP_TOOLS = [
     inputSchema: {
       type: "object",
       properties: {
-        token: { type: "string", description: "Token de acceso seguro generado en Ajustes > Zenith AI Sync (zf_sk_...)." }
       }
     },
     annotations: {
@@ -114,7 +109,6 @@ export const ZENITH_MCP_TOOLS = [
     inputSchema: {
       type: "object",
       properties: {
-        token: { type: "string", description: "Token de acceso seguro generado en Ajustes > Zenith AI Sync (zf_sk_...)." }
       }
     },
     annotations: {
@@ -132,7 +126,6 @@ export const ZENITH_MCP_TOOLS = [
       properties: {
         requestId: { type: "string", pattern: "^[A-Za-z0-9_-]{8,64}$", description: "Opcional. Identificador único de esta petición: si se reintenta con el mismo requestId no se crea una rutina duplicada." },
         name: { type: "string", minLength: 1, maxLength: 100, description: "Nombre de la rutina." },
-        token: { type: "string", description: "Token de acceso seguro con permisos de escritura (zf_sk_...)." },
         exercises: {
           type: "array",
           description: "Lista de ejercicios de la rutina.",
@@ -207,7 +200,6 @@ export const ZENITH_MCP_TOOLS = [
         routineId: { type: "string", minLength: 1, description: "ID de la rutina existente a modificar." },
         expectedUpdatedAt: { type: "string", description: "Opcional. updatedAt de la rutina tal como la leíste (get_routines). Si cambió desde entonces, la actualización se rechaza (409) para no pisar cambios." },
         name: { type: "string", minLength: 1, maxLength: 100 },
-        token: { type: "string", description: "Token de acceso seguro con permisos de escritura (zf_sk_...)." },
         exercises: {
           type: "array",
           items: {
@@ -334,6 +326,19 @@ export class ZenithMcpService {
     if (!val.valid) {
       const status = val.error?.includes('Insufficient scope') ? 403 : 401;
       return { authenticated: false, error: val.error, status };
+    }
+
+    // Tokens OAuth: la conexión (grant) puede revocarse desde Ajustes con efecto inmediato.
+    if (tokenDoc.grantId) {
+      let grant = null;
+      try {
+        grant = await this.db.getDocument(`mcp_oauth_grants/${tokenDoc.grantId}`);
+      } catch {
+        return { authenticated: false, error: 'Token verification unavailable', status: 503 };
+      }
+      if (!grant || grant.revokedAt || grant.userId !== tokenDoc.userId) {
+        return { authenticated: false, error: 'This connection was revoked', status: 401 };
+      }
     }
 
     await this._touchToken(tokenHash, tokenDoc);

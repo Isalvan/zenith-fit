@@ -71,13 +71,31 @@ Cualquier clave de cuenta de servicio que se haya descargado antes para el servi
 
 ---
 
-## 🤖 Conexión con ChatGPT
+## 🤖 Conexión con ChatGPT (OAuth 2.1)
 
-1. En ZenithFit: **Ajustes → Zenith AI Sync** → **Generar Nuevo Token**. Es de solo lectura salvo que marques
-   *Permitir escritura*. Caduca a los 90 días y se puede revocar desde la misma pantalla.
-2. Copia la clave `zf_sk_...` (solo se muestra una vez).
-3. En ChatGPT añade el conector MCP con la URL `https://zenith-mcp.<tu-subdominio>.workers.dev/mcp`
-   y autenticación Bearer con esa clave.
+No hay que copiar ninguna clave:
+
+1. En ChatGPT: **Ajustes → Conectores → Añadir conector MCP** con la URL
+   `https://zenith-mcp.<tu-subdominio>.workers.dev/mcp` y autenticación **OAuth**.
+2. ChatGPT abre ZenithFit (`/mcp-authorize`). Si no tienes sesión, inicias sesión con Google.
+3. Verás qué aplicación pide acceso y a qué dominio volverás. Pulsa **Permitir**.
+   La escritura (crear y editar rutinas) es opcional y hay que marcarla.
+4. Para desconectarla: **Ajustes → Zenith AI Sync → Apps conectadas → Desconectar** (efecto inmediato).
+
+Cómo funciona:
+
+| Pieza | Detalle |
+|---|---|
+| Descubrimiento | `/mcp` responde `401` con `WWW-Authenticate: Bearer resource_metadata=…`; metadatos en `/.well-known/oauth-protected-resource` (RFC 9728) y `/.well-known/oauth-authorization-server` (RFC 8414) |
+| Registro de clientes | Dinámico (`POST /register`, RFC 7591), solo clientes públicos con redirect `https` |
+| Autorización | `GET /authorize` con PKCE S256 obligatorio → solicitud pendiente en Firestore → consentimiento en la app (las reglas verifican que eres tú: Google, email verificado, cuenta permitida) → `GET /authorize/complete` emite el código. El ID token nunca sale de la app. |
+| Tokens | Access token de 1 h y refresh token que **rota en cada uso** (la conexión caduca tras 30 días sin usarse); reutilizar uno antiguo revoca la conexión. Solo se guardan hashes SHA-256. |
+
+Mantenimiento recomendado: en Firestore → *TTL* crea políticas sobre el campo `expiresAt` de
+`mcp_oauth_requests`, `mcp_oauth_codes` y `mcp_tokens` para que los documentos caducados se borren solos.
+
+Variables opcionales del Worker: `APP_URL` (por defecto `https://zenithfit-gym.web.app`) y `PUBLIC_ORIGIN`
+(si el Worker se sirve detrás de un dominio propio).
 
 ---
 
