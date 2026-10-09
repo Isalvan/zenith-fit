@@ -1,13 +1,13 @@
 import React, { useState, useEffect } from 'react';
 import { db, auth } from '../../firebase';
-import { collection, query, where, getDocs, doc, setDoc, updateDoc } from 'firebase/firestore';
+import { collection, query, where, getDocs, doc, setDoc, updateDoc, serverTimestamp } from 'firebase/firestore';
 import { User, Save, Bell, BellOff, Clock, Calendar, Key, Copy, RefreshCw, Check, ShieldAlert, Trash2 } from 'lucide-react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { Card } from '../ui/Card';
 import { Button } from '../ui/Button';
 import { Input } from '../ui/Input';
 import { useToast } from '../ui/Toast';
-import { generateMcpTokenPair, MCP_SCOPES } from '../../mcp/tokenUtils';
+import { generateMcpTokenPair, MCP_SCOPES, MAX_TOKEN_LIFETIME_DAYS } from '../../mcp/tokenUtils';
 import { COLLECTIONS } from '../../db/models';
 
 const DAYS = [
@@ -19,6 +19,15 @@ const DAYS = [
     { id: 6, label: 'S' },
     { id: 0, label: 'D' },
 ];
+
+// Firestore Timestamp, Date o ISO string -> Date
+const toDate = (value) => {
+  if (!value) return null;
+  if (typeof value.toDate === 'function') return value.toDate();
+  const d = new Date(value);
+  return isNaN(d.getTime()) ? null : d;
+};
+const fmtDate = (value) => toDate(value)?.toLocaleDateString() ?? '—';
 
 const UserProfileSettings = ({
   weeklyTarget, setWeeklyTarget,
@@ -32,6 +41,7 @@ const UserProfileSettings = ({
   const [newlyGeneratedToken, setNewlyGeneratedToken] = useState('');
   const [activeTokens, setActiveTokens] = useState([]);
   const [loadingTokens, setLoadingTokens] = useState(true);
+  const [allowWrite, setAllowWrite] = useState(false);
 
   const fetchActiveTokens = async () => {
     if (!auth.currentUser) return;
@@ -83,15 +93,32 @@ const UserProfileSettings = ({
 
   const handleGenerateNewToken = async () => {
     if (!auth.currentUser) return;
+    if (allowWrite && !window.confirm(
+      'Este token podrá CREAR y MODIFICAR tus rutinas desde ChatGPT u otro cliente MCP. ¿Generarlo con permiso de escritura?'
+    )) return;
     try {
+      const scopes = allowWrite ? [MCP_SCOPES.READ, MCP_SCOPES.WRITE] : [MCP_SCOPES.READ];
       const { rawToken, tokenMeta, tokenHash } = await generateMcpTokenPair({
         userId: auth.currentUser.uid,
-        scopes: [MCP_SCOPES.READ, MCP_SCOPES.WRITE],
-        name: 'ChatGPT / Cloudflare Worker Token'
+        scopes,
+        expiresInDays: MAX_TOKEN_LIFETIME_DAYS,
+        name: allowWrite ? 'ChatGPT (lectura y escritura)' : 'ChatGPT (solo lectura)'
       });
 
+      // Solo se guarda el hash. Fechas como Timestamp para que las reglas limiten la caducidad.
       const tokenRef = doc(db, COLLECTIONS.MCP_TOKENS, tokenHash);
-      await setDoc(tokenRef, tokenMeta);
+      await setDoc(tokenRef, {
+        tokenId: tokenMeta.tokenId,
+        tokenHash,
+        userId: tokenMeta.userId,
+        name: tokenMeta.name,
+        scopes: tokenMeta.scopes,
+        createdAt: serverTimestamp(),
+        expiresAt: new Date(tokenMeta.expiresAt),
+        revokedAt: null,
+        lastUsedAt: null
+      });
+      setAllowWrite(false);
 
       setNewlyGeneratedToken(rawToken);
       toast('Nuevo token MCP generado y registrado de forma segura (Hash SHA-256).', 'success');
@@ -105,7 +132,7 @@ const UserProfileSettings = ({
   const handleRevokeToken = async (tokenHash) => {
     try {
       const tokenRef = doc(db, COLLECTIONS.MCP_TOKENS, tokenHash);
-      await updateDoc(tokenRef, { revokedAt: new Date().toISOString() });
+      await updateDoc(tokenRef, { revokedAt: serverTimestamp() });
       toast('Token MCP revocado correctamente.', 'success');
       await fetchActiveTokens();
     } catch (err) {
@@ -209,6 +236,19 @@ const UserProfileSettings = ({
             </div>
           )}
 
+          <label className="flex items-start gap-3 min-h-11 cursor-pointer text-[0.65rem] text-white/60 pt-2">
+            <input
+              type="checkbox"
+              className="w-5 h-5 mt-0.5 accent-accent"
+              checked={allowWrite}
+              onChange={(e) => setAllowWrite(e.target.checked)}
+            />
+            <span>
+              <strong className="text-white/80">Permitir escritura</strong> (crear y editar rutinas). Por defecto el token es de solo lectura.
+              Caduca a los {MAX_TOKEN_LIFETIME_DAYS} días.
+            </span>
+          </label>
+
           <div className="flex items-center justify-between pt-2">
             <span className="text-[0.65rem] font-black uppercase tracking-widest text-white/60">
               Tokens Registrados ({activeTokens.length})
@@ -231,7 +271,10 @@ const UserProfileSettings = ({
                       {t.tokenId || `mcp_${t.id.slice(0, 12)}`}
                     </p>
                     <p className="text-[0.55rem] text-white/30 uppercase tracking-wider">
-                      Creado: {new Date(t.createdAt).toLocaleDateString()} · Expiración: {new Date(t.expiresAt).toLocaleDateString()}
+                      {(t.scopes || []).includes(MCP_SCOPES.WRITE) ? 'Lectura y escritura' : 'Solo lectura'}
+                      {' · '}Creado: {fmtDate(t.createdAt)} · Expira: {fmtDate(t.expiresAt)}
+                      {' · '}Último uso: {t.lastUsedAt ? fmtDate(t.lastUsedAt) : 'nunca'}
+                      {toDate(t.expiresAt) && toDate(t.expiresAt) < new Date() ? ' · CADUCADO' : ''}
                     </p>
                   </div>
                   <button

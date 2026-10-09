@@ -81,13 +81,16 @@ describe('zenith-mcp stdio adapter (#18)', () => {
       name: `projects/zenithfit-gym/databases/(default)/documents/${path}`,
       fields: Object.fromEntries(Object.entries(data).map(([k, v]) => [k, nativeToFirestoreValue(v)]))
     });
+    const writes = [];
     // Firestore REST simulado: ninguna petición sale a la red.
     vi.stubGlobal('fetch', async (input, init = {}) => {
       const url = String(input);
       if (!url.startsWith('https://firestore.googleapis.com/')) throw new Error(`unexpected network call ${url}`);
       if (url.includes(':runQuery')) return jsonResponse([]);
       const path = decodeURIComponent(url.split('/documents/')[1].split('?')[0]);
-      if ((init.method || 'GET') === 'PATCH') return jsonResponse(toRest(path, {}));
+      const method = init.method || 'GET';
+      if (method !== 'GET' && !path.startsWith('mcp_tokens/')) writes.push({ method, path });
+      if (method !== 'GET') return jsonResponse(toRest(path, {}));
       return docs[path] ? jsonResponse(toRest(path, docs[path])) : new Response('{}', { status: 404 });
     });
 
@@ -105,6 +108,14 @@ describe('zenith-mcp stdio adapter (#18)', () => {
 
     const profile = await forward({ jsonrpc: '2.0', id: 3, method: 'tools/call', params: { name: 'get_user_profile', arguments: {} } });
     expect(JSON.stringify(profile.result)).toContain('Fuerza');
+
+    // Un token de lectura no puede escribir, ni siquiera escondiendo la escritura en un lote JSON-RPC
+    const create = { jsonrpc: '2.0', id: 5, method: 'tools/call', params: { name: 'create_routine', arguments: { name: 'X', exercises: [{ name: 'PRESS', sets: [] }] } } };
+    const single = await forward(create);
+    expect(single.error.message).toMatch(/Insufficient scope/);
+    const batch = await forward([{ jsonrpc: '2.0', id: 6, method: 'tools/list' }, create]);
+    expect(JSON.stringify(batch)).toMatch(/Insufficient scope/);
+    expect(writes).toEqual([]);
 
     const bad = createProxy({ url: URL_OK, token: 'zf_sk_' + 'b'.repeat(64), fetchImpl: viaWorker });
     const denied = await bad({ jsonrpc: '2.0', id: 4, method: 'tools/call', params: { name: 'get_user_profile', arguments: {} } });

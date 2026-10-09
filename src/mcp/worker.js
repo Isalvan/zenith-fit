@@ -13,8 +13,8 @@ import {
 
 import { GoogleAuthClient } from './googleAuth.js';
 import { FirestoreRestClient } from './firestoreRest.js';
-import { ZenithMcpService, ZENITH_MCP_TOOLS } from './zenithMcpCore.js';
-import { MCP_SCOPES } from './tokenUtils.js';
+import { ZenithMcpService, ZENITH_MCP_TOOLS, READ_TOOL_NAMES } from './zenithMcpCore.js';
+import { MCP_SCOPES, requiredScopeForTool } from './tokenUtils.js';
 
 export function createMcpServer(service, fixedAuthContext = null) {
   const server = new Server(
@@ -40,6 +40,26 @@ export function createMcpServer(service, fixedAuthContext = null) {
   });
 
   return server;
+}
+
+/**
+ * Mensajes JSON-RPC de una petición (admite lotes).
+ */
+function toMessages(body) {
+  if (Array.isArray(body)) return body.filter(m => m && typeof m === 'object');
+  return body && typeof body === 'object' ? [body] : [];
+}
+
+/**
+ * Scope mínimo que necesita una petición: WRITE si cualquier mensaje del lote
+ * llama a una herramienta que no es de solo lectura.
+ */
+export function requiredScopeForBody(body) {
+  const needsWrite = toMessages(body).some(m =>
+    m.method === 'tools/call' &&
+    requiredScopeForTool(m.params?.name, READ_TOOL_NAMES) === MCP_SCOPES.WRITE
+  );
+  return needsWrite ? MCP_SCOPES.WRITE : MCP_SCOPES.READ;
 }
 
 export default {
@@ -115,15 +135,14 @@ export default {
       }
     }
 
-    const isCallTool = reqBody?.method === 'tools/call';
-    const toolName = reqBody?.params?.name;
-
-    const requiresWrite = isCallTool && (toolName === 'create_routine' || toolName === 'update_routine');
-    const requiredScope = requiresWrite ? MCP_SCOPES.WRITE : MCP_SCOPES.READ;
+    const messages = toMessages(reqBody);
+    const isCallTool = messages.some(m => m.method === 'tools/call');
+    const requiredScope = requiredScopeForBody(reqBody);
 
     // Permitir initialize y tools/list sin autenticación para descubrimiento de conectores (ChatGPT/Claude)
     let authContext = null;
-    const effectiveToken = authHeader || reqBody?.params?.arguments?.token;
+    const argToken = messages.map(m => m.params?.arguments?.token).find(t => typeof t === 'string' && t);
+    const effectiveToken = authHeader || argToken;
 
     if (effectiveToken) {
       const authResult = await service.authenticateToken(effectiveToken, requiredScope);
@@ -145,10 +164,9 @@ export default {
           }
         });
       }
-      authContext = { userId: authResult.userId };
+      authContext = { userId: authResult.userId, scopes: authResult.scopes || [] };
       if (isCallTool) {
-        const tools = (Array.isArray(reqBody) ? reqBody : [reqBody])
-          .filter(m => m?.method === 'tools/call').map(m => m.params?.name);
+        const tools = messages.filter(m => m.method === 'tools/call').map(m => m.params?.name);
         console.log(JSON.stringify({ event: 'mcp_tool_call', userId: authResult.userId, tools }));
       }
     } else if (isCallTool) {
