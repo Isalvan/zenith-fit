@@ -3,7 +3,7 @@ import { motion, AnimatePresence } from 'framer-motion';
 import { X, Calendar, Clock, Dumbbell, Activity, Edit3, Trash2, Route, Flame, Heart, Footprints } from 'lucide-react';
 import { Badge } from '../ui/Badge';
 import { Card } from '../ui/Card';
-import { getExerciseVolume, getSetVolume, getSetCompletionTimestamp, normalizeSet } from "../../utils/setMetrics";
+import { getExerciseVolume, getSetCompletionTimestamp, normalizeSet } from "../../utils/setMetrics";
 
 const WorkoutDetailModal = ({ isOpen, workout, onClose, onEdit, onDelete }) => {
   if (!isOpen || !workout) return null;

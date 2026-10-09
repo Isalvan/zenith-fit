@@ -31,3 +31,26 @@ firebase-key.json
 # Python
 __pycache__/
 *.pyc
+
+# Secrets and credentials (never commit; use the *.example templates)
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+*.p12
+*firebase-adminsdk*.json
+*service-account*.json
+serviceAccount*.json
+firebase-key.json
+.agent/mcp_config.json
+.mcp.json
+*.debug.token
+.appcheck-debug-token
+
+# Firebase / emulator local artifacts
+.firebase/
+firebase-debug.log
+firestore-debug.log
+ui-debug.log
+.pytest_cache/

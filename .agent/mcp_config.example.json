@@ -6,7 +6,7 @@
                 "-y",
                 "@upstash/context7-mcp",
                 "--api-key",
-                "ctx7sk-d707702f-ba62-4aaa-ad2a-4fcd10b05770"
+                "${CONTEXT7_API_KEY}"
             ]
         },
         "shadcn": {

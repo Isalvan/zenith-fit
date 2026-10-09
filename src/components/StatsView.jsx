@@ -166,14 +166,6 @@ const StatsView = ({ embed = false, type = "volume" }) => {
     };
   }, [filteredCardioSessions]);
 
-  const cardioByType = useMemo(() => {
-    const counts = {};
-    cardioSessions.forEach(s => {
-      counts[s.type] = (counts[s.type] || 0) + 1;
-    });
-    return Object.entries(counts).map(([name, value]) => ({ name, sesiones: value }));
-  }, [cardioSessions]);
-
   const cardioTimeline = useMemo(() => {
     return [...filteredCardioSessions].reverse().map(s => ({
       name: s.date,
@@ -260,7 +252,7 @@ const StatsView = ({ embed = false, type = "volume" }) => {
         );
     }
 
-    const chartData = workouts.map((w, i) => {
+    const chartData = workouts.map((w) => {
         const volume = w.exercises?.reduce((acc, ex) => {
             return acc + getExerciseVolume(ex);
         }, 0) || 0;

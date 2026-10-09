@@ -59,7 +59,6 @@ export function resolveWorkoutsSection(sectionConfig = {}, rawData = {}, globalC
 
     const isCardio = w.sessionType === 'cardio';
     let sessionVolume = 0;
-    let sessionReps = 0;
     let sessionRpeSum = 0;
     let sessionRpeCount = 0;
 
@@ -107,7 +106,6 @@ export function resolveWorkoutsSection(sectionConfig = {}, rawData = {}, globalC
           exVolume += dropVol;
           exReps += d_reps;
           sessionVolume += dropVol;
-          sessionReps += d_reps;
           totalVolumeGlobal += dropVol;
           totalRepsGlobal += d_reps;
 
@@ -134,7 +132,6 @@ export function resolveWorkoutsSection(sectionConfig = {}, rawData = {}, globalC
         exVolume += setVol;
         exReps += reps;
         sessionVolume += setVol;
-        sessionReps += reps;
         totalVolumeGlobal += setVol;
         totalRepsGlobal += reps;
 

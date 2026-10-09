@@ -1,7 +1,6 @@
 import { describe, test, expect } from 'vitest';
 import {
   buildReport,
-  createDefaultReportConfig,
   SectionRegistry,
   renderReportToMarkdown
 } from '../reportBuilder/index.js';
@@ -205,7 +204,7 @@ describe('Report Builder Core', () => {
     customRegistry.register('peso_corporal', (cfg, data) => ({ count: (data.weightEntries || []).length }));
 
     // Register a brand new custom section handler
-    customRegistry.register('custom_cardio', (cfg, data) => ({
+    customRegistry.register('custom_cardio', () => ({
       status: 'ok',
       summary: 'Cardio extra summary'
     }));
