@@ -28,3 +28,6 @@ firebase-key.json
 
 # Archives
 *.zip
+# Python
+__pycache__/
+*.pyc

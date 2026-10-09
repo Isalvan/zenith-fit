@@ -2,7 +2,7 @@ rules_version = '2';
 
 service cloud.firestore {
   match /databases/{database}/documents {
-    
+
     // ==========================================
     // HELPER FUNCTIONS
     // ==========================================
@@ -33,8 +33,180 @@ service cloud.firestore {
     // Security: Prevent Privilege Escalation & Denial of Wallet
     function isSafeWrite() {
       let data = request.resource.data;
-      return data.keys().size() < 100 
+      return data.keys().size() < 100
           && !data.keys().hasAny(['role', 'isAdmin', 'premium']);
+    }
+
+    // Baseline primitive validation helpers
+    function isStr(val, minLen, maxLen) {
+      return val is string && val.size() >= minLen && val.size() <= maxLen;
+    }
+
+    function isOptStr(data, key, minLen, maxLen) {
+      return !(key in data) || data[key] == null || isStr(data[key], minLen, maxLen);
+    }
+
+    function isNum(val, minVal, maxVal) {
+      return (val is int || val is float) && val >= minVal && val <= maxVal;
+    }
+
+    function isOptNum(data, key, minVal, maxVal) {
+      return !(key in data) || data[key] == null || isNum(data[key], minVal, maxVal);
+    }
+
+    // Numeric field that older clients may have stored as a short string (e.g. form inputs)
+    function isNumOrStr(data, key, maxNum, maxLen) {
+      return !(key in data) || data[key] == null || isNum(data[key], 0, maxNum) || isStr(data[key], 0, maxLen);
+    }
+
+    function isList(val, minLen, maxLen) {
+      return val is list && val.size() >= minLen && val.size() <= maxLen;
+    }
+
+    function isOptList(data, key, minLen, maxLen) {
+      return !(key in data) || data[key] == null || isList(data[key], minLen, maxLen);
+    }
+
+    function isMap(val) {
+      return val is map;
+    }
+
+    function isOptMap(data, key) {
+      return !(key in data) || data[key] == null || isMap(data[key]);
+    }
+
+    // Workout schema validation
+    function isValidWorkoutData() {
+      let data = request.resource.data;
+      return data.keys().hasOnly(['id', 'userId', 'name', 'title', 'date', 'sessionType', 'startTime', 'endTime', 'notes', 'effortScale', 'totalVolume', 'exercises', 'cardioStats', 'createdAt', 'updatedAt'])
+          && data.userId == request.auth.uid
+          && isOptStr(data, 'id', 1, 100)
+          && isOptStr(data, 'name', 1, 200)
+          && isOptStr(data, 'title', 1, 200)
+          && isOptStr(data, 'notes', 0, 5000)
+          && isOptStr(data, 'effortScale', 0, 50)
+          && isOptStr(data, 'sessionType', 1, 50)
+          && isOptStr(data, 'startTime', 0, 20)
+          && isOptStr(data, 'endTime', 0, 20)
+          && isOptNum(data, 'totalVolume', 0, 1000000)
+          && isOptList(data, 'exercises', 0, 50)
+          && isOptMap(data, 'cardioStats')
+          && (('createdAt' in data) ? (data.createdAt is timestamp) : true)
+          && (('updatedAt' in data) ? (data.updatedAt is timestamp) : true);
+    }
+
+
+    // Custom exercise schema validation
+    function isValidCustomExerciseData() {
+      let data = request.resource.data;
+      return data.keys().hasOnly(['id', 'userId', 'exerciseId', 'name', 'muscle', 'type', 'createdAt', 'updatedAt'])
+          && data.userId == request.auth.uid
+          && isOptStr(data, 'id', 1, 100)
+          && isOptStr(data, 'exerciseId', 1, 100)
+          && isOptStr(data, 'name', 1, 200)
+          && isOptStr(data, 'muscle', 1, 100)
+          && isOptStr(data, 'type', 1, 100)
+          && (('createdAt' in data) ? (data.createdAt is timestamp) : true)
+          && (('updatedAt' in data) ? (data.updatedAt is timestamp) : true);
+    }
+
+    // Personal best schema validation
+    function isValidPersonalBestData() {
+      let data = request.resource.data;
+      return data.keys().hasOnly(['id', 'userId', 'exerciseName', 'exerciseId', 'maxWeight', 'maxVolume', 'date', 'createdAt', 'updatedAt'])
+          && data.userId == request.auth.uid
+          && isOptStr(data, 'id', 1, 100)
+          && isOptStr(data, 'exerciseId', 1, 100)
+          && isOptStr(data, 'exerciseName', 1, 200)
+          && isOptNum(data, 'maxWeight', 0, 100000)
+          && isOptNum(data, 'maxVolume', 0, 1000000)
+          && (('createdAt' in data) ? (data.createdAt is timestamp) : true)
+          && (('updatedAt' in data) ? (data.updatedAt is timestamp) : true);
+    }
+
+    // User Settings schema validation
+    function isValidUserSettingsData(uid) {
+      let data = request.resource.data;
+      return data.keys().hasOnly(['height', 'weight', 'targetWeight', 'birthDate', 'goal', 'availableDays', 'weeklyTarget', 'injuries', 'description', 'effortScale', 'updatedAt', 'mcpKey', 'mcpCreatedAt', 'mcpRevokedAt', 'exportOptions', 'unit', 'theme', 'createdAt', 'notificationEnabled', 'notificationTime', 'notificationDays'])
+          && isNumOrStr(data, 'height', 300, 20)
+          && isOptNum(data, 'weight', 0, 1000)
+          && isOptNum(data, 'targetWeight', 0, 1000)
+          && isOptStr(data, 'birthDate', 0, 50)
+          && isOptStr(data, 'goal', 0, 200)
+          && isOptList(data, 'availableDays', 0, 7)
+          && isOptNum(data, 'weeklyTarget', 0, 7)
+          && isOptStr(data, 'injuries', 0, 2000)
+          && isOptStr(data, 'description', 0, 2000)
+          && isOptStr(data, 'effortScale', 0, 50)
+          && isOptStr(data, 'mcpKey', 0, 500)
+          && isOptStr(data, 'unit', 0, 20)
+          && isOptStr(data, 'theme', 0, 50)
+          && (!('notificationEnabled' in data) || data.notificationEnabled == null || data.notificationEnabled is bool)
+          && isOptStr(data, 'notificationTime', 0, 20)
+          && isOptList(data, 'notificationDays', 0, 7);
+    }
+
+    // Weekly Plan schema validation
+    function isValidWeeklyPlanData() {
+      let data = request.resource.data;
+      return data.keys().hasOnly(['0', '1', '2', '3', '4', '5', '6', 'id', 'userId', 'updatedAt', 'createdAt', 'weeksCount', 'startDate', 'manualActiveWeek', 'weeks'])
+          && isOptNum(data, 'weeksCount', 1, 52)
+          && isOptStr(data, 'startDate', 0, 20)
+          && isOptNum(data, 'manualActiveWeek', 0, 51)
+          && isOptMap(data, 'weeks')
+          && isOptStr(data, '0', 0, 200)
+          && isOptStr(data, '1', 0, 200)
+          && isOptStr(data, '2', 0, 200)
+          && isOptStr(data, '3', 0, 200)
+          && isOptStr(data, '4', 0, 200)
+          && isOptStr(data, '5', 0, 200)
+          && isOptStr(data, '6', 0, 200);
+    }
+
+    // Weekly Template schema validation
+    function isValidWeeklyTemplateData() {
+      let data = request.resource.data;
+      return data.keys().hasOnly(['id', 'userId', 'name', 'days', 'plan', 'weeksCount', 'weeks', 'createdAt', 'updatedAt'])
+          && isOptNum(data, 'weeksCount', 1, 52)
+          && isOptMap(data, 'weeks')
+          && isOptMap(data, 'plan')
+          && data.userId == request.auth.uid
+          && isOptStr(data, 'id', 1, 100)
+          && isOptStr(data, 'name', 1, 200)
+          && isOptMap(data, 'days');
+    }
+
+    // Weight Log Entry schema validation
+    function isValidWeightLogEntryData() {
+      let data = request.resource.data;
+      return data.keys().hasOnly(['id', 'date', 'weight', 'note', 'time', 'createdAt', 'updatedAt'])
+          && isOptStr(data, 'time', 0, 20)
+          && isOptStr(data, 'id', 0, 50)
+          && isOptStr(data, 'date', 0, 50)
+          && isOptNum(data, 'weight', 0, 1000)
+          && isOptStr(data, 'note', 0, 1000);
+    }
+
+    // MCP Token schema validation
+    function isValidMcpTokenData() {
+      let data = request.resource.data;
+      return data.keys().hasOnly(['tokenHash', 'userId', 'name', 'scopes', 'createdAt', 'expiresAt', 'revokedAt', 'lastUsedAt', 'updatedAt'])
+          && data.userId == request.auth.uid
+          && isOptStr(data, 'tokenHash', 1, 200)
+          && isOptStr(data, 'name', 1, 200)
+          && isOptList(data, 'scopes', 0, 20);
+    }
+    // Routine schema validation
+    function isValidRoutineData() {
+      let data = request.resource.data;
+      return data.keys().hasOnly(['id', 'userId', 'name', 'exercises', 'mcpModified', 'createdAt', 'updatedAt'])
+          && data.userId == request.auth.uid
+          && isOptStr(data, 'id', 1, 100)
+          && isOptStr(data, 'name', 1, 200)
+          && (!('mcpModified' in data) || data.mcpModified is bool)
+          && isOptList(data, 'exercises', 0, 50)
+          && (('createdAt' in data) ? (data.createdAt is timestamp) : true)
+          && (('updatedAt' in data) ? (data.updatedAt is timestamp) : true);
     }
 
     // ==========================================
@@ -44,24 +216,24 @@ service cloud.firestore {
     // User Settings & Weekly Plans (Keyed by UID)
     match /user_settings/{uid} {
       allow read, delete: if isDocOwner(uid);
-      allow create, update: if isDocOwner(uid) && isSafeWrite();
+      allow create, update: if isDocOwner(uid) && isSafeWrite() && isValidUserSettingsData(uid);
     }
-    
+
     match /weekly_plans/{uid} {
       allow read, delete: if isDocOwner(uid);
-      allow create, update: if isDocOwner(uid) && isSafeWrite();
+      allow create, update: if isDocOwner(uid) && isSafeWrite() && isValidWeeklyPlanData();
     }
 
     match /weekly_templates/{templateId} {
       allow read, delete: if isDataOwner();
-      allow create: if willBeDataOwner() && isSafeWrite();
-      allow update: if isDataOwner() && willBeDataOwner() && isSafeWrite();
+      allow create: if willBeDataOwner() && isSafeWrite() && isValidWeeklyTemplateData();
+      allow update: if isDataOwner() && willBeDataOwner() && request.resource.data.userId == resource.data.userId && isSafeWrite() && isValidWeeklyTemplateData();
     }
 
     match /users/{uid} {
       allow read, delete: if isDocOwner(uid);
       allow create, update: if isDocOwner(uid) && isSafeWrite();
-      
+
       match /stats/{document=**} {
         allow read, delete: if isDocOwner(uid);
         allow create, update: if isDocOwner(uid) && isSafeWrite();
@@ -71,27 +243,26 @@ service cloud.firestore {
     // Workouts, Routines, Custom Exercises, and Personal Bests (Keyed by ID, contain userId)
     match /workouts/{workoutId} {
       allow read, delete: if isDataOwner();
-      allow create: if willBeDataOwner() && isSafeWrite();
-      allow update: if isDataOwner() && willBeDataOwner();
+      allow create: if willBeDataOwner() && isSafeWrite() && isValidWorkoutData();
+      allow update: if isDataOwner() && willBeDataOwner() && request.resource.data.userId == resource.data.userId && isSafeWrite() && isValidWorkoutData();
     }
 
     match /routines/{routineId} {
       allow read, delete: if isDataOwner();
-      allow create: if willBeDataOwner() && isSafeWrite();
-      allow update: if isDataOwner() && willBeDataOwner() && isSafeWrite();
+      allow create: if willBeDataOwner() && isSafeWrite() && isValidRoutineData();
+      allow update: if isDataOwner() && willBeDataOwner() && request.resource.data.userId == resource.data.userId && isSafeWrite() && isValidRoutineData();
     }
 
     match /custom_exercises/{exerciseId} {
-      allow read: if isAuthenticated() && resource.data.userId == request.auth.uid;
-      allow create: if isAuthenticated() && request.resource.data.userId == request.auth.uid;
-      allow update: if isAuthenticated() && resource.data.userId == request.auth.uid && request.resource.data.userId == request.auth.uid;
-      allow delete: if isAuthenticated() && resource.data.userId == request.auth.uid;
+      allow read, delete: if isDataOwner();
+      allow create: if willBeDataOwner() && isSafeWrite() && isValidCustomExerciseData();
+      allow update: if isDataOwner() && willBeDataOwner() && request.resource.data.userId == resource.data.userId && isSafeWrite() && isValidCustomExerciseData();
     }
 
     match /personalBests/{pbId} {
       allow read, delete: if isDataOwner();
-      allow create: if willBeDataOwner() && isSafeWrite();
-      allow update: if isDataOwner() && willBeDataOwner() && isSafeWrite();
+      allow create: if willBeDataOwner() && isSafeWrite() && isValidPersonalBestData();
+      allow update: if isDataOwner() && willBeDataOwner() && request.resource.data.userId == resource.data.userId && isSafeWrite() && isValidPersonalBestData();
     }
 
     // Weight log entries (subcollection keyed by UID → entries → YYYY-MM-DD)
@@ -101,7 +272,7 @@ service cloud.firestore {
 
       match /entries/{entryId} {
         allow read, delete: if isDocOwner(uid);
-        allow create, update: if isDocOwner(uid) && isSafeWrite();
+        allow create, update: if isDocOwner(uid) && isSafeWrite() && isValidWeightLogEntryData();
       }
     }
 
@@ -144,11 +315,12 @@ service cloud.firestore {
     // MCP Tokens collection (keyed by tokenHash, contains userId)
     match /mcp_tokens/{tokenHash} {
       allow read, delete: if isAuthenticated() && resource.data.userId == request.auth.uid;
-      allow create: if isAuthenticated() && request.resource.data.userId == request.auth.uid && isSafeWrite();
-      allow update: if isAuthenticated() 
-        && resource.data.userId == request.auth.uid 
+      allow create: if isAuthenticated() && request.resource.data.userId == request.auth.uid && isSafeWrite() && isValidMcpTokenData();
+      allow update: if isAuthenticated()
+        && resource.data.userId == request.auth.uid
         && request.resource.data.userId == request.auth.uid
-        && isSafeWrite();
+        && isSafeWrite()
+        && isValidMcpTokenData();
     }
 
     // Default: Deny everything else

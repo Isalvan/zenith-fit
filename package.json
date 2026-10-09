@@ -15,15 +15,11 @@
   },
   "dependencies": {
     "clsx": "^2.1.1",
-    "firebase": "^12.11.0",
+    "firebase": "^12.19.0",
     "framer-motion": "^12.38.0",
-    "html-to-image": "^1.11.13",
     "lucide-react": "^0.577.0",
     "react": "^19.2.4",
     "react-dom": "^19.2.4",
-    "react-is": "^19.2.4",
-    "react-router-dom": "^7.13.1",
-    "react-virtualized-auto-sizer": "^2.0.3",
     "react-window": "^2.2.7",
     "recharts": "^3.8.0",
     "tailwind-merge": "^3.5.0"
@@ -54,6 +50,7 @@
   "overrides": {
     "vite-plugin-pwa": {
       "vite": "$vite"
-    }
+    },
+    "@grpc/grpc-js": "^1.14.4"
   }
 }
