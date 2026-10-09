@@ -21,8 +21,7 @@ const DataLab = ({
   selectedMuscles, toggleMuscle, 
   uniqueExercises, selectedExercises, toggleExercise, 
   onExport, onExportMarkdown, onCopy, onCopyMarkdown, exporting, copied, copiedMarkdown,
-  activePresetName, setActivePresetName, onSavePreset, presets, onLoadPreset, onRemovePreset,
-  exercisesMap
+  activePresetName, setActivePresetName, onSavePreset, presets, onLoadPreset, onRemovePreset
 }) => {
   return (
     <motion.div 

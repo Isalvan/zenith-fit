@@ -5,7 +5,6 @@ import { Card } from './ui/Card';
 import { Badge } from './ui/Badge';
 
 // Assets
-import strengthBadge from '../assets/badges/strength.png';
 import volumeBadge from '../assets/badges/volume.png';
 import streakBadge from '../assets/badges/streak.png';
 import prBadge from '../assets/badges/pr.png';

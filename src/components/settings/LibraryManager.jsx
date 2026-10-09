@@ -1,7 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { db, auth } from '../../firebase';
-import { collection, query, where, onSnapshot, doc, deleteDoc, updateDoc, addDoc, setDoc } from 'firebase/firestore';
+import { collection, query, where, onSnapshot, doc, deleteDoc, addDoc, setDoc } from 'firebase/firestore';
 import { Search, Plus, Trash2, Edit2, Dumbbell, Save, X, Info } from 'lucide-react';
 import { Card } from '../ui/Card';
 import { Button } from '../ui/Button';
@@ -91,7 +91,7 @@ const LibraryManager = () => {
 
     const visibleCustomExercises = deduplicateCustomExercises(customExercises);
 
-    const filteredStatic = Object.entries(STATIC_EXERCISES).flatMap(([muscle, list]) => 
+    const filteredStatic = Object.entries(STATIC_EXERCISES).flatMap(([, list]) => 
         list.filter(ex => ex.name.toLowerCase().includes(searchQuery.toLowerCase()))
     );
 

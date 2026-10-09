@@ -140,7 +140,7 @@ const Auth = () => {
             <div className="flex flex-col items-center gap-4 pt-8">
                 <div className="flex items-center gap-2 text-[0.55rem] font-black text-white/10 uppercase tracking-[0.3em]">
                     <ShieldCheck size={12} />
-                    <span>Secure Biometric Auth</span>
+                    <span>Inicio de sesión con Google · Zenith Fit no recibe tu contraseña</span>
                 </div>
                 <div className="w-12 h-1 bg-white/5 rounded-full" />
             </div>

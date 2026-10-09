@@ -18,7 +18,11 @@ class MockFirestoreRestClient {
     return JSON.parse(JSON.stringify(this.docs.get(norm)));
   }
 
-  async runQuery({ parent = '', collectionId, where = null, orderBy = null, limit = null }) {
+  documentName(path) {
+    return `projects/test/databases/(default)/documents/${this._normalizePath(path)}`;
+  }
+
+  async runQuery({ parent = '', collectionId, where = null, orderBy = null, limit = null, startAt = null }) {
     let list = [];
     const prefix = parent ? `${this._normalizePath(parent)}/${collectionId}/` : `${collectionId}/`;
     for (const [key, val] of this.docs.entries()) {
@@ -60,6 +64,12 @@ class MockFirestoreRestClient {
         const vb = b[field] || '';
         return dir === 'DESCENDING' ? (vb > va ? 1 : vb < va ? -1 : 0) : (va > vb ? 1 : va < vb ? -1 : 0);
       });
+    }
+
+    if (startAt) {
+      const cursorId = String(startAt.values[1].referenceValue).split('/').pop();
+      const idx = list.findIndex(item => item.id === cursorId);
+      list = idx >= 0 ? list.slice(startAt.before ? idx : idx + 1) : [];
     }
 
     if (typeof limit === 'number' && limit > 0) {
@@ -390,7 +400,7 @@ describe('Zenith MCP Protocol, Authentication and Tool Contracts', () => {
       db.docs.set(`workouts/w_${i}`, {
         id: `w_${i}`,
         userId: userA,
-        date: `2026-08-${dayStr}T12:00:00Z`,
+        createdAt: `2026-08-${dayStr}T12:00:00Z`,
         title: `Workout ${i}`,
         sessionType: 'strength',
         exercises: [{ name: 'PRESS BANCA', sets: [{ reps: 10, weight: 80 }] }]
@@ -421,6 +431,40 @@ describe('Zenith MCP Protocol, Authentication and Tool Contracts', () => {
         endDate: '2026-08-05'
       }, { userId: userA })
     ).rejects.toThrow(/startDate cannot be greater than endDate/);
+  });
+
+  it('8b. History cursor pages without gaps or duplicates and rejects foreign or invalid cursors', async () => {
+    for (let i = 1; i <= 25; i++) {
+      const dayStr = i < 10 ? `0${i}` : `${i}`;
+      db.docs.set(`workouts/w_${i}`, { id: `w_${i}`, userId: userA, createdAt: `2026-08-${dayStr}T12:00:00Z`, sessionType: 'strength', exercises: [] });
+    }
+    db.docs.set('workouts/foreign_1', { id: 'foreign_1', userId: userB, createdAt: '2026-08-30T12:00:00Z', sessionType: 'strength', exercises: [] });
+
+    const seen = [];
+    let cursor;
+    for (let page = 0; page < 5; page++) {
+      const res = await service.callTool('get_fitness_history', { limit: 10, ...(cursor ? { cursor } : {}) }, { userId: userA });
+      seen.push(...res.structured.workouts.map(w => w.id));
+      if (!res.structured.hasMore) break;
+      cursor = res.structured.nextCursor;
+    }
+    expect(seen.length).toBe(25);
+    expect(new Set(seen).size).toBe(25);
+    expect(seen[0]).toBe('w_25');
+    expect(seen.at(-1)).toBe('w_1');
+
+    await expect(service.callTool('get_fitness_history', { cursor: 'foreign_1' }, { userId: userA })).rejects.toThrow(/Invalid cursor/);
+    await expect(service.callTool('get_fitness_history', { cursor: '../x' }, { userId: userA })).rejects.toThrow(/Invalid cursor/);
+    await expect(service.callTool('get_fitness_history', { cursor: 'missing' }, { userId: userA })).rejects.toThrow(/Invalid cursor/);
+  });
+
+  it('8c. Oversized routines are rejected before any write', async () => {
+    const tooMany = Array.from({ length: 51 }, (_, i) => ({ name: `EJ ${i}`, sets: [] }));
+    const before = [...db.docs.keys()].length;
+    await expect(service.callTool('create_routine', { name: 'Grande', exercises: tooMany }, { userId: userA })).rejects.toThrow(/máximo de 50 ejercicios/);
+    const tooManySets = [{ name: 'PRESS', sets: Array.from({ length: 31 }, () => ({ reps: 5, weight: 10 })) }];
+    await expect(service.callTool('create_routine', { name: 'Series', exercises: tooManySets }, { userId: userA })).rejects.toThrow(/máximo de 30 series/);
+    expect([...db.docs.keys()].length).toBe(before);
   });
 
   it('9. Interleaved A/B calls detect no shared context or state pollution', async () => {

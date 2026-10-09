@@ -2,7 +2,7 @@
  * Resolves temporal ranges independently for any entity array (workouts, weight entries, etc.).
  */
 
-import { parseDateId, toDateId } from '../dateUtils.js';
+import { parseDateId } from '../dateUtils.js';
 
 export function parseItemDate(item) {
   if (!item) return null;

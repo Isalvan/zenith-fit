@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { collection, query, where, onSnapshot, addDoc, deleteDoc, doc, updateDoc, getDoc, setDoc, getDocs } from 'firebase/firestore';
+import { collection, query, where, onSnapshot, addDoc, deleteDoc, doc, updateDoc, setDoc, getDocs } from 'firebase/firestore';
 import { db, auth } from '../firebase';
 import { Card } from './ui/Card';
 import { Button } from './ui/Button';
@@ -10,7 +10,7 @@ import { EXERCISES as STATIC_EXERCISES } from '../db/exercises';
 import { useToast } from './ui/Toast';
 import { normalizeWeeklyPlan, getCurrentCycleWeek } from '../utils/routineUtils';
 import { resolveExercise, canonicalizeExerciseSnapshot, deduplicateCustomExercises, normalizeExerciseString } from '../utils/exerciseResolution';
-import { validateAndSanitizeRoutinesList, validateAndSanitizeRoutine, sanitizeString } from '../utils/sanitizer';
+import { validateAndSanitizeRoutinesList, sanitizeString } from '../utils/sanitizer';
 
 const DAYS_OF_WEEK = [
   { id: 1, label: 'Lunes', short: 'L' },
@@ -63,6 +63,7 @@ const EXAMPLE_ROUTINE = [
 ];
 
 const JsonImportExportModal = ({ isOpen, onClose, routines, onImport, onReplaceExercises, initialTargetRoutineId }) => {
+  const toast = useToast();
   const [jsonInput, setJsonInput] = useState('');
   const [error, setError] = useState('');
   const [importMode, setImportMode] = useState('new'); // 'new', 'replace'

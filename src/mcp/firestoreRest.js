@@ -104,6 +104,13 @@ export class FirestoreRestClient {
   }
 
   /**
+   * Nombre completo de recurso de un documento (necesario para cursores __name__).
+   */
+  documentName(path) {
+    return `projects/${this.projectId}/databases/${this.database}/documents/${path.replace(/^\//, '')}`;
+  }
+
+  /**
    * Obtiene un documento por su ruta relativa (ej: 'user_settings/uid123')
    */
   async getDocument(path) {

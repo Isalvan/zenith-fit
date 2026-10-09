@@ -4,7 +4,7 @@ import { motion, AnimatePresence, Reorder } from 'framer-motion';
 import { EXERCISES as STATIC_EXERCISES } from '../db/exercises';
 import { getExerciseDisplayName } from '../db/exerciseVisuals';
 import { db, auth } from '../firebase';
-import { collection, addDoc, serverTimestamp, doc, updateDoc, onSnapshot, query, where, orderBy, limit } from 'firebase/firestore';
+import { collection, addDoc, serverTimestamp, doc, updateDoc, onSnapshot, query, where, orderBy } from 'firebase/firestore';
 import { checkAchievements } from '../utils/achievementTracker';
 import { normalizeSet, getValOrFallback } from '../utils/setMetrics';
 import { createNewDropset, addDropToSet, removeDropFromSet, hasPartialDrop } from '../utils/dropSet';
@@ -126,6 +126,7 @@ const WorkoutLogger = ({ onBack, editData = null, config = null }) => {
   useEffect(() => {
     if (actualEditData) {
         if (actualEditData.exercises) {
+            // eslint-disable-next-line react-hooks/set-state-in-effect -- hydrate form once from edit payload
             setExercises(actualEditData.exercises.map((ex, i) => ({
                 id: Date.now() + i,
                 ...ex,
