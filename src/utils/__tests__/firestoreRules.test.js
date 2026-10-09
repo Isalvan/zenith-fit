@@ -346,3 +346,82 @@ describeWithEmulator('firestore.rules strict schema validation', () => {
         });
     });
 });
+
+// Payloads below mirror what the app actually writes (WorkoutLogger, CardioLogger, ProfileView,
+// ExportView, RoutinesView, useWeightLog, mergeHelpers) so schema rules cannot silently break saves.
+describeWithEmulator('firestore.rules accept real app payloads', () => {
+    let testEnv;
+
+    beforeAll(async () => {
+        testEnv = await rulesTesting.initializeTestEnvironment({
+            projectId: 'zenithfit-rules-test',
+            firestore: { rules: await readFile('firestore.rules', 'utf8') }
+        });
+    });
+
+    beforeEach(async () => {
+        await testEnv.clearFirestore();
+    });
+
+    afterAll(async () => {
+        await testEnv?.cleanup();
+    });
+
+    const db = () => testEnv.authenticatedContext(ownerId, { email: allowedEmail }).firestore();
+
+    it('accepts strength workout, cardio workout and merged workout', async () => {
+        await assertSucceeds(setDoc(doc(db(), 'workouts', 'w1'), {
+            userId: ownerId, name: 'Lunes 1 sep', startTime: '10:00', endTime: '11:00', notes: null,
+            effortScale: 'RPE', exercises: [{ name: 'PRESS', sets: [] }],
+            updatedAt: serverTimestamp(), createdAt: serverTimestamp()
+        }));
+        await assertSucceeds(updateDoc(doc(db(), 'workouts', 'w1'), { notes: null, updatedAt: serverTimestamp() }));
+        await assertSucceeds(setDoc(doc(db(), 'workouts', 'w2'), {
+            userId: ownerId, name: 'Cardio: Correr', sessionType: 'cardio', startTime: null, endTime: null, notes: null,
+            cardioStats: { type: 'Correr', duration: 30, distance: null }, updatedAt: serverTimestamp(), createdAt: serverTimestamp()
+        }));
+        await assertSucceeds(setDoc(doc(db(), 'workouts', 'w3'), {
+            userId: ownerId, name: 'A + B', sessionType: 'strength', startTime: null, endTime: null, notes: 'x | y',
+            createdAt: new Date(), exercises: []
+        }));
+    });
+
+    it('accepts routines created/updated by the app and routines touched by the MCP', async () => {
+        await assertSucceeds(setDoc(doc(db(), 'routines', 'r1'), { userId: ownerId, name: 'Push', exercises: [], createdAt: new Date() }));
+        await testEnv.withSecurityRulesDisabled(async (ctx) => {
+            await setDoc(doc(ctx.firestore(), 'routines', 'r2'), { userId: ownerId, name: 'Pull', exercises: [], mcpModified: true, updatedAt: new Date() });
+        });
+        await assertSucceeds(updateDoc(doc(db(), 'routines', 'r2'), { exercises: [] }));
+    });
+
+    it('accepts user settings written by ProfileView and ExportView', async () => {
+        const ref = doc(db(), 'user_settings', ownerId);
+        await assertSucceeds(setDoc(ref, {
+            height: '180', birthDate: '1990-01-01', targetWeight: null, goal: 'x', availableDays: [1, 3], weeklyTarget: 2,
+            injuries: '', description: '', effortScale: 'RPE', updatedAt: new Date()
+        }, { merge: true }));
+        await assertSucceeds(setDoc(ref, {
+            weeklyTarget: 4, notificationEnabled: true, notificationTime: '20:00', notificationDays: [1, 2], mcpKey: 'zf_sk_abc', updatedAt: new Date()
+        }, { merge: true }));
+    });
+
+    it('accepts weekly plans, templates and weight entries with the app shape', async () => {
+        await assertSucceeds(setDoc(doc(db(), 'weekly_plans', ownerId), {
+            weeksCount: 2, startDate: '2026-09-01', manualActiveWeek: null, weeks: { 0: { 0: null } }
+        }, { merge: true }));
+        await assertSucceeds(setDoc(doc(db(), 'weekly_plans', ownerId), { 0: 'r1', 1: null }, { merge: true }));
+        await assertSucceeds(setDoc(doc(db(), 'weekly_templates', 't1'), {
+            userId: ownerId, name: 'Plan', weeksCount: 1, weeks: { 0: {} }, createdAt: new Date()
+        }));
+        await assertSucceeds(setDoc(doc(db(), 'weight_logs', ownerId, 'entries', '2026-09-01'), {
+            date: '2026-09-01', weight: 80.5, note: '', time: '08:00', updatedAt: serverTimestamp(), createdAt: serverTimestamp()
+        }, { merge: true }));
+    });
+
+    it('accepts the MCP token document written by ExportView', async () => {
+        await assertSucceeds(setDoc(doc(db(), 'mcp_tokens', 'h1'), {
+            tokenHash: 'h1', userId: ownerId, name: 'ChatGPT', scopes: ['read', 'write'],
+            createdAt: '2026-09-01T00:00:00Z', expiresAt: '2026-12-01T00:00:00Z', revokedAt: null, lastUsedAt: null
+        }, { merge: true }));
+    });
+});

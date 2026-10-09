@@ -54,6 +54,11 @@ service cloud.firestore {
       return !(key in data) || data[key] == null || isNum(data[key], minVal, maxVal);
     }
 
+    // Numeric field that older clients may have stored as a short string (e.g. form inputs)
+    function isNumOrStr(data, key, maxNum, maxLen) {
+      return !(key in data) || data[key] == null || isNum(data[key], 0, maxNum) || isStr(data[key], 0, maxLen);
+    }
+
     function isList(val, minLen, maxLen) {
       return val is list && val.size() >= minLen && val.size() <= maxLen;
     }
@@ -73,10 +78,13 @@ service cloud.firestore {
     // Workout schema validation
     function isValidWorkoutData() {
       let data = request.resource.data;
-      return data.keys().hasOnly(['id', 'userId', 'title', 'date', 'sessionType', 'startTime', 'endTime', 'totalVolume', 'exercises', 'cardioStats', 'createdAt', 'updatedAt'])
+      return data.keys().hasOnly(['id', 'userId', 'name', 'title', 'date', 'sessionType', 'startTime', 'endTime', 'notes', 'effortScale', 'totalVolume', 'exercises', 'cardioStats', 'createdAt', 'updatedAt'])
           && data.userId == request.auth.uid
           && isOptStr(data, 'id', 1, 100)
+          && isOptStr(data, 'name', 1, 200)
           && isOptStr(data, 'title', 1, 200)
+          && isOptStr(data, 'notes', 0, 5000)
+          && isOptStr(data, 'effortScale', 0, 50)
           && isOptStr(data, 'sessionType', 1, 50)
           && isOptStr(data, 'startTime', 0, 20)
           && isOptStr(data, 'endTime', 0, 20)
@@ -119,8 +127,8 @@ service cloud.firestore {
     // User Settings schema validation
     function isValidUserSettingsData(uid) {
       let data = request.resource.data;
-      return data.keys().hasOnly(['height', 'weight', 'targetWeight', 'birthDate', 'goal', 'availableDays', 'weeklyTarget', 'injuries', 'description', 'effortScale', 'updatedAt', 'mcpKey', 'mcpCreatedAt', 'mcpRevokedAt', 'exportOptions', 'unit', 'theme', 'createdAt'])
-          && isOptNum(data, 'height', 0, 300)
+      return data.keys().hasOnly(['height', 'weight', 'targetWeight', 'birthDate', 'goal', 'availableDays', 'weeklyTarget', 'injuries', 'description', 'effortScale', 'updatedAt', 'mcpKey', 'mcpCreatedAt', 'mcpRevokedAt', 'exportOptions', 'unit', 'theme', 'createdAt', 'notificationEnabled', 'notificationTime', 'notificationDays'])
+          && isNumOrStr(data, 'height', 300, 20)
           && isOptNum(data, 'weight', 0, 1000)
           && isOptNum(data, 'targetWeight', 0, 1000)
           && isOptStr(data, 'birthDate', 0, 50)
@@ -132,13 +140,20 @@ service cloud.firestore {
           && isOptStr(data, 'effortScale', 0, 50)
           && isOptStr(data, 'mcpKey', 0, 500)
           && isOptStr(data, 'unit', 0, 20)
-          && isOptStr(data, 'theme', 0, 50);
+          && isOptStr(data, 'theme', 0, 50)
+          && (!('notificationEnabled' in data) || data.notificationEnabled == null || data.notificationEnabled is bool)
+          && isOptStr(data, 'notificationTime', 0, 20)
+          && isOptList(data, 'notificationDays', 0, 7);
     }
 
     // Weekly Plan schema validation
     function isValidWeeklyPlanData() {
       let data = request.resource.data;
-      return data.keys().hasOnly(['0', '1', '2', '3', '4', '5', '6', 'id', 'userId', 'updatedAt', 'createdAt'])
+      return data.keys().hasOnly(['0', '1', '2', '3', '4', '5', '6', 'id', 'userId', 'updatedAt', 'createdAt', 'weeksCount', 'startDate', 'manualActiveWeek', 'weeks'])
+          && isOptNum(data, 'weeksCount', 1, 52)
+          && isOptStr(data, 'startDate', 0, 20)
+          && isOptNum(data, 'manualActiveWeek', 0, 51)
+          && isOptMap(data, 'weeks')
           && isOptStr(data, '0', 0, 200)
           && isOptStr(data, '1', 0, 200)
           && isOptStr(data, '2', 0, 200)
@@ -151,7 +166,10 @@ service cloud.firestore {
     // Weekly Template schema validation
     function isValidWeeklyTemplateData() {
       let data = request.resource.data;
-      return data.keys().hasOnly(['id', 'userId', 'name', 'days', 'createdAt', 'updatedAt'])
+      return data.keys().hasOnly(['id', 'userId', 'name', 'days', 'plan', 'weeksCount', 'weeks', 'createdAt', 'updatedAt'])
+          && isOptNum(data, 'weeksCount', 1, 52)
+          && isOptMap(data, 'weeks')
+          && isOptMap(data, 'plan')
           && data.userId == request.auth.uid
           && isOptStr(data, 'id', 1, 100)
           && isOptStr(data, 'name', 1, 200)
@@ -161,7 +179,8 @@ service cloud.firestore {
     // Weight Log Entry schema validation
     function isValidWeightLogEntryData() {
       let data = request.resource.data;
-      return data.keys().hasOnly(['id', 'date', 'weight', 'note', 'createdAt', 'updatedAt'])
+      return data.keys().hasOnly(['id', 'date', 'weight', 'note', 'time', 'createdAt', 'updatedAt'])
+          && isOptStr(data, 'time', 0, 20)
           && isOptStr(data, 'id', 0, 50)
           && isOptStr(data, 'date', 0, 50)
           && isOptNum(data, 'weight', 0, 1000)
@@ -180,10 +199,11 @@ service cloud.firestore {
     // Routine schema validation
     function isValidRoutineData() {
       let data = request.resource.data;
-      return data.keys().hasOnly(['id', 'userId', 'name', 'exercises', 'createdAt', 'updatedAt'])
+      return data.keys().hasOnly(['id', 'userId', 'name', 'exercises', 'mcpModified', 'createdAt', 'updatedAt'])
           && data.userId == request.auth.uid
           && isOptStr(data, 'id', 1, 100)
           && isOptStr(data, 'name', 1, 200)
+          && (!('mcpModified' in data) || data.mcpModified is bool)
           && isOptList(data, 'exercises', 0, 50)
           && (('createdAt' in data) ? (data.createdAt is timestamp) : true)
           && (('updatedAt' in data) ? (data.updatedAt is timestamp) : true);
