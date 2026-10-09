@@ -425,3 +425,56 @@ describeWithEmulator('firestore.rules accept real app payloads', () => {
         }, { merge: true }));
     });
 });
+
+describeWithEmulator('firestore.rules multi-user isolation (workouts and users)', () => {
+    let testEnv;
+
+    beforeAll(async () => {
+        testEnv = await rulesTesting.initializeTestEnvironment({
+            projectId: 'zenithfit-rules-test',
+            firestore: {
+                rules: await readFile('firestore.rules', 'utf8')
+            }
+        });
+    });
+
+    beforeEach(async () => {
+        await testEnv.clearFirestore();
+    });
+
+    afterAll(async () => {
+        await testEnv?.cleanup();
+    });
+
+    const ownerDb = () => testEnv
+        .authenticatedContext(ownerId, { email: allowedEmail })
+        .firestore();
+    const otherDb = () => testEnv
+        .authenticatedContext('other-user', { email: allowedEmail })
+        .firestore();
+
+    it('denies reading and writing a workout belonging to another user', async () => {
+        const workoutRef = doc(ownerDb(), 'workouts', 'workout-123');
+        await assertSucceeds(setDoc(workoutRef, {
+            userId: ownerId,
+            name: 'Leg Day'
+        }));
+
+        const foreignWorkoutRef = doc(otherDb(), 'workouts', 'workout-123');
+        await assertFails(getDoc(foreignWorkoutRef));
+        await assertFails(updateDoc(foreignWorkoutRef, { name: 'Hacked Workout' }));
+        await assertFails(deleteDoc(foreignWorkoutRef));
+    });
+
+    it('denies reading and writing a user profile document belonging to another user', async () => {
+        const userRef = doc(ownerDb(), 'users', ownerId);
+        await assertSucceeds(setDoc(userRef, {
+            displayName: 'Owner'
+        }));
+
+        const foreignUserRef = doc(otherDb(), 'users', ownerId);
+        await assertFails(getDoc(foreignUserRef));
+        await assertFails(updateDoc(foreignUserRef, { displayName: 'Hacker' }));
+        await assertFails(deleteDoc(foreignUserRef));
+    });
+});
