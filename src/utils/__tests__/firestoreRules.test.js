@@ -420,9 +420,10 @@ describeWithEmulator('firestore.rules accept real app payloads', () => {
 
     it('accepts the MCP token document written by ExportView', async () => {
         await assertSucceeds(setDoc(doc(db(), 'mcp_tokens', 'h1'), {
-            tokenHash: 'h1', userId: ownerId, name: 'ChatGPT', scopes: ['read', 'write'],
+            tokenId: 'mcp_abcdef012345', tokenHash: 'h1', userId: ownerId, name: 'ChatGPT', scopes: ['read', 'write'],
             createdAt: '2026-09-01T00:00:00Z', expiresAt: '2026-12-01T00:00:00Z', revokedAt: null, lastUsedAt: null
         }, { merge: true }));
+        await assertSucceeds(updateDoc(doc(db(), 'mcp_tokens', 'h1'), { revokedAt: new Date().toISOString() }));
     });
 });
 
