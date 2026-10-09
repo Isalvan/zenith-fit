@@ -1,4 +1,4 @@
-import { doc, getDoc, updateDoc, setDoc, collection, query, where, getDocs, orderBy } from 'firebase/firestore';
+import { doc, getDoc, setDoc, collection, query, where, getDocs, orderBy } from 'firebase/firestore';
 import { db } from '../firebase';
 import { getExerciseVolume, getEligiblePREntries } from './setMetrics';
 
