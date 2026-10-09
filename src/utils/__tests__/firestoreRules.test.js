@@ -20,6 +20,8 @@ try {
 const describeWithEmulator = (process.env.FIRESTORE_EMULATOR_HOST && rulesTesting) ? describe : describe.skip;
 const ownerId = 'rules-owner';
 const allowedEmail = 'isalvan12345@gmail.com';
+// Claims of a real Google sign-in (the only accepted provider)
+const googleClaims = { email: allowedEmail, email_verified: true, firebase: { sign_in_provider: 'google.com' } };
 const entryId = '2026-09-03';
 
 const assertFails = (promise) => rulesTesting?.assertFails(promise);
@@ -57,10 +59,10 @@ describeWithEmulator('firestore.rules streak protections', () => {
     });
 
     const ownerDb = () => testEnv
-        .authenticatedContext(ownerId, { email: allowedEmail })
+        .authenticatedContext(ownerId, googleClaims)
         .firestore();
     const otherDb = () => testEnv
-        .authenticatedContext('other-user', { email: allowedEmail })
+        .authenticatedContext('other-user', googleClaims)
         .firestore();
     const protectionRef = (database = ownerDb(), id = entryId) => doc(
         database,
@@ -156,10 +158,10 @@ describeWithEmulator('firestore.rules strict schema validation', () => {
     });
 
     const ownerDb = () => testEnv
-        .authenticatedContext(ownerId, { email: allowedEmail })
+        .authenticatedContext(ownerId, googleClaims)
         .firestore();
     const otherDb = () => testEnv
-        .authenticatedContext('other-user', { email: allowedEmail })
+        .authenticatedContext('other-user', googleClaims)
         .firestore();
 
     describe('Workouts', () => {
@@ -404,7 +406,7 @@ describeWithEmulator('firestore.rules accept real app payloads', () => {
         await testEnv?.cleanup();
     });
 
-    const db = () => testEnv.authenticatedContext(ownerId, { email: allowedEmail }).firestore();
+    const db = () => testEnv.authenticatedContext(ownerId, googleClaims).firestore();
 
     it('accepts strength workout, cardio workout and merged workout', async () => {
         await assertSucceeds(setDoc(doc(db(), 'workouts', 'w1'), {
@@ -487,10 +489,10 @@ describeWithEmulator('firestore.rules multi-user isolation (workouts and users)'
     });
 
     const ownerDb = () => testEnv
-        .authenticatedContext(ownerId, { email: allowedEmail })
+        .authenticatedContext(ownerId, googleClaims)
         .firestore();
     const otherDb = () => testEnv
-        .authenticatedContext('other-user', { email: allowedEmail })
+        .authenticatedContext('other-user', googleClaims)
         .firestore();
 
     it('denies reading and writing a workout belonging to another user', async () => {
@@ -516,5 +518,45 @@ describeWithEmulator('firestore.rules multi-user isolation (workouts and users)'
         await assertFails(getDoc(foreignUserRef));
         await assertFails(updateDoc(foreignUserRef, { displayName: 'Hacker' }));
         await assertFails(deleteDoc(foreignUserRef));
+    });
+});
+
+describeWithEmulator('firestore.rules authentication hardening (#21)', () => {
+    let testEnv;
+
+    beforeAll(async () => {
+        testEnv = await rulesTesting.initializeTestEnvironment({
+            projectId: 'zenithfit-rules-test',
+            firestore: { rules: await readFile('firestore.rules', 'utf8') }
+        });
+    });
+
+    beforeEach(async () => {
+        await testEnv.clearFirestore();
+    });
+
+    afterAll(async () => {
+        await testEnv?.cleanup();
+    });
+
+    const settingsAs = (claims) => doc(testEnv.authenticatedContext(ownerId, claims).firestore(), 'user_settings', ownerId);
+
+    it('allows a verified Google account on the allowlist', async () => {
+        await assertSucceeds(setDoc(settingsAs(googleClaims), { weeklyTarget: 4 }));
+    });
+
+    it('rejects an allowlisted email that is not verified (email/password sign-up)', async () => {
+        await assertFails(setDoc(settingsAs({ ...googleClaims, email_verified: false }), { weeklyTarget: 4 }));
+        await assertFails(getDoc(settingsAs({ email: allowedEmail })));
+    });
+
+    it('rejects an allowlisted email coming from a non-Google provider', async () => {
+        await assertFails(setDoc(settingsAs({ ...googleClaims, firebase: { sign_in_provider: 'password' } }), { weeklyTarget: 4 }));
+        await assertFails(setDoc(settingsAs({ ...googleClaims, firebase: { sign_in_provider: 'anonymous' } }), { weeklyTarget: 4 }));
+    });
+
+    it('rejects verified Google accounts outside the allowlist and unauthenticated clients', async () => {
+        await assertFails(setDoc(settingsAs({ ...googleClaims, email: 'intruso@gmail.com' }), { weeklyTarget: 4 }));
+        await assertFails(getDoc(doc(testEnv.unauthenticatedContext().firestore(), 'user_settings', ownerId)));
     });
 });

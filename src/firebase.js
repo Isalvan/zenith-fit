@@ -1,4 +1,6 @@
 import { initializeApp, getApps, getApp } from "firebase/app";
+import { initializeAppCheck, ReCaptchaEnterpriseProvider } from "firebase/app-check";
+import { resolveAppCheckConfig } from "./utils/appCheckConfig";
 import { getAuth, GoogleAuthProvider } from "firebase/auth";
 import { initializeFirestore, persistentLocalCache, persistentMultipleTabManager } from "firebase/firestore";
 
@@ -13,6 +15,23 @@ const firebaseConfig = {
 };
 
 const app = getApps().length === 0 ? initializeApp(firebaseConfig) : getApp();
+
+// App Check (#21): must be initialised before Auth/Firestore issue any request.
+const appCheckConfig = resolveAppCheckConfig(import.meta.env);
+if (appCheckConfig.enabled && typeof window !== 'undefined') {
+  if (appCheckConfig.debugToken) {
+    // Local development only (never set in production builds).
+    self.FIREBASE_APPCHECK_DEBUG_TOKEN = appCheckConfig.debugToken;
+  }
+  try {
+    initializeAppCheck(app, {
+      provider: new ReCaptchaEnterpriseProvider(appCheckConfig.siteKey),
+      isTokenAutoRefreshEnabled: true
+    });
+  } catch (err) {
+    console.warn('App Check could not be initialised:', err);
+  }
+}
 
 export const auth = getAuth(app);
 export const googleProvider = new GoogleAuthProvider();
