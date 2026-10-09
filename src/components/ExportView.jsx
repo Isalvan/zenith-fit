@@ -1,14 +1,12 @@
 import React, { useState, useEffect } from 'react';
 import { db, auth } from '../firebase';
-import { collection, query, where, getDocs, orderBy, doc, getDoc, setDoc } from 'firebase/firestore';
+import { collection, query, where, getDocs, orderBy, doc, getDoc, setDoc, deleteField } from 'firebase/firestore';
 import { Settings2 } from 'lucide-react';
 import { motion, AnimatePresence } from 'framer-motion';
 
 // UI Components
 import { Badge } from './ui/Badge';
 import { EXERCISES } from '../db/exercises';
-import { COLLECTIONS } from '../db/models';
-import { hashMcpToken, MCP_SCOPES } from '../mcp/tokenUtils';
 
 // Modular Components
 import UserProfileSettings from './settings/UserProfileSettings';
@@ -31,7 +29,6 @@ const ExportView = () => {
   const [notificationEnabled, setNotificationEnabled] = useState(false);
   const [notificationTime, setNotificationTime] = useState('18:00');
   const [notificationDays, setNotificationDays] = useState([1, 2, 3, 4, 5, 6, 0]); // 0=Sun, 1=Mon...
-  const [mcpKey, setMcpKey] = useState('');
   const [savingPrefs, setSavingPrefs] = useState(false);
 
   const [dateRange, setDateRange] = useState('all');
@@ -105,7 +102,15 @@ const ExportView = () => {
             if (data.notificationEnabled !== undefined) setNotificationEnabled(data.notificationEnabled);
             if (data.notificationTime) setNotificationTime(data.notificationTime);
             if (data.notificationDays) setNotificationDays(data.notificationDays);
-            if (data.mcpKey) setMcpKey(data.mcpKey);
+
+            // Clean legacy plaintext mcpKey from user_settings document if present
+            if (data.mcpKey) {
+                try {
+                    await setDoc(settingsRef, { mcpKey: deleteField() }, { merge: true });
+                } catch (mcpErr) {
+                    console.warn('Could not remove legacy mcpKey from user_settings:', mcpErr);
+                }
+            }
         }
       } catch (err) {
         console.error(err);
@@ -126,32 +131,9 @@ const ExportView = () => {
               notificationEnabled,
               notificationTime,
               notificationDays,
-              mcpKey,
+              mcpKey: deleteField(), // Delete legacy plaintext key if exists
               updatedAt: new Date()
           }, { merge: true });
-
-          // Si el usuario configuró o cambió la clave MCP, registrar el hash en mcp_tokens
-          if (mcpKey && mcpKey.startsWith('zf_sk_')) {
-              try {
-                  const tokenHash = await hashMcpToken(mcpKey);
-                  const tokenRef = doc(db, COLLECTIONS.MCP_TOKENS, tokenHash);
-                  const expDate = new Date();
-                  expDate.setDate(expDate.getDate() + 90);
-
-                  await setDoc(tokenRef, {
-                      tokenHash,
-                      userId: auth.currentUser.uid,
-                      name: 'ChatGPT / Cloudflare Worker Token',
-                      scopes: [MCP_SCOPES.READ, MCP_SCOPES.WRITE],
-                      createdAt: new Date().toISOString(),
-                      expiresAt: expDate.toISOString(),
-                      revokedAt: null,
-                      lastUsedAt: null
-                  }, { merge: true });
-              } catch (tokenErr) {
-                  console.warn('Error al guardar hash del token MCP:', tokenErr);
-              }
-          }
 
           toast('Preferencias guardadas.', 'success');
       } catch (e) {
@@ -309,8 +291,6 @@ const ExportView = () => {
                 setNotificationTime={setNotificationTime}
                 notificationDays={notificationDays}
                 setNotificationDays={setNotificationDays}
-                mcpKey={mcpKey}
-                setMcpKey={setMcpKey}
                 onSave={savePreferences}
                 isSaving={savingPrefs}
             />

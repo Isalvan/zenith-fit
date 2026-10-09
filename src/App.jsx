@@ -1,6 +1,4 @@
-import React, { useState, Suspense, lazy } from 'react';
-import { signOut } from 'firebase/auth';
-import { auth } from './firebase';
+import React, { useState, useEffect, Suspense, lazy } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 
 import Dashboard from './components/Dashboard';
@@ -11,6 +9,8 @@ import { useNotifications } from './hooks/useNotifications';
 import ErrorBoundary from './components/ErrorBoundary';
 import { ToastProvider } from './components/ui/Toast';
 import { OfflineBanner } from './components/ui/OfflineBanner';
+import { LogoutModal } from './components/ui/LogoutModal';
+import { logoutAndClearData, setupLogoutListener } from './utils/logoutUtils';
 
 // Lazy load secondary views for instant mobile startup
 const WorkoutLogger = lazy(() => import('./components/WorkoutLogger'));
@@ -47,6 +47,24 @@ function App() {
     return 'dashboard';
   });
   const [loggerConfig, setLoggerConfig] = useState(null);
+  const [logoutModalOpen, setLogoutModalOpen] = useState(false);
+  const [isLoggingOut, setIsLoggingOut] = useState(false);
+
+  useEffect(() => {
+    const unsubscribe = setupLogoutListener(() => {
+      window.location.reload();
+    });
+    return () => unsubscribe();
+  }, []);
+
+  const handleConfirmLogout = async (forceWipe) => {
+    setIsLoggingOut(true);
+    const res = await logoutAndClearData({ forceWipe });
+    if (res.warningMessage) {
+      alert(res.warningMessage);
+    }
+    window.location.reload();
+  };
 
   if (loading) {
     return (
@@ -113,7 +131,7 @@ function App() {
         <OfflineBanner />
         {!isLoggerView && (
           <>
-              <Navbar onNavigate={setCurrentView} currentView={currentView} onLogout={() => signOut(auth)} />
+              <Navbar onNavigate={setCurrentView} currentView={currentView} onLogout={() => setLogoutModalOpen(true)} />
               <BottomBar onNavigate={setCurrentView} currentView={currentView} />
           </>
         )}
@@ -144,10 +162,16 @@ function App() {
             </motion.div>
           </AnimatePresence>
         </main>
+
+        <LogoutModal
+          isOpen={logoutModalOpen}
+          onClose={() => setLogoutModalOpen(false)}
+          onConfirmLogout={handleConfirmLogout}
+          isLoggingOut={isLoggingOut}
+        />
       </div>
     </ToastProvider>
   );
 }
-
 
 export default App;

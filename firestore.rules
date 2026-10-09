@@ -190,8 +190,9 @@ service cloud.firestore {
     // MCP Token schema validation
     function isValidMcpTokenData() {
       let data = request.resource.data;
-      return data.keys().hasOnly(['tokenHash', 'userId', 'name', 'scopes', 'createdAt', 'expiresAt', 'revokedAt', 'lastUsedAt', 'updatedAt'])
+      return data.keys().hasOnly(['tokenId', 'tokenHash', 'userId', 'name', 'scopes', 'createdAt', 'expiresAt', 'revokedAt', 'lastUsedAt', 'updatedAt'])
           && data.userId == request.auth.uid
+          && isOptStr(data, 'tokenId', 1, 100)
           && isOptStr(data, 'tokenHash', 1, 200)
           && isOptStr(data, 'name', 1, 200)
           && isOptList(data, 'scopes', 0, 20);
