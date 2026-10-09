@@ -50,6 +50,7 @@
   "overrides": {
     "vite-plugin-pwa": {
       "vite": "$vite"
-    }
+    },
+    "@grpc/grpc-js": "^1.14.4"
   }
 }
