@@ -1,0 +1,92 @@
+import { nativeToFirestoreValue, documentToNative } from '../../firestoreRest.js';
+
+/**
+ * Firestore REST en memoria con la semántica que usa el Worker:
+ * GET / POST(documentId) / PATCH(updateMask + precondiciones) / DELETE(precondiciones) / runQuery.
+ * Devuelve una función compatible con fetch para interceptar firestore.googleapis.com.
+ */
+export function createFakeFirestore() {
+  const docs = new Map(); // path -> { fields, updateTime }
+  let clock = 0;
+  let autoId = 0;
+  const nextTime = () => new Date(Date.UTC(2026, 0, 1, 0, 0, 0, ++clock)).toISOString().replace('Z', '000Z');
+
+  const json = (body, status = 200) => new Response(JSON.stringify(body), { status, headers: { 'content-type': 'application/json' } });
+  const error = (status, statusName) => json({ error: { code: status, status: statusName } }, status);
+  const toDoc = (path, d) => ({ name: `projects/p/databases/(default)/documents/${path}`, fields: d.fields, updateTime: d.updateTime });
+  const toFields = (data) => Object.fromEntries(Object.entries(data).filter(([, v]) => v !== undefined).map(([k, v]) => [k, nativeToFirestoreValue(v)]));
+  const matches = (data, filter) => {
+    if (filter?.compositeFilter) return filter.compositeFilter.filters.every(f => matches(data, f));
+    const f = filter?.fieldFilter;
+    if (!f) return true;
+    const target = f.value.stringValue ?? f.value.timestampValue ?? f.value.integerValue;
+    return f.op === 'EQUAL' && data[f.field.fieldPath] === target;
+  };
+
+  async function fetchImpl(input, init = {}) {
+    const url = new URL(String(input));
+    const method = (init.method || 'GET').toUpperCase();
+    const rest = decodeURIComponent(url.pathname.split('/documents')[1] || '');
+
+    if (rest === ':runQuery' && method === 'POST') {
+      const { structuredQuery: q } = JSON.parse(init.body);
+      const collection = q.from[0].collectionId;
+      let out = [...docs.entries()]
+        .filter(([p]) => p.startsWith(`${collection}/`) && p.split('/').length === 2)
+        .map(([p, d]) => ({ path: p, d, data: documentToNative(toDoc(p, d)) }))
+        .filter(x => matches(x.data, q.where));
+      if (q.limit) out = out.slice(0, q.limit);
+      return json(out.map(x => ({ document: toDoc(x.path, x.d) })));
+    }
+
+    const path = rest.replace(/^\//, '');
+    const existing = docs.get(path);
+    const pre = { updateTime: url.searchParams.get('currentDocument.updateTime'), exists: url.searchParams.get('currentDocument.exists') };
+    const checkPre = () => {
+      if (pre.updateTime && (!existing || existing.updateTime !== pre.updateTime)) return existing ? error(400, 'FAILED_PRECONDITION') : error(404, 'NOT_FOUND');
+      if (pre.exists === 'true' && !existing) return error(404, 'NOT_FOUND');
+      return null;
+    };
+
+    if (method === 'GET') return existing ? json(toDoc(path, existing)) : error(404, 'NOT_FOUND');
+
+    if (method === 'POST') {
+      const id = url.searchParams.get('documentId') || `auto${++autoId}`;
+      const full = `${path}/${id}`;
+      if (docs.has(full)) return error(409, 'ALREADY_EXISTS');
+      const d = { fields: JSON.parse(init.body).fields || {}, updateTime: nextTime() };
+      docs.set(full, d);
+      return json(toDoc(full, d));
+    }
+
+    if (method === 'PATCH') {
+      const bad = checkPre();
+      if (bad) return bad;
+      const mask = url.searchParams.getAll('updateMask.fieldPaths');
+      const incoming = JSON.parse(init.body).fields || {};
+      const fields = { ...(existing?.fields || {}) };
+      for (const k of (mask.length ? mask : Object.keys(incoming))) {
+        if (k in incoming) fields[k] = incoming[k]; else delete fields[k];
+      }
+      const d = { fields, updateTime: nextTime() };
+      docs.set(path, d);
+      return json(toDoc(path, d));
+    }
+
+    if (method === 'DELETE') {
+      const bad = checkPre();
+      if (bad) return bad;
+      docs.delete(path);
+      return json({});
+    }
+
+    return error(400, 'INVALID_ARGUMENT');
+  }
+
+  return {
+    fetch: fetchImpl,
+    get: (path) => (docs.has(path) ? documentToNative(toDoc(path, docs.get(path))) : null),
+    set: (path, data) => docs.set(path, { fields: toFields(data), updateTime: nextTime() }),
+    paths: () => [...docs.keys()]
+  };
+}

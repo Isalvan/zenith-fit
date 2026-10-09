@@ -42,6 +42,7 @@ const UserProfileSettings = ({
   const [activeTokens, setActiveTokens] = useState([]);
   const [loadingTokens, setLoadingTokens] = useState(true);
   const [allowWrite, setAllowWrite] = useState(false);
+  const [connectedApps, setConnectedApps] = useState([]);
 
   const fetchActiveTokens = async () => {
     if (!auth.currentUser) return;
@@ -51,10 +52,19 @@ const UserProfileSettings = ({
         where('userId', '==', auth.currentUser.uid)
       );
       const snap = await getDocs(q);
+      // Los access tokens OAuth se gestionan como "Apps conectadas", no como tokens personales.
       const tokens = snap.docs
         .map(d => ({ id: d.id, ...d.data() }))
-        .filter(t => !t.revokedAt);
+        .filter(t => !t.revokedAt && t.kind !== 'oauth');
       setActiveTokens(tokens);
+
+      const grantsSnap = await getDocs(query(
+        collection(db, 'mcp_oauth_grants'),
+        where('userId', '==', auth.currentUser.uid)
+      ));
+      setConnectedApps(grantsSnap.docs
+        .map(d => ({ id: d.id, ...d.data() }))
+        .filter(g => !g.revokedAt && (toDate(g.expiresAt)?.getTime() ?? 0) > Date.now()));
     } catch (err) {
       console.warn('Error fetching active MCP tokens:', err);
     } finally {
@@ -141,6 +151,18 @@ const UserProfileSettings = ({
     }
   };
 
+  const handleRevokeApp = async (grantId) => {
+    if (!window.confirm('¿Desconectar esta aplicación? Dejará de poder acceder a tus datos inmediatamente.')) return;
+    try {
+      await updateDoc(doc(db, 'mcp_oauth_grants', grantId), { revokedAt: serverTimestamp() });
+      toast('Aplicación desconectada.', 'success');
+      await fetchActiveTokens();
+    } catch (err) {
+      console.error('Error revoking OAuth grant:', err);
+      toast('No se pudo desconectar la aplicación.', 'error');
+    }
+  };
+
   const copyKey = (keyToCopy) => {
     if (!keyToCopy) return;
     navigator.clipboard.writeText(keyToCopy);
@@ -192,8 +214,42 @@ const UserProfileSettings = ({
         </div>
 
         <div className="space-y-4">
-          <p className="text-xs text-white/50 mb-4 leading-relaxed">
-            Genera un Bearer Token seguro con scopes y expiración. La clave nunca se guarda en texto claro en la base de datos ni en la caché; solo se almacena su hash SHA-256.
+          <div className="p-4 rounded-2xl bg-accent/[0.04] border border-accent/20 space-y-2">
+            <p className="text-[0.65rem] font-black uppercase tracking-widest text-accent">ChatGPT y otros clientes MCP (recomendado)</p>
+            <p className="text-xs text-white/60 leading-relaxed">
+              En ChatGPT añade un conector MCP con la URL de tu servidor (<code>https://zenith-mcp.&lt;tu-subdominio&gt;.workers.dev/mcp</code>) y autenticación <strong>OAuth</strong>.
+              ChatGPT abrirá ZenithFit para que inicies sesión y elijas los permisos. No tienes que copiar ninguna clave.
+            </p>
+          </div>
+
+          <div className="space-y-2">
+            <span className="text-[0.65rem] font-black uppercase tracking-widest text-white/60">
+              Apps conectadas ({connectedApps.length})
+            </span>
+            {!loadingTokens && connectedApps.length === 0 && (
+              <p className="text-[0.65rem] text-white/30">Ninguna aplicación conectada.</p>
+            )}
+            {connectedApps.map(g => (
+              <div key={g.id} className="p-3.5 rounded-xl bg-white/[0.02] border border-white/5 flex items-center justify-between gap-3">
+                <div className="min-w-0">
+                  <p className="text-xs text-white/80 font-bold truncate">{g.clientName || 'Aplicación'}</p>
+                  <p className="text-[0.55rem] text-white/30 uppercase tracking-wider">
+                    {(g.scopes || []).includes(MCP_SCOPES.WRITE) ? 'Lectura y escritura' : 'Solo lectura'}
+                    {' · '}Conectada: {fmtDate(g.createdAt)} · Último uso: {g.lastUsedAt ? fmtDate(g.lastUsedAt) : '—'}
+                  </p>
+                </div>
+                <button
+                  onClick={() => handleRevokeApp(g.id)}
+                  className="min-h-11 px-3 text-[0.6rem] font-black uppercase tracking-wider text-red-400/80 hover:text-red-400 hover:bg-red-500/10 rounded-lg transition-colors"
+                >
+                  Desconectar
+                </button>
+              </div>
+            ))}
+          </div>
+
+          <p className="text-xs text-white/50 pt-4 leading-relaxed">
+            <strong className="text-white/70">Tokens personales</strong> (solo para clientes locales como el adaptador <code>zenith-mcp</code>): la clave nunca se guarda en texto claro; solo su hash SHA-256.
           </p>
 
           <div className="p-4 rounded-2xl bg-white/[0.02] border border-white/5 space-y-3">
@@ -205,7 +261,7 @@ const UserProfileSettings = ({
               </div>
             </div>
             <p className="text-[0.65rem] text-white/40">
-              💡 <strong>Instrucciones para ChatGPT:</strong> En ChatGPT ve a <em>Ajustes &gt; Funciones avanzadas / MCP</em> o crea una <em>Acción</em> hacia <code>https://zenith-mcp.&lt;tu-subdominio&gt;.workers.dev/mcp</code> con autenticación <code>Bearer</code> usando esta clave.
+              Configura el cliente local con <code>ZENITH_MCP_URL</code> y <code>ZENITH_MCP_TOKEN</code> (ver <code>zenith-mcp/README.md</code>).
             </p>
           </div>
 

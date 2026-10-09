@@ -291,4 +291,22 @@ export class FirestoreRestClient {
     const doc = await res.json();
     return documentToNative(doc);
   }
+
+  /**
+   * Borra un documento. Con preconditions.updateTime solo borra si no ha cambiado
+   * (útil para consumir de forma atómica códigos de un solo uso).
+   */
+  async deleteDocument(path, preconditions = {}) {
+    let url = `${this.baseUrl}/${path.replace(/^\//, '')}`;
+    if (preconditions.updateTime) {
+      url += `?currentDocument.updateTime=${encodeURIComponent(preconditions.updateTime)}`;
+    } else if (preconditions.mustExist) {
+      url += '?currentDocument.exists=true';
+    }
+    const headers = await this._headers();
+    const res = await this.fetch(url, { method: 'DELETE', headers });
+    if (!res.ok) throw await toRestError(res, `Firestore DELETE ${path}`);
+    return true;
+  }
 }
+

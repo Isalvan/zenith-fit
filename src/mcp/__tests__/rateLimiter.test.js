@@ -37,6 +37,6 @@ describe('MCP rate limiting (#21)', () => {
     expect((await last.json()).error.code).toBe(-32029);
 
     const other = await send('198.51.100.9');
-    expect(other.status).toBe(200);
+    expect(other.status).not.toBe(429); // otra IP no está limitada (401: sin credenciales)
   });
 });

@@ -560,3 +560,94 @@ describeWithEmulator('firestore.rules authentication hardening (#21)', () => {
         await assertFails(getDoc(doc(testEnv.unauthenticatedContext().firestore(), 'user_settings', ownerId)));
     });
 });
+
+describeWithEmulator('firestore.rules MCP OAuth consent', () => {
+    let testEnv;
+    const REQ = 'zfr_' + 'a'.repeat(32);
+
+    beforeAll(async () => {
+        testEnv = await rulesTesting.initializeTestEnvironment({
+            projectId: 'zenithfit-rules-test',
+            firestore: { rules: await readFile('firestore.rules', 'utf8') }
+        });
+    });
+
+    beforeEach(async () => {
+        await testEnv.clearFirestore();
+        // Lo que crea el Worker con su credencial de servidor
+        await testEnv.withSecurityRulesDisabled(async (ctx) => {
+            const adminDb = ctx.firestore();
+            await setDoc(doc(adminDb, 'mcp_oauth_requests', REQ), {
+                requestId: REQ, issuer: 'https://zenith-mcp.example.workers.dev', clientId: 'zfc_x', clientName: 'ChatGPT',
+                redirectUri: 'https://chatgpt.com/cb', scopes: ['read', 'write'],
+                expiresAt: new Date(Date.now() + 10 * 60 * 1000),
+                decision: null, approvedBy: null, grantedScopes: null, approvedAt: null
+            });
+            await setDoc(doc(adminDb, 'mcp_oauth_grants', 'zfg_1'), { userId: ownerId, clientName: 'ChatGPT', scopes: ['read'], revokedAt: null });
+            await setDoc(doc(adminDb, 'mcp_oauth_codes', 'h1'), { userId: ownerId });
+            await setDoc(doc(adminDb, 'mcp_oauth_clients', 'zfc_x'), { clientName: 'ChatGPT' });
+        });
+    });
+
+    afterAll(async () => {
+        await testEnv?.cleanup();
+    });
+
+    const as = (claims, uid = ownerId) => testEnv.authenticatedContext(uid, claims).firestore();
+    const reqRef = (database) => doc(database, 'mcp_oauth_requests', REQ);
+
+    it('el usuario autorizado puede leer la solicitud y aprobarla en su nombre', async () => {
+        const db = as(googleClaims);
+        await assertSucceeds(getDoc(reqRef(db)));
+        await assertSucceeds(updateDoc(reqRef(db), { decision: 'approve', approvedBy: ownerId, grantedScopes: ['read'], approvedAt: serverTimestamp() }));
+        // Solo se decide una vez
+        await assertFails(updateDoc(reqRef(db), { decision: 'deny', approvedBy: null, grantedScopes: [], approvedAt: serverTimestamp() }));
+    });
+
+    it('no se puede aprobar en nombre de otro ni ampliar permisos ni tocar otros campos', async () => {
+        const db = as(googleClaims);
+        await assertFails(updateDoc(reqRef(db), { decision: 'approve', approvedBy: 'other-user', grantedScopes: ['read'], approvedAt: serverTimestamp() }));
+        await assertFails(updateDoc(reqRef(db), { decision: 'approve', approvedBy: ownerId, grantedScopes: ['read', 'admin'], approvedAt: serverTimestamp() }));
+        await assertFails(updateDoc(reqRef(db), { decision: 'approve', approvedBy: ownerId, grantedScopes: ['write'], approvedAt: serverTimestamp() }));
+        await assertFails(updateDoc(reqRef(db), { decision: 'approve', approvedBy: ownerId, grantedScopes: ['read'], approvedAt: serverTimestamp(), redirectUri: 'https://evil.example.com' }));
+    });
+
+    it('cuentas no autorizadas no pueden leer ni aprobar', async () => {
+        for (const claims of [
+            { ...googleClaims, email: 'intruso@gmail.com' },
+            { ...googleClaims, email_verified: false },
+            { ...googleClaims, firebase: { sign_in_provider: 'password' } }
+        ]) {
+            const db = as(claims);
+            await assertFails(getDoc(reqRef(db)));
+            await assertFails(updateDoc(reqRef(db), { decision: 'approve', approvedBy: ownerId, grantedScopes: ['read'], approvedAt: serverTimestamp() }));
+        }
+        await assertFails(getDoc(reqRef(testEnv.unauthenticatedContext().firestore())));
+    });
+
+    it('nadie puede crear solicitudes, ni leer códigos o clientes desde el cliente', async () => {
+        const db = as(googleClaims);
+        await assertFails(setDoc(doc(db, 'mcp_oauth_requests', 'zfr_' + 'b'.repeat(32)), { decision: null }));
+        await assertFails(getDoc(doc(db, 'mcp_oauth_codes', 'h1')));
+        await assertFails(getDoc(doc(db, 'mcp_oauth_clients', 'zfc_x')));
+        await assertFails(deleteDoc(reqRef(db)));
+    });
+
+    it('las conexiones solo las ve y revoca su dueño, una vez', async () => {
+        const grant = (database) => doc(database, 'mcp_oauth_grants', 'zfg_1');
+        await assertFails(getDoc(grant(as(googleClaims, 'other-user'))));
+        await assertFails(updateDoc(grant(as(googleClaims, 'other-user')), { revokedAt: serverTimestamp() }));
+        const db = as(googleClaims);
+        await assertSucceeds(getDoc(grant(db)));
+        await assertFails(updateDoc(grant(db), { scopes: ['read', 'write'] }));
+        await assertSucceeds(updateDoc(grant(db), { revokedAt: serverTimestamp() }));
+        await assertFails(updateDoc(grant(db), { revokedAt: null }));
+    });
+
+    it('la lista de cuentas de las reglas coincide con la de la app', async () => {
+        const { ALLOWED_EMAILS } = await import('../../shared/allowedUsers.js');
+        const rules = await readFile('firestore.rules', 'utf8');
+        const inRules = [...rules.matchAll(/request\.auth\.token\.email == "([^"]+)"/g)].map(m => m[1]).sort();
+        expect(inRules).toEqual([...ALLOWED_EMAILS].sort());
+    });
+});

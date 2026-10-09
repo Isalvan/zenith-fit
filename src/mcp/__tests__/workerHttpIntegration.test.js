@@ -24,7 +24,7 @@ describe('Cloudflare Worker MCP HTTP Transport Integration', () => {
     expect(res.headers.get('Access-Control-Allow-Origin')).toBe('*');
   });
 
-  it('3. POST /mcp initialize handshake succeeds', async () => {
+  it('3. POST /mcp initialize without credentials returns 401 with OAuth discovery (RFC 9728)', async () => {
     const initPayload = {
       jsonrpc: '2.0',
       id: 1,
@@ -46,11 +46,10 @@ describe('Cloudflare Worker MCP HTTP Transport Integration', () => {
     });
 
     const res = await worker.fetch(req, {}, {});
-    expect(res.status).toBe(200);
-    const data = await res.json();
-    expect(data.result.serverInfo.name).toBe('zenith-mcp');
-    expect(data.result.serverInfo.version).toBe('2.0.0');
-    expect(data.result.capabilities.tools).toBeDefined();
+    expect(res.status).toBe(401);
+    expect(res.headers.get('WWW-Authenticate'))
+      .toBe('Bearer resource_metadata="https://zenith-mcp.workers.dev/.well-known/oauth-protected-resource"');
+    expect((await res.json()).error.code).toBe(-32001);
   });
 
   it('4. POST /mcp tools/list without token is rejected with 401', async () => {
@@ -79,28 +78,24 @@ describe('Cloudflare Worker MCP HTTP Transport Integration', () => {
     expect(body.error.code).toBe(-32001);
   });
 
-  it('5. POST /mcp tools/list succeeds without token for AI connector discovery', async () => {
-    const listPayload = {
-      jsonrpc: '2.0',
-      id: 3,
-      method: 'tools/list',
-      params: {}
-    };
-
+  it('5. POST /mcp tools/list without token is rejected (no anonymous access)', async () => {
     const req = new Request('https://zenith-mcp.workers.dev/mcp', {
       method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-        'Accept': 'application/json, text/event-stream'
-      },
-      body: JSON.stringify(listPayload)
+      headers: { 'Content-Type': 'application/json', 'Accept': 'application/json, text/event-stream' },
+      body: JSON.stringify({ jsonrpc: '2.0', id: 3, method: 'tools/list', params: {} })
     });
-
     const res = await worker.fetch(req, {}, {});
-    expect(res.status).toBe(200);
-    const body = await res.json();
-    expect(body.result.tools.length).toBeGreaterThan(0);
-    expect(body.result.tools.some(t => t.name === 'get_fitness_history')).toBe(true);
+    expect(res.status).toBe(401);
+  });
+
+  it('6. A token passed inside tool arguments is no longer accepted', async () => {
+    const req = new Request('https://zenith-mcp.workers.dev/mcp', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'Accept': 'application/json, text/event-stream' },
+      body: JSON.stringify({ jsonrpc: '2.0', id: 4, method: 'tools/call', params: { name: 'get_routines', arguments: { token: 'zf_sk_' + 'a'.repeat(64) } } })
+    });
+    const res = await worker.fetch(req, {}, {});
+    expect(res.status).toBe(401);
   });
 });
 

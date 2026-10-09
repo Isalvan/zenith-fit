@@ -22,6 +22,7 @@ const ProfileView = lazy(() => import('./components/ProfileView'));
 const WeightView = lazy(() => import('./components/WeightView'));
 const AchievementsView = lazy(() => import('./components/AchievementsView'));
 const CardioLogger = lazy(() => import('./components/CardioLogger'));
+const McpAuthorize = lazy(() => import('./components/McpAuthorize'));
 
 const ViewLoadingFallback = () => (
   <div className="flex justify-center items-center py-20">
@@ -111,6 +112,15 @@ function App() {
 
   if (!user) {
     return <Auth />;
+  }
+
+  // Consentimiento OAuth del MCP (ChatGPT u otros clientes): pantalla independiente.
+  if (window.location.pathname === '/mcp-authorize') {
+    return (
+      <Suspense fallback={<ViewLoadingFallback />}>
+        <McpAuthorize />
+      </Suspense>
+    );
   }
 
   const isLoggerView = currentView === 'logger' || currentView === 'cardio';
