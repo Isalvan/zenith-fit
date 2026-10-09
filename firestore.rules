@@ -7,12 +7,18 @@ service cloud.firestore {
     // HELPER FUNCTIONS
     // ==========================================
 
-    // Check if the user is signed in and authorized
+    // Check if the user is signed in and authorized.
+    // The email allowlist is only trustworthy when the email is verified and comes from
+    // Google sign-in: otherwise anyone could register an allowlisted address with
+    // email/password (unverified) and pass the check.
     function isAuthenticated() {
-      return request.auth != null && (
-        request.auth.token.email == "aberodiag@gmail.com" ||
-        request.auth.token.email == "isalvan12345@gmail.com"
-      );
+      return request.auth != null
+        && request.auth.token.email_verified == true
+        && request.auth.token.firebase.sign_in_provider == 'google.com'
+        && (
+          request.auth.token.email == "aberodiag@gmail.com" ||
+          request.auth.token.email == "isalvan12345@gmail.com"
+        );
     }
 
     // Check if the document belongs to the authenticated user (via Document ID)

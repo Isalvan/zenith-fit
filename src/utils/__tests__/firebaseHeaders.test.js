@@ -48,4 +48,13 @@ describe('Firebase Hosting Headers configuration', () => {
     expect(cspValue).not.toContain("script-src *");
     expect(cspValue).not.toContain("default-src *");
   });
+
+  it('allows the reCAPTCHA Enterprise origins App Check needs (#21)', () => {
+    const cspValue = firebaseConfig.hosting.headers.find((h) => h.source === '**')
+      .headers.find((h) => h.key === 'Content-Security-Policy').value;
+    const directive = (name) => (cspValue.split(';').map(d => d.trim()).find(d => d.startsWith(`${name} `)) || '');
+    expect(directive('script-src')).toContain('https://www.google.com');
+    expect(directive('frame-src')).toContain('https://www.google.com');
+    expect(directive('connect-src')).toContain('https://*.googleapis.com');
+  });
 });

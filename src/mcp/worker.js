@@ -15,6 +15,7 @@ import { GoogleAuthClient } from './googleAuth.js';
 import { FirestoreRestClient } from './firestoreRest.js';
 import { ZenithMcpService, ZENITH_MCP_TOOLS, READ_TOOL_NAMES } from './zenithMcpCore.js';
 import { MCP_SCOPES, requiredScopeForTool } from './tokenUtils.js';
+import { createRateLimiter } from './rateLimiter.js';
 
 export function createMcpServer(service, fixedAuthContext = null) {
   const server = new Server(
@@ -40,6 +41,26 @@ export function createMcpServer(service, fixedAuthContext = null) {
   });
 
   return server;
+}
+
+// Límites por isolate (#21): por IP antes de autenticar y por usuario en llamadas a herramientas.
+export const RATE_LIMITS = { perIpPerMinute: 120, perUserToolCallsPerMinute: 60 };
+const ipLimiter = createRateLimiter({ limit: RATE_LIMITS.perIpPerMinute, windowMs: 60_000 });
+const userLimiter = createRateLimiter({ limit: RATE_LIMITS.perUserToolCallsPerMinute, windowMs: 60_000 });
+
+function tooManyRequests(id, retryAfterSec) {
+  return new Response(JSON.stringify({
+    jsonrpc: '2.0',
+    id: id ?? null,
+    error: { code: -32029, message: 'Too many requests. Try again later.' }
+  }), {
+    status: 429,
+    headers: {
+      'Content-Type': 'application/json',
+      'Retry-After': String(retryAfterSec),
+      'Access-Control-Allow-Origin': '*'
+    }
+  });
 }
 
 /**
@@ -92,6 +113,13 @@ export default {
 
     if (url.pathname !== '/mcp') {
       return new Response('Not Found', { status: 404 });
+    }
+
+    const clientIp = request.headers.get('CF-Connecting-IP') || 'unknown';
+    const ipCheck = ipLimiter.check(`ip:${clientIp}`);
+    if (!ipCheck.allowed) {
+      console.warn(JSON.stringify({ event: 'mcp_rate_limited', scope: 'ip' }));
+      return tooManyRequests(null, ipCheck.retryAfterSec);
     }
 
     // 2. Resolver credenciales de servicio (Service Account de Firebase almacenada en env de Worker)
@@ -166,6 +194,11 @@ export default {
       }
       authContext = { userId: authResult.userId, scopes: authResult.scopes || [] };
       if (isCallTool) {
+        const userCheck = userLimiter.check(`user:${authResult.userId}`);
+        if (!userCheck.allowed) {
+          console.warn(JSON.stringify({ event: 'mcp_rate_limited', scope: 'user', userId: authResult.userId }));
+          return tooManyRequests(Array.isArray(reqBody) ? null : reqBody?.id, userCheck.retryAfterSec);
+        }
         const tools = messages.filter(m => m.method === 'tools/call').map(m => m.params?.name);
         console.log(JSON.stringify({ event: 'mcp_tool_call', userId: authResult.userId, tools }));
       }
