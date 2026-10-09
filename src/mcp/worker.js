@@ -147,6 +147,8 @@ export default {
     if (effectiveToken) {
       const authResult = await service.authenticateToken(effectiveToken, requiredScope);
       if (!authResult.authenticated) {
+        // Auditoría sin credenciales: nunca se registra el token.
+        console.warn(JSON.stringify({ event: 'mcp_auth_denied', status: authResult.status || 401, reason: authResult.error || 'unknown' }));
         return new Response(JSON.stringify({
           jsonrpc: '2.0',
           id: reqBody?.id ?? null,
@@ -163,6 +165,10 @@ export default {
         });
       }
       authContext = { userId: authResult.userId, scopes: authResult.scopes || [] };
+      if (isCallTool) {
+        const tools = messages.filter(m => m.method === 'tools/call').map(m => m.params?.name);
+        console.log(JSON.stringify({ event: 'mcp_tool_call', userId: authResult.userId, tools }));
+      }
     } else if (isCallTool) {
       // tools/call exige autenticación obligatoria
       return new Response(JSON.stringify({
