@@ -1,17 +1,19 @@
 {
   "name": "zenith-mcp",
-  "version": "1.0.0",
-  "description": "",
+  "version": "2.0.0",
+  "description": "Adaptador stdio de ZenithFit MCP: reenvía al Worker por HTTPS con un token personal (sin credenciales de Firebase).",
   "main": "index.js",
-  "scripts": {
-    "test": "echo \"Error: no test specified\" && exit 1"
+  "bin": {
+    "zenith-mcp": "index.js"
   },
-  "keywords": [],
-  "author": "",
+  "scripts": {
+    "start": "node index.js",
+    "test": "cd .. && npx vitest run src/mcp/__tests__/stdioProxy.test.js"
+  },
+  "engines": {
+    "node": ">=18"
+  },
   "license": "ISC",
   "type": "commonjs",
-  "dependencies": {
-    "@modelcontextprotocol/sdk": "^1.30.0",
-    "firebase-admin": "^13.10.0"
-  }
+  "dependencies": {}
 }

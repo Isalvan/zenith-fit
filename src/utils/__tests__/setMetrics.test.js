@@ -20,7 +20,7 @@ import {
   normalizeMcpSet,
   formatWorkoutsToMarkdown as formatMcpWorkoutsToMarkdown,
   formatRoutinesToMarkdown as formatMcpRoutinesToMarkdown
-} from '../../../zenith-mcp/dropSetUtils.cjs';
+} from '../../mcp/formatter.js';
 
 describe('Suite de Pruebas Reales de Producción de Dropsets e Historial (Issue #48)', () => {
   // 1. Importar conserva setKind, principal, drops y objetivos RIR 0
@@ -133,8 +133,8 @@ describe('Suite de Pruebas Reales de Producción de Dropsets e Historial (Issue 
     expect(shouldUpdateSetTimestamp(dropset, { isDrop: true, dropIndex: 1, reps: 6 })).toBe(true);
   });
 
-  // 4. Módulo CommonJS del MCP (zenith-mcp/dropSetUtils.cjs)
-  test('4. dropSetUtils.cjs del MCP normaliza y formatea rutinas y mapa de PRs con orígenes separados', () => {
+  // 4. Formateador del MCP (src/mcp/formatter.js, usado por el Worker)
+  test('4. El formateador del MCP normaliza y formatea rutinas y mapa de PRs con orígenes separados', () => {
     const rawMcpSet = {
       setKind: 'dropset',
       setType: 'W',
