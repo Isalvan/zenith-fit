@@ -15,6 +15,7 @@ import sys
 import time
 import json
 import signal
+import shutil
 import argparse
 import subprocess
 from pathlib import Path
@@ -43,10 +44,16 @@ def get_start_command(root):
     
     scripts = data.get("scripts", {})
     if "dev" in scripts:
-        return ["npm", "run", "dev"]
+        script_name = "dev"
     elif "start" in scripts:
-        return ["npm", "start"]
-    return None
+        script_name = "start"
+    else:
+        return None
+
+    npm_binary = "npm.cmd" if sys.platform == "win32" else "npm"
+    npm_path = shutil.which(npm_binary) or shutil.which("npm") or npm_binary
+
+    return [npm_path, "run", script_name]
 
 def start_server(port=3000):
     if PID_FILE.exists():
@@ -55,7 +62,7 @@ def start_server(port=3000):
             if is_running(pid):
                 print(f"⚠️  Preview already running (PID: {pid})")
                 return
-        except:
+        except Exception:
             pass # Invalid PID file
 
     root = get_project_root()
@@ -71,6 +78,12 @@ def start_server(port=3000):
     
     print(f"🚀 Starting preview on port {port}...")
     
+    AGENT_DIR.mkdir(parents=True, exist_ok=True)
+
+    popen_kwargs = {}
+    if sys.platform != "win32":
+        popen_kwargs["start_new_session"] = True
+
     with open(LOG_FILE, "w") as log:
         process = subprocess.Popen(
             cmd,
@@ -78,7 +91,8 @@ def start_server(port=3000):
             stdout=log,
             stderr=log,
             env=env,
-            shell=True # Required for npm on windows often, or consistent path handling
+            shell=False,
+            **popen_kwargs
         )
     
     PID_FILE.write_text(str(process.pid))
@@ -94,8 +108,19 @@ def stop_server():
     try:
         pid = int(PID_FILE.read_text().strip())
         if is_running(pid):
-            # Try gentle kill first
-            os.kill(pid, signal.SIGTERM) if sys.platform != 'win32' else subprocess.call(['taskkill', '/F', '/T', '/PID', str(pid)])
+            if sys.platform == "win32":
+                subprocess.call(['taskkill', '/F', '/T', '/PID', str(pid)])
+            else:
+                try:
+                    os.killpg(pid, signal.SIGTERM)
+                    time.sleep(0.2)
+                    if is_running(pid):
+                        os.killpg(pid, signal.SIGKILL)
+                except OSError:
+                    try:
+                        os.kill(pid, signal.SIGTERM)
+                    except OSError:
+                        pass
             print(f"🛑 Preview stopped (PID: {pid})")
         else:
             print("ℹ️  Process was not running.")
