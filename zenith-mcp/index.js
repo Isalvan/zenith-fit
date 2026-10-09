@@ -128,8 +128,9 @@ server.setRequestHandler(CallToolRequestSchema, async (request) => {
     const userSettings = settingsSnapshot.docs[0].data();
 
     switch (request.params.name) {
-        case "get_user_profile":
+        case "get_user_profile": {
             return { content: [{ type: "text", text: formatProfileToMarkdown(userSettings) }] };
+        }
 
         case "get_fitness_history": {
             let q = db.collection('workouts').where('userId', '==', userId).orderBy('createdAt', 'desc');
