@@ -10,6 +10,24 @@ export const MCP_SCOPES = {
 
 export const DEFAULT_TOKEN_SCOPES = [MCP_SCOPES.READ];
 
+/** Maximum lifetime of any MCP token (also enforced by firestore.rules on creation). */
+export const MAX_TOKEN_LIFETIME_DAYS = 90;
+
+/** Tools that modify data. Every other tool only needs the read scope. */
+export const WRITE_TOOLS = new Set(['create_routine', 'update_routine']);
+
+/**
+ * Scope a tool requires. Unknown tools default to WRITE so a new mutating tool
+ * can never be exposed to read-only tokens by accident.
+ * @param {string} toolName
+ * @param {Set<string>} [readTools] - names of known read-only tools
+ */
+export function requiredScopeForTool(toolName, readTools = null) {
+  if (WRITE_TOOLS.has(toolName)) return MCP_SCOPES.WRITE;
+  if (readTools && !readTools.has(toolName)) return MCP_SCOPES.WRITE;
+  return MCP_SCOPES.READ;
+}
+
 /**
  * Computes SHA-256 hex digest of a token string using Web Crypto API.
  * @param {string} token
@@ -70,7 +88,8 @@ export async function generateMcpTokenPair({
 
   const tokenHash = await hashMcpToken(rawToken);
   const now = new Date();
-  const expiresAt = new Date(now.getTime() + expiresInDays * 24 * 60 * 60 * 1000);
+  const lifetimeDays = Math.min(expiresInDays, MAX_TOKEN_LIFETIME_DAYS);
+  const expiresAt = new Date(now.getTime() + lifetimeDays * 24 * 60 * 60 * 1000);
 
   const tokenMeta = {
     tokenId: `mcp_${hexPart.slice(0, 12)}`,
@@ -103,11 +122,17 @@ export function validateTokenMetadata(tokenMeta, requiredScope = MCP_SCOPES.READ
     return { valid: false, error: 'Token has been revoked' };
   }
 
-  if (tokenMeta.expiresAt) {
-    const expDate = new Date(tokenMeta.expiresAt);
-    if (now.getTime() > expDate.getTime()) {
-      return { valid: false, error: 'Token has expired' };
-    }
+  // Every token must expire: a missing or unparsable expiry is treated as invalid.
+  const expDate = tokenMeta.expiresAt ? new Date(tokenMeta.expiresAt) : null;
+  if (!expDate || isNaN(expDate.getTime())) {
+    return { valid: false, error: 'Token has no valid expiration' };
+  }
+  if (now.getTime() > expDate.getTime()) {
+    return { valid: false, error: 'Token has expired' };
+  }
+  const maxExpiry = now.getTime() + (MAX_TOKEN_LIFETIME_DAYS + 1) * 24 * 60 * 60 * 1000;
+  if (expDate.getTime() > maxExpiry) {
+    return { valid: false, error: 'Token expiration exceeds the allowed lifetime' };
   }
 
   const scopes = Array.isArray(tokenMeta.scopes) ? tokenMeta.scopes : [];

@@ -187,16 +187,37 @@ service cloud.firestore {
           && isOptStr(data, 'note', 0, 1000);
     }
 
-    // MCP Token schema validation
-    function isValidMcpTokenData() {
+    // MCP Token creation: only the SHA-256 hash is stored, scopes are minimal,
+    // and every token must expire within 90 days of its creation.
+    function isValidNewMcpToken(tokenHash) {
       let data = request.resource.data;
-      return data.keys().hasOnly(['tokenId', 'tokenHash', 'userId', 'name', 'scopes', 'createdAt', 'expiresAt', 'revokedAt', 'lastUsedAt', 'updatedAt'])
+      return data.keys().hasOnly(['tokenId', 'tokenHash', 'userId', 'name', 'scopes', 'createdAt', 'expiresAt', 'revokedAt', 'lastUsedAt'])
+          && data.keys().hasAll(['tokenHash', 'userId', 'scopes', 'createdAt', 'expiresAt'])
           && data.userId == request.auth.uid
+          && data.tokenHash == tokenHash
+          && tokenHash.matches('^[0-9a-f]{64}$')
           && isOptStr(data, 'tokenId', 1, 100)
-          && isOptStr(data, 'tokenHash', 1, 200)
           && isOptStr(data, 'name', 1, 200)
-          && isOptList(data, 'scopes', 0, 20);
+          && data.scopes is list
+          && data.scopes.size() >= 1
+          && data.scopes.size() <= 2
+          && data.scopes.hasOnly(['read', 'write'])
+          && data.scopes.hasAll(['read'])
+          && data.createdAt == request.time
+          && data.expiresAt is timestamp
+          && data.expiresAt > request.time
+          && data.expiresAt <= request.time + duration.value(91, 'd')
+          && (!('revokedAt' in data) || data.revokedAt == null)
+          && (!('lastUsedAt' in data) || data.lastUsedAt == null);
     }
+
+    // The only client-side change allowed on a token is revoking it, once.
+    function isMcpTokenRevocation() {
+      return request.resource.data.diff(resource.data).affectedKeys().hasOnly(['revokedAt'])
+          && resource.data.get('revokedAt', null) == null
+          && request.resource.data.revokedAt == request.time;
+    }
+
     // Routine schema validation
     function isValidRoutineData() {
       let data = request.resource.data;
@@ -316,12 +337,10 @@ service cloud.firestore {
     // MCP Tokens collection (keyed by tokenHash, contains userId)
     match /mcp_tokens/{tokenHash} {
       allow read, delete: if isAuthenticated() && resource.data.userId == request.auth.uid;
-      allow create: if isAuthenticated() && request.resource.data.userId == request.auth.uid && isSafeWrite() && isValidMcpTokenData();
+      allow create: if isAuthenticated() && isSafeWrite() && isValidNewMcpToken(tokenHash);
       allow update: if isAuthenticated()
         && resource.data.userId == request.auth.uid
-        && request.resource.data.userId == request.auth.uid
-        && isSafeWrite()
-        && isValidMcpTokenData();
+        && isMcpTokenRevocation();
     }
 
     // Default: Deny everything else

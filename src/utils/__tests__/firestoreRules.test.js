@@ -323,26 +323,63 @@ describeWithEmulator('firestore.rules strict schema validation', () => {
     });
 
     describe('MCP Tokens', () => {
-        const tokenRef = (database = ownerDb(), hash = 'hash123') => doc(database, 'mcp_tokens', hash);
-        const validToken = {
-            tokenHash: 'hash123',
+        const HASH = 'a'.repeat(64);
+        const tokenRef = (database = ownerDb(), hash = HASH) => doc(database, 'mcp_tokens', hash);
+        const inDays = (n) => new Date(Date.now() + n * 24 * 60 * 60 * 1000);
+        const validToken = () => ({
+            tokenId: 'mcp_aaaaaaaaaaaa',
+            tokenHash: HASH,
             userId: ownerId,
-            name: 'ChatGPT Token',
-            scopes: ['read', 'write'],
-            createdAt: '2026-09-01T00:00:00Z',
-            expiresAt: '2027-09-01T00:00:00Z'
-        };
-
-        it('allows valid MCP token creation and update', async () => {
-            const ref = tokenRef();
-            await assertSucceeds(setDoc(ref, validToken));
-            await assertSucceeds(updateDoc(ref, { name: 'ChatGPT Token Updated' }));
+            name: 'ChatGPT (solo lectura)',
+            scopes: ['read'],
+            createdAt: serverTimestamp(),
+            expiresAt: inDays(90),
+            revokedAt: null,
+            lastUsedAt: null
         });
 
-        it('rejects MCP token with unexpected fields or invalid userId', async () => {
+        it('allows creating a hashed, expiring token and revoking it once', async () => {
             const ref = tokenRef();
-            await assertFails(setDoc(ref, { ...validToken, isAdminToken: true }));
-            await assertFails(setDoc(ref, { ...validToken, userId: 'other-user' }));
+            await assertSucceeds(setDoc(ref, validToken()));
+            await assertSucceeds(updateDoc(ref, { revokedAt: serverTimestamp() }));
+            // Revocation is one-way
+            await assertFails(updateDoc(ref, { revokedAt: null }));
+        });
+
+        it('rejects tokens without expiry, too long-lived, already expired or with bad scopes', async () => {
+            const ref = tokenRef();
+            const { expiresAt: _omit, ...noExpiry } = validToken();
+            await assertFails(setDoc(ref, noExpiry));
+            await assertFails(setDoc(ref, { ...validToken(), expiresAt: inDays(365) }));
+            await assertFails(setDoc(ref, { ...validToken(), expiresAt: inDays(-1) }));
+            await assertFails(setDoc(ref, { ...validToken(), expiresAt: '2099-01-01T00:00:00Z' }));
+            await assertFails(setDoc(ref, { ...validToken(), scopes: ['write'] }));
+            await assertFails(setDoc(ref, { ...validToken(), scopes: ['read', 'admin'] }));
+            await assertFails(setDoc(ref, { ...validToken(), scopes: [] }));
+        });
+
+        it('rejects hash/id mismatch, plaintext-looking ids, foreign owners and extra fields', async () => {
+            await assertFails(setDoc(tokenRef(ownerDb(), 'b'.repeat(64)), validToken()));
+            await assertFails(setDoc(tokenRef(ownerDb(), 'zf_sk_plaintext'), { ...validToken(), tokenHash: 'zf_sk_plaintext' }));
+            await assertFails(setDoc(tokenRef(), { ...validToken(), userId: 'other-user' }));
+            await assertFails(setDoc(tokenRef(), { ...validToken(), rawToken: 'zf_sk_x' }));
+            await assertFails(setDoc(tokenRef(), { ...validToken(), lastUsedAt: serverTimestamp() }));
+        });
+
+        it('does not allow extending expiry or escalating scopes after creation', async () => {
+            const ref = tokenRef();
+            await assertSucceeds(setDoc(ref, validToken()));
+            await assertFails(updateDoc(ref, { expiresAt: inDays(80) }));
+            await assertFails(updateDoc(ref, { scopes: ['read', 'write'] }));
+            await assertFails(updateDoc(ref, { revokedAt: serverTimestamp(), scopes: ['read', 'write'] }));
+        });
+
+        it('isolates tokens between users', async () => {
+            await assertSucceeds(setDoc(tokenRef(), validToken()));
+            const foreign = tokenRef(otherDb());
+            await assertFails(getDoc(foreign));
+            await assertFails(updateDoc(foreign, { revokedAt: serverTimestamp() }));
+            await assertFails(deleteDoc(foreign));
         });
     });
 });
@@ -418,12 +455,14 @@ describeWithEmulator('firestore.rules accept real app payloads', () => {
         }, { merge: true }));
     });
 
-    it('accepts the MCP token document written by ExportView', async () => {
-        await assertSucceeds(setDoc(doc(db(), 'mcp_tokens', 'h1'), {
-            tokenId: 'mcp_abcdef012345', tokenHash: 'h1', userId: ownerId, name: 'ChatGPT', scopes: ['read', 'write'],
-            createdAt: '2026-09-01T00:00:00Z', expiresAt: '2026-12-01T00:00:00Z', revokedAt: null, lastUsedAt: null
-        }, { merge: true }));
-        await assertSucceeds(updateDoc(doc(db(), 'mcp_tokens', 'h1'), { revokedAt: new Date().toISOString() }));
+    it('accepts the MCP token document written by UserProfileSettings', async () => {
+        const hash = 'c'.repeat(64);
+        await assertSucceeds(setDoc(doc(db(), 'mcp_tokens', hash), {
+            tokenId: 'mcp_cccccccccccc', tokenHash: hash, userId: ownerId, name: 'ChatGPT (lectura y escritura)',
+            scopes: ['read', 'write'], createdAt: serverTimestamp(),
+            expiresAt: new Date(Date.now() + 90 * 24 * 60 * 60 * 1000), revokedAt: null, lastUsedAt: null
+        }));
+        await assertSucceeds(updateDoc(doc(db(), 'mcp_tokens', hash), { revokedAt: serverTimestamp() }));
     });
 });
 
