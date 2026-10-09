@@ -233,6 +233,24 @@ export const ZENITH_MCP_TOOLS = [
   }
 ];
 
+const MAX_ROUTINE_EXERCISES = 50;
+const MAX_SETS_PER_EXERCISE = 30;
+
+/**
+ * Rechaza (en lugar de recortar en silencio) rutinas que exceden los límites antes de escribir.
+ */
+function assertRoutineWithinLimits(args) {
+  const exercises = Array.isArray(args?.exercises) ? args.exercises : [];
+  if (exercises.length > MAX_ROUTINE_EXERCISES) {
+    throw new Error(`La rutina excede el máximo de ${MAX_ROUTINE_EXERCISES} ejercicios.`);
+  }
+  for (const ex of exercises) {
+    if (Array.isArray(ex?.sets) && ex.sets.length > MAX_SETS_PER_EXERCISE) {
+      throw new Error(`Un ejercicio excede el máximo de ${MAX_SETS_PER_EXERCISE} series.`);
+    }
+  }
+}
+
 export class ZenithMcpService {
   /**
    * @param {Object} options
@@ -388,7 +406,7 @@ export class ZenithMcpService {
         if (startDateIso) {
           filters.push({
             fieldFilter: {
-              field: { fieldPath: 'date' },
+              field: { fieldPath: 'createdAt' },
               op: 'GREATER_THAN_OR_EQUAL',
               value: { timestampValue: startDateIso }
             }
@@ -398,7 +416,7 @@ export class ZenithMcpService {
         if (endDateIso) {
           filters.push({
             fieldFilter: {
-              field: { fieldPath: 'date' },
+              field: { fieldPath: 'createdAt' },
               op: 'LESS_THAN_OR_EQUAL',
               value: { timestampValue: endDateIso }
             }
@@ -409,15 +427,36 @@ export class ZenithMcpService {
           ? { compositeFilter: { op: 'AND', filters } }
           : filters[0];
 
+        // Paginación por cursor: el cursor es el ID del último entrenamiento devuelto.
+        // Se valida que pertenezca al usuario autenticado antes de usarlo.
+        let startAt = null;
+        if (args.cursor !== undefined && args.cursor !== null && args.cursor !== '') {
+          if (typeof args.cursor !== 'string' || !/^[A-Za-z0-9_-]{1,100}$/.test(args.cursor)) {
+            throw new Error("Invalid cursor");
+          }
+          const cursorDoc = await this.db.getDocument(`workouts/${args.cursor}`);
+          if (!cursorDoc || cursorDoc.userId !== userId || !cursorDoc.createdAt) {
+            throw new Error("Invalid cursor");
+          }
+          startAt = {
+            values: [
+              { timestampValue: new Date(cursorDoc.createdAt).toISOString() },
+              { referenceValue: this.db.documentName(`workouts/${args.cursor}`) }
+            ],
+            before: false
+          };
+        }
+
         // Se pide limit + 1 para determinar si hay más elementos
         const rawWorkouts = await this.db.runQuery({
           collectionId: 'workouts',
           where,
           orderBy: [
-            { field: { fieldPath: 'date' }, direction: 'DESCENDING' },
+            { field: { fieldPath: 'createdAt' }, direction: 'DESCENDING' },
             { field: { fieldPath: '__name__' }, direction: 'DESCENDING' }
           ],
-          limit: limit + 1
+          limit: limit + 1,
+          startAt
         });
 
         const hasMore = rawWorkouts.length > limit;
@@ -594,6 +633,7 @@ export class ZenithMcpService {
       }
 
       case "create_routine": {
+        assertRoutineWithinLimits(args);
         const validated = validateAndSanitizeRoutine(args);
 
         const normalizedExercises = validated.exercises.map(ex => {
@@ -638,6 +678,7 @@ export class ZenithMcpService {
           throw new Error("routineId es obligatorio.");
         }
 
+        assertRoutineWithinLimits(args);
         const validated = validateAndSanitizeRoutine(args);
 
         // 1. Verificación atómica de existencia y propiedad
