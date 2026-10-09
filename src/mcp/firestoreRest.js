@@ -79,6 +79,30 @@ export function documentToNative(doc) {
   return { id, ...data };
 }
 
+/** Error de Firestore REST con código tipado (NOT_FOUND, ALREADY_EXISTS, PRECONDITION_FAILED...). */
+export class FirestoreRestError extends Error {
+  constructor(message, { status, code }) {
+    super(message);
+    this.name = 'FirestoreRestError';
+    this.status = status;
+    this.code = code;
+  }
+}
+
+async function toRestError(res, label) {
+  const errText = await res.text();
+  let code = 'UNKNOWN';
+  try {
+    code = JSON.parse(errText)?.error?.status || code;
+  } catch {
+    // cuerpo no JSON
+  }
+  if (res.status === 404) code = 'NOT_FOUND';
+  if (res.status === 409 && code === 'UNKNOWN') code = 'ALREADY_EXISTS';
+  if (code === 'FAILED_PRECONDITION' || code === 'ABORTED') code = 'PRECONDITION_FAILED';
+  return new FirestoreRestError(`${label} failed (${res.status}): ${errText}`, { status: res.status, code });
+}
+
 export class FirestoreRestClient {
   /**
    * @param {Object} options
@@ -124,6 +148,20 @@ export class FirestoreRestClient {
     }
     const doc = await res.json();
     return documentToNative(doc);
+  }
+
+  /**
+   * Igual que getDocument pero devuelve también updateTime (para escrituras condicionales).
+   * @returns {Promise<{ data: Object, updateTime: string } | null>}
+   */
+  async getDocumentWithMeta(path) {
+    const url = `${this.baseUrl}/${path.replace(/^\//, '')}`;
+    const headers = await this._headers();
+    const res = await this.fetch(url, { headers });
+    if (res.status === 404) return null;
+    if (!res.ok) throw await toRestError(res, `Firestore GET ${path}`);
+    const doc = await res.json();
+    return { data: documentToNative(doc), updateTime: doc.updateTime || null };
   }
 
   /**
@@ -202,8 +240,7 @@ export class FirestoreRestClient {
     });
 
     if (!res.ok) {
-      const errText = await res.text();
-      throw new Error(`Firestore CREATE ${collectionPath} failed (${res.status}): ${errText}`);
+      throw await toRestError(res, `Firestore CREATE ${collectionPath}`);
     }
 
     const doc = await res.json();
@@ -213,14 +250,24 @@ export class FirestoreRestClient {
   /**
    * Actualiza un documento con máscara de campos específica o upsert
    */
-  async patchDocument(path, data, updateMask = null) {
+  /**
+   * @param {Object} [preconditions]
+   * @param {boolean} [preconditions.mustExist] - falla (NOT_FOUND) en vez de crear el documento
+   * @param {string} [preconditions.updateTime] - falla (PRECONDITION_FAILED) si el documento cambió
+   */
+  async patchDocument(path, data, updateMask = null, preconditions = {}) {
     const cleanPath = path.replace(/^\//, '');
     let url = `${this.baseUrl}/${cleanPath}`;
 
     const maskKeys = updateMask || Object.keys(data);
-    const maskParams = maskKeys.map(k => `updateMask.fieldPaths=${encodeURIComponent(k)}`).join('&');
-    if (maskParams) {
-      url += `?${maskParams}`;
+    const params = maskKeys.map(k => `updateMask.fieldPaths=${encodeURIComponent(k)}`);
+    if (preconditions.updateTime) {
+      params.push(`currentDocument.updateTime=${encodeURIComponent(preconditions.updateTime)}`);
+    } else if (preconditions.mustExist) {
+      params.push('currentDocument.exists=true');
+    }
+    if (params.length) {
+      url += `?${params.join('&')}`;
     }
 
     const headers = await this._headers();
@@ -238,8 +285,7 @@ export class FirestoreRestClient {
     });
 
     if (!res.ok) {
-      const errText = await res.text();
-      throw new Error(`Firestore PATCH ${path} failed (${res.status}): ${errText}`);
+      throw await toRestError(res, `Firestore PATCH ${path}`);
     }
 
     const doc = await res.json();
