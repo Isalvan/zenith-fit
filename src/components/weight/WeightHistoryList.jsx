@@ -12,9 +12,9 @@ const formatDate = (dateObj) => {
 const DeltaPill = ({ delta }) => {
     if (delta == null || delta === 0) {
         return (
-            <div className="flex items-center gap-1 text-white/30">
+            <div className="flex items-center gap-1 text-ink-2">
                 <Minus size={11} />
-                <span className="text-[0.6rem] font-black uppercase tracking-widest">—</span>
+                <span className="text-xs font-semibold ">—</span>
             </div>
         );
     }
@@ -23,7 +23,7 @@ const DeltaPill = ({ delta }) => {
     return (
         <div className={`flex items-center gap-1 ${isUp ? 'text-orange-400' : 'text-emerald-400'}`}>
             <Icon size={11} />
-            <span className="text-[0.65rem] font-black tracking-widest">
+            <span className="text-xs font-semibold ">
                 {isUp ? '+' : ''}{delta.toFixed(1)} kg
             </span>
         </div>
@@ -61,31 +61,28 @@ const WeightHistoryList = ({ entries, onEdit, onDelete }) => {
                     return (
                         <motion.div
                             key={entry.id}
-                            initial={{ opacity: 0, y: 6 }}
-                            animate={{ opacity: 1, y: 0 }}
-                            exit={{ opacity: 0, x: -20, transition: { duration: 0.2 } }}
                             className="relative"
                         >
-                            <div className="flex items-stretch gap-3 p-4 md:p-5 rounded-2xl bg-white/[0.02] border border-white/5 hover:border-white/10 transition-colors">
+                            <div className="flex items-stretch gap-3 p-4 md:p-5 rounded-2xl bg-surface border border-line hover:border-line transition-colors">
                                 <div className="flex-1 min-w-0 flex flex-col md:flex-row md:items-center gap-2 md:gap-6">
                                     <div className="flex-1 min-w-0">
-                                        <p className="text-[0.6rem] font-black text-white/40 uppercase tracking-widest mb-1">
+                                        <p className="text-xs font-semibold text-ink-2 mb-1">
                                             {formatDate(entry.dateObj)}
                                             {entry.time && (
-                                                <span className="ml-2 text-white/25">· {entry.time}</span>
+                                                <span className="ml-2 text-ink-3">· {entry.time}</span>
                                             )}
                                         </p>
                                         {entry.note && (
-                                            <p className="text-xs text-white/40 italic truncate">
+                                            <p className="text-xs text-ink-2 truncate">
                                                 "{entry.note}"
                                             </p>
                                         )}
                                     </div>
                                     <div className="flex items-center gap-4 md:gap-6">
                                         <div>
-                                            <p className="text-2xl md:text-3xl font-display font-black italic leading-none">
+                                            <p className="text-2xl md:text-3xl font-display font-semibold leading-none">
                                                 {entry.weight.toFixed(1)}
-                                                <span className="text-xs font-sans text-white/20 not-italic ml-1">kg</span>
+                                                <span className="text-xs font-sans text-ink-3 ml-1">kg</span>
                                             </p>
                                         </div>
                                         <DeltaPill delta={delta} />
@@ -95,7 +92,7 @@ const WeightHistoryList = ({ entries, onEdit, onDelete }) => {
                                 <div className="flex items-center gap-1.5 flex-shrink-0">
                                     <button
                                         onClick={() => onEdit(entry)}
-                                        className="p-3 text-white/30 hover:text-accent hover:bg-accent/10 rounded-xl transition-all active:scale-95"
+                                        className="p-3 text-ink-2 hover:text-accent hover:bg-accent/10 rounded-xl transition-all active:scale-95"
                                         aria-label="Editar registro"
                                     >
                                         <Edit3 size={16} />
@@ -113,6 +110,7 @@ const WeightHistoryList = ({ entries, onEdit, onDelete }) => {
                             <AnimatePresence>
                                 <DeleteConfirmOverlay
                                     isVisible={isConfirming}
+                                    title="¿Eliminar registro de peso?"
                                     onConfirm={async () => {
                                         await onDelete(entry.id);
                                         setDeleteConfirm(null);
@@ -128,7 +126,7 @@ const WeightHistoryList = ({ entries, onEdit, onDelete }) => {
             {hasMore && (
                 <button
                     onClick={() => setLimit((l) => l + INITIAL_LIMIT)}
-                    className="w-full py-4 rounded-2xl bg-white/[0.02] border border-white/5 hover:border-accent/20 hover:text-accent text-white/40 text-[0.65rem] font-black uppercase tracking-widest transition-all flex items-center justify-center gap-2"
+                    className="w-full py-4 rounded-2xl bg-surface border border-line hover:border-accent/20 hover:text-accent text-ink-2 text-xs font-semibold transition-all flex items-center justify-center gap-2"
                 >
                     <ChevronDown size={14} />
                     Mostrar {Math.min(INITIAL_LIMIT, sorted.length - limit)} más

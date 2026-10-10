@@ -1,90 +1,145 @@
 import React from 'react';
-import { Layout, List, PieChart, Download, Power, ClipboardList, User, Scale } from 'lucide-react';
+import { Home, List, PieChart, Power, ClipboardList, User, Scale, TrendingUp, LogOut, Settings } from 'lucide-react';
+import { motion } from 'framer-motion';
 import { BentoMenu } from './BentoMenu';
 
+const PROGRESS_VIEWS = ['stats', 'weight'];
+const PROFILE_VIEWS = ['profile', 'export', 'achievements'];
+
 export const Navbar = ({ onNavigate, currentView, onLogout }) => (
-  <nav className="flex justify-between items-center px-6 py-4 md:py-6 sticky top-0 z-[100] bg-background/80 backdrop-blur-xl border-b border-white/5" role="navigation" aria-label="Navegación principal">
-    <div 
-      className="flex items-center gap-3 cursor-pointer group" 
+  <nav className="flex justify-between items-center px-4 md:px-6 py-3 md:py-5 sticky top-0 z-[100] bg-background/90 backdrop-blur-md border-b border-line" role="navigation" aria-label="Navegación principal">
+    <div
+      className="flex items-center gap-2.5 cursor-pointer"
       onClick={() => onNavigate('dashboard')}
       role="button"
       tabIndex="0"
       onKeyDown={(e) => e.key === 'Enter' && onNavigate('dashboard')}
     >
-      <div className="relative flex items-center justify-center w-9 h-9 rounded-xl bg-accent/5 group-hover:bg-accent/20 transition-all duration-500 shadow-[0_0_20px_rgba(var(--accent-rgb),0.15)] overflow-hidden p-1.5 border border-accent/20">
-        <img src="/zenithfit-logo.png" alt="Zenith" className="w-full h-full object-contain" style={{ filter: 'drop-shadow(0 0 5px rgba(0,238,255,0.5))' }} />
+      <div className="flex items-center justify-center w-8 h-8 rounded-lg bg-accent/10 overflow-hidden p-1.5">
+        <img src="/zenithfit-logo.png" alt="" className="w-full h-full object-contain" />
       </div>
-      <span className="font-display font-black tracking-tighter text-xl uppercase italic">ZENITH</span>
+      <span className="font-display font-bold tracking-tight text-lg">Zenith</span>
     </div>
-    
+
     {/* Navegación Escritorio */}
-    <div className="hidden md:flex gap-2 items-center text-white/40">
+    <div className="hidden md:flex gap-1 items-center">
       {[
-        { id: 'dashboard', label: 'Panel', icon: Layout },
-        { id: 'profile', label: 'Perfil', icon: User },
-        { id: 'weight', label: 'Peso', icon: Scale },
+        { id: 'dashboard', label: 'Hoy', icon: Home },
         { id: 'routines', label: 'Rutinas', icon: ClipboardList },
         { id: 'history', label: 'Historial', icon: List },
         { id: 'stats', label: 'Análisis', icon: PieChart },
-        { id: 'export', label: 'Ajustes', icon: Download },
+        { id: 'weight', label: 'Peso', icon: Scale },
+        { id: 'profile', label: 'Perfil', icon: User },
+        { id: 'export', label: 'Ajustes', icon: Settings },
       ].map((item) => (
-        <button 
+        <button
           key={item.id}
-          className={`flex items-center gap-2 px-4 py-2.5 rounded-xl text-[0.65rem] font-black uppercase tracking-[0.2em] transition-all duration-300 border cursor-pointer ${currentView === item.id ? 'bg-accent/10 text-accent border-accent/30 shadow-[0_0_15px_rgba(var(--accent-rgb),0.1)]' : 'border-transparent hover:border-white/10 hover:bg-white/5 hover:text-white'}`} 
+          className={`flex items-center gap-2 px-3.5 py-2 rounded-lg text-sm font-medium transition-colors cursor-pointer ${currentView === item.id ? 'bg-accent/10 text-accent' : 'text-ink-2 hover:bg-white/5 hover:text-white'}`}
           onClick={() => onNavigate(item.id)}
+          aria-current={currentView === item.id ? 'page' : undefined}
         >
-          <item.icon size={14} /> 
+          <item.icon size={16} />
           <span>{item.label}</span>
         </button>
       ))}
-      
-      <div className="w-[1px] h-6 bg-white/10 mx-4" aria-hidden="true"></div>
-      
+
+      <div className="w-px h-6 bg-line mx-3" aria-hidden="true"></div>
+
       <BentoMenu />
 
-      <button 
-        className="p-3 rounded-xl border border-transparent text-red-500/40 hover:text-red-500 hover:bg-red-500/10 hover:border-red-500/20 transition-all cursor-pointer" 
+      <button
+        className="p-2.5 rounded-lg text-ink-3 hover:text-red-400 hover:bg-red-500/10 transition-colors cursor-pointer"
         onClick={onLogout}
         title="Cerrar sesión"
+        aria-label="Cerrar sesión"
       >
         <Power size={18} />
       </button>
     </div>
 
-    {/* Logout en móvil (esquina superior) */}
-    <div className="md:hidden flex items-center justify-end">
-      <button 
-          className="p-2 text-white/20 active:text-red-500 transition-colors cursor-pointer"
-          onClick={onLogout}
-          title="Cerrar sesión"
+    <div className="md:hidden flex items-center gap-1">
+      <BentoMenu />
+      <button
+        type="button"
+        onClick={() => onNavigate('export')}
+        className={`h-10 w-10 rounded-lg flex items-center justify-center transition-colors cursor-pointer ${currentView === 'export' ? 'text-accent' : 'text-ink-2'}`}
+        aria-label="Ajustes"
       >
-          <Power size={20} />
+        <Settings size={22} />
       </button>
     </div>
   </nav>
 );
 
-export const BottomBar = ({ onNavigate, currentView }) => (
-    <div className="md:hidden fixed bottom-6 left-4 right-4 z-[150]">
-      <div className="relative bg-black/80 backdrop-blur-2xl border border-white/10 rounded-[2rem] flex justify-around items-center h-16 shadow-[0_10px_40px_rgba(0,0,0,0.5)] overflow-hidden px-2">
-        {[
-          { id: 'dashboard', label: 'INICIO', icon: Layout },
-          { id: 'weight', label: 'PESO', icon: Scale },
-          { id: 'routines', label: 'RUTINAS', icon: ClipboardList },
-          { id: 'history', label: 'HISTORIAL', icon: List },
-          { id: 'profile', label: 'PERFIL', icon: User },
-        ].map((item) => (
-          <button 
+export const BottomBar = ({ onNavigate, currentView }) => {
+  const items = [
+    { id: 'dashboard', label: 'Hoy', icon: Home, active: currentView === 'dashboard' },
+    { id: 'routines', label: 'Rutinas', icon: ClipboardList, active: currentView === 'routines' },
+    { id: 'stats', label: 'Progreso', icon: TrendingUp, active: PROGRESS_VIEWS.includes(currentView) },
+    { id: 'history', label: 'Historial', icon: List, active: currentView === 'history' },
+    { id: 'profile', label: 'Perfil', icon: User, active: PROFILE_VIEWS.includes(currentView) },
+  ];
+
+  return (
+    <nav className="md:hidden bottom-dock" aria-label="Secciones">
+      <div className="flex items-stretch h-16 px-1">
+        {items.map((item) => (
+          <button
             key={item.id}
-            className={`flex-1 h-full flex flex-col items-center justify-center gap-1.5 cursor-pointer transition-colors ${currentView === item.id ? 'text-accent' : 'text-white/40 hover:text-white/70'}`}
+            className={`flex-1 flex flex-col items-center justify-center gap-0.5 cursor-pointer ${item.active ? 'text-accent' : 'text-ink-3'}`}
             onClick={() => onNavigate(item.id)}
+            aria-current={item.active ? 'page' : undefined}
           >
-            <div className="relative">
-              <item.icon size={20} strokeWidth={currentView === item.id ? 2.5 : 2} className={`transition-transform duration-300 ${currentView === item.id ? 'scale-110' : ''}`} />
-            </div>
-            <span className="text-[0.55rem] font-black tracking-widest leading-none uppercase">{item.label}</span>
+            <span className="relative flex items-center justify-center w-14 h-8">
+              {item.active && (
+                <motion.span
+                  layoutId="bottom-bar-pill"
+                  className="absolute inset-0 rounded-full bg-accent/15"
+                  transition={{ type: 'spring', stiffness: 480, damping: 34 }}
+                />
+              )}
+              <item.icon size={22} strokeWidth={item.active ? 2.4 : 2} className="relative" />
+            </span>
+            <span className="text-[0.6875rem] font-medium leading-none">{item.label}</span>
+          </button>
+        ))}
+      </div>
+    </nav>
+  );
+};
+
+/* Selector Análisis / Peso bajo la pestaña Progreso (solo móvil) */
+export const ProgressTabs = ({ onNavigate, currentView }) => {
+  if (!PROGRESS_VIEWS.includes(currentView)) return null;
+  return (
+    <div className="md:hidden px-4 pt-4">
+      <div className="grid grid-cols-2 gap-1 p-1 rounded-xl bg-surface border border-line" role="tablist">
+        {[
+          { id: 'stats', label: 'Análisis' },
+          { id: 'weight', label: 'Peso' },
+        ].map((tab) => (
+          <button
+            key={tab.id}
+            role="tab"
+            aria-selected={currentView === tab.id}
+            onClick={() => onNavigate(tab.id)}
+            className={`h-10 rounded-lg text-sm font-medium transition-colors cursor-pointer ${currentView === tab.id ? 'bg-surface-3 text-white' : 'text-ink-2'}`}
+          >
+            {tab.label}
           </button>
         ))}
       </div>
     </div>
+  );
+};
+
+/* Abre el diálogo de cierre de sesión (la confirmación y el borrado de datos locales viven allí) */
+export const LogoutButton = ({ onLogout, className = '' }) => (
+  <button
+    type="button"
+    onClick={onLogout}
+    className={`w-full h-12 rounded-xl bg-surface border border-line text-ink-2 text-sm font-medium flex items-center justify-center gap-2 cursor-pointer ${className}`}
+  >
+    <LogOut size={16} /> Cerrar sesión
+  </button>
 );

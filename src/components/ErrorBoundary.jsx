@@ -32,10 +32,10 @@ class ErrorBoundary extends React.Component {
           <div className="p-4 bg-red-500/10 rounded-2xl mb-6">
             <AlertTriangle size={32} className="text-red-400" />
           </div>
-          <h1 className="text-2xl font-display font-black text-white uppercase tracking-tight mb-2">
+          <h1 className="text-2xl font-display font-semibold text-white tracking-tight mb-2">
             {isChunkError ? 'Nueva versión disponible' : 'Algo salió mal'}
           </h1>
-          <p className="text-white/40 text-sm mb-8 max-w-xs">
+          <p className="text-ink-2 text-sm mb-8 max-w-xs">
             {isChunkError 
               ? 'Se ha desplegado una actualización de ZenithFit. Recarga para obtener la última versión.' 
               : (this.state.error?.message || 'Error inesperado en la aplicación.')}
@@ -48,7 +48,7 @@ class ErrorBoundary extends React.Component {
                 this.setState({ hasError: false, error: null });
               }
             }}
-            className="px-6 py-3 bg-accent text-black font-black text-xs uppercase tracking-widest rounded-xl hover:opacity-90 transition-opacity cursor-pointer"
+            className="px-6 py-3 bg-accent text-black font-semibold text-xs rounded-xl hover:opacity-90 transition-opacity cursor-pointer"
           >
             {isChunkError ? 'Actualizar ahora' : 'Reintentar'}
           </button>

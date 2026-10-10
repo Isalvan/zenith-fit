@@ -112,7 +112,7 @@ const WeightChart = ({ entries, range = '3m', mode = 'points', targetWeight = nu
                     connectNulls={false}
                     dot={{ r: 4, fill: '#00EEFF', strokeWidth: 2, stroke: '#0A0A0B' }}
                     activeDot={{ r: 6, fill: '#00EEFF', strokeWidth: 3, stroke: '#0A0A0B' }}
-                    isAnimationActive
+                    isAnimationActive animationDuration={700} animationEasing="ease-out"
                 />
 
                 {/* Trend line (14d moving average) */}
@@ -127,7 +127,7 @@ const WeightChart = ({ entries, range = '3m', mode = 'points', targetWeight = nu
                         dot={false}
                         activeDot={false}
                         connectNulls={false}
-                        isAnimationActive
+                        isAnimationActive animationDuration={700} animationEasing="ease-out"
                     />
                 )}
             </ComposedChart>

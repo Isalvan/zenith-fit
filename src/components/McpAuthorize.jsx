@@ -70,10 +70,10 @@ const McpAuthorize = ({ onNavigate = (url) => window.location.assign(url) }) => 
 
   return (
     <div className="min-h-screen bg-background text-white flex items-center justify-center p-4">
-      <Card className="w-full max-w-md p-6 md:p-8 rounded-3xl border-white/10 bg-white/[0.02] space-y-6">
+      <Card className="w-full max-w-md p-4 md:p-6 rounded-2xl border-line bg-surface space-y-6">
         <div className="flex items-center gap-3">
           <div className="p-2 rounded-xl bg-accent/10 text-accent"><ShieldCheck size={20} /></div>
-          <h1 className="text-sm font-black uppercase tracking-[0.2em] text-white/70">Conectar con ZenithFit</h1>
+          <h1 className="text-sm font-semibold text-white/70">Conectar con ZenithFit</h1>
         </div>
 
         {error && (
@@ -82,18 +82,18 @@ const McpAuthorize = ({ onNavigate = (url) => window.location.assign(url) }) => 
           </p>
         )}
 
-        {!error && !request && <p className="text-sm text-white/40">Cargando solicitud…</p>}
+        {!error && !request && <p className="text-sm text-ink-2">Cargando solicitud…</p>}
 
         {!error && request && (
           <>
             <div className="space-y-2">
-              <p className="text-lg font-black text-white">
+              <p className="text-lg font-semibold text-white">
                 <span className="text-accent">{request.clientName || 'Una aplicación'}</span> quiere acceder a tu cuenta
               </p>
-              <p className="text-xs text-white/50 flex items-center gap-1">
+              <p className="text-xs text-ink-2 flex items-center gap-1">
                 <ExternalLink size={12} /> Después volverás a <strong className="text-white/80">{hostOf(request.redirectUri)}</strong>
               </p>
-              <p className="text-xs text-white/40">Sesión: {auth.currentUser?.email}</p>
+              <p className="text-xs text-ink-2">Sesión: {auth.currentUser?.email}</p>
             </div>
 
             <ul className="space-y-3">
@@ -111,7 +111,7 @@ const McpAuthorize = ({ onNavigate = (url) => window.location.assign(url) }) => 
               )}
             </ul>
 
-            <p className="text-[0.65rem] text-white/40">
+            <p className="text-xs text-ink-2">
               Puedes revocar este acceso cuando quieras en Ajustes → Zenith AI Sync → Apps conectadas.
             </p>
 

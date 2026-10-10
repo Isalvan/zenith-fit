@@ -13,9 +13,9 @@ import {
   deletePreset, restoreDefaultPresets
 } from '../../utils/reportBuilder/presets';
 
-const controlClass = 'w-full h-12 px-4 rounded-xl bg-black/40 border border-white/10 text-white text-sm font-bold focus:border-accent outline-none';
-const labelClass = 'text-[0.6rem] font-black text-white/30 uppercase tracking-[0.2em] block mb-2';
-const chipClass = (on) => `px-3 h-11 rounded-xl border text-[0.65rem] font-black uppercase tracking-wider transition-all cursor-pointer ${on ? 'bg-accent text-black border-accent' : 'bg-white/5 border-white/10 text-white/40'}`;
+const controlClass = 'w-full h-12 px-4 rounded-xl bg-black/40 border border-line text-white text-sm font-bold focus:border-accent outline-none';
+const labelClass = 'text-xs font-semibold text-ink-2 block mb-2';
+const chipClass = (on) => `px-3 h-11 rounded-xl border text-xs font-semibold transition-all cursor-pointer ${on ? 'bg-accent text-black border-accent' : 'bg-surface-2 border-line text-ink-2'}`;
 const SET_TYPES = [{ value: 'W', label: 'Calentamiento' }, { value: 'R', label: 'Efectiva' }, { value: 'F', label: 'Fallo' }];
 
 const toggleInList = (list = [], item) => (list.includes(item) ? list.filter(x => x !== item) : [...list, item]);
@@ -34,8 +34,8 @@ const ExercisePicker = ({ exercises, selected = [], onChange }) => {
     <div>
       <span className={labelClass}>Ejercicios ({selected.length === 0 ? 'todos' : selected.length})</span>
       <input className={controlClass} placeholder="Buscar ejercicio…" value={q} onChange={e => setQ(e.target.value)} />
-      <div className="mt-2 max-h-48 overflow-y-auto rounded-xl border border-white/10 divide-y divide-white/5">
-        {shown.length === 0 && <p className="p-4 text-xs text-white/30">Sin resultados.</p>}
+      <div className="mt-2 max-h-48 overflow-y-auto rounded-xl border border-line divide-y divide-white/5">
+        {shown.length === 0 && <p className="p-4 text-xs text-ink-2">Sin resultados.</p>}
         {shown.map(name => (
           <label key={name} className="flex items-center gap-3 px-4 min-h-11 cursor-pointer text-xs font-bold text-white/70">
             <input type="checkbox" className="w-5 h-5 accent-accent" checked={selected.includes(name)} onChange={() => onChange(toggleInList(selected, name))} />
@@ -44,7 +44,7 @@ const ExercisePicker = ({ exercises, selected = [], onChange }) => {
         ))}
       </div>
       {selected.length > 0 && (
-        <button type="button" onClick={() => onChange([])} className="mt-2 text-[0.6rem] font-black uppercase tracking-wider text-accent min-h-11 cursor-pointer">Quitar selección (usar todos)</button>
+        <button type="button" onClick={() => onChange([])} className="mt-2 text-xs font-semibold text-accent min-h-11 cursor-pointer">Quitar selección (usar todos)</button>
       )}
     </div>
   );
@@ -98,7 +98,7 @@ const SectionSettings = ({ sectionKey, config, onChange, muscles, exercises }) =
               <button key={t.value} type="button" className={chipClass((filters.setTypes || []).includes(t.value))} onClick={() => onChange(setSectionFilters(config, sectionKey, { setTypes: toggleInList(filters.setTypes, t.value) }))}>{t.label}</button>
             ))}
           </div>
-          <p className="text-[0.6rem] text-white/30 mt-1">Sin selección se incluyen todos.</p>
+          <p className="text-xs text-ink-2 mt-1">Sin selección se incluyen todos.</p>
           <FilterCheck checked={filters.onlyValidSets} onChange={v => onChange(setSectionFilters(config, sectionKey, { onlyValidSets: v }))}>Solo series válidas (peso y reps &gt; 0)</FilterCheck>
         </div>
       )}
@@ -138,7 +138,7 @@ const SectionSettings = ({ sectionKey, config, onChange, muscles, exercises }) =
       )}
 
       {!hasSetFilters && (
-        <p className="text-[0.65rem] text-white/30">Esta sección solo necesita un rango.</p>
+        <p className="text-xs text-ink-2">Esta sección solo necesita un rango.</p>
       )}
     </div>
   );
@@ -253,7 +253,7 @@ const ReportBuilder = ({ workouts, weightEntries, customExercises, athleteConfig
     <motion.div initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -10 }} className="grid grid-cols-1 lg:grid-cols-5 gap-6 md:gap-10 pb-24 md:pb-0 text-left">
       <div className="lg:col-span-3 space-y-6">
         {/* Presets */}
-        <Card className="p-5 md:p-8 rounded-3xl border-white/5 bg-white/[0.01] space-y-4">
+        <Card className="p-5 md:p-8 rounded-2xl border-line bg-surface space-y-4">
           <span className={labelClass}>Preset</span>
           <select className={controlClass} value={activePresetId} onChange={e => loadPreset(e.target.value)} aria-label="Preset">
             <option value="">— Configuración manual —</option>
@@ -270,7 +270,7 @@ const ReportBuilder = ({ workouts, weightEntries, customExercises, athleteConfig
         </Card>
 
         {/* Contenido */}
-        <Card className="p-5 md:p-8 rounded-3xl border-white/5 bg-white/[0.01]">
+        <Card className="p-5 md:p-8 rounded-2xl border-line bg-surface">
           <span className={labelClass}>Contenido</span>
           <div className="divide-y divide-white/5">
             {SECTION_ORDER.map(key => {
@@ -282,13 +282,13 @@ const ReportBuilder = ({ workouts, weightEntries, customExercises, athleteConfig
                   <div className="flex items-center gap-3 min-h-12">
                     <input type="checkbox" className="w-6 h-6 accent-accent shrink-0 cursor-pointer" checked={!!section.enabled} aria-label={`Incluir ${SECTION_META[key].label}`} onChange={e => setConfig(setSectionEnabled(config, key, e.target.checked))} />
                     <button type="button" className="flex-1 text-left min-h-12 cursor-pointer" onClick={() => setExpanded(open ? null : key)} aria-expanded={open}>
-                      <span className="block text-sm font-black text-white/80">{SECTION_META[key].label}</span>
-                      <span className="block text-[0.65rem] text-white/30">
+                      <span className="block text-sm font-semibold text-white/80">{SECTION_META[key].label}</span>
+                      <span className="block text-xs text-ink-2">
                         {section.enabled ? describeRange(section.range) : 'No incluido'}
                         {section.enabled && isEmpty ? ' · sin datos en este rango' : ''}
                       </span>
                     </button>
-                    {open ? <ChevronDown size={18} className="text-white/30" /> : <ChevronRight size={18} className="text-white/30" />}
+                    {open ? <ChevronDown size={18} className="text-ink-2" /> : <ChevronRight size={18} className="text-ink-2" />}
                   </div>
                   <AnimatePresence initial={false}>
                     {open && (
@@ -304,7 +304,7 @@ const ReportBuilder = ({ workouts, weightEntries, customExercises, athleteConfig
         </Card>
 
         {/* Detalle y formato */}
-        <Card className="p-5 md:p-8 rounded-3xl border-white/5 bg-white/[0.01] space-y-5">
+        <Card className="p-5 md:p-8 rounded-2xl border-line bg-surface space-y-5">
           <div>
             <span className={labelClass}>Detalle</span>
             <div className="grid grid-cols-2 md:grid-cols-4 gap-2">
@@ -327,10 +327,10 @@ const ReportBuilder = ({ workouts, weightEntries, customExercises, athleteConfig
 
       {/* Vista previa */}
       <div className="lg:col-span-2 space-y-4 lg:sticky lg:top-24 self-start">
-        <Card className="p-5 md:p-8 rounded-3xl border-white/5 bg-white/[0.01] space-y-4">
+        <Card className="p-5 md:p-8 rounded-2xl border-line bg-surface space-y-4">
           <div className="flex items-center justify-between">
             <span className={labelClass + ' mb-0'}>Vista previa</span>
-            <button type="button" className="min-h-11 min-w-11 flex items-center justify-center text-white/40 cursor-pointer" onClick={() => setPreviewOpen(!previewOpen)} aria-label={previewOpen ? 'Ocultar vista previa' : 'Mostrar vista previa'}>
+            <button type="button" className="min-h-11 min-w-11 flex items-center justify-center text-ink-2 cursor-pointer" onClick={() => setPreviewOpen(!previewOpen)} aria-label={previewOpen ? 'Ocultar vista previa' : 'Mostrar vista previa'}>
               {previewOpen ? <EyeOff size={18} /> : <Eye size={18} />}
             </button>
           </div>
@@ -346,11 +346,11 @@ const ReportBuilder = ({ workouts, weightEntries, customExercises, athleteConfig
 
           {summary && (
             <dl className="grid grid-cols-2 gap-3 text-xs">
-              <div><dt className="text-white/30 uppercase tracking-wider text-[0.55rem] font-black">Secciones</dt><dd className="font-black text-white/80">{summary.sections.length}</dd></div>
-              <div><dt className="text-white/30 uppercase tracking-wider text-[0.55rem] font-black">Registros de peso</dt><dd className="font-black text-white/80">{summary.weightEntries}</dd></div>
-              <div><dt className="text-white/30 uppercase tracking-wider text-[0.55rem] font-black">Entrenamientos</dt><dd className="font-black text-white/80">{summary.workouts}</dd></div>
-              <div><dt className="text-white/30 uppercase tracking-wider text-[0.55rem] font-black">Ejercicios</dt><dd className="font-black text-white/80">{summary.exercises}</dd></div>
-              <div className="col-span-2"><dt className="text-white/30 uppercase tracking-wider text-[0.55rem] font-black">Tamaño aproximado</dt><dd className="font-black text-white/80">{size.chars.toLocaleString('es-ES')} caracteres · ~{size.approxTokens.toLocaleString('es-ES')} tokens</dd></div>
+              <div><dt className="text-ink-2 text-xs font-semibold">Secciones</dt><dd className="font-semibold text-white/80">{summary.sections.length}</dd></div>
+              <div><dt className="text-ink-2 text-xs font-semibold">Registros de peso</dt><dd className="font-semibold text-white/80">{summary.weightEntries}</dd></div>
+              <div><dt className="text-ink-2 text-xs font-semibold">Entrenamientos</dt><dd className="font-semibold text-white/80">{summary.workouts}</dd></div>
+              <div><dt className="text-ink-2 text-xs font-semibold">Ejercicios</dt><dd className="font-semibold text-white/80">{summary.exercises}</dd></div>
+              <div className="col-span-2"><dt className="text-ink-2 text-xs font-semibold">Tamaño aproximado</dt><dd className="font-semibold text-white/80">{size.chars.toLocaleString('es-ES')} caracteres · ~{size.approxTokens.toLocaleString('es-ES')} tokens</dd></div>
             </dl>
           )}
           {summary && summary.emptySections.length > 0 && (
@@ -358,10 +358,10 @@ const ReportBuilder = ({ workouts, weightEntries, customExercises, athleteConfig
           )}
 
           {previewOpen && canExport && (
-            <pre className="max-h-96 overflow-auto rounded-xl bg-black/50 border border-white/10 p-4 text-[0.65rem] leading-relaxed text-white/60 whitespace-pre-wrap break-words">{text.length > 6000 ? `${text.slice(0, 6000)}\n\n… (vista recortada; el archivo completo tiene ${text.length.toLocaleString('es-ES')} caracteres)` : text}</pre>
+            <pre className="max-h-96 overflow-auto rounded-xl bg-black/50 border border-line p-4 text-xs leading-relaxed text-white/60 whitespace-pre-wrap break-words">{text.length > 6000 ? `${text.slice(0, 6000)}\n\n… (vista recortada; el archivo completo tiene ${text.length.toLocaleString('es-ES')} caracteres)` : text}</pre>
           )}
           {previewOpen && !canExport && issues.length === 0 && !buildError && (
-            <p className="text-xs text-white/30 flex items-center gap-2"><FileText size={14} />Nada que mostrar todavía.</p>
+            <p className="text-xs text-ink-2 flex items-center gap-2"><FileText size={14} />Nada que mostrar todavía.</p>
           )}
         </Card>
 

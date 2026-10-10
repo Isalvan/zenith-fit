@@ -1,9 +1,9 @@
 import React, { useState, useEffect, Suspense, lazy } from 'react';
-import { motion, AnimatePresence } from 'framer-motion';
+import { motion } from 'framer-motion';
 
 import Dashboard from './components/Dashboard';
 import Auth from './components/Auth';
-import { Navbar, BottomBar } from './components/layout/Navigation';
+import { Navbar, BottomBar, ProgressTabs } from './components/layout/Navigation';
 import { useAuth } from './hooks/useAuth';
 import { useNotifications } from './hooks/useNotifications';
 import ErrorBoundary from './components/ErrorBoundary';
@@ -12,17 +12,31 @@ import { OfflineBanner } from './components/ui/OfflineBanner';
 import { LogoutModal } from './components/ui/LogoutModal';
 import { logoutAndClearData, setupLogoutListener } from './utils/logoutUtils';
 
-// Lazy load secondary views for instant mobile startup
-const WorkoutLogger = lazy(() => import('./components/WorkoutLogger'));
-const StatsView = lazy(() => import('./components/StatsView'));
-const HistoryView = lazy(() => import('./components/HistoryView'));
-const ExportView = lazy(() => import('./components/ExportView'));
-const RoutinesView = lazy(() => import('./components/RoutinesView'));
-const ProfileView = lazy(() => import('./components/ProfileView'));
-const WeightView = lazy(() => import('./components/WeightView'));
-const AchievementsView = lazy(() => import('./components/AchievementsView'));
-const CardioLogger = lazy(() => import('./components/CardioLogger'));
+// Vistas secundarias en diferido; se precargan en segundo plano tras iniciar sesión
+const viewLoaders = {
+  logger: () => import('./components/WorkoutLogger'),
+  stats: () => import('./components/StatsView'),
+  history: () => import('./components/HistoryView'),
+  export: () => import('./components/ExportView'),
+  routines: () => import('./components/RoutinesView'),
+  profile: () => import('./components/ProfileView'),
+  weight: () => import('./components/WeightView'),
+  achievements: () => import('./components/AchievementsView'),
+  cardio: () => import('./components/CardioLogger'),
+};
+const WorkoutLogger = lazy(viewLoaders.logger);
+const StatsView = lazy(viewLoaders.stats);
+const HistoryView = lazy(viewLoaders.history);
+const ExportView = lazy(viewLoaders.export);
+const RoutinesView = lazy(viewLoaders.routines);
+const ProfileView = lazy(viewLoaders.profile);
+const WeightView = lazy(viewLoaders.weight);
+const AchievementsView = lazy(viewLoaders.achievements);
+const CardioLogger = lazy(viewLoaders.cardio);
 const McpAuthorize = lazy(() => import('./components/McpAuthorize'));
+
+// Pantallas principales: una vez visitadas siguen montadas (ocultas), así volver a ellas es inmediato
+const TAB_VIEWS = ['dashboard', 'routines', 'stats', 'history', 'weight', 'profile', 'export', 'achievements'];
 
 const ViewLoadingFallback = () => (
   <div className="flex justify-center items-center py-20">
@@ -48,6 +62,7 @@ function App() {
     return 'dashboard';
   });
   const [loggerConfig, setLoggerConfig] = useState(null);
+  const [visitedViews, setVisitedViews] = useState(() => new Set(['dashboard']));
   const [logoutModalOpen, setLogoutModalOpen] = useState(false);
   const [isLoggingOut, setIsLoggingOut] = useState(false);
 
@@ -67,6 +82,23 @@ function App() {
     window.location.reload();
   };
 
+  // Precarga el código del resto de pantallas para que la primera visita no espere a la red
+  useEffect(() => {
+    if (!user) return;
+    const timer = window.setTimeout(() => {
+      Object.values(viewLoaders).forEach((load) => load().catch(() => {}));
+    }, 1500);
+    return () => window.clearTimeout(timer);
+  }, [user]);
+
+  const goTo = (view) => {
+    if (TAB_VIEWS.includes(view)) {
+      setVisitedViews((prev) => (prev.has(view) ? prev : new Set(prev).add(view)));
+    }
+    setCurrentView(view);
+    window.scrollTo(0, 0);
+  };
+
   if (loading) {
     return (
       <div
@@ -84,7 +116,7 @@ function App() {
         <div className="relative z-10 flex flex-col items-center gap-8">
           {/* Logo */}
           <div className="relative">
-            <div className="absolute inset-0 bg-accent/20 blur-[30px] rounded-3xl" />
+            <div className="absolute inset-0 bg-accent/20 blur-[30px] rounded-2xl" />
             <div className="relative w-16 h-16 rounded-2xl bg-accent/10 border border-accent/20 flex items-center justify-center overflow-hidden p-2">
               <img
                 src="/zenithfit-logo.png"
@@ -99,11 +131,11 @@ function App() {
           <motion.div
             animate={{ rotate: 360 }}
             transition={{ duration: 1.2, repeat: Infinity, ease: 'linear' }}
-            className="w-8 h-8 border-2 border-accent/20 border-t-accent rounded-full shadow-[0_0_15px_rgba(0,238,255,0.15)]"
+            className="w-8 h-8 border-2 border-accent/20 border-t-accent rounded-full "
           />
 
-          <p className="text-[0.55rem] font-display font-black tracking-[0.5em] uppercase text-white/20 italic">
-            ZENITH FIT
+          <p className="text-sm font-display font-medium text-ink-3">
+            Zenith
           </p>
         </div>
       </div>
@@ -124,53 +156,65 @@ function App() {
   }
 
   const isLoggerView = currentView === 'logger' || currentView === 'cardio';
+  const requestLogout = () => setLogoutModalOpen(true);
 
   const startLogger = (config = null) => {
     setLoggerConfig(config);
-    setCurrentView('logger');
+    goTo('logger');
   };
 
   const closeLogger = () => {
     setLoggerConfig(null);
-    setCurrentView('dashboard');
+    goTo('dashboard');
+  };
+
+  const renderTab = (view) => {
+    switch (view) {
+      case 'dashboard': return <Dashboard onNavigate={startLogger} onViewChange={goTo} isActive={currentView === 'dashboard'} />;
+      case 'history': return <HistoryView onEditCardio={(data) => { setLoggerConfig({ editData: data }); goTo('cardio'); }} onEditWorkout={(data) => { setLoggerConfig({ editData: data }); goTo('logger'); }} />;
+      case 'routines': return <RoutinesView onStartRoutine={(routine) => startLogger({ routine })} onEditRoutine={(routine) => startLogger({ isEditingRoutine: true, routine })} />;
+      case 'stats': return <StatsView />;
+      case 'export': return <ExportView />;
+      case 'profile': return <ProfileView onLogout={requestLogout} />;
+      case 'weight': return <WeightView />;
+      case 'achievements': return <AchievementsView />;
+      default: return null;
+    }
   };
 
   return (
     <ToastProvider>
       <div className="min-h-screen bg-background text-white selection:bg-accent/30 font-sans overflow-x-hidden">
+        <div className="app-glow" aria-hidden="true" />
         <OfflineBanner />
         {!isLoggerView && (
           <>
-              <Navbar onNavigate={setCurrentView} currentView={currentView} onLogout={() => setLogoutModalOpen(true)} />
-              <BottomBar onNavigate={setCurrentView} currentView={currentView} />
+              <Navbar onNavigate={goTo} currentView={currentView} onLogout={requestLogout} />
+              <BottomBar onNavigate={goTo} currentView={currentView} />
           </>
         )}
 
-        <main id="main-content" className={!isLoggerView ? "pb-28 md:pb-0" : ""}>
-          <AnimatePresence mode="wait">
-            <motion.div
-              key={currentView}
-              initial={{ opacity: 0, y: 10 }}
-              animate={{ opacity: 1, y: 0 }}
-              exit={{ opacity: 0, y: -10 }}
-              transition={{ duration: 0.3 }}
-            >
+        <main id="main-content" className={`relative z-[1] ${!isLoggerView ? "pb-[calc(4rem+var(--safe-bottom))] md:pb-0" : ""}`}>
+          {!isLoggerView && <ProgressTabs onNavigate={goTo} currentView={currentView} />}
+
+          {TAB_VIEWS.filter((view) => visitedViews.has(view)).map((view) => (
+            <div key={view} hidden={currentView !== view} className="view-enter">
+              <ErrorBoundary>
+                <Suspense fallback={<ViewLoadingFallback />}>{renderTab(view)}</Suspense>
+              </ErrorBoundary>
+            </div>
+          ))}
+
+          {isLoggerView && (
+            <div key={currentView} className="view-enter">
               <ErrorBoundary>
                 <Suspense fallback={<ViewLoadingFallback />}>
-                  {currentView === 'dashboard' && <Dashboard onNavigate={startLogger} onViewChange={setCurrentView} />}
                   {currentView === 'logger' && <WorkoutLogger onBack={closeLogger} config={loggerConfig} editData={loggerConfig?.editData} />}
                   {currentView === 'cardio' && <CardioLogger onBack={closeLogger} editData={loggerConfig?.editData} />}
-                  {currentView === 'history' && <HistoryView onEditCardio={(data) => { setLoggerConfig({ editData: data }); setCurrentView('cardio'); }} onEditWorkout={(data) => { setLoggerConfig({ editData: data }); setCurrentView('logger'); }} />}
-                  {currentView === 'routines' && <RoutinesView onStartRoutine={(routine) => startLogger({ routine })} onEditRoutine={(routine) => startLogger({ isEditingRoutine: true, routine })} />}
-                  {currentView === 'stats' && <StatsView />}
-                  {currentView === 'export' && <ExportView />}
-                  {currentView === 'profile' && <ProfileView onNavigate={setCurrentView} />}
-                  {currentView === 'weight' && <WeightView />}
-                  {currentView === 'achievements' && <AchievementsView />}
                 </Suspense>
               </ErrorBoundary>
-            </motion.div>
-          </AnimatePresence>
+            </div>
+          )}
         </main>
 
         <LogoutModal
@@ -183,5 +227,6 @@ function App() {
     </ToastProvider>
   );
 }
+
 
 export default App;

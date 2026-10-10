@@ -92,7 +92,6 @@ const ExportView = () => {
       try {
           const settingsRef = doc(db, 'user_settings', auth.currentUser.uid);
           await setDoc(settingsRef, {
-              weeklyTarget: Number(weeklyTarget) || 4,
               notificationEnabled,
               notificationTime,
               notificationDays,
@@ -138,28 +137,18 @@ const ExportView = () => {
   if (loading) return null;
 
   return (
-    <div className="max-w-[1200px] mx-auto px-4 md:px-[5%] py-8 md:py-16 pb-32 select-none text-left">
-      <motion.div initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} className="mb-8 md:mb-12 text-center md:text-left">
-        <div className="flex items-center justify-center md:justify-start gap-2 mb-4">
-            <Settings2 size={14} className="text-accent" />
-            <Badge variant="muted" className="text-[0.55rem] md:text-xs tracking-[0.2em] font-black uppercase">System Preferences</Badge>
-        </div>
-        <h1 className="text-4xl md:text-8xl font-display font-black leading-[0.85] tracking-tighter bg-zenith-gradient bg-clip-text text-transparent uppercase py-1">
-          CONTROL<br/>CENTER.
-        </h1>
-      </motion.div>
+    <div className="max-w-[1200px] mx-auto px-4 md:px-8 pt-5 md:pt-10 pb-8 select-none text-left">
+      <h1 className="reveal text-2xl md:text-4xl font-display font-bold tracking-tight text-white mb-4">Ajustes</h1>
 
-      <div className="flex bg-white/5 p-1.5 rounded-2xl mb-8 md:mb-12 max-w-lg mx-auto md:mx-0">
-        <button onClick={() => setActiveTab('preferences')} className={`flex-1 py-3 text-[0.65rem] md:text-xs font-black uppercase tracking-widest rounded-xl transition-all ${activeTab === 'preferences' ? 'bg-accent text-black shadow-[0_0_20px_rgba(var(--accent-rgb),0.3)]' : 'text-white/40 hover:text-white'}`}>Atleta</button>
-        <button onClick={() => setActiveTab('library')} className={`flex-1 py-3 text-[0.65rem] md:text-xs font-black uppercase tracking-widest rounded-xl transition-all ${activeTab === 'library' ? 'bg-accent text-black shadow-[0_0_20px_rgba(var(--accent-rgb),0.3)]' : 'text-white/40 hover:text-white'}`}>Biblioteca</button>
-        <button onClick={() => setActiveTab('export')} className={`flex-1 py-3 text-[0.65rem] md:text-xs font-black uppercase tracking-widest rounded-xl transition-all ${activeTab === 'export' ? 'bg-accent text-black shadow-[0_0_20px_rgba(var(--accent-rgb),0.3)]' : 'text-white/40 hover:text-white'}`}>Reportes</button>
+      <div className="flex bg-surface-2 p-1.5 rounded-2xl mb-8 md:mb-12 max-w-lg mx-auto md:mx-0">
+        <button onClick={() => setActiveTab('preferences')} className={`flex-1 py-3 text-xs font-semibold rounded-xl transition-all ${activeTab === 'preferences' ? 'bg-accent text-black ' : 'text-ink-2 hover:text-white'}`}>General</button>
+        <button onClick={() => setActiveTab('library')} className={`flex-1 py-3 text-xs font-semibold rounded-xl transition-all ${activeTab === 'library' ? 'bg-accent text-black ' : 'text-ink-2 hover:text-white'}`}>Biblioteca</button>
+        <button onClick={() => setActiveTab('export')} className={`flex-1 py-3 text-xs font-semibold rounded-xl transition-all ${activeTab === 'export' ? 'bg-accent text-black ' : 'text-ink-2 hover:text-white'}`}>Reportes</button>
       </div>
 
       <AnimatePresence mode="wait">
         {activeTab === 'preferences' ? (
             <UserProfileSettings
-                weeklyTarget={weeklyTarget}
-                setWeeklyTarget={setWeeklyTarget}
                 notificationEnabled={notificationEnabled}
                 setNotificationEnabled={setNotificationEnabled}
                 notificationTime={notificationTime}

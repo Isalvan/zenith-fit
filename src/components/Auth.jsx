@@ -51,7 +51,7 @@ const Auth = () => {
         animate={{ opacity: 1, y: 0 }}
         className="w-full max-w-md relative z-10"
       >
-        <Card className="p-8 md:p-12 border-white/5 bg-white/[0.01] backdrop-blur-3xl rounded-[2.5rem] md:rounded-[3.5rem] shadow-[0_40px_100px_rgba(0,0,0,0.8)] overflow-hidden">
+        <Card className="p-8 md:p-12 border-line bg-surface backdrop-blur-3xl rounded-2xl md:rounded-[3.5rem] shadow-[0_40px_100px_rgba(0,0,0,0.8)] overflow-hidden">
 
           {/* Logo Section */}
           <div className="flex flex-col items-center text-center mb-8">
@@ -60,16 +60,16 @@ const Auth = () => {
                 boxShadow: ["0 0 20px rgba(0,238,255,0.2)", "0 0 40px rgba(0,238,255,0.4)", "0 0 20px rgba(0,238,255,0.2)"]
               }}
               transition={{ duration: 4, repeat: Infinity }}
-              className="w-20 h-20 rounded-3xl bg-accent/10 flex items-center justify-center text-accent mb-8 border border-accent/20"
+              className="w-20 h-20 rounded-2xl bg-accent/10 flex items-center justify-center text-accent mb-8 border border-accent/20"
             >
               <Hexagon size={40} fill="currentColor" strokeWidth={1.5} className="opacity-80" />
             </motion.div>
 
-            <h1 className="text-5xl md:text-6xl font-display font-black tracking-tighter uppercase italic leading-none bg-zenith-gradient bg-clip-text text-transparent mb-4">
-              ZENITH<br/>FIT.
+            <h1 className="text-5xl md:text-6xl font-display font-semibold tracking-tight leading-none text-white mb-4">
+              Zenith<br/>Fit.
             </h1>
 
-            <p className="text-[0.65rem] font-bold text-amber-400 uppercase tracking-widest px-4 py-2 rounded-xl bg-amber-500/10 border border-amber-500/20">
+            <p className="text-xs font-bold text-amber-400 px-4 py-2 rounded-xl bg-amber-500/10 border border-amber-500/20">
               Aplicación privada. Acceso restringido a usuarios autorizados.
             </p>
           </div>
@@ -81,7 +81,7 @@ const Auth = () => {
                   initial={{ opacity: 0, height: 0 }}
                   animate={{ opacity: 1, height: 'auto' }}
                   exit={{ opacity: 0, height: 0 }}
-                  className="bg-red-500/10 border border-red-500/20 p-4 rounded-2xl flex items-center gap-3 text-red-500 text-[0.7rem] font-bold uppercase tracking-wider"
+                  className="bg-red-500/10 border border-red-500/20 p-4 rounded-2xl flex items-center gap-3 text-red-500 text-xs font-bold "
                 >
                   <AlertCircle size={16} /> {displayError}
                 </motion.div>
@@ -89,17 +89,17 @@ const Auth = () => {
             </AnimatePresence>
 
             {/* Opciones de Persistencia */}
-            <div className="p-4 rounded-2xl bg-white/[0.02] border border-white/5 space-y-3">
+            <div className="p-4 rounded-2xl bg-surface border border-line space-y-3">
               <label className="flex items-center justify-between cursor-pointer group">
                 <div className="flex items-center gap-3">
-                  <div className={`p-2 rounded-xl transition-colors ${rememberDevice ? 'bg-accent/20 text-accent' : 'bg-white/5 text-white/40'}`}>
+                  <div className={`p-2 rounded-xl transition-colors ${rememberDevice ? 'bg-accent/20 text-accent' : 'bg-surface-2 text-ink-2'}`}>
                     {rememberDevice ? <Laptop size={18} /> : <Monitor size={18} />}
                   </div>
                   <div>
-                    <span className="text-[0.65rem] font-black uppercase tracking-wider text-white/80 block">
+                    <span className="text-xs font-semibold text-white/80 block">
                       Recordar este dispositivo
                     </span>
-                    <span className="text-[0.55rem] font-bold text-white/30 uppercase block">
+                    <span className="text-xs font-bold text-ink-2 block">
                       {rememberDevice ? 'Dispositivo personal (persistencia local)' : 'Dispositivo compartido (sesión temporal)'}
                     </span>
                   </div>
@@ -121,7 +121,7 @@ const Auth = () => {
               className="w-full relative group cursor-pointer"
             >
               <div className="absolute inset-0 bg-accent blur-2xl opacity-0 group-hover:opacity-30 transition-opacity duration-500" />
-              <div className="relative bg-white text-black h-16 md:h-20 rounded-2xl md:rounded-3xl flex items-center justify-center gap-4 transition-all overflow-hidden shadow-[0_15px_40px_rgba(255,255,255,0.15)] group-hover:shadow-[0_20px_50px_rgba(var(--accent-rgb),0.3)]">
+              <div className="relative bg-white text-black h-16 md:h-20 rounded-2xl flex items-center justify-center gap-4 transition-all overflow-hidden shadow-[0_15px_40px_rgba(255,255,255,0.15)] ">
                 {loading ? (
                     <motion.div
                         animate={{ rotate: 360 }}
@@ -131,18 +131,18 @@ const Auth = () => {
                 ) : (
                     <>
                         <Chrome size={24} strokeWidth={2.5} />
-                        <span className="text-sm md:text-base font-black uppercase tracking-widest italic">Acceder con Google</span>
+                        <span className="text-sm md:text-base font-semibold ">Acceder con Google</span>
                     </>
                 )}
               </div>
             </motion.button>
 
             <div className="flex flex-col items-center gap-4 pt-8">
-                <div className="flex items-center gap-2 text-[0.55rem] font-black text-white/10 uppercase tracking-[0.3em]">
+                <div className="flex items-center gap-2 text-xs font-semibold text-white/10 ">
                     <ShieldCheck size={12} />
                     <span>Inicio de sesión con Google · Zenith Fit no recibe tu contraseña</span>
                 </div>
-                <div className="w-12 h-1 bg-white/5 rounded-full" />
+                <div className="w-12 h-1 bg-surface-2 rounded-full" />
             </div>
           </div>
         </Card>
@@ -154,7 +154,7 @@ const Auth = () => {
             transition={{ delay: 0.5 }}
             className="mt-12 text-center"
         >
-            <p className="text-[0.55rem] font-black text-white/10 uppercase tracking-[0.5em]">
+            <p className="text-xs font-semibold text-white/10 ">
                 Zenith Fit
             </p>
         </motion.div>

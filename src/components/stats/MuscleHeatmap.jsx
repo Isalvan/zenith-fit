@@ -1,69 +1,112 @@
 import React from 'react';
+import { toSentenceCase } from '../../utils/formatText';
 
-const MuscleHeatmap = ({ data, maxVolume }) => {
-  const getIntensity = (muscle) => {
-    const vol = data[muscle] || 0;
-    if (vol === 0) return 0;
-    return 0.15 + (vol / maxVolume) * 0.85; // Mínimo de brillo si hay algo de volumen
-  };
+const GROUPS = ['PECHO', 'ESPALDA', 'PIERNAS', 'HOMBROS', 'BRAZOS', 'CORE'];
 
-  const getColor = (muscle) => {
-    const intensity = getIntensity(muscle);
-    if (intensity === 0) return 'rgba(255,255,255,0.05)';
-    return `rgba(0, 238, 255, ${intensity})`;
-  };
+const IDLE = [42, 45, 52];      // músculo sin trabajo
+const ACCENT = [0, 238, 255];   // músculo con más volumen
+const BODY = '#1D1F24';         // cabeza, manos, pies: no son grupos musculares
+const GAP = '#141518';          // separación entre piezas (color de la tarjeta)
 
-  const getGlow = (muscle) => {
-      const intensity = getIntensity(muscle);
-      if (intensity < 0.4) return 'none';
-      return `drop-shadow(0 0 ${intensity * 12}px rgba(0,238,255,${intensity * 0.8}))`;
-  }
+const mix = (t) => `rgb(${IDLE.map((c, i) => Math.round(c + (ACCENT[i] - c) * t)).join(',')})`;
+
+/* Mitad izquierda de cada vista; la derecha es su espejo. viewBox 120 × 250, eje en x = 60 */
+const FRONT = [
+  { group: 'HOMBROS', d: 'M43 45 C33 44 26 51 27 62 C31 59 37 57 42 57 Z' },
+  { group: 'PECHO', d: 'M59 46 H46 C42 50 41 60 44 66 C49 70 55 70 59 68 Z' },
+  { group: 'BRAZOS', d: 'M27 65 C31 61 37 60 41 61 C42 73 40 86 37 94 H28 C25 85 25 74 27 65 Z' },
+  { group: 'BRAZOS', d: 'M27 98 H37 C37 110 34 122 31 131 H25 C23 120 24 108 27 98 Z' },
+  { group: 'CORE', d: 'M59 72 C54 74 49 73 45 70 C45 84 47 97 50 108 H59 Z' },
+  { group: 'PIERNAS', d: 'M59 113 H46 C40 130 41 154 47 172 H57 C60 152 60 132 59 113 Z' },
+  { group: 'PIERNAS', d: 'M47 178 H57 C59 194 58 214 55 230 H50 C45 216 43 196 47 178 Z' },
+];
+
+const BACK = [
+  { group: 'HOMBROS', d: 'M43 45 C33 44 26 51 27 62 C31 59 37 57 42 57 Z' },
+  { group: 'ESPALDA', d: 'M59 42 C54 43 49 44 46 46 C44 52 44 58 45 62 C50 60 55 59 59 59 Z' },
+  { group: 'ESPALDA', d: 'M59 62 C54 62 49 63 44 66 C44 80 47 94 51 104 H59 Z' },
+  { group: 'BRAZOS', d: 'M27 65 C31 61 37 60 41 61 C42 73 40 86 37 94 H28 C25 85 25 74 27 65 Z' },
+  { group: 'BRAZOS', d: 'M27 98 H37 C37 110 34 122 31 131 H25 C23 120 24 108 27 98 Z' },
+  { group: 'PIERNAS', d: 'M59 108 H49 C44 114 43 125 46 131 C51 135 56 134 59 131 Z' },
+  { group: 'PIERNAS', d: 'M59 135 C55 138 50 138 45 135 C42 148 43 161 47 172 H57 C59 160 60 147 59 135 Z' },
+  { group: 'PIERNAS', d: 'M47 178 H57 C59 194 58 214 55 230 H50 C45 216 43 196 47 178 Z' },
+];
+
+const NEUTRAL = [
+  'M54 32 H60 V42 C56 42 53 43 50 44 C52 41 54 37 54 32 Z',   // cuello
+  'M25 134 H31 C32 139 31 144 28 146 C25 144 24 139 25 134 Z', // mano
+  'M50 233 H55 C56 238 55 242 52 243 H47 C47 239 48 236 50 233 Z', // pie
+];
+
+const Figure = ({ parts, label, colorOf }) => {
+  const half = (
+    <>
+      {NEUTRAL.map((d) => <path key={d} d={d} fill={BODY} />)}
+      {parts.map((part, i) => <path key={part.d} d={part.d} fill={colorOf(part.group)} className="pop-in" style={{ '--i': i, transformBox: 'fill-box', transformOrigin: 'center' }} />)}
+    </>
+  );
 
   return (
-    <div className="flex justify-around items-center w-full h-full px-2 py-4">
-      {/* FRONT */}
-      <div className="flex flex-col items-center w-1/2">
-        <span className="text-[0.55rem] font-black text-white/30 uppercase tracking-widest mb-6">Frontal</span>
-        <svg viewBox="0 0 100 200" className="w-28 md:w-36 h-auto transition-all duration-500">
-          <g transform="translate(25, 20)">
-            {/* Cabeza */}
-            <circle cx="25" cy="10" r="14" fill="rgba(255,255,255,0.03)" />
-            {/* Hombros */}
-            <path d="M -2 32 Q 25 24 52 32 L 44 48 L 6 48 Z" fill={getColor('HOMBROS')} style={{ filter: getGlow('HOMBROS'), transition: 'fill 0.5s' }} />
-            {/* Pecho */}
-            <path d="M 6 50 L 44 50 L 38 75 L 12 75 Z" fill={getColor('PECHO')} style={{ filter: getGlow('PECHO'), transition: 'fill 0.5s' }} />
-            {/* Core */}
-            <path d="M 12 77 L 38 77 L 33 108 L 17 108 Z" fill={getColor('CORE')} style={{ filter: getGlow('CORE'), transition: 'fill 0.5s' }} />
-            {/* Brazos (Bíceps) */}
-            <rect x="-8" y="38" width="12" height="45" rx="6" fill={getColor('BRAZOS')} style={{ filter: getGlow('BRAZOS'), transition: 'fill 0.5s' }} />
-            <rect x="46" y="38" width="12" height="45" rx="6" fill={getColor('BRAZOS')} style={{ filter: getGlow('BRAZOS'), transition: 'fill 0.5s' }} />
-            {/* Piernas (Cuádriceps) */}
-            <rect x="14" y="112" width="10" height="55" rx="5" fill={getColor('PIERNAS')} style={{ filter: getGlow('PIERNAS'), transition: 'fill 0.5s' }} />
-            <rect x="26" y="112" width="10" height="55" rx="5" fill={getColor('PIERNAS')} style={{ filter: getGlow('PIERNAS'), transition: 'fill 0.5s' }} />
-          </g>
-        </svg>
+    <figure className="flex flex-col items-center gap-2 m-0">
+      <svg viewBox="18 4 84 242" className="h-48 md:h-56 w-auto" role="img" aria-label={`Vista ${label.toLowerCase()}`}>
+        <g stroke={GAP} strokeWidth="1.6" strokeLinejoin="round">
+          <ellipse cx="60" cy="19" rx="10.5" ry="12.5" fill={BODY} />
+          {half}
+          <g transform="translate(120 0) scale(-1 1)">{half}</g>
+        </g>
+      </svg>
+      <figcaption className="text-xs text-ink-3">{label}</figcaption>
+    </figure>
+  );
+};
+
+/* Equilibrio muscular: figura coloreada por volumen y reparto en barras */
+const MuscleHeatmap = ({ data, maxVolume }) => {
+  const names = [...GROUPS, ...Object.keys(data).filter((m) => !GROUPS.includes(m) && data[m] > 0)];
+  const total = names.reduce((acc, m) => acc + (data[m] || 0), 0);
+  const rows = names
+    .map((name) => ({ name, volume: data[name] || 0 }))
+    .sort((a, b) => b.volume - a.volume);
+
+  // Con algo de volumen el músculo ya se distingue del reposo; a partir de ahí escala hasta el acento
+  const colorOf = (group) => {
+    const volume = data[group] || 0;
+    return volume > 0 ? mix(0.25 + 0.75 * (volume / maxVolume)) : mix(0);
+  };
+
+  return (
+    <div className="w-full flex flex-col sm:flex-row items-center gap-5 sm:gap-6">
+      <div className="shrink-0">
+        <div className="flex gap-5">
+          <Figure parts={FRONT} label="Frontal" colorOf={colorOf} />
+          <Figure parts={BACK} label="Dorsal" colorOf={colorOf} />
+        </div>
+        <div className="flex items-center justify-center gap-2 mt-3 text-xs text-ink-3" aria-hidden="true">
+          Menos
+          <span className="w-16 h-1.5 rounded-full" style={{ background: `linear-gradient(to right, ${mix(0)}, ${mix(1)})` }} />
+          Más
+        </div>
       </div>
 
-      {/* BACK */}
-      <div className="flex flex-col items-center w-1/2 border-l border-white/5">
-        <span className="text-[0.55rem] font-black text-white/30 uppercase tracking-widest mb-6">Dorsal</span>
-        <svg viewBox="0 0 100 200" className="w-28 md:w-36 h-auto transition-all duration-500">
-          <g transform="translate(25, 20)">
-            {/* Cabeza */}
-            <circle cx="25" cy="10" r="14" fill="rgba(255,255,255,0.03)" />
-            {/* Hombros (Trapecios) */}
-            <path d="M -2 32 Q 25 24 52 32 L 44 48 L 6 48 Z" fill={getColor('HOMBROS')} style={{ filter: getGlow('HOMBROS'), transition: 'fill 0.5s' }} />
-            {/* Espalda (Dorsales y Lumbar) */}
-            <path d="M 6 50 L 44 50 L 33 108 L 17 108 Z" fill={getColor('ESPALDA')} style={{ filter: getGlow('ESPALDA'), transition: 'fill 0.5s' }} />
-            {/* Brazos (Tríceps) */}
-            <rect x="-8" y="38" width="12" height="45" rx="6" fill={getColor('BRAZOS')} style={{ filter: getGlow('BRAZOS'), transition: 'fill 0.5s' }} />
-            <rect x="46" y="38" width="12" height="45" rx="6" fill={getColor('BRAZOS')} style={{ filter: getGlow('BRAZOS'), transition: 'fill 0.5s' }} />
-            {/* Piernas (Femorales/Gemelos) */}
-            <rect x="14" y="112" width="10" height="55" rx="5" fill={getColor('PIERNAS')} style={{ filter: getGlow('PIERNAS'), transition: 'fill 0.5s' }} />
-            <rect x="26" y="112" width="10" height="55" rx="5" fill={getColor('PIERNAS')} style={{ filter: getGlow('PIERNAS'), transition: 'fill 0.5s' }} />
-          </g>
-        </svg>
-      </div>
+      {total === 0 ? (
+        <p className="flex-1 text-sm text-ink-2 text-center">Aún no hay entrenos en los últimos 30 días.</p>
+      ) : (
+        <ul className="flex-1 w-full space-y-3">
+          {rows.map(({ name, volume }, i) => {
+            const share = Math.round((volume / total) * 100);
+            const width = volume > 0 ? Math.max((volume / maxVolume) * 100, 2) : 0;
+            return (
+              <li key={name} className="grid grid-cols-[4.75rem_1fr_2.5rem] items-center gap-3">
+                <span className={`text-sm truncate ${volume > 0 ? 'text-white' : 'text-ink-3'}`}>{toSentenceCase(name)}</span>
+                <div className="h-2 rounded-full bg-surface-2 overflow-hidden" aria-hidden="true">
+                  <div className="bar-grow h-full rounded-full" style={{ width: `${width}%`, background: colorOf(name), '--i': i }} />
+                </div>
+                <span className={`num text-sm text-right ${volume > 0 ? 'text-ink-2' : 'text-ink-3'}`}>{volume > 0 ? `${share}%` : '–'}</span>
+              </li>
+            );
+          })}
+        </ul>
+      )}
     </div>
   );
 };

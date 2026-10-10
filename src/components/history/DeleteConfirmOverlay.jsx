@@ -1,41 +1,40 @@
 import React from 'react';
-import { motion } from 'framer-motion';
-import { Trash2, AlertCircle, X } from 'lucide-react';
+import { Trash2 } from 'lucide-react';
 
-const DeleteConfirmOverlay = ({ isVisible, onConfirm, onCancel }) => {
+const DeleteConfirmOverlay = ({ isVisible, onConfirm, onCancel, title = '¿Eliminar sesión?' }) => {
   if (!isVisible) return null;
 
   return (
-    <motion.div 
-      initial={{ opacity: 0, scale: 0.9 }}
-      animate={{ opacity: 1, scale: 1 }}
-      exit={{ opacity: 0, scale: 0.9 }}
-      className="absolute inset-0 z-20 flex items-center justify-center p-4 md:p-6"
+    <div
+      className="fixed inset-0 z-[300] bg-black/70 flex items-end md:items-center justify-center p-4"
+      role="dialog"
+      aria-modal="true"
+      onClick={onCancel}
     >
-      <div className="flex flex-col items-center gap-6 text-center w-full max-w-sm bg-[#0A0A0B] p-8 md:p-10 rounded-[2rem] border border-red-500/20 shadow-[0_20px_60px_rgba(0,0,0,0.8)]">
-        <div className="p-4 bg-red-500 shadow-[0_0_40px_rgba(239,68,68,0.4)] rounded-2xl text-black">
-          <AlertCircle size={32} strokeWidth={3} />
-        </div>
-        <div className="space-y-2">
-          <p className="text-xl md:text-2xl font-display font-black text-white uppercase tracking-tight leading-none">¿Eliminar sesión?</p>
-          <p className="text-[0.65rem] md:text-xs font-bold text-white/40 uppercase tracking-widest">Esta acción es irreversible</p>
-        </div>
-        <div className="flex flex-col gap-3 w-full mt-2">
-          <button 
-            onClick={onConfirm}
-            className="w-full py-4 md:py-5 bg-red-500 text-black rounded-2xl font-black text-[0.7rem] md:text-xs uppercase tracking-widest hover:bg-red-400 transition-colors cursor-pointer flex items-center justify-center gap-3 shadow-[0_10px_30px_rgba(239,68,68,0.3)] active:scale-95"
-          >
-            <Trash2 size={18} /> CONFIRMAR BORRADO
-          </button>
-          <button 
+      <div
+        className="w-full max-w-sm bg-surface border border-line rounded-2xl p-5 text-center mb-[var(--safe-bottom)]"
+        onClick={(e) => e.stopPropagation()}
+      >
+        <p className="text-lg font-semibold text-white">{title}</p>
+        <p className="text-sm text-ink-2 mt-1">Esta acción no se puede deshacer.</p>
+        <div className="grid grid-cols-2 gap-2 mt-5">
+          <button
+            type="button"
             onClick={onCancel}
-            className="w-full py-4 md:py-5 bg-white/5 text-white/60 rounded-2xl font-black text-[0.7rem] md:text-xs uppercase tracking-widest hover:bg-white/10 hover:text-white transition-colors cursor-pointer flex items-center justify-center gap-3 active:scale-95"
+            className="h-12 rounded-xl bg-surface-2 hover:bg-surface-3 text-sm font-medium cursor-pointer transition-colors"
           >
-            <X size={18} /> CANCELAR
+            Cancelar
+          </button>
+          <button
+            type="button"
+            onClick={onConfirm}
+            className="h-12 rounded-xl bg-red-500/15 text-red-400 text-sm font-semibold flex items-center justify-center gap-2 cursor-pointer"
+          >
+            <Trash2 size={16} /> Eliminar
           </button>
         </div>
       </div>
-    </motion.div>
+    </div>
   );
 };
 

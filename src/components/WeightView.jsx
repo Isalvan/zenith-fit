@@ -11,7 +11,8 @@ import {
     LineChart as LineChartIcon,
     BarChart3,
 } from 'lucide-react';
-import { doc, onSnapshot } from 'firebase/firestore';
+import { doc, onSnapshot, setDoc } from 'firebase/firestore';
+import { toDateId } from '../utils/dateUtils';
 import { db, auth } from '../firebase';
 import { Card } from './ui/Card';
 import { Button } from './ui/Button';
@@ -26,7 +27,7 @@ const RANGES = [
     { id: '1m', label: '1M' },
     { id: '3m', label: '3M' },
     { id: '1y', label: '1A' },
-    { id: 'all', label: 'TODO' },
+    { id: 'all', label: 'Todo' },
 ];
 
 const MODES = [
@@ -61,14 +62,14 @@ const AnimatedWeight = ({ value }) => {
 
     if (value == null) {
         return (
-            <span className="text-7xl md:text-9xl font-display font-black italic leading-[0.85] text-white/20">
+            <span className="text-7xl md:text-9xl font-display font-semibold leading-tight text-ink-3">
                 —
             </span>
         );
     }
 
     return (
-        <span className="text-7xl md:text-9xl font-display font-black italic leading-[0.85] bg-zenith-gradient bg-clip-text text-transparent">
+        <span className="text-7xl md:text-9xl font-display font-semibold leading-tight text-white">
             {display.toFixed(1)}
         </span>
     );
@@ -77,18 +78,18 @@ const AnimatedWeight = ({ value }) => {
 /* ─── KPI ─────────────────────────────────────────────────────────────── */
 const KPI = ({ label, value, sub, accent = false }) => (
     <div className="flex flex-col gap-1.5 min-w-0">
-        <p className="text-[0.6rem] font-black text-white/30 uppercase tracking-widest truncate">
+        <p className="text-xs font-semibold text-ink-2 truncate">
             {label}
         </p>
         <p
-            className={`text-xl md:text-2xl font-display font-black italic leading-none ${
+            className={`text-xl md:text-2xl font-display font-semibold italic leading-none ${
                 accent ? 'text-accent' : 'text-white'
             }`}
         >
             {value}
         </p>
         {sub && (
-            <p className="text-[0.6rem] font-bold text-white/30 uppercase tracking-wider truncate">
+            <p className="text-xs font-bold text-ink-2 truncate">
                 {sub}
             </p>
         )}
@@ -120,15 +121,15 @@ const DeltaKPI = ({ label, delta, daysAgo, goalDirection }) => {
     const Icon = isUp ? TrendingUp : TrendingDown;
     return (
         <div className="flex flex-col gap-1.5 min-w-0">
-            <p className="text-[0.6rem] font-black text-white/30 uppercase tracking-widest truncate">
+            <p className="text-xs font-semibold text-ink-2 truncate">
                 {label}
             </p>
-            <p className={`text-xl md:text-2xl font-display font-black italic leading-none ${color} flex items-center gap-2`}>
+            <p className={`text-xl md:text-2xl font-display font-semibold leading-none ${color} flex items-center gap-2`}>
                 <Icon size={18} />
                 {isUp ? '+' : ''}{delta.toFixed(1)} kg
             </p>
             {daysAgo != null && (
-                <p className="text-[0.6rem] font-bold text-white/30 uppercase tracking-wider truncate">
+                <p className="text-xs font-bold text-ink-2 truncate">
                     hace {daysAgo} d.
                 </p>
             )}
@@ -150,42 +151,37 @@ const WeightHero = ({ derived, daysSinceLast, onLog, goalDirection }) => {
 
     return (
         <motion.header
-            initial={{ opacity: 0, y: -10 }}
-            animate={{ opacity: 1, y: 0 }}
-            className="mb-10 md:mb-16"
+            className="mb-5 md:mb-8"
         >
             <div className="flex items-center justify-between mb-6">
                 <div className="flex items-center gap-2">
                     <Scale size={14} className="text-accent" />
-                    <span className="text-xs md:text-sm font-black tracking-[0.3em] uppercase text-white/30">
+                    <span className="text-xs md:text-sm font-semibold text-ink-2">
                         Registro de peso
                     </span>
                 </div>
-                <Badge variant="muted" className="text-[0.55rem] md:text-xs tracking-[0.2em] font-black uppercase">
-                    Body Tracking
-                </Badge>
             </div>
 
             <div className="flex flex-col md:flex-row md:items-end justify-between gap-8 mb-10">
                 <div>
-                    <p className="text-white/20 font-display font-black text-sm md:text-base uppercase tracking-[0.15em] italic mb-2">
+                    <p className="text-ink-3 font-display font-semibold text-sm md:text-base mb-2">
                         {latest ? 'Último registro' : 'Sin registros'}
                     </p>
                     <div className="flex items-baseline gap-3">
                         <AnimatedWeight value={latest?.weight ?? null} />
                         {latest && (
-                            <span className="text-2xl md:text-4xl font-display font-black italic text-white/20">
+                            <span className="text-2xl md:text-4xl font-display font-semibold text-ink-3">
                                 kg
                             </span>
                         )}
                     </div>
                     {latest && (
-                        <p className="text-[0.65rem] md:text-xs font-bold text-white/30 uppercase tracking-widest mt-3">
+                        <p className="text-xs font-bold text-ink-2 mt-3">
                             {lastStr} · hace {daysSinceLast} {daysSinceLast === 1 ? 'día' : 'días'}
                         </p>
                     )}
                     {!latest && (
-                        <p className="text-xs md:text-sm text-white/40 mt-4 max-w-md font-medium leading-relaxed uppercase tracking-widest">
+                        <p className="text-xs md:text-sm text-ink-2 mt-4 max-w-md font-medium leading-relaxed ">
                             Registra cuando quieras — semanal, mensual, a tu ritmo.
                         </p>
                     )}
@@ -194,7 +190,7 @@ const WeightHero = ({ derived, daysSinceLast, onLog, goalDirection }) => {
                 <div className="flex-shrink-0">
                     <Button
                         onClick={onLog}
-                        className="px-8 py-6 md:py-7 text-base font-black italic shadow-[0_15px_40px_rgba(var(--accent-rgb),0.3)] bg-accent text-black border-none"
+                        className="px-8 py-6 md:py-7 text-base font-semibold bg-accent text-black border-none"
                         icon={Plus}
                     >
                         {latest && daysSinceLast === 0 ? 'Actualizar hoy' : 'Nuevo pesaje'}
@@ -203,7 +199,7 @@ const WeightHero = ({ derived, daysSinceLast, onLog, goalDirection }) => {
             </div>
 
             {latest && (
-                <div className="grid grid-cols-2 md:grid-cols-5 gap-4 md:gap-6 p-5 md:p-7 rounded-3xl bg-white/[0.02] border border-white/5">
+                <div className="grid grid-cols-2 md:grid-cols-5 gap-4 md:gap-6 p-5 md:p-7 rounded-2xl bg-surface border border-line">
                     <KPI 
                         label="Peso Tendencial (7D)" 
                         value={trend7d != null ? `${trend7d.toFixed(1)} kg` : '—'} 
@@ -231,7 +227,7 @@ const WeightHero = ({ derived, daysSinceLast, onLog, goalDirection }) => {
                 </div>
             )}
 
-            <p className="text-[0.55rem] font-black text-white/15 uppercase tracking-[0.4em] mt-4 text-right">
+            <p className="text-xs font-semibold text-white/15 mt-4 text-right">
                 Hoy: {todayStr}
             </p>
         </motion.header>
@@ -240,23 +236,23 @@ const WeightHero = ({ derived, daysSinceLast, onLog, goalDirection }) => {
 
 /* ─── Empty state ─────────────────────────────────────────────────────── */
 const EmptyState = ({ onLog }) => (
-    <Card className="p-10 md:p-16 rounded-3xl md:rounded-[2.5rem] border-white/5 bg-white/[0.01] text-center">
+    <Card className="p-10 md:p-16 rounded-2xl border-line bg-surface text-center">
         <div className="flex flex-col items-center gap-6 max-w-md mx-auto">
             <div className="p-5 bg-accent/10 rounded-2xl text-accent">
                 <Scale size={32} strokeWidth={2.5} />
             </div>
             <div className="space-y-3">
-                <h3 className="text-2xl md:text-4xl font-display font-black uppercase tracking-tight italic">
+                <h3 className="text-2xl md:text-4xl font-display font-semibold tracking-tight ">
                     Registra tu primer pesaje.
                 </h3>
-                <p className="text-xs md:text-sm text-white/40 uppercase tracking-widest font-bold leading-relaxed">
+                <p className="text-xs md:text-sm text-ink-2 font-bold leading-relaxed">
                     Sin presión de cadencia. Cuando quieras, donde quieras —<br />
                     el progreso se ve a largo plazo.
                 </p>
             </div>
             <Button
                 onClick={onLog}
-                className="mt-2 px-8 py-5 text-base font-black italic shadow-[0_15px_40px_rgba(var(--accent-rgb),0.3)] bg-accent text-black border-none"
+                className="mt-2 px-8 py-5 text-base font-semibold bg-accent text-black border-none"
                 icon={Plus}
             >
                 Crear primer registro
@@ -268,15 +264,15 @@ const EmptyState = ({ onLog }) => (
 /* ─── Chart controls ──────────────────────────────────────────────────── */
 const ChartControls = ({ range, setRange, mode, setMode }) => (
     <div className="flex flex-wrap items-center justify-between gap-3">
-        <div className="flex items-center gap-1 p-1 rounded-xl bg-white/[0.02] border border-white/5">
+        <div className="flex items-center gap-1 p-1 rounded-xl bg-surface border border-line">
             {RANGES.map((r) => (
                 <button
                     key={r.id}
                     onClick={() => setRange(r.id)}
-                    className={`px-3 py-1.5 rounded-lg text-[0.6rem] font-black uppercase tracking-widest transition-all ${
+                    className={`px-3 py-1.5 rounded-lg text-[0.6rem] font-semibold uppercase  transition-all ${
                         range === r.id
                             ? 'bg-accent/15 text-accent'
-                            : 'text-white/40 hover:text-white/70'
+                            : 'text-ink-2 hover:text-white/70'
                     }`}
                 >
                     {r.label}
@@ -284,17 +280,17 @@ const ChartControls = ({ range, setRange, mode, setMode }) => (
             ))}
         </div>
 
-        <div className="flex items-center gap-1 p-1 rounded-xl bg-white/[0.02] border border-white/5">
+        <div className="flex items-center gap-1 p-1 rounded-xl bg-surface border border-line">
             {MODES.map((m) => {
                 const Icon = m.icon;
                 return (
                     <button
                         key={m.id}
                         onClick={() => setMode(m.id)}
-                        className={`px-3 py-1.5 rounded-lg text-[0.6rem] font-black uppercase tracking-widest transition-all flex items-center gap-1.5 ${
+                        className={`px-3 py-1.5 rounded-lg text-[0.6rem] font-semibold uppercase  transition-all flex items-center gap-1.5 ${
                             mode === m.id
                                 ? 'bg-accent/15 text-accent'
-                                : 'text-white/40 hover:text-white/70'
+                                : 'text-ink-2 hover:text-white/70'
                         }`}
                     >
                         <Icon size={11} />
@@ -307,6 +303,65 @@ const ChartControls = ({ range, setRange, mode, setMode }) => (
 );
 
 /* ─── WeightView ──────────────────────────────────────────────────────── */
+/* Peso objetivo: se edita aquí y se guarda en los ajustes del usuario */
+const TargetWeightRow = ({ value }) => {
+    const [draft, setDraft] = useState(null);
+    const isEditing = draft !== null;
+
+    const save = async () => {
+        if (!auth.currentUser) return;
+        const parsed = parseFloat(String(draft).replace(',', '.'));
+        try {
+            await setDoc(
+                doc(db, 'user_settings', auth.currentUser.uid),
+                { targetWeight: isNaN(parsed) || parsed <= 0 ? null : parsed, updatedAt: new Date() },
+                { merge: true }
+            );
+            setDraft(null);
+        } catch (err) {
+            console.error('Error al guardar el peso objetivo:', err);
+        }
+    };
+
+    return (
+        <div className="reveal bg-surface border border-line rounded-2xl p-4 mb-3 flex items-center gap-3">
+            <div className="w-10 h-10 rounded-xl bg-accent/10 text-accent flex items-center justify-center shrink-0">
+                <Target size={20} />
+            </div>
+            <div className="flex-1 min-w-0">
+                <p className="text-sm text-ink-2">Peso objetivo</p>
+                {isEditing ? (
+                    <input
+                        autoFocus
+                        type="number"
+                        inputMode="decimal"
+                        step="0.1"
+                        value={draft}
+                        onChange={(e) => setDraft(e.target.value)}
+                        onKeyDown={(e) => e.key === 'Enter' && save()}
+                        placeholder="kg"
+                        className="w-28 h-10 mt-1 px-3 rounded-lg bg-surface-2 border border-transparent text-white num font-semibold focus:outline-none focus:border-accent select-text"
+                    />
+                ) : (
+                    <p className="num text-lg font-semibold">{value ? `${value} kg` : 'Sin definir'}</p>
+                )}
+            </div>
+            {isEditing && (
+                <button type="button" onClick={() => setDraft(null)} className="h-10 px-3 rounded-xl text-sm font-medium text-ink-2 cursor-pointer">
+                    Cancelar
+                </button>
+            )}
+            <button
+                type="button"
+                onClick={() => (isEditing ? save() : setDraft(value ? String(value) : ''))}
+                className={`h-10 px-4 rounded-xl text-sm font-medium cursor-pointer ${isEditing ? 'bg-accent text-black font-semibold' : 'bg-surface-2 hover:bg-surface-3'}`}
+            >
+                {isEditing ? 'Guardar' : (value ? 'Cambiar' : 'Definir')}
+            </button>
+        </div>
+    );
+};
+
 const WeightView = () => {
     const weightLog = useWeightLog();
     const { entries, loading, upsertEntry, deleteEntry, latest, daysSinceLast } = weightLog;
@@ -319,6 +374,7 @@ const WeightView = () => {
 
     const [targetWeight, setTargetWeight] = useState(null);
     const [goalDirection, setGoalDirection] = useState(null);
+    const [legacyWeight, setLegacyWeight] = useState(null);
 
     useEffect(() => {
         if (!auth.currentUser) return;
@@ -328,6 +384,8 @@ const WeightView = () => {
             const data = snap.data();
             const t = parseFloat(data.targetWeight);
             setTargetWeight(isNaN(t) || t <= 0 ? null : t);
+            const legacy = parseFloat(data.weight);
+            setLegacyWeight(isNaN(legacy) || legacy <= 0 ? null : legacy);
             const g = (data.goal || '').toLowerCase();
             if (g.includes('grasa') || g.includes('definici')) setGoalDirection('lose');
             else if (g.includes('hipertrofia') || g.includes('músculo') || g.includes('musculo'))
@@ -373,7 +431,7 @@ const WeightView = () => {
     if (loading) return null;
 
     return (
-        <div className="max-w-[1400px] mx-auto px-4 md:px-[5%] py-8 md:py-16 pb-32 select-none">
+        <div className="max-w-[1400px] mx-auto px-4 md:px-8 pt-5 md:pt-10 pb-8 select-none">
             <WeightHero
                 derived={derived}
                 daysSinceLast={daysSinceLast}
@@ -381,17 +439,31 @@ const WeightView = () => {
                 goalDirection={goalDirection}
             />
 
+            <TargetWeightRow value={targetWeight} />
+
             {entries.length === 0 ? (
-                <EmptyState onLog={openLog} />
+                <>
+                    <EmptyState onLog={openLog} />
+                    {legacyWeight && (
+                        <button
+                            type="button"
+                            onClick={() => upsertEntry({ date: toDateId(new Date()), weight: legacyWeight, note: 'Importado del perfil' })}
+                            className="w-full h-12 mt-3 rounded-xl bg-surface-2 hover:bg-surface-3 text-sm font-medium flex items-center justify-center gap-2 transition-colors cursor-pointer"
+                        >
+                            <Scale size={16} className="text-ink-2" />
+                            Usar {legacyWeight} kg del perfil antiguo como primer registro
+                        </button>
+                    )}
+                </>
             ) : (
-                <div className="space-y-6 md:space-y-12">
-                    <Card className="p-0 overflow-hidden rounded-3xl md:rounded-[2.5rem] border-white/5">
-                        <div className="p-6 md:p-8 flex flex-wrap justify-between items-center gap-4 border-b border-white/5 bg-white/[0.02]">
+                <div className="space-y-3 md:space-y-5">
+                    <Card className="p-0 overflow-hidden rounded-2xl border-line">
+                        <div className="p-4 md:p-6 flex flex-wrap justify-between items-center gap-4 border-b border-line bg-surface">
                             <div className="flex items-center gap-4">
                                 <div className="p-2 bg-accent/10 rounded-xl">
                                     <TrendingUp size={16} className="text-accent" />
                                 </div>
-                                <h2 className="text-xs md:text-sm font-black text-white/60 tracking-[0.3em] uppercase">
+                                <h2 className="text-xs md:text-sm font-semibold text-white/60 ">
                                     Evolución
                                 </h2>
                             </div>
@@ -407,15 +479,15 @@ const WeightView = () => {
                         </div>
                     </Card>
 
-                    <Card className="p-0 overflow-hidden rounded-3xl md:rounded-[2.5rem] border-white/5">
-                        <div className="p-6 md:p-8 flex items-center gap-4 border-b border-white/5 bg-white/[0.02]">
+                    <Card className="p-0 overflow-hidden rounded-2xl border-line">
+                        <div className="p-4 md:p-6 flex items-center gap-4 border-b border-line bg-surface">
                             <div className="p-2 bg-accent/10 rounded-xl">
                                 <Calendar size={16} className="text-accent" />
                             </div>
-                            <h2 className="text-xs md:text-sm font-black text-white/60 tracking-[0.3em] uppercase">
+                            <h2 className="text-xs md:text-sm font-semibold text-white/60 ">
                                 Historial
                             </h2>
-                            <span className="ml-auto text-[0.6rem] font-black text-white/30 uppercase tracking-widest">
+                            <span className="ml-auto text-xs font-semibold text-ink-2 ">
                                 {entries.length} {entries.length === 1 ? 'registro' : 'registros'}
                             </span>
                         </div>

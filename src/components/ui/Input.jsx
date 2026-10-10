@@ -12,16 +12,19 @@ export const Input = ({
   className, 
   error,
   label,
-  name
+  name,
+  id: idProp,
+  ...rest
 }) => {
-  const id = useId();
+  const generatedId = useId();
+  const id = idProp || generatedId;
   
   return (
     <div className="space-y-1 w-full">
       {label && (
         <label 
           htmlFor={id} 
-          className="text-[0.6rem] font-bold text-white/30 uppercase tracking-widest block px-1"
+          className="text-xs font-medium text-ink-2 block px-1"
         >
           {label}
         </label>
@@ -33,8 +36,9 @@ export const Input = ({
         placeholder={placeholder}
         value={value}
         onChange={onChange}
+        {...rest}
         className={cn(
-          "w-full bg-white/5 border border-white/10 p-3 rounded-lg text-white focus:outline-none focus:border-accent focus:bg-white/10 transition-all placeholder:text-white/20 text-sm min-h-[44px]",
+          "w-full bg-surface-2 border border-transparent p-3 rounded-xl text-white focus:outline-none focus:border-accent transition-colors placeholder:text-ink-3 text-sm min-h-[44px]",
           error && "border-red-500/50",
           className
         )}

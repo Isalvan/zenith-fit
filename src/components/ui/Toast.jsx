@@ -55,7 +55,7 @@ export function ToastProvider({ children }) {
                 <span className="text-xs font-semibold text-white/90 flex-1 leading-relaxed">{message}</span>
                 <button
                   onClick={() => dismiss(id)}
-                  className="text-white/30 hover:text-white/60 transition-colors shrink-0 mt-0.5"
+                  className="text-ink-2 hover:text-white/60 transition-colors shrink-0 mt-0.5"
                 >
                   <X size={14} />
                 </button>

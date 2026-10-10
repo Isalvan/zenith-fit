@@ -1,0 +1,4 @@
+# Falsos positivos de la regla generic-api-key: el nombre de una serie de la grafica de 1RM en StatsView
+# (no es una credencial) y el comentario de este mismo archivo que lo citaba en un commit anterior.
+ce6b77c1eecde54f0007988becab2341ddd00a5d:src/components/StatsView.jsx:generic-api-key:420
+581bbc738934e2023ce7e04e4cce831c2c3c847b:.gitleaksignore:generic-api-key:1
