@@ -34,6 +34,15 @@ const WeightView = lazy(viewLoaders.weight);
 const AchievementsView = lazy(viewLoaders.achievements);
 const CardioLogger = lazy(viewLoaders.cardio);
 const McpAuthorize = lazy(() => import('./components/McpAuthorize'));
+const Landing = lazy(() => import('./components/Landing'));
+
+// Sin sesión se enseña la landing, salvo a quien ya viene a entrar: enlace #entrar,
+// consentimiento del MCP o la app instalada (ahí la landing solo estorba)
+const wantsLogin = () =>
+  window.location.hash === '#entrar'
+  || window.location.pathname === '/mcp-authorize'
+  || window.matchMedia?.('(display-mode: standalone)').matches === true
+  || window.navigator.standalone === true;
 
 // Pantallas principales: una vez visitadas siguen montadas (ocultas), así volver a ellas es inmediato
 const TAB_VIEWS = ['dashboard', 'routines', 'stats', 'history', 'weight', 'profile', 'export', 'achievements'];
@@ -65,6 +74,7 @@ function App() {
   const [visitedViews, setVisitedViews] = useState(() => new Set(['dashboard']));
   const [logoutModalOpen, setLogoutModalOpen] = useState(false);
   const [isLoggingOut, setIsLoggingOut] = useState(false);
+  const [loginRequested, setLoginRequested] = useState(wantsLogin);
 
   useEffect(() => {
     const unsubscribe = setupLogoutListener(() => {
@@ -72,6 +82,20 @@ function App() {
     });
     return () => unsubscribe();
   }, []);
+
+  // Los botones «Entrar» de la landing son enlaces a #entrar: el botón atrás vuelve a ella
+  useEffect(() => {
+    const syncLoginRequest = () => setLoginRequested(wantsLogin());
+    window.addEventListener('hashchange', syncLoginRequest);
+    return () => window.removeEventListener('hashchange', syncLoginRequest);
+  }, []);
+
+  // Con la sesión abierta, #entrar ya no pinta nada en la barra de direcciones
+  useEffect(() => {
+    if (user && window.location.hash === '#entrar') {
+      window.history.replaceState(null, '', window.location.pathname + window.location.search);
+    }
+  }, [user]);
 
   const handleConfirmLogout = async (forceWipe) => {
     setIsLoggingOut(true);
@@ -143,7 +167,20 @@ function App() {
   }
 
   if (!user) {
-    return <Auth />;
+    if (!loginRequested) {
+      return (
+        <ErrorBoundary>
+          <Suspense fallback={<div className="min-h-screen bg-background" />}>
+            <Landing />
+          </Suspense>
+        </ErrorBoundary>
+      );
+    }
+    const backToLanding = () => {
+      window.history.pushState(null, '', window.location.pathname + window.location.search);
+      setLoginRequested(false);
+    };
+    return <Auth onBack={window.location.hash === '#entrar' ? backToLanding : undefined} />;
   }
 
   // Consentimiento OAuth del MCP (ChatGPT u otros clientes): pantalla independiente.

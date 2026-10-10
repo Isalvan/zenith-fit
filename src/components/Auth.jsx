@@ -1,12 +1,12 @@
 import React, { useState } from 'react';
 import { auth, googleProvider } from '../firebase';
 import { signInWithPopup, signOut, setPersistence, browserLocalPersistence, browserSessionPersistence } from 'firebase/auth';
-import { Chrome, Hexagon, AlertCircle, ShieldCheck, Monitor, Laptop } from 'lucide-react';
+import { Chrome, Hexagon, AlertCircle, ShieldCheck, Monitor, Laptop, ArrowLeft } from 'lucide-react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { Card } from './ui/Card';
 import { useAuth, isAuthorizedUser } from '../hooks/useAuth';
 
-const Auth = () => {
+const Auth = ({ onBack }) => {
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(false);
   const [rememberDevice, setRememberDevice] = useState(true);
@@ -154,6 +154,15 @@ const Auth = () => {
             transition={{ delay: 0.5 }}
             className="mt-12 text-center"
         >
+            {onBack && (
+                <button
+                    type="button"
+                    onClick={onBack}
+                    className="mb-5 mx-auto h-11 px-4 rounded-xl text-sm font-medium text-ink-2 hover:text-white hover:bg-white/5 flex items-center gap-2 cursor-pointer"
+                >
+                    <ArrowLeft size={16} /> Volver a la portada
+                </button>
+            )}
             <p className="text-xs font-semibold text-white/10 ">
                 Zenith Fit
             </p>
