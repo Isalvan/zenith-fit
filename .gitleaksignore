@@ -1,0 +1,2 @@
+# Falso positivo: dataKey="theoretical1RM" es el nombre de una serie de Recharts, no una credencial.
+ce6b77c1eecde54f0007988becab2341ddd00a5d:src/components/StatsView.jsx:generic-api-key:420
