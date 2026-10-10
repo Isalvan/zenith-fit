@@ -4,7 +4,7 @@ import { db, auth } from '../firebase';
 import { Card } from './ui/Card';
 import { Button } from './ui/Button';
 import { Badge } from './ui/Badge';
-import { ClipboardList, Plus, Play, Trash2, Dumbbell, Edit2, CalendarDays, FileJson, Copy, UploadCloud, Download, BookOpen, RotateCw } from 'lucide-react';
+import { ClipboardList, Plus, Play, Trash2, Dumbbell, Edit2, CalendarDays, FileJson, Copy, UploadCloud, Download, BookOpen, RotateCw, MoreHorizontal } from 'lucide-react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { EXERCISES as STATIC_EXERCISES } from '../db/exercises';
 import { useToast } from './ui/Toast';
@@ -62,6 +62,7 @@ const EXAMPLE_ROUTINE = [
 ];
 
 const JsonImportExportModal = ({ isOpen, onClose, routines, onImport, onReplaceExercises, initialTargetRoutineId }) => {
+  const toast = useToast();
   const [jsonInput, setJsonInput] = useState('');
   const [error, setError] = useState('');
   const [importMode, setImportMode] = useState('new'); // 'new', 'replace'
@@ -164,21 +165,21 @@ const JsonImportExportModal = ({ isOpen, onClose, routines, onImport, onReplaceE
     <div className="fixed inset-0 z-[200] flex items-center justify-center p-4 bg-black/80 backdrop-blur-sm">
       <Card className="w-full max-w-2xl bg-black border-accent/30 p-6 max-h-[90vh] flex flex-col">
         <div className="flex justify-between items-center mb-4">
-          <h2 className="text-xl font-display font-black uppercase tracking-widest text-white">Importar / Exportar JSON</h2>
-          <button onClick={onClose} className="text-white/40 hover:text-white p-2">✕</button>
+          <h2 className="text-xl font-display font-semibold text-white">Importar / Exportar JSON</h2>
+          <button onClick={onClose} className="text-ink-2 hover:text-white p-2">✕</button>
         </div>
 
         {/* Mode Switcher */}
-        <div className="flex gap-2 mb-4 bg-white/5 p-1 rounded-xl">
+        <div className="flex gap-2 mb-4 bg-surface-2 p-1 rounded-xl">
           <button
             onClick={() => setImportMode('new')}
-            className={`flex-1 py-2 px-3 rounded-lg text-xs font-black uppercase transition-all cursor-pointer ${importMode === 'new' ? 'bg-accent text-black' : 'text-white/40 hover:text-white'}`}
+            className={`flex-1 py-2 px-3 rounded-lg text-xs font-semibold transition-all cursor-pointer ${importMode === 'new' ? 'bg-accent text-black' : 'text-ink-2 hover:text-white'}`}
           >
             Crear Nuevas Rutinas
           </button>
           <button
             onClick={() => setImportMode('replace')}
-            className={`flex-1 py-2 px-3 rounded-lg text-xs font-black uppercase transition-all cursor-pointer ${importMode === 'replace' ? 'bg-accent text-black' : 'text-white/40 hover:text-white'}`}
+            className={`flex-1 py-2 px-3 rounded-lg text-xs font-semibold transition-all cursor-pointer ${importMode === 'replace' ? 'bg-accent text-black' : 'text-ink-2 hover:text-white'}`}
           >
             Reemplazar Ejercicios de Rutina
           </button>
@@ -187,13 +188,13 @@ const JsonImportExportModal = ({ isOpen, onClose, routines, onImport, onReplaceE
         {/* Routine Selector for Replace Mode */}
         {importMode === 'replace' && (
           <div className="mb-4 p-3 rounded-xl bg-accent/10 border border-accent/20">
-            <label className="text-[0.6rem] font-black uppercase text-accent tracking-widest block mb-1.5">
+            <label className="text-xs font-semibold text-accent block mb-1.5">
               Rutina a actualizar
             </label>
             <select
               value={selectedRoutineId}
               onChange={(e) => setSelectedRoutineId(e.target.value)}
-              className="w-full p-2.5 bg-black border border-accent/30 rounded-xl text-white font-bold text-xs uppercase outline-none focus:border-accent"
+              className="w-full p-2.5 bg-black border border-accent/30 rounded-xl text-white font-bold text-xs outline-none focus:border-accent"
             >
               {routines.map(r => (
                 <option key={r.id} value={r.id} className="bg-black text-white">
@@ -201,21 +202,21 @@ const JsonImportExportModal = ({ isOpen, onClose, routines, onImport, onReplaceE
                 </option>
               ))}
             </select>
-            <p className="text-[0.65rem] text-white/60 font-bold uppercase tracking-wider mt-2">
+            <p className="text-xs text-white/60 font-bold mt-2">
               Se actualizarán únicamente los ejercicios de <span className="text-accent">{targetRoutineObj?.name || 'esta rutina'}</span>. El nombre, su día en el plan semanal y sus metadatos se mantendrán intactos.
             </p>
           </div>
         )}
         
         <div className="flex gap-2 mb-4 overflow-x-auto pb-2 custom-scrollbar">
-          <Button variant="secondary" onClick={handleExport} icon={Download} className="text-[0.65rem] flex-shrink-0">Mis Rutinas</Button>
-          <Button variant="secondary" onClick={handleExample} icon={FileJson} className="text-[0.65rem] flex-shrink-0">Ver Ejemplo</Button>
-          <Button variant="secondary" onClick={handleDictionary} icon={BookOpen} className="text-[0.65rem] flex-shrink-0 text-accent/80 border-accent/20">Diccionario Ejercicios</Button>
-          <Button variant="secondary" onClick={copyToClipboard} icon={Copy} className="text-[0.65rem] flex-shrink-0 ml-auto">Copiar</Button>
+          <Button variant="secondary" onClick={handleExport} icon={Download} className="text-xs flex-shrink-0">Mis Rutinas</Button>
+          <Button variant="secondary" onClick={handleExample} icon={FileJson} className="text-xs flex-shrink-0">Ver Ejemplo</Button>
+          <Button variant="secondary" onClick={handleDictionary} icon={BookOpen} className="text-xs flex-shrink-0 text-accent/80 border-accent/20">Diccionario Ejercicios</Button>
+          <Button variant="secondary" onClick={copyToClipboard} icon={Copy} className="text-xs flex-shrink-0 ml-auto">Copiar</Button>
         </div>
 
         <textarea
-          className="flex-1 w-full bg-white/5 border border-white/10 rounded-xl p-4 text-white font-mono text-sm focus:outline-none focus:border-accent resize-none min-h-[220px]"
+          className="flex-1 w-full bg-surface-2 border border-line rounded-xl p-4 text-white font-mono text-sm focus:outline-none focus:border-accent resize-none min-h-[220px]"
           value={jsonInput}
           onChange={(e) => setJsonInput(e.target.value)}
           placeholder={importMode === 'replace' ? "Pega aquí el JSON de ejercicios o rutina a importar en esta plantilla..." : "Pega aquí tu JSON de rutinas..."}
@@ -224,10 +225,10 @@ const JsonImportExportModal = ({ isOpen, onClose, routines, onImport, onReplaceE
         {error && <p className="text-red-500 text-xs mt-2 font-bold">{error}</p>}
 
         <div className="mt-4 flex gap-3">
-          <Button onClick={handleImport} className="flex-1 bg-accent text-black font-black uppercase" icon={UploadCloud}>
+          <Button onClick={handleImport} className="flex-1 bg-accent text-black font-semibold " icon={UploadCloud}>
             {importMode === 'replace' ? `Reemplazar Ejercicios en "${targetRoutineObj?.name || 'Rutina'}"` : 'Importar Rutinas'}
           </Button>
-          <Button onClick={onClose} variant="ghost" className="uppercase text-xs font-black text-white/40">Cancelar</Button>
+          <Button onClick={onClose} variant="ghost" className=" text-xs font-semibold text-ink-2">Cancelar</Button>
         </div>
       </Card>
     </div>
@@ -392,7 +393,7 @@ const WeeklyPlanner = ({ routines }) => {
         <div className="p-2 bg-accent/10 rounded-xl">
           <Copy size={20} className="text-accent" />
         </div>
-        <h2 className="text-xl font-display font-black tracking-tight uppercase">Mis Plantillas</h2>
+        <h2 className="text-xl font-display font-semibold tracking-tight ">Mis Plantillas</h2>
       </div>
 
       <div className="mb-8 -mx-4 px-4 md:mx-0 md:px-0">
@@ -414,8 +415,8 @@ const WeeklyPlanner = ({ routines }) => {
                 <Card key={tpl.id} className="min-w-[240px] p-4 flex-shrink-0 border-accent/20 bg-accent/5 group">
                   <div className="flex justify-between items-start mb-4">
                     <div>
-                      <h3 className="text-sm font-bold tracking-tight uppercase">{tpl.name}</h3>
-                      <p className="text-[0.6rem] text-white/40 font-bold uppercase tracking-widest mt-1">
+                      <h3 className="text-sm font-bold tracking-tight ">{tpl.name}</h3>
+                      <p className="text-xs text-ink-2 font-bold mt-1">
                         {tplWeeksCount} {tplWeeksCount === 1 ? 'Semana' : 'Semanas'} • {activeDays} Días Activos
                       </p>
                     </div>
@@ -423,20 +424,20 @@ const WeeklyPlanner = ({ routines }) => {
                       <Trash2 size={14} />
                     </button>
                   </div>
-                  <Button onClick={() => activateTemplate(tpl)} className="w-full text-xs font-black bg-accent/10 text-accent hover:bg-accent hover:text-black py-2">
-                    ACTIVAR
+                  <Button onClick={() => activateTemplate(tpl)} className="w-full text-xs font-semibold bg-accent/10 text-accent hover:bg-accent hover:text-black py-2">
+                    Activar
                   </Button>
                 </Card>
               );
             })}
           </div>
         ) : (
-           <p className="text-xs text-white/40 uppercase tracking-widest mb-4">No tienes plantillas guardadas.</p>
+           <p className="text-xs text-ink-2 mb-4">No tienes plantillas guardadas.</p>
         )}
       </div>
 
       {/* Cycle & Planning Config Card */}
-      <Card className="p-5 md:p-6 mb-8 border-accent/20 bg-gradient-to-br from-accent/[0.03] to-transparent rounded-3xl">
+      <Card className="p-5 md:p-6 mb-8 border-accent/20 bg-gradient-to-br from-accent/[0.03] to-transparent rounded-2xl">
         {/* Top Header Bar: Title + Save Button */}
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 mb-6">
           <div className="flex items-center gap-3">
@@ -445,14 +446,14 @@ const WeeklyPlanner = ({ routines }) => {
             </div>
             <div>
               <div className="flex items-center gap-2.5 flex-wrap">
-                <h2 className="text-xl md:text-2xl font-display font-black tracking-tight uppercase">
+                <h2 className="text-xl md:text-2xl font-display font-semibold tracking-tight ">
                   Planificación del Ciclo
                 </h2>
-                <Badge variant="primary" className="text-[0.6rem] font-black uppercase bg-accent/10 text-accent border-accent/20">
-                  {planData.weeksCount} {planData.weeksCount === 1 ? 'SEMANA' : 'SEMANAS'}
+                <Badge variant="primary" className="text-xs font-semibold bg-accent/10 text-accent border-accent/20">
+                  {planData.weeksCount} {planData.weeksCount === 1 ? 'semana' : 'semanas'}
                 </Badge>
               </div>
-              <p className="text-[0.65rem] text-white/40 font-bold uppercase tracking-widest mt-0.5">
+              <p className="text-xs text-ink-2 font-bold mt-0.5">
                 Organiza tu rotación de entrenamiento
               </p>
             </div>
@@ -462,7 +463,7 @@ const WeeklyPlanner = ({ routines }) => {
             <Button
               variant="ghost"
               onClick={() => setIsSavingTemplate(true)}
-              className="text-xs font-black uppercase text-accent border border-accent/30 hover:bg-accent hover:text-black transition-all px-4 py-2 self-start sm:self-auto"
+              className="text-xs font-semibold text-accent border border-accent/30 hover:bg-accent hover:text-black transition-all px-4 py-2 self-start sm:self-auto"
             >
               Guardar Ciclo
             </Button>
@@ -473,14 +474,14 @@ const WeeklyPlanner = ({ routines }) => {
                 placeholder="Nombre plantilla..."
                 value={newTemplateName}
                 onChange={e => setNewTemplateName(e.target.value)}
-                className="bg-black/60 border border-white/20 p-2 px-3 rounded-xl text-white outline-none focus:border-accent text-xs font-bold uppercase"
+                className="bg-black/60 border border-white/20 p-2 px-3 rounded-xl text-white outline-none focus:border-accent text-xs font-bold "
                 autoFocus
                 onKeyDown={e => e.key === 'Enter' && saveAsTemplate()}
               />
-              <Button onClick={saveAsTemplate} className="text-xs px-3 py-2 bg-accent text-black font-black uppercase">
+              <Button onClick={saveAsTemplate} className="text-xs px-3 py-2 bg-accent text-black font-semibold ">
                 Guardar
               </Button>
-              <Button onClick={() => setIsSavingTemplate(false)} variant="ghost" className="text-xs px-2 text-white/40">
+              <Button onClick={() => setIsSavingTemplate(false)} variant="ghost" className="text-xs px-2 text-ink-2">
                 ✕
               </Button>
             </div>
@@ -488,18 +489,18 @@ const WeeklyPlanner = ({ routines }) => {
         </div>
 
         {/* Cycle Length Segmented Selector */}
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pt-4 border-t border-white/5">
-          <span className="text-xs font-black uppercase tracking-widest text-white/40">Duración del ciclo:</span>
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pt-4 border-t border-line">
+          <span className="text-xs font-semibold text-ink-2">Duración del ciclo:</span>
 
-          <div className="flex items-center gap-1.5 p-1.5 bg-black/40 border border-white/10 rounded-2xl flex-wrap">
+          <div className="flex items-center gap-1.5 p-1.5 bg-black/40 border border-line rounded-2xl flex-wrap">
             {[1, 2, 3].map(num => (
               <button
                 key={num}
                 onClick={() => { setShowCustomWeeksInput(false); updateWeeksCount(num); }}
-                className={`px-4 py-1.5 rounded-xl text-xs font-black uppercase transition-all ${
+                className={`px-4 py-1.5 rounded-xl text-xs font-semibold uppercase transition-all ${
                   planData.weeksCount === num && !showCustomWeeksInput
-                    ? 'bg-accent text-black shadow-md shadow-accent/20'
-                    : 'text-white/60 hover:text-white hover:bg-white/5'
+                    ? 'bg-accent text-black shadow-md '
+                    : 'text-white/60 hover:text-white hover:bg-surface-2'
                 }`}
               >
                 {num} {num === 1 ? 'Semana' : 'Semanas'}
@@ -509,10 +510,10 @@ const WeeklyPlanner = ({ routines }) => {
             {!showCustomWeeksInput ? (
               <button
                 onClick={() => setShowCustomWeeksInput(true)}
-                className={`px-4 py-1.5 rounded-xl text-xs font-black uppercase transition-all ${
+                className={`px-4 py-1.5 rounded-xl text-xs font-semibold uppercase transition-all ${
                   planData.weeksCount > 3
-                    ? 'bg-accent text-black shadow-md shadow-accent/20'
-                    : 'text-white/60 hover:text-white hover:bg-white/5'
+                    ? 'bg-accent text-black shadow-md '
+                    : 'text-white/60 hover:text-white hover:bg-surface-2'
                 }`}
               >
                 {planData.weeksCount > 3 ? `${planData.weeksCount} Semanas (N)` : '+ Personalizada'}
@@ -526,7 +527,7 @@ const WeeklyPlanner = ({ routines }) => {
                   placeholder="Nº"
                   value={customWeeksVal}
                   onChange={e => setCustomWeeksVal(e.target.value)}
-                  className="w-14 bg-black/80 border border-white/20 px-2 py-1 rounded-lg text-white text-xs font-black outline-none focus:border-accent text-center"
+                  className="w-14 bg-black/80 border border-white/20 px-2 py-1 rounded-lg text-white text-xs font-semibold outline-none focus:border-accent text-center"
                   autoFocus
                   onKeyDown={e => {
                     if (e.key === 'Enter') {
@@ -540,13 +541,13 @@ const WeeklyPlanner = ({ routines }) => {
                     updateWeeksCount(customWeeksVal);
                     setShowCustomWeeksInput(false);
                   }}
-                  className="text-[0.6rem] px-2 py-1 bg-accent text-black font-black uppercase"
+                  className="text-xs px-2 py-1 bg-accent text-black font-semibold "
                 >
                   OK
                 </Button>
                 <button
                   onClick={() => setShowCustomWeeksInput(false)}
-                  className="text-white/40 hover:text-white text-xs px-1"
+                  className="text-ink-2 hover:text-white text-xs px-1"
                 >
                   ✕
                 </button>
@@ -566,16 +567,16 @@ const WeeklyPlanner = ({ routines }) => {
               <button
                 key={idx}
                 onClick={() => setSelectedWeekTab(idx)}
-                className={`relative px-5 py-3 rounded-2xl font-display font-black text-xs uppercase tracking-wider transition-all flex items-center gap-2 flex-shrink-0 cursor-pointer ${
+                className={`relative px-5 py-3 rounded-2xl font-display font-semibold text-xs uppercase  transition-all flex items-center gap-2 flex-shrink-0 cursor-pointer ${
                   isTabSelected
-                    ? 'bg-accent/15 border-2 border-accent text-accent shadow-[0_0_20px_rgba(var(--accent-rgb),0.2)]'
-                    : 'bg-white/5 border border-white/10 text-white/40 hover:text-white/80 hover:bg-white/10'
+                    ? 'bg-accent/15 border-2 border-accent text-accent '
+                    : 'bg-surface-2 border border-line text-ink-2 hover:text-white/80 hover:bg-surface-3'
                 }`}
               >
                 <span>Semana {idx + 1}</span>
                 {isTabActiveInRealLife && (
-                  <span className="text-[0.55rem] py-0.5 px-2 rounded-md bg-accent text-black font-black uppercase">
-                    ACTIVA HOY
+                  <span className="text-xs py-0.5 px-2 rounded-md bg-accent text-black font-semibold ">
+                    Activa hoy
                   </span>
                 )}
               </button>
@@ -586,15 +587,15 @@ const WeeklyPlanner = ({ routines }) => {
 
       {/* Active Week Details / Manual Switch Controls */}
       {planData.weeksCount > 1 && (
-        <div className="flex flex-wrap items-center justify-between gap-3 bg-white/[0.02] border border-white/10 rounded-2xl p-3 px-4 mb-6">
+        <div className="flex flex-wrap items-center justify-between gap-3 bg-surface border border-line rounded-2xl p-3 px-4 mb-6">
           <div className="flex items-center gap-2 text-xs font-bold text-white/70">
-            <span>En curso actual: <strong className="text-accent uppercase">Semana {activeWeekIndex + 1}</strong></span>
+            <span>En curso actual: <strong className="text-accent ">Semana {activeWeekIndex + 1}</strong></span>
             {typeof planData.manualActiveWeek === 'number' ? (
-              <Badge variant="secondary" className="text-[0.55rem] text-orange-400 border-orange-400/30">
+              <Badge variant="secondary" className="text-xs text-orange-400 border-orange-400/30">
                 Fijado Manualmente
               </Badge>
             ) : (
-              <span className="text-[0.6rem] text-white/40 font-normal ml-1">
+              <span className="text-xs text-ink-2 font-normal ml-1">
                 (Avanza automáticamente cada lunes)
               </span>
             )}
@@ -605,7 +606,7 @@ const WeeklyPlanner = ({ routines }) => {
               <Button
                 onClick={() => setManualActiveWeek(selectedWeekTab)}
                 variant="secondary"
-                className="text-[0.6rem] py-1 px-3 font-black uppercase text-accent border-accent/30 hover:bg-accent/10"
+                className="text-xs py-1 px-3 font-semibold text-accent border-accent/30 hover:bg-accent/10"
               >
                 Activar Semana {selectedWeekTab + 1} Ahora
               </Button>
@@ -614,7 +615,7 @@ const WeeklyPlanner = ({ routines }) => {
               <Button
                 onClick={resetToAutomaticCycle}
                 variant="ghost"
-                className="text-[0.6rem] py-1 px-2 font-black uppercase text-white/40 hover:text-white"
+                className="text-xs py-1 px-2 font-semibold text-ink-2 hover:text-white"
                 icon={RotateCw}
               >
                 Restablecer a Automático
@@ -633,15 +634,15 @@ const WeeklyPlanner = ({ routines }) => {
 
           return (
             <div key={day.id} className="flex flex-col gap-2">
-              <div className="text-[0.6rem] font-black text-white/40 uppercase tracking-widest text-center">{day.label}</div>
+              <div className="text-xs font-semibold text-ink-2 text-center">{day.label}</div>
               
               {!isEditing ? (
                 <button 
                   onClick={() => setEditingDay(day.id)}
-                  className={`w-full aspect-[2/1] md:aspect-square flex flex-col items-center justify-center rounded-2xl border transition-all duration-300 p-2 text-center cursor-pointer ${assignedRoutine ? 'bg-accent/10 border-accent/30 text-accent hover:bg-accent/20' : 'bg-white/5 border-white/10 text-white/20 hover:bg-white/10 hover:text-white/40 border-dashed'}`}
+                  className={`w-full aspect-[2/1] md:aspect-square flex flex-col items-center justify-center rounded-2xl border transition-all duration-300 p-2 text-center cursor-pointer ${assignedRoutine ? 'bg-accent/10 border-accent/30 text-accent hover:bg-accent/20' : 'bg-surface-2 border-line text-ink-3 hover:bg-surface-3 hover:text-ink-2 border-dashed'}`}
                 >
                   {assignedRoutine ? (
-                    <span className="text-[0.65rem] md:text-xs font-black uppercase tracking-tight leading-tight line-clamp-2">{assignedRoutine.name}</span>
+                    <span className="text-xs font-semibold tracking-tight leading-tight line-clamp-2">{assignedRoutine.name}</span>
                   ) : (
                     <Plus size={16} />
                   )}
@@ -649,11 +650,11 @@ const WeeklyPlanner = ({ routines }) => {
               ) : (
                 <div className="w-full relative z-[120]">
                   <Card className="absolute top-0 left-0 w-full min-w-[200px] p-2 bg-black/95 border-accent/40 shadow-[0_20px_50px_rgba(0,0,0,0.8)] backdrop-blur-xl">
-                    <p className="text-[0.55rem] font-black text-white/40 uppercase tracking-widest mb-2 px-2">Selecciona rutina</p>
+                    <p className="text-xs font-semibold text-ink-2 mb-2 px-2">Selecciona rutina</p>
                     <div className="space-y-1 max-h-[200px] overflow-y-auto pr-1 custom-scrollbar">
                       <button 
                         onClick={() => assignRoutineToDay(day.id, null)}
-                        className="w-full text-left px-3 py-2 rounded-xl text-[0.65rem] font-bold text-red-400 hover:bg-red-500/10 uppercase transition-colors"
+                        className="w-full text-left px-3 py-2 rounded-xl text-xs font-bold text-red-400 hover:bg-red-500/10 transition-colors"
                       >
                         DESCANSO (Ninguna)
                       </button>
@@ -661,13 +662,13 @@ const WeeklyPlanner = ({ routines }) => {
                         <button 
                           key={r.id}
                           onClick={() => assignRoutineToDay(day.id, r.id)}
-                          className="w-full text-left px-3 py-2 rounded-xl text-[0.65rem] font-bold text-white hover:bg-white/10 hover:text-accent uppercase transition-colors line-clamp-1"
+                          className="w-full text-left px-3 py-2 rounded-xl text-xs font-bold text-white hover:bg-surface-3 hover:text-accent transition-colors line-clamp-1"
                         >
                           {r.name}
                         </button>
                       ))}
                     </div>
-                    <button onClick={() => setEditingDay(null)} className="w-full mt-2 py-1.5 text-[0.55rem] font-black text-white/30 hover:text-white uppercase tracking-widest">Cerrar</button>
+                    <button onClick={() => setEditingDay(null)} className="w-full mt-2 py-1.5 text-xs font-semibold text-ink-2 hover:text-white ">Cerrar</button>
                   </Card>
                 </div>
               )}
@@ -680,6 +681,7 @@ const WeeklyPlanner = ({ routines }) => {
 };
 
 const RoutinesView = ({ onStartRoutine, onEditRoutine }) => {
+  const [menuRoutineId, setMenuRoutineId] = useState(null);
   const toast = useToast();
   const [routines, setRoutines] = useState([]);
   const [loading, setLoading] = useState(true);
@@ -941,123 +943,131 @@ const RoutinesView = ({ onStartRoutine, onEditRoutine }) => {
   if (loading) return null;
 
   return (
-    <div className="max-w-[850px] mx-auto px-4 md:px-[5%] py-8 md:py-16 select-none pb-24 md:pb-8">
-      <motion.header 
-        initial={{ opacity: 0, y: -10 }}
-        animate={{ opacity: 1, y: 0 }}
-        className="mb-8 md:mb-12"
-      >
-        <div className="flex items-center gap-2 mb-4">
-            <ClipboardList size={14} className="text-accent" />
-            <Badge variant="muted" className="text-[0.55rem] md:text-xs tracking-[0.2em] font-black uppercase">Organización</Badge>
-        </div>
-        <div className="flex flex-col md:flex-row md:items-end justify-between gap-4">
-          <h1 className="text-5xl md:text-7xl font-display font-black leading-[0.85] tracking-tighter bg-zenith-gradient bg-clip-text text-transparent uppercase py-1">
-              PLAN Y RUTINAS
-          </h1>
-          <Button variant="ghost" onClick={() => setShowJsonModal(true)} icon={FileJson} className="w-fit text-xs border border-white/10 hover:border-accent/40">
-            JSON IMPORT/EXPORT
-          </Button>
-        </div>
-      </motion.header>
+    <div className="max-w-[850px] mx-auto px-4 md:px-8 pt-5 md:pt-10 pb-8 select-none">
+      <header className="reveal flex items-center justify-between gap-3 mb-4">
+        <h1 className="text-2xl md:text-4xl font-display font-bold tracking-tight text-white">Rutinas</h1>
+        <button
+          type="button"
+          onClick={() => setShowJsonModal(true)}
+          className="h-10 px-3 rounded-xl bg-surface-2 hover:bg-surface-3 text-sm font-medium flex items-center gap-2 transition-colors cursor-pointer"
+        >
+          <FileJson size={16} className="text-ink-2" />
+          Importar / exportar
+        </button>
+      </header>
 
-      <WeeklyPlanner routines={routines} />
+      <div className="space-y-2 mb-8">
+        {routines.map(routine => {
+          const count = routine.exercises?.length || 0;
+          const menuOpen = menuRoutineId === routine.id;
+          return (
+            <div key={routine.id} className="reveal bg-surface border border-line rounded-2xl p-3 pl-4 flex items-center gap-2">
+              <button type="button" onClick={() => onEditRoutine(routine)} className="flex-1 min-w-0 text-left cursor-pointer" title="Editar rutina">
+                <p className="text-base font-semibold truncate">{routine.name}</p>
+                <p className="text-sm text-ink-2">{count} {count === 1 ? 'ejercicio' : 'ejercicios'}</p>
+              </button>
 
-      <div className="flex items-center gap-3 mb-6">
-        <div className="p-2 bg-accent/10 rounded-xl">
-          <Dumbbell size={20} className="text-accent" />
-        </div>
-        <h2 className="text-xl font-display font-black tracking-tight uppercase">Inventario de Rutinas</h2>
-      </div>
-
-      <div className="space-y-4">
-        {routines.map(routine => (
-          <Card key={routine.id} className="p-5 flex flex-col md:flex-row justify-between items-start md:items-center gap-4 group">
-            <div className="w-full md:w-auto">
-              <h3 className="text-xl font-bold tracking-tight uppercase group-hover:text-accent transition-colors">{routine.name}</h3>
-              <p className="text-xs text-white/40 font-bold uppercase tracking-widest mt-1">
-                {routine.exercises?.length || 0} Ejercicios
-              </p>
-            </div>
-            <div className="flex gap-2 w-full md:w-auto mt-4 md:mt-0">
-              <Button 
-                variant="secondary" 
-                onClick={() => onStartRoutine(routine)} 
-                className="flex-1 md:flex-none border-white/10"
-                icon={Play}
+              <button
+                type="button"
+                onClick={() => onStartRoutine(routine)}
+                className="h-11 px-4 rounded-xl bg-accent text-black text-sm font-semibold flex items-center gap-2 cursor-pointer active:scale-[0.97] transition-transform shrink-0"
               >
-                INICIAR
-              </Button>
-              <Button 
-                variant="ghost" 
-                onClick={() => onEditRoutine(routine)}
-                className="text-white/50 hover:bg-white/10 hover:text-white transition-colors flex-shrink-0"
-                icon={Edit2}
-                title="Editar rutina"
-              />
-              <Button 
-                variant="ghost" 
-                onClick={() => {
-                  setReplaceTargetId(routine.id);
-                  setShowJsonModal(true);
-                }}
-                className="text-accent/70 hover:bg-accent/10 hover:text-accent transition-colors flex-shrink-0"
-                icon={RotateCw}
-                title="Reemplazar ejercicios desde JSON"
-              />
-              <Button 
-                variant="ghost" 
-                onClick={() => deleteRoutine(routine.id)}
-                className="text-red-500/50 hover:bg-red-500/10 hover:text-red-500 transition-colors flex-shrink-0"
-                icon={Trash2}
-                title="Eliminar rutina"
-              />
+                <Play size={16} fill="currentColor" />
+                Iniciar
+              </button>
+
+              <div className="relative shrink-0">
+                <button
+                  type="button"
+                  onClick={() => setMenuRoutineId(menuOpen ? null : routine.id)}
+                  className="h-11 w-10 rounded-xl flex items-center justify-center text-ink-2 hover:bg-surface-2 cursor-pointer"
+                  aria-label={`Opciones de ${routine.name}`}
+                  aria-expanded={menuOpen}
+                >
+                  <MoreHorizontal size={20} />
+                </button>
+                {menuOpen && (
+                  <>
+                    <div className="fixed inset-0 z-[60]" onClick={() => setMenuRoutineId(null)} />
+                    <div className="absolute right-0 top-full mt-1 z-[70] w-60 bg-surface-3 border border-line rounded-xl shadow-xl p-1" role="menu">
+                      <button
+                        type="button"
+                        role="menuitem"
+                        onClick={() => { setMenuRoutineId(null); onEditRoutine(routine); }}
+                        className="w-full h-11 px-3 rounded-lg flex items-center gap-3 text-sm font-medium text-left cursor-pointer hover:bg-white/5"
+                      >
+                        <Edit2 size={16} className="text-ink-2" /> Editar
+                      </button>
+                      <button
+                        type="button"
+                        role="menuitem"
+                        onClick={() => { setMenuRoutineId(null); setReplaceTargetId(routine.id); setShowJsonModal(true); }}
+                        className="w-full h-11 px-3 rounded-lg flex items-center gap-3 text-sm font-medium text-left cursor-pointer hover:bg-white/5"
+                      >
+                        <RotateCw size={16} className="text-ink-2" /> Reemplazar desde JSON
+                      </button>
+                      <button
+                        type="button"
+                        role="menuitem"
+                        onClick={() => { setMenuRoutineId(null); deleteRoutine(routine.id); }}
+                        className="w-full h-11 px-3 rounded-lg flex items-center gap-3 text-sm font-medium text-left text-red-400 cursor-pointer hover:bg-white/5"
+                      >
+                        <Trash2 size={16} /> Eliminar
+                      </button>
+                    </div>
+                  </>
+                )}
+              </div>
             </div>
-          </Card>
-        ))}
+          );
+        })}
 
         {routines.length === 0 && !isCreating && (
-          <Card className="py-16 text-center border-dashed border-white/5 bg-white/[0.01]">
-            <Dumbbell size={48} className="mx-auto mb-4 opacity-20" />
-            <p className="text-xs font-black tracking-[0.2em] uppercase text-white/40">No tienes rutinas</p>
-            <p className="text-[0.6rem] font-bold text-white/20 uppercase tracking-widest mt-2">Crea una plantilla para empezar más rápido</p>
-          </Card>
+          <div className="py-10 px-6 text-center">
+            <div className="w-14 h-14 rounded-2xl bg-surface mx-auto flex items-center justify-center text-ink-3 mb-4">
+              <Dumbbell size={26} />
+            </div>
+            <p className="text-lg font-semibold">Crea tu primera rutina</p>
+            <p className="text-sm text-ink-2 mt-1">Guarda tus ejercicios habituales para empezar más rápido.</p>
+          </div>
         )}
 
-        <AnimatePresence>
-          {isCreating && (
-            <motion.div initial={{ opacity: 0, height: 0 }} animate={{ opacity: 1, height: 'auto' }} exit={{ opacity: 0, height: 0 }}>
-              <Card className="p-4 border-accent/20 bg-accent/5">
-                <input
-                  autoFocus
-                  type="text"
-                  placeholder="Nombre de la rutina (ej. PUSH DAY)"
-                  className="w-full bg-black/50 border border-white/10 p-3 rounded-xl text-white outline-none focus:border-accent mb-3 uppercase tracking-widest font-bold text-sm"
-                  value={newRoutineName}
-                  onChange={(e) => setNewRoutineName(e.target.value)}
-                  onKeyDown={(e) => e.key === 'Enter' && createRoutine()}
-                />
-                
-                <div className="flex gap-2">
-                  <Button onClick={createRoutine} className="flex-1 bg-accent text-black font-black uppercase text-xs">Guardar</Button>
-                  <Button onClick={() => { setIsCreating(false); setNewRoutineName(''); }} variant="ghost" className="flex-1 uppercase text-xs font-black text-white/40">Cancelar</Button>
-                </div>
-              </Card>
-            </motion.div>
-          )}
-        </AnimatePresence>
-
-        {!isCreating && (
-          <Button 
-            onClick={() => setIsCreating(true)} 
-            className="w-full py-4 border-dashed border-white/10 text-white/40 hover:text-white hover:border-accent/40" 
-            variant="ghost" 
-            icon={Plus}
+        {isCreating ? (
+          <div className="bg-surface border border-line rounded-2xl p-3">
+            <input
+              autoFocus
+              type="text"
+              placeholder="Nombre de la rutina"
+              className="w-full h-11 px-3 rounded-xl bg-surface-2 border border-transparent text-white text-sm outline-none focus:border-accent placeholder:text-ink-3 select-text"
+              value={newRoutineName}
+              onChange={(e) => setNewRoutineName(e.target.value)}
+              onKeyDown={(e) => e.key === 'Enter' && createRoutine()}
+            />
+            <div className="grid grid-cols-2 gap-2 mt-2">
+              <button
+                type="button"
+                onClick={() => { setIsCreating(false); setNewRoutineName(''); }}
+                className="h-11 rounded-xl bg-surface-2 hover:bg-surface-3 text-sm font-medium cursor-pointer transition-colors"
+              >
+                Cancelar
+              </button>
+              <button type="button" onClick={createRoutine} className="h-11 rounded-xl bg-accent text-black text-sm font-semibold cursor-pointer">
+                Crear
+              </button>
+            </div>
+          </div>
+        ) : (
+          <button
+            type="button"
+            onClick={() => setIsCreating(true)}
+            className="w-full h-12 rounded-2xl bg-surface-2 hover:bg-surface-3 text-sm font-medium flex items-center justify-center gap-2 transition-colors cursor-pointer"
           >
-            NUEVA RUTINA
-          </Button>
+            <Plus size={18} /> Nueva rutina
+          </button>
         )}
       </div>
+
+      <WeeklyPlanner routines={routines} />
 
       <JsonImportExportModal 
         isOpen={showJsonModal} 

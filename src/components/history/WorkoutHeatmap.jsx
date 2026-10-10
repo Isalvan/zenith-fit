@@ -1,4 +1,6 @@
 import React, { useMemo, useState } from 'react';
+import { sheetMotion } from '../ui/motionPresets';
+import { toSentenceCase } from '../../utils/formatText';
 import { ShieldCheck, Flame } from 'lucide-react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { Card } from '../ui/Card';
@@ -150,16 +152,16 @@ export const WorkoutHeatmap = ({
     // Función para asignar estilos exactos según nivel y protección
     const getCellClass = (day) => {
         if (day.isFuture) {
-            return 'bg-white/[0.01] border border-white/[0.02] opacity-30 cursor-not-allowed';
+            return 'bg-surface border border-line opacity-30 cursor-not-allowed';
         }
 
         // Si tiene entrenamiento
         if (day.count > 0) {
             switch (day.level) {
                 case 4:
-                    return 'bg-accent text-black border-accent shadow-[0_0_12px_rgba(var(--accent-rgb),0.6)] cursor-pointer hover:scale-125 z-10';
+                    return 'bg-accent text-black border-accent cursor-pointer hover:scale-125 z-10';
                 case 3:
-                    return 'bg-accent/75 border-accent/80 text-black shadow-[0_0_8px_rgba(var(--accent-rgb),0.4)] cursor-pointer hover:scale-125 z-10';
+                    return 'bg-accent/75 border-accent/80 text-black cursor-pointer hover:scale-125 z-10';
                 case 2:
                     return 'bg-accent/45 border-accent/60 text-accent cursor-pointer hover:scale-125 z-10';
                 case 1:
@@ -170,11 +172,11 @@ export const WorkoutHeatmap = ({
 
         // Si es día protegido (sin entrenamiento)
         if (day.hasProtection) {
-            return 'bg-accent/15 border-dashed border-accent/70 text-accent shadow-[0_0_8px_rgba(var(--accent-rgb),0.2)] cursor-pointer hover:scale-125 z-10';
+            return 'bg-accent/15 border-dashed border-accent/70 text-accent cursor-pointer hover:scale-125 z-10';
         }
 
         // Día vacío sin entrenamiento
-        return 'bg-white/[0.03] border border-white/5 hover:border-white/20 hover:bg-white/[0.07] cursor-pointer';
+        return 'bg-surface border border-line hover:border-white/20 hover:bg-surface-2 cursor-pointer';
     };
 
     const handleMouseEnter = (day, e) => {
@@ -188,17 +190,17 @@ export const WorkoutHeatmap = ({
     };
 
     return (
-        <Card className="p-6 md:p-8 rounded-3xl md:rounded-[2.5rem] border-white/5 bg-white/[0.01] text-left">
+        <Card className="p-4 md:p-6 rounded-2xl border-line bg-surface text-left">
             {/* Header del Heatmap */}
-            <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 pb-6 border-b border-white/5">
+            <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 pb-6 border-b border-line">
                 <div>
                     <div className="flex items-center gap-2 mb-1">
                         <Flame size={16} className="text-accent animate-pulse" />
-                        <span className="text-[0.6rem] font-black text-white/40 uppercase tracking-[0.2em]">
+                        <span className="text-xs font-semibold text-ink-2 ">
                             Registro Anual de Actividad
                         </span>
                     </div>
-                    <h3 className="text-xl md:text-2xl font-display font-black uppercase text-white tracking-tight">
+                    <h3 className="text-xl md:text-2xl font-display font-semibold text-white tracking-tight">
                         Matriz de Entrenamiento
                     </h3>
                 </div>
@@ -206,21 +208,21 @@ export const WorkoutHeatmap = ({
                 {/* Métricas rápidas del año */}
                 <div className="flex flex-wrap items-center gap-4 md:gap-6">
                     <div className="flex flex-col">
-                        <span className="text-[0.55rem] font-black text-white/30 uppercase tracking-widest">Sesiones Anuales</span>
-                        <span className="text-lg md:text-xl font-display font-black text-accent italic">
-                            {statsSummary.totalWorkoutsCount} <span className="text-xs text-white/20 font-sans not-italic">sesiones</span>
+                        <span className="text-xs font-semibold text-ink-2 ">Sesiones Anuales</span>
+                        <span className="text-lg md:text-xl font-display font-semibold text-accent ">
+                            {statsSummary.totalWorkoutsCount} <span className="text-xs text-ink-3 font-sans ">sesiones</span>
                         </span>
                     </div>
                     <div className="flex flex-col">
-                        <span className="text-[0.55rem] font-black text-white/30 uppercase tracking-widest">Días Blindados</span>
-                        <span className="text-lg md:text-xl font-display font-black text-white italic">
-                            {statsSummary.totalProtectedDays} <span className="text-xs text-accent font-sans not-italic">protegidos</span>
+                        <span className="text-xs font-semibold text-ink-2 ">Días Blindados</span>
+                        <span className="text-lg md:text-xl font-display font-semibold text-white ">
+                            {statsSummary.totalProtectedDays} <span className="text-xs text-accent font-sans ">protegidos</span>
                         </span>
                     </div>
                     <div className="flex flex-col">
-                        <span className="text-[0.55rem] font-black text-white/30 uppercase tracking-widest">Carga Total</span>
-                        <span className="text-lg md:text-xl font-display font-black text-white italic">
-                            {(statsSummary.totalTonnage / 1000).toFixed(1)} <span className="text-xs text-white/20 font-sans not-italic">TON</span>
+                        <span className="text-xs font-semibold text-ink-2 ">Carga Total</span>
+                        <span className="text-lg md:text-xl font-display font-semibold text-white ">
+                            {(statsSummary.totalTonnage / 1000).toFixed(1)} <span className="text-xs text-ink-3 font-sans ">Ton</span>
                         </span>
                     </div>
                 </div>
@@ -230,7 +232,7 @@ export const WorkoutHeatmap = ({
             <div className="overflow-x-auto py-6 no-scrollbar">
                 <div className="inline-block min-w-[780px]">
                     {/* Fila de etiquetas de meses */}
-                    <div className="flex text-[0.6rem] font-black text-white/30 uppercase tracking-wider mb-2 pl-6 relative h-4">
+                    <div className="flex text-xs font-semibold text-ink-2 mb-2 pl-6 relative h-4">
                         {monthLabels.map((m, idx) => (
                             <span
                                 key={idx}
@@ -245,7 +247,7 @@ export const WorkoutHeatmap = ({
                     {/* Matriz de semanas x días */}
                     <div className="flex gap-1">
                         {/* Etiquetas laterales de días de la semana */}
-                        <div className="flex flex-col justify-between py-0.5 pr-2 text-[0.55rem] font-bold text-white/20 select-none">
+                        <div className="flex flex-col justify-between py-0.5 pr-2 text-xs font-bold text-ink-3 select-none">
                             <span>L</span>
                             <span>M</span>
                             <span>X</span>
@@ -293,7 +295,7 @@ export const WorkoutHeatmap = ({
             </div>
 
             {/* Leyenda inferior */}
-            <div className="flex flex-wrap items-center justify-between gap-4 pt-4 border-t border-white/5 text-[0.6rem] font-bold uppercase tracking-wider text-white/30">
+            <div className="flex flex-wrap items-center justify-between gap-4 pt-4 border-t border-line text-xs font-bold text-ink-2">
                 <div className="flex items-center gap-2">
                     <span className="flex items-center gap-1.5">
                         <span className="w-2.5 h-2.5 rounded-[2px] bg-accent/15 border-dashed border border-accent/70 inline-block" />
@@ -306,11 +308,11 @@ export const WorkoutHeatmap = ({
                 {/* Escala de intensidad */}
                 <div className="flex items-center gap-1.5">
                     <span>Menos</span>
-                    <span className="w-2.5 h-2.5 rounded-[2px] bg-white/[0.03] border border-white/5" />
+                    <span className="w-2.5 h-2.5 rounded-[2px] bg-surface border border-line" />
                     <span className="w-2.5 h-2.5 rounded-[2px] bg-accent/20 border border-accent/35" />
                     <span className="w-2.5 h-2.5 rounded-[2px] bg-accent/45 border border-accent/60" />
                     <span className="w-2.5 h-2.5 rounded-[2px] bg-accent/75 border border-accent/80" />
-                    <span className="w-2.5 h-2.5 rounded-[2px] bg-accent border border-accent shadow-[0_0_8px_rgba(var(--accent-rgb),0.5)]" />
+                    <span className="w-2.5 h-2.5 rounded-[2px] bg-accent border border-accent " />
                     <span>Más</span>
                 </div>
             </div>
@@ -323,12 +325,10 @@ export const WorkoutHeatmap = ({
                         style={{ left: `${tooltipPos.x}px`, top: `${tooltipPos.y - 8}px` }}
                     >
                         <motion.div
-                            initial={{ opacity: 0, scale: 0.9, y: 5 }}
-                            animate={{ opacity: 1, scale: 1, y: 0 }}
-                            exit={{ opacity: 0, scale: 0.9, y: 5 }}
+                            {...sheetMotion}
                             className="bg-black/95 border border-accent/30 rounded-xl px-3 py-2 shadow-[0_10px_25px_rgba(0,0,0,0.8)] backdrop-blur-xl text-left min-w-[160px]"
                         >
-                            <p className="text-[0.6rem] font-black text-white/40 uppercase tracking-wider mb-1">
+                            <p className="text-xs font-semibold text-ink-2 mb-1">
                                 {hoveredDay.date.toLocaleDateString('es-ES', {
                                     weekday: 'short',
                                     day: 'numeric',
@@ -339,27 +339,27 @@ export const WorkoutHeatmap = ({
 
                             {hoveredDay.count > 0 ? (
                                 <div className="space-y-0.5">
-                                    <p className="text-xs font-black text-accent uppercase">
+                                    <p className="text-xs font-semibold text-accent ">
                                         {hoveredDay.count} {hoveredDay.count === 1 ? 'Sesión' : 'Sesiones'}
                                     </p>
                                     {hoveredDay.volume > 0 && (
-                                        <p className="text-[0.65rem] text-white/70 font-mono">
+                                        <p className="text-xs text-white/70 font-mono">
                                             {(hoveredDay.volume / 1000).toFixed(1)} TON de volumen
                                         </p>
                                     )}
                                 </div>
                             ) : hoveredDay.hasProtection ? (
-                                <p className="text-xs font-black text-accent uppercase">
+                                <p className="text-xs font-semibold text-accent ">
                                     Día Protegido
                                 </p>
                             ) : (
-                                <p className="text-xs font-bold text-white/30 uppercase">
+                                <p className="text-xs font-bold text-ink-2 ">
                                     Sin entrenamiento
                                 </p>
                             )}
 
                             {hoveredDay.hasProtection && (
-                                <div className="mt-1 pt-1 border-t border-white/10 flex items-center gap-1.5 text-[0.6rem] font-bold text-accent">
+                                <div className="mt-1 pt-1 border-t border-line flex items-center gap-1.5 text-xs font-bold text-accent">
                                     <ShieldCheck size={12} />
                                     <span>{REASON_LABELS[hoveredDay.protection.reason] || 'Protegido'}</span>
                                 </div>
@@ -374,18 +374,16 @@ export const WorkoutHeatmap = ({
                 {selectedDayData && (
                     <div className="fixed inset-0 z-[250] flex items-center justify-center p-4 bg-black/80 backdrop-blur-md">
                         <motion.div
-                            initial={{ opacity: 0, scale: 0.95, y: 15 }}
-                            animate={{ opacity: 1, scale: 1, y: 0 }}
-                            exit={{ opacity: 0, scale: 0.95, y: 15 }}
-                            className="relative w-full max-w-lg bg-[#0B0B0C] border border-white/10 rounded-3xl p-6 md:p-8 text-left shadow-[0_25px_60px_rgba(0,0,0,0.9)] max-h-[85vh] overflow-y-auto"
+                            {...sheetMotion}
+                            className="relative w-full max-w-lg bg-[#0B0B0C] border border-line rounded-2xl p-4 md:p-6 text-left shadow-[0_25px_60px_rgba(0,0,0,0.9)] max-h-[85vh] overflow-y-auto"
                         >
                             {/* Header del día */}
-                            <div className="flex items-center justify-between pb-4 border-b border-white/5">
+                            <div className="flex items-center justify-between pb-4 border-b border-line">
                                 <div>
-                                    <Badge variant="primary" className="text-[0.55rem] font-black uppercase">
-                                        {selectedDayData.isToday ? 'HOY' : 'ACTIVIDAD'}
+                                    <Badge variant="primary" className="text-xs font-semibold ">
+                                        {selectedDayData.isToday ? 'Hoy' : 'Actividad'}
                                     </Badge>
-                                    <h4 className="text-xl md:text-2xl font-display font-black uppercase text-white mt-1">
+                                    <h4 className="text-xl md:text-2xl font-display font-semibold text-white mt-1">
                                         {selectedDayData.date.toLocaleDateString('es-ES', {
                                             weekday: 'long',
                                             day: 'numeric',
@@ -397,7 +395,7 @@ export const WorkoutHeatmap = ({
                                 <button
                                     type="button"
                                     onClick={() => setSelectedDayData(null)}
-                                    className="p-2 text-white/30 hover:text-white rounded-xl bg-white/5 transition-colors cursor-pointer"
+                                    className="p-2 text-ink-2 hover:text-white rounded-xl bg-surface-2 transition-colors cursor-pointer"
                                 >
                                     ✕
                                 </button>
@@ -408,7 +406,7 @@ export const WorkoutHeatmap = ({
                                 {/* Sección de Entrenamientos */}
                                 {selectedDayData.workouts.length > 0 ? (
                                     <div className="space-y-3">
-                                        <p className="text-[0.6rem] font-black text-white/40 uppercase tracking-[0.2em]">
+                                        <p className="text-xs font-semibold text-ink-2 ">
                                             Entrenamientos Registrados ({selectedDayData.workouts.length})
                                         </p>
                                         {selectedDayData.workouts.map((w) => (
@@ -418,26 +416,26 @@ export const WorkoutHeatmap = ({
                                                     setSelectedDayData(null);
                                                     if (onSelectWorkout) onSelectWorkout(w);
                                                 }}
-                                                className="p-4 rounded-2xl bg-white/[0.02] border border-white/5 hover:border-accent/40 hover:bg-accent/[0.02] transition-all cursor-pointer flex items-center justify-between group"
+                                                className="p-4 rounded-2xl bg-surface border border-line hover:border-accent/40 hover:bg-accent/[0.02] transition-all cursor-pointer flex items-center justify-between group"
                                             >
                                                 <div className="space-y-1">
-                                                    <p className="text-sm font-black uppercase text-white group-hover:text-accent transition-colors">
-                                                        {w.name}
+                                                    <p className="text-sm font-semibold text-white group-hover:text-accent transition-colors">
+                                                        {toSentenceCase(w.name)}
                                                     </p>
-                                                    <p className="text-[0.65rem] text-white/40 font-bold uppercase">
+                                                    <p className="text-xs text-ink-2 font-bold ">
                                                         {w.sessionType === 'cardio'
                                                             ? `${w.cardioStats?.duration || 0} min cardio`
                                                             : `${w.exercises?.length || 0} ejercicios`}
                                                     </p>
                                                 </div>
-                                                <Badge variant="primary" className="text-[0.55rem] font-black">
-                                                    VER DETALLE →
+                                                <Badge variant="primary" className="text-xs font-semibold">
+                                                    Ver detalle →
                                                 </Badge>
                                             </div>
                                         ))}
                                     </div>
                                 ) : (
-                                    <div className="p-4 rounded-2xl bg-white/[0.02] border border-white/5 text-center text-white/30 text-xs font-bold uppercase">
+                                    <div className="p-4 rounded-2xl bg-surface border border-line text-center text-ink-2 text-xs font-bold ">
                                         No hubo entrenamientos este día
                                     </div>
                                 )}
@@ -446,7 +444,7 @@ export const WorkoutHeatmap = ({
                                 {selectedDayData.hasProtection && (
                                     <div className="p-4 rounded-2xl bg-accent/10 border border-accent/30 space-y-2">
                                         <div className="flex items-center justify-between">
-                                            <div className="flex items-center gap-2 text-accent font-black text-xs uppercase">
+                                            <div className="flex items-center gap-2 text-accent font-semibold text-xs ">
                                                 <ShieldCheck size={16} />
                                                 <span>Día Protegido Registrado</span>
                                             </div>
@@ -457,16 +455,16 @@ export const WorkoutHeatmap = ({
                                                     setSelectedDayData(null);
                                                     if (onSelectProtection) onSelectProtection(prot.date);
                                                 }}
-                                                className="text-[0.6rem] font-black uppercase text-accent hover:underline cursor-pointer"
+                                                className="text-xs font-semibold text-accent hover:underline cursor-pointer"
                                             >
                                                 Editar / Eliminar
                                             </button>
                                         </div>
-                                        <p className="text-sm font-bold text-white uppercase">
+                                        <p className="text-sm font-bold text-white ">
                                             Motivo: {REASON_LABELS[selectedDayData.protection.reason] || selectedDayData.protection.reason}
                                         </p>
                                         {selectedDayData.protection.notes && (
-                                            <p className="text-xs text-white/60 italic">
+                                            <p className="text-xs text-white/60 ">
                                                 "{selectedDayData.protection.notes}"
                                             </p>
                                         )}
@@ -477,7 +475,7 @@ export const WorkoutHeatmap = ({
                             <button
                                 type="button"
                                 onClick={() => setSelectedDayData(null)}
-                                className="w-full py-3 bg-white/5 hover:bg-white/10 text-white font-bold text-xs uppercase tracking-wider rounded-xl transition-all cursor-pointer"
+                                className="w-full py-3 bg-surface-2 hover:bg-surface-3 text-white font-bold text-xs rounded-xl transition-all cursor-pointer"
                             >
                                 Cerrar
                             </button>

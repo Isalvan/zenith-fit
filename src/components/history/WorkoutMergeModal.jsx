@@ -1,4 +1,6 @@
 import React, { useState, useEffect, useMemo } from 'react';
+import { sheetMotion } from '../ui/motionPresets';
+import { toSentenceCase } from '../../utils/formatText';
 import { X, ArrowRight, ArrowLeft, GitMerge, Check, Trash2, Calendar, Clock, FileText, Dumbbell, Activity, Plus, Sparkles, AlertTriangle } from 'lucide-react';
 import { Card } from '../ui/Card';
 import { Button } from '../ui/Button';
@@ -260,27 +262,25 @@ const WorkoutMergeModal = ({ isOpen, workoutA, workoutB, onClose, onMergeComplet
     <AnimatePresence>
       <div className="fixed inset-0 z-[250] flex items-center justify-center p-2 sm:p-4 overflow-y-auto bg-black/90 backdrop-blur-xl">
         <motion.div
-          initial={{ opacity: 0, scale: 0.95, y: 15 }}
-          animate={{ opacity: 1, scale: 1, y: 0 }}
-          exit={{ opacity: 0, scale: 0.95, y: 15 }}
-          className="relative w-full max-w-6xl bg-[#09090B] border border-accent/30 rounded-[2rem] p-4 md:p-8 shadow-[0_30px_90px_rgba(0,0,0,0.95)] max-h-[94vh] flex flex-col overflow-hidden text-left"
+          {...sheetMotion}
+          className="relative w-full max-w-6xl bg-[#09090B] border border-accent/30 rounded-2xl p-4 md:p-8 shadow-[0_30px_90px_rgba(0,0,0,0.95)] max-h-[94vh] flex flex-col overflow-hidden text-left"
         >
           {/* Header */}
-          <div className="flex items-center justify-between pb-4 border-b border-white/10 shrink-0">
+          <div className="flex items-center justify-between pb-4 border-b border-line shrink-0">
             <div className="flex items-center gap-3">
               <div className="p-3 bg-accent/10 rounded-2xl text-accent border border-accent/20">
                 <GitMerge size={22} />
               </div>
               <div>
                 <div className="flex items-center gap-2">
-                  <h2 className="text-xl md:text-2xl font-display font-black uppercase tracking-tight text-white">
-                    FUSIÓN DE SESIONES
+                  <h2 className="text-xl md:text-2xl font-display font-semibold tracking-tight text-white">
+                    Fusión de sesiones
                   </h2>
-                  <Badge variant="primary" className="text-[0.55rem] font-black uppercase bg-accent/20 text-accent">
-                    MATRIX DIFF
+                  <Badge variant="primary" className="text-xs font-semibold bg-accent/20 text-accent">
+                    Matrix diff
                   </Badge>
                 </div>
-                <p className="text-[0.65rem] font-bold text-white/40 uppercase tracking-widest">
+                <p className="text-xs font-bold text-ink-2 ">
                   Matriz simétrica de metadatos, ejercicios y series
                 </p>
               </div>
@@ -294,13 +294,13 @@ const WorkoutMergeModal = ({ isOpen, workoutA, workoutB, onClose, onMergeComplet
                   toast("Propuesta inteligente recalculada", 'success');
                 }}
                 icon={Sparkles}
-                className="text-[0.65rem] py-2 px-3 bg-accent/10 border-accent/30 text-accent hover:bg-accent hover:text-black font-black uppercase"
+                className="text-xs py-2 px-3 bg-accent/10 border-accent/30 text-accent hover:bg-accent hover:text-black font-semibold "
               >
                 REPROPONER FUSIÓN INTELIGENTE
               </Button>
               <button
                 onClick={onClose}
-                className="p-2.5 rounded-full bg-white/5 hover:bg-white/10 text-white/40 hover:text-white transition-colors cursor-pointer"
+                className="p-2.5 rounded-full bg-surface-2 hover:bg-surface-3 text-ink-2 hover:text-white transition-colors cursor-pointer"
               >
                 <X size={20} />
               </button>
@@ -310,13 +310,13 @@ const WorkoutMergeModal = ({ isOpen, workoutA, workoutB, onClose, onMergeComplet
           {/* Body Diff Container */}
           <div className="flex-1 overflow-y-auto py-4 space-y-6 custom-scrollbar">
             {/* Proposal summary banner */}
-            <div className="p-3.5 rounded-2xl bg-white/[0.02] border border-white/10 flex flex-wrap items-center justify-between gap-3 text-xs">
+            <div className="p-3.5 rounded-2xl bg-surface border border-line flex flex-wrap items-center justify-between gap-3 text-xs">
               <div className="flex items-center gap-2">
                 <Sparkles size={16} className="text-accent" />
-                <span className="font-bold text-white/80 uppercase">
+                <span className="font-bold text-white/80 ">
                   Propuesta Automática Generada:
                 </span>
-                <span className="text-white/50">
+                <span className="text-ink-2">
                   ({proposalStats.filledA} series de A, {proposalStats.filledB} series de B)
                 </span>
               </div>
@@ -333,17 +333,17 @@ const WorkoutMergeModal = ({ isOpen, workoutA, workoutB, onClose, onMergeComplet
               {/* METADATA PICKER MATRIX (COLUMN A vs COLUMN B) */}
               <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
                 {/* Metadata Column A */}
-                <div className="p-4 rounded-3xl bg-white/[0.02] border border-white/10 space-y-3">
-                  <div className="flex items-center justify-between pb-2 border-b border-white/10">
+                <div className="p-4 rounded-2xl bg-surface border border-line space-y-3">
+                  <div className="flex items-center justify-between pb-2 border-b border-line">
                     <div>
-                      <span className="text-[0.55rem] font-black text-white/30 uppercase tracking-widest block">Metadatos A (Izquierda)</span>
-                      <h3 className="text-base font-black text-white uppercase">{workoutA.name}</h3>
+                      <span className="text-xs font-semibold text-ink-2 block">Metadatos A (Izquierda)</span>
+                      <h3 className="text-base font-semibold text-white ">{toSentenceCase(workoutA.name)}</h3>
                     </div>
                     <Button
                       variant="secondary"
                       onClick={() => (workoutA.exercises || []).forEach(ex => transferExercise(ex, 'A'))}
                       icon={ArrowRight}
-                      className="text-[0.6rem] py-1.5 px-3 border-accent/30 text-accent hover:bg-accent/10"
+                      className="text-xs py-1.5 px-3 border-accent/30 text-accent hover:bg-accent/10"
                     >
                       TODO A RESULTADO
                     </Button>
@@ -354,7 +354,7 @@ const WorkoutMergeModal = ({ isOpen, workoutA, workoutB, onClose, onMergeComplet
                     <div
                       onClick={() => setDateChoice('A')}
                       className={`p-2.5 rounded-xl border cursor-pointer transition-all flex items-center justify-between ${
-                        dateChoice === 'A' ? 'bg-accent/20 border-accent text-accent font-black shadow-[0_0_12px_rgba(var(--accent-rgb),0.2)]' : 'bg-white/5 border-white/5 text-white/60 hover:border-white/20'
+                        dateChoice === 'A' ? 'bg-accent/20 border-accent text-accent font-semibold ' : 'bg-surface-2 border-line text-white/60 hover:border-white/20'
                       }`}
                     >
                       <div className="flex items-center gap-1.5 truncate">
@@ -368,7 +368,7 @@ const WorkoutMergeModal = ({ isOpen, workoutA, workoutB, onClose, onMergeComplet
                     <div
                       onClick={() => setStartTimeChoice('A')}
                       className={`p-2.5 rounded-xl border cursor-pointer transition-all flex items-center justify-between ${
-                        startTimeChoice === 'A' ? 'bg-accent/20 border-accent text-accent font-black shadow-[0_0_12px_rgba(var(--accent-rgb),0.2)]' : 'bg-white/5 border-white/5 text-white/60 hover:border-white/20'
+                        startTimeChoice === 'A' ? 'bg-accent/20 border-accent text-accent font-semibold ' : 'bg-surface-2 border-line text-white/60 hover:border-white/20'
                       }`}
                     >
                       <div className="flex items-center gap-1.5 truncate">
@@ -382,7 +382,7 @@ const WorkoutMergeModal = ({ isOpen, workoutA, workoutB, onClose, onMergeComplet
                     <div
                       onClick={() => setEndTimeChoice('A')}
                       className={`p-2.5 rounded-xl border cursor-pointer transition-all flex items-center justify-between ${
-                        endTimeChoice === 'A' ? 'bg-accent/20 border-accent text-accent font-black shadow-[0_0_12px_rgba(var(--accent-rgb),0.2)]' : 'bg-white/5 border-white/5 text-white/60 hover:border-white/20'
+                        endTimeChoice === 'A' ? 'bg-accent/20 border-accent text-accent font-semibold ' : 'bg-surface-2 border-line text-white/60 hover:border-white/20'
                       }`}
                     >
                       <div className="flex items-center gap-1.5 truncate">
@@ -396,7 +396,7 @@ const WorkoutMergeModal = ({ isOpen, workoutA, workoutB, onClose, onMergeComplet
                     <div
                       onClick={() => setNotesChoice('A')}
                       className={`p-2.5 rounded-xl border cursor-pointer transition-all flex items-center justify-between ${
-                        notesChoice === 'A' ? 'bg-accent/20 border-accent text-accent font-black shadow-[0_0_12px_rgba(var(--accent-rgb),0.2)]' : 'bg-white/5 border-white/5 text-white/60 hover:border-white/20'
+                        notesChoice === 'A' ? 'bg-accent/20 border-accent text-accent font-semibold ' : 'bg-surface-2 border-line text-white/60 hover:border-white/20'
                       }`}
                     >
                       <div className="flex items-center gap-1.5 truncate">
@@ -409,17 +409,17 @@ const WorkoutMergeModal = ({ isOpen, workoutA, workoutB, onClose, onMergeComplet
                 </div>
 
                 {/* Metadata Column B */}
-                <div className="p-4 rounded-3xl bg-white/[0.02] border border-white/10 space-y-3">
-                  <div className="flex items-center justify-between pb-2 border-b border-white/10">
+                <div className="p-4 rounded-2xl bg-surface border border-line space-y-3">
+                  <div className="flex items-center justify-between pb-2 border-b border-line">
                     <div>
-                      <span className="text-[0.55rem] font-black text-white/30 uppercase tracking-widest block">Metadatos B (Derecha)</span>
-                      <h3 className="text-base font-black text-white uppercase">{workoutB.name}</h3>
+                      <span className="text-xs font-semibold text-ink-2 block">Metadatos B (Derecha)</span>
+                      <h3 className="text-base font-semibold text-white ">{toSentenceCase(workoutB.name)}</h3>
                     </div>
                     <Button
                       variant="secondary"
                       onClick={() => (workoutB.exercises || []).forEach(ex => transferExercise(ex, 'B'))}
                       icon={ArrowLeft}
-                      className="text-[0.6rem] py-1.5 px-3 border-accent/30 text-accent hover:bg-accent/10"
+                      className="text-xs py-1.5 px-3 border-accent/30 text-accent hover:bg-accent/10"
                     >
                       TODO B A RESULTADO
                     </Button>
@@ -430,7 +430,7 @@ const WorkoutMergeModal = ({ isOpen, workoutA, workoutB, onClose, onMergeComplet
                     <div
                       onClick={() => setDateChoice('B')}
                       className={`p-2.5 rounded-xl border cursor-pointer transition-all flex items-center justify-between ${
-                        dateChoice === 'B' ? 'bg-purple-500/20 border-purple-400 text-purple-300 font-black shadow-[0_0_12px_rgba(168,85,247,0.2)]' : 'bg-white/5 border-white/5 text-white/60 hover:border-white/20'
+                        dateChoice === 'B' ? 'bg-purple-500/20 border-purple-400 text-purple-300 font-semibold shadow-[0_0_12px_rgba(168,85,247,0.2)]' : 'bg-surface-2 border-line text-white/60 hover:border-white/20'
                       }`}
                     >
                       <div className="flex items-center gap-1.5 truncate">
@@ -444,7 +444,7 @@ const WorkoutMergeModal = ({ isOpen, workoutA, workoutB, onClose, onMergeComplet
                     <div
                       onClick={() => setStartTimeChoice('B')}
                       className={`p-2.5 rounded-xl border cursor-pointer transition-all flex items-center justify-between ${
-                        startTimeChoice === 'B' ? 'bg-purple-500/20 border-purple-400 text-purple-300 font-black shadow-[0_0_12px_rgba(168,85,247,0.2)]' : 'bg-white/5 border-white/5 text-white/60 hover:border-white/20'
+                        startTimeChoice === 'B' ? 'bg-purple-500/20 border-purple-400 text-purple-300 font-semibold shadow-[0_0_12px_rgba(168,85,247,0.2)]' : 'bg-surface-2 border-line text-white/60 hover:border-white/20'
                       }`}
                     >
                       <div className="flex items-center gap-1.5 truncate">
@@ -458,7 +458,7 @@ const WorkoutMergeModal = ({ isOpen, workoutA, workoutB, onClose, onMergeComplet
                     <div
                       onClick={() => setEndTimeChoice('B')}
                       className={`p-2.5 rounded-xl border cursor-pointer transition-all flex items-center justify-between ${
-                        endTimeChoice === 'B' ? 'bg-purple-500/20 border-purple-400 text-purple-300 font-black shadow-[0_0_12px_rgba(168,85,247,0.2)]' : 'bg-white/5 border-white/5 text-white/60 hover:border-white/20'
+                        endTimeChoice === 'B' ? 'bg-purple-500/20 border-purple-400 text-purple-300 font-semibold shadow-[0_0_12px_rgba(168,85,247,0.2)]' : 'bg-surface-2 border-line text-white/60 hover:border-white/20'
                       }`}
                     >
                       <div className="flex items-center gap-1.5 truncate">
@@ -472,7 +472,7 @@ const WorkoutMergeModal = ({ isOpen, workoutA, workoutB, onClose, onMergeComplet
                     <div
                       onClick={() => setNotesChoice('B')}
                       className={`p-2.5 rounded-xl border cursor-pointer transition-all flex items-center justify-between ${
-                        notesChoice === 'B' ? 'bg-purple-500/20 border-purple-400 text-purple-300 font-black shadow-[0_0_12px_rgba(168,85,247,0.2)]' : 'bg-white/5 border-white/5 text-white/60 hover:border-white/20'
+                        notesChoice === 'B' ? 'bg-purple-500/20 border-purple-400 text-purple-300 font-semibold shadow-[0_0_12px_rgba(168,85,247,0.2)]' : 'bg-surface-2 border-line text-white/60 hover:border-white/20'
                       }`}
                     >
                       <div className="flex items-center gap-1.5 truncate">
@@ -488,7 +488,7 @@ const WorkoutMergeModal = ({ isOpen, workoutA, workoutB, onClose, onMergeComplet
               {/* SYMMETRIC EXERCISES MATRIX ROW BY ROW */}
               {/* SYMMETRIC EXERCISES MATRIX ROW BY ROW */}
               <div className="space-y-4">
-                <div className="text-[0.6rem] font-black text-white/40 uppercase tracking-widest border-b border-white/10 pb-2">
+                <div className="text-xs font-semibold text-ink-2 border-b border-line pb-2">
                   Matriz Simétrica de Ejercicios ({allExGroupingKeys.length} Ejercicios Totales)
                 </div>
 
@@ -501,13 +501,13 @@ const WorkoutMergeModal = ({ isOpen, workoutA, workoutB, onClose, onMergeComplet
                     <div key={exRowIdx} className="grid grid-cols-1 lg:grid-cols-2 gap-6 items-stretch">
                       {/* Exercise Card A */}
                       {exA ? (
-                        <div className="p-3.5 rounded-2xl bg-white/[0.02] border border-white/10 space-y-2 flex flex-col justify-between">
+                        <div className="p-3.5 rounded-2xl bg-surface border border-line space-y-2 flex flex-col justify-between">
                           <div>
                             <div className="flex items-center justify-between mb-2">
-                              <span className="font-bold text-xs uppercase text-white">{exA.name}</span>
+                              <span className="font-bold text-xs text-white">{toSentenceCase(exA.name)}</span>
                               <button
                                 onClick={() => transferExercise(exA, 'A')}
-                                className="px-2.5 py-1 bg-accent/10 text-accent hover:bg-accent hover:text-black rounded-lg text-[0.6rem] font-black uppercase transition-all flex items-center gap-1 cursor-pointer"
+                                className="px-2.5 py-1 bg-accent/10 text-accent hover:bg-accent hover:text-black rounded-lg text-xs font-semibold transition-all flex items-center gap-1 cursor-pointer"
                                 title="Añadir este ejercicio completo"
                               >
                                 <Plus size={12} /> Ejercicio
@@ -523,8 +523,8 @@ const WorkoutMergeModal = ({ isOpen, workoutA, workoutB, onClose, onMergeComplet
                                     onClick={() => toggleSet(exA, s, 'A')}
                                     className={`flex items-center justify-between text-[0.7rem] p-1.5 rounded-lg border cursor-pointer transition-all ${
                                       selected
-                                        ? 'bg-accent/20 border-accent text-accent font-bold shadow-[0_0_12px_rgba(var(--accent-rgb),0.2)]'
-                                        : isRelleno ? 'bg-white/[0.04] border-accent/20 text-white hover:border-accent/40' : 'bg-white/[0.01] border-white/5 text-white/30 hover:border-white/20'
+                                        ? 'bg-accent/20 border-accent text-accent font-bold '
+                                        : isRelleno ? 'bg-surface border-accent/20 text-white hover:border-accent/40' : 'bg-surface border-line text-ink-2 hover:border-white/20'
                                     }`}
                                   >
                                     <span>S{sIdx+1}: {s.weight || 0}kg × {s.reps || 0} reps {s.rpe ? `(RPE ${s.rpe})` : ''}</span>
@@ -542,9 +542,9 @@ const WorkoutMergeModal = ({ isOpen, workoutA, workoutB, onClose, onMergeComplet
                         </div>
                       ) : (
                         /* Empty Placeholder Card A */
-                        <div className="p-4 rounded-2xl border border-dashed border-white/10 bg-white/[0.01] flex flex-col items-center justify-center min-h-[100px] text-center space-y-1">
-                          <span className="font-bold text-xs uppercase text-white/30">{displayLabel}</span>
-                          <span className="text-[0.6rem] text-white/20 font-bold uppercase tracking-widest">
+                        <div className="p-4 rounded-2xl border border-dashed border-line bg-surface flex flex-col items-center justify-center min-h-[100px] text-center space-y-1">
+                          <span className="font-bold text-xs text-ink-2">{displayLabel}</span>
+                          <span className="text-xs text-ink-3 font-bold ">
                             [ Sin datos en Sesión A ]
                           </span>
                         </div>
@@ -552,13 +552,13 @@ const WorkoutMergeModal = ({ isOpen, workoutA, workoutB, onClose, onMergeComplet
 
                       {/* Exercise Card B */}
                       {exB ? (
-                        <div className="p-3.5 rounded-2xl bg-white/[0.02] border border-white/10 space-y-2 flex flex-col justify-between">
+                        <div className="p-3.5 rounded-2xl bg-surface border border-line space-y-2 flex flex-col justify-between">
                           <div>
                             <div className="flex items-center justify-between mb-2">
-                              <span className="font-bold text-xs uppercase text-white">{exB.name}</span>
+                              <span className="font-bold text-xs text-white">{toSentenceCase(exB.name)}</span>
                               <button
                                 onClick={() => transferExercise(exB, 'B')}
-                                className="px-2.5 py-1 bg-accent/10 text-accent hover:bg-accent hover:text-black rounded-lg text-[0.6rem] font-black uppercase transition-all flex items-center gap-1 cursor-pointer"
+                                className="px-2.5 py-1 bg-accent/10 text-accent hover:bg-accent hover:text-black rounded-lg text-xs font-semibold transition-all flex items-center gap-1 cursor-pointer"
                                 title="Añadir este ejercicio completo"
                               >
                                 <Plus size={12} /> Ejercicio
@@ -575,7 +575,7 @@ const WorkoutMergeModal = ({ isOpen, workoutA, workoutB, onClose, onMergeComplet
                                     className={`flex items-center justify-between text-[0.7rem] p-1.5 rounded-lg border cursor-pointer transition-all ${
                                       selected
                                         ? 'bg-purple-500/20 border-purple-400 text-purple-300 font-bold shadow-[0_0_12px_rgba(168,85,247,0.2)]'
-                                        : isRelleno ? 'bg-white/[0.04] border-accent/20 text-white hover:border-accent/40' : 'bg-white/[0.01] border-white/5 text-white/30 hover:border-white/20'
+                                        : isRelleno ? 'bg-surface border-accent/20 text-white hover:border-accent/40' : 'bg-surface border-line text-ink-2 hover:border-white/20'
                                     }`}
                                   >
                                     <span>S{sIdx+1}: {s.weight || 0}kg × {s.reps || 0} reps {s.rpe ? `(RPE ${s.rpe})` : ''}</span>
@@ -593,9 +593,9 @@ const WorkoutMergeModal = ({ isOpen, workoutA, workoutB, onClose, onMergeComplet
                         </div>
                       ) : (
                         /* Empty Placeholder Card B */
-                        <div className="p-4 rounded-2xl border border-dashed border-white/10 bg-white/[0.01] flex flex-col items-center justify-center min-h-[100px] text-center space-y-1">
-                          <span className="font-bold text-xs uppercase text-white/30">{displayLabel}</span>
-                          <span className="text-[0.6rem] text-white/20 font-bold uppercase tracking-widest">
+                        <div className="p-4 rounded-2xl border border-dashed border-line bg-surface flex flex-col items-center justify-center min-h-[100px] text-center space-y-1">
+                          <span className="font-bold text-xs text-ink-2">{displayLabel}</span>
+                          <span className="text-xs text-ink-3 font-bold ">
                             [ Sin datos en Sesión B ]
                           </span>
                         </div>
@@ -607,11 +607,11 @@ const WorkoutMergeModal = ({ isOpen, workoutA, workoutB, onClose, onMergeComplet
             </div>
 
             {/* Middle / Resulting Merged Preview */}
-            <div className="p-5 rounded-3xl bg-accent/[0.03] border border-accent/20 space-y-4">
+            <div className="p-5 rounded-2xl bg-accent/[0.03] border border-accent/20 space-y-4">
               <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-3 border-b border-accent/20">
                 <div>
-                  <Badge variant="primary" className="text-[0.55rem] font-black uppercase mb-1">RESULTADO DE FUSIÓN</Badge>
-                  <h3 className="text-xl font-display font-black uppercase text-white">
+                  <Badge variant="primary" className="text-xs font-semibold mb-1">Resultado de fusión</Badge>
+                  <h3 className="text-xl font-display font-semibold text-white">
                     {mergedExercises.length} Ejercicio(s) • {mergedExercises.reduce((a, c) => a + (c.sets?.length || 0), 0)} Series en total
                   </h3>
                 </div>
@@ -627,11 +627,11 @@ const WorkoutMergeModal = ({ isOpen, workoutA, workoutB, onClose, onMergeComplet
               {/* Merged Exercises List */}
               <div className="space-y-3">
                 {mergedExercises.map((ex, exIdx) => (
-                  <div key={exIdx} className="p-3.5 rounded-2xl bg-black/60 border border-white/10 space-y-2">
+                  <div key={exIdx} className="p-3.5 rounded-2xl bg-black/60 border border-line space-y-2">
                     <div className="flex items-center justify-between">
                       <div className="flex items-center gap-2">
-                        <span className="font-black text-sm uppercase text-accent">{ex.name}</span>
-                        <Badge variant="muted" className="text-[0.5rem]">{ex.muscle}</Badge>
+                        <span className="font-semibold text-sm text-accent">{toSentenceCase(ex.name)}</span>
+                        <Badge variant="muted" className="text-xs">{toSentenceCase(ex.muscle)}</Badge>
                       </div>
                       <button
                         onClick={() => removeMergedExercise(exIdx)}
@@ -646,27 +646,27 @@ const WorkoutMergeModal = ({ isOpen, workoutA, workoutB, onClose, onMergeComplet
                       {ex.sets.map((s, setIdx) => {
                         const isConflictActive = s._hasConflict && ex.sets.length <= 2;
                         return (
-                          <div key={setIdx} className={`flex items-center justify-between p-2.5 rounded-xl border text-xs ${isConflictActive ? 'bg-orange-500/10 border-orange-500/30 text-white' : 'bg-white/5 border-white/5 text-white/90'}`}>
+                          <div key={setIdx} className={`flex items-center justify-between p-2.5 rounded-xl border text-xs ${isConflictActive ? 'bg-orange-500/10 border-orange-500/30 text-white' : 'bg-surface-2 border-line text-white/90'}`}>
                             <div className="flex flex-col">
                               <div className="flex items-center gap-1.5">
                                 <span className="font-bold">
                                   #{setIdx + 1}: {s.weight || 0}kg × {s.reps || 0}
                                 </span>
                                 {s._source && (
-                                  <span className={`text-[0.55rem] font-black px-1.5 py-0.5 rounded ${s._source === 'A' ? 'bg-blue-500/20 text-blue-400' : 'bg-purple-500/20 text-purple-400'}`}>
+                                  <span className={`text-xs font-semibold px-1.5 py-0.5 rounded ${s._source === 'A' ? 'bg-blue-500/20 text-blue-400' : 'bg-purple-500/20 text-purple-400'}`}>
                                     {s._source}
                                   </span>
                                 )}
                               </div>
                               {isConflictActive && (
-                                <span className="text-[0.55rem] font-bold text-orange-400 mt-0.5">
+                                <span className="text-xs font-bold text-orange-400 mt-0.5">
                                   Conflicto resuelto (Propuesta {s._source})
                                 </span>
                               )}
                             </div>
                             <button
                               onClick={() => removeMergedSet(exIdx, setIdx)}
-                              className="text-white/20 hover:text-red-400 p-1 cursor-pointer ml-2"
+                              className="text-ink-3 hover:text-red-400 p-1 cursor-pointer ml-2"
                             >
                               <X size={12} />
                             </button>
@@ -678,14 +678,14 @@ const WorkoutMergeModal = ({ isOpen, workoutA, workoutB, onClose, onMergeComplet
                 ))}
 
                 {mergedExercises.length === 0 && (
-                  <div className="py-8 text-center border border-dashed border-white/10 rounded-2xl text-white/30 text-xs font-bold uppercase tracking-widest">
-                    Utiliza los botones de las columnas o pulsa "REPROPONER FUSIÓN INTELIGENTE"
+                  <div className="py-8 text-center border border-dashed border-line rounded-2xl text-ink-2 text-xs font-bold ">
+                    Utiliza los botones de las columnas o pulsa "Reproponer fusión inteligente"
                   </div>
                 )}
               </div>
 
               {/* Option to delete originals */}
-              <div className="pt-3 border-t border-white/10 flex items-center gap-3">
+              <div className="pt-3 border-t border-line flex items-center gap-3">
                 <input
                   type="checkbox"
                   id="deleteOriginals"
@@ -693,7 +693,7 @@ const WorkoutMergeModal = ({ isOpen, workoutA, workoutB, onClose, onMergeComplet
                   onChange={(e) => setDeleteOriginals(e.target.checked)}
                   className="w-4 h-4 accent-accent rounded cursor-pointer"
                 />
-                <label htmlFor="deleteOriginals" className="text-xs font-bold text-white/70 uppercase cursor-pointer select-none">
+                <label htmlFor="deleteOriginals" className="text-xs font-bold text-white/70 cursor-pointer select-none">
                   Eliminar los dos entrenamientos originales tras guardar la fusión
                 </label>
               </div>
@@ -701,17 +701,17 @@ const WorkoutMergeModal = ({ isOpen, workoutA, workoutB, onClose, onMergeComplet
           </div>
 
           {/* Footer Action */}
-          <div className="pt-4 border-t border-white/10 flex justify-end gap-3 shrink-0">
-            <Button variant="ghost" onClick={onClose} className="px-6 py-4 text-xs font-black uppercase text-white/40">
-              CANCELAR
+          <div className="pt-4 border-t border-line flex justify-end gap-3 shrink-0">
+            <Button variant="ghost" onClick={onClose} className="px-6 py-4 text-xs font-semibold text-ink-2">
+              Cancelar
             </Button>
             <Button
               onClick={handleSaveMerge}
               disabled={isSaving}
-              className="px-8 py-4 bg-accent text-black font-black text-xs uppercase tracking-widest shadow-[0_10px_30px_rgba(var(--accent-rgb),0.3)]"
+              className="px-8 py-4 bg-accent text-black font-semibold text-xs "
               icon={Check}
             >
-              {isSaving ? 'GUARDANDO...' : 'GUARDAR SESIÓN FUSIONADA'}
+              {isSaving ? 'Guardando…' : 'Guardar sesión fusionada'}
             </Button>
           </div>
         </motion.div>

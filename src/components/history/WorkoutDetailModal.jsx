@@ -1,4 +1,6 @@
 import React from 'react';
+import { sheetMotion } from '../ui/motionPresets';
+import { toSentenceCase } from '../../utils/formatText';
 import { motion, AnimatePresence } from 'framer-motion';
 import { X, Calendar, Clock, Dumbbell, Activity, Edit3, Trash2, Route, Flame, Heart, Footprints } from 'lucide-react';
 import { Badge } from '../ui/Badge';
@@ -36,23 +38,21 @@ const WorkoutDetailModal = ({ isOpen, workout, onClose, onEdit, onDelete }) => {
     <AnimatePresence>
       <div className="fixed inset-0 z-[200] flex items-center justify-center p-3 md:p-4 overflow-y-auto bg-black/80 backdrop-blur-md">
         <motion.div
-          initial={{ opacity: 0, scale: 0.95, y: 20 }}
-          animate={{ opacity: 1, scale: 1, y: 0 }}
-          exit={{ opacity: 0, scale: 0.95, y: 20 }}
-          className="relative w-full max-w-2xl bg-black border border-white/10 rounded-[2.5rem] p-6 md:p-8 shadow-[0_20px_60px_rgba(0,0,0,0.8)] max-h-[90vh] flex flex-col overflow-hidden text-left"
+          {...sheetMotion}
+          className="relative w-full max-w-2xl bg-black border border-line rounded-2xl p-4 md:p-6 shadow-[0_20px_60px_rgba(0,0,0,0.8)] max-h-[90vh] flex flex-col overflow-hidden text-left"
         >
           {/* Header */}
-          <div className="flex items-center justify-between pb-4 border-b border-white/10 shrink-0">
+          <div className="flex items-center justify-between pb-4 border-b border-line shrink-0">
             <div>
               <div className="flex items-center gap-2">
-                <Badge variant="primary" className="text-[0.6rem]">
+                <Badge variant="primary" className="text-xs">
                   {isCardio ? 'CARDIO' : 'FUERZA'}
                 </Badge>
-                <span className="text-[0.65rem] font-bold text-white/40 uppercase tracking-widest">
+                <span className="text-xs font-bold text-ink-2 ">
                   {formattedDate}
                 </span>
               </div>
-              <h2 className="text-2xl md:text-3xl font-display font-black uppercase tracking-tight text-white mt-1">
+              <h2 className="text-2xl md:text-3xl font-display font-semibold tracking-tight text-white mt-1">
                 {workout.name || (isCardio ? 'Sesión Cardio' : 'Entrenamiento')}
               </h2>
             </div>
@@ -64,7 +64,7 @@ const WorkoutDetailModal = ({ isOpen, workout, onClose, onEdit, onDelete }) => {
                     onClose();
                     onEdit(workout);
                   }}
-                  className="p-2.5 rounded-full bg-white/5 hover:bg-white/10 text-white/60 hover:text-white transition-colors cursor-pointer"
+                  className="p-2.5 rounded-full bg-surface-2 hover:bg-surface-3 text-white/60 hover:text-white transition-colors cursor-pointer"
                   title="Editar entrenamiento"
                 >
                   <Edit3 size={18} />
@@ -84,7 +84,7 @@ const WorkoutDetailModal = ({ isOpen, workout, onClose, onEdit, onDelete }) => {
               )}
               <button
                 onClick={onClose}
-                className="p-2.5 rounded-full bg-white/5 hover:bg-white/10 text-white/40 hover:text-white transition-colors cursor-pointer"
+                className="p-2.5 rounded-full bg-surface-2 hover:bg-surface-3 text-ink-2 hover:text-white transition-colors cursor-pointer"
               >
                 <X size={18} />
               </button>
@@ -92,7 +92,7 @@ const WorkoutDetailModal = ({ isOpen, workout, onClose, onEdit, onDelete }) => {
           </div>
 
           {/* Quick Metrics Bar */}
-          <div className="grid grid-cols-2 md:grid-cols-3 gap-3 my-4 py-3 px-4 rounded-2xl bg-white/[0.02] border border-white/5 shrink-0 text-xs font-bold uppercase tracking-wider">
+          <div className="grid grid-cols-2 md:grid-cols-3 gap-3 my-4 py-3 px-4 rounded-2xl bg-surface border border-line shrink-0 text-xs font-bold ">
             {calculatedDuration && (
               <div className="flex items-center gap-2 text-accent">
                 <Clock size={16} />
@@ -106,14 +106,14 @@ const WorkoutDetailModal = ({ isOpen, workout, onClose, onEdit, onDelete }) => {
               </div>
             )}
             {workout.startTime && (
-              <div className="flex items-center gap-2 text-white/50 col-span-2 md:col-span-1">
+              <div className="flex items-center gap-2 text-ink-2 col-span-2 md:col-span-1">
                 <span>{workout.startTime} {workout.endTime ? `➔ ${workout.endTime}` : ''}</span>
               </div>
             )}
           </div>
 
           {workout.notes && (
-            <div className="mb-4 p-3 rounded-xl bg-white/[0.02] border border-white/5 text-xs text-white/70 italic shrink-0">
+            <div className="mb-4 p-3 rounded-xl bg-surface border border-line text-xs text-white/70 shrink-0">
               "{workout.notes}"
             </div>
           )}
@@ -122,8 +122,8 @@ const WorkoutDetailModal = ({ isOpen, workout, onClose, onEdit, onDelete }) => {
           <div className="flex-1 overflow-y-auto pr-1 space-y-4 custom-scrollbar">
             {isCardio ? (
               <div className="space-y-4">
-                <Card className="p-5 border-white/5 bg-white/[0.01] space-y-3">
-                  <h3 className="font-display font-bold uppercase text-accent text-sm tracking-wider">
+                <Card className="p-5 border-line bg-surface space-y-3">
+                  <h3 className="font-display font-bold text-accent text-sm ">
                     Estadísticas de Cardio
                   </h3>
                   <div className="grid grid-cols-2 gap-3 text-xs">
@@ -184,35 +184,35 @@ const WorkoutDetailModal = ({ isOpen, workout, onClose, onEdit, onDelete }) => {
                   }
 
                   return (
-                    <div key={exIdx} className="p-4 rounded-2xl bg-white/[0.02] border border-white/5 space-y-3">
+                    <div key={exIdx} className="p-4 rounded-2xl bg-surface border border-line space-y-3">
                       <div className="flex items-center justify-between">
                         <div className="flex items-center gap-2">
-                          <span className="font-black text-sm uppercase text-white tracking-wide">
-                            {ex.name}
+                          <span className="font-semibold text-sm text-white ">
+                            {toSentenceCase(ex.name)}
                           </span>
                           {firstSetTime && (
-                            <span className="text-[0.6rem] font-medium text-white/40 bg-white/5 px-2 py-0.5 rounded-md flex items-center gap-1">
+                            <span className="text-xs font-medium text-ink-2 bg-surface-2 px-2 py-0.5 rounded-md flex items-center gap-1">
                               <Clock size={10} /> Inicio: {firstSetTime}
                             </span>
                           )}
                           {lastSetTime && lastSetTime !== firstSetTime && (
-                            <span className="text-[0.6rem] font-medium text-accent/80 bg-accent/10 px-2 py-0.5 rounded-md flex items-center gap-1">
+                            <span className="text-xs font-medium text-accent/80 bg-accent/10 px-2 py-0.5 rounded-md flex items-center gap-1">
                               <Clock size={10} /> Fin: {lastSetTime}
                             </span>
                           )}
                         </div>
                         <div className="flex gap-1.5">
-                          {ex.muscle && <Badge variant="primary" className="text-[0.5rem]">{ex.muscle}</Badge>}
-                          {ex.type && <Badge variant="muted" className="text-[0.5rem]">{ex.type}</Badge>}
+                          {ex.muscle && <Badge variant="primary" className="text-xs">{toSentenceCase(ex.muscle)}</Badge>}
+                          {ex.type && <Badge variant="muted" className="text-xs">{ex.type}</Badge>}
                         </div>
                       </div>
 
-                      <div className="space-y-1.5 border-t border-white/5 pt-2">
+                      <div className="space-y-1.5 border-t border-line pt-2">
                         {ex.sets && ex.sets.map((set, setIdx) => {
                           const norm = normalizeSet(set);
                           const isDropset = norm.setKind === 'dropset' || (Array.isArray(norm.drops) && norm.drops.length > 0);
                           const setTypeLabel = norm.setType === 'W' ? 'Calentamiento' : norm.setType === 'F' ? 'Fallo' : (isDropset ? 'Dropset' : 'Efectiva');
-                          const setTypeColor = norm.setType === 'W' ? 'text-white/30' : norm.setType === 'F' ? 'text-red-400' : (isDropset ? 'text-amber-400' : 'text-accent');
+                          const setTypeColor = norm.setType === 'W' ? 'text-ink-2' : norm.setType === 'F' ? 'text-red-400' : (isDropset ? 'text-amber-400' : 'text-accent');
 
                           let setRestStr = null;
                           if (setIdx > 0) {
@@ -234,27 +234,27 @@ const WorkoutDetailModal = ({ isOpen, workout, onClose, onEdit, onDelete }) => {
                           return (
                             <div key={setIdx} className="flex flex-col gap-1">
                               {setRestStr && (
-                                <div className="text-[0.55rem] font-black text-accent/60 uppercase tracking-widest text-center py-0.5 bg-accent/[0.03] rounded-md border border-accent/10 w-fit mx-auto px-2 flex items-center gap-1">
+                                <div className="text-xs font-semibold text-accent/60 text-center py-0.5 bg-accent/[0.03] rounded-md border border-accent/10 w-fit mx-auto px-2 flex items-center gap-1">
                                   <Clock size={10} /> Descanso: {setRestStr}
                                 </div>
                               )}
-                              <div className="flex items-center justify-between text-xs py-1.5 px-2.5 rounded-lg bg-white/[0.02]">
+                              <div className="flex items-center justify-between text-xs py-1.5 px-2.5 rounded-lg bg-surface">
                                 <div className="flex items-center gap-2">
-                                  <span className={`font-black text-[0.65rem] ${setTypeColor}`}>
+                                  <span className={`font-semibold text-xs ${setTypeColor}`}>
                                     Serie {setIdx + 1} ({setTypeLabel})
                                   </span>
                                   {norm.timestamp && (
-                                    <span className="text-[0.6rem] font-medium text-white/30" title="Hora global de finalización de la serie">
+                                    <span className="text-xs font-medium text-ink-2" title="Hora global de finalización de la serie">
                                       {norm.timestamp}
                                     </span>
                                   )}
                                 </div>
                                 <div className="flex items-center gap-4">
                                   <span className="font-bold text-white">{norm.weight || 0} kg</span>
-                                  <span className="text-white/40">×</span>
+                                  <span className="text-ink-2">×</span>
                                   <span className="font-bold text-white">{norm.reps || 0} reps</span>
                                   {(norm.rpe !== undefined && norm.rpe !== null && norm.rpe !== '') && (
-                                    <span className="text-[0.6rem] font-black text-accent bg-accent/10 px-2 py-0.5 rounded-md">
+                                    <span className="text-xs font-semibold text-accent bg-accent/10 px-2 py-0.5 rounded-md">
                                       {(norm.effortScale || workout.effortScale || 'RPE')} {norm.rpe}
                                     </span>
                                   )}
@@ -267,16 +267,16 @@ const WorkoutDetailModal = ({ isOpen, workout, onClose, onEdit, onDelete }) => {
                                   {norm.drops.map((drop, dropIdx) => (
                                     <div key={drop.id || dropIdx} className="flex items-center justify-between text-xs py-1 px-2.5 rounded-lg bg-amber-500/[0.02]">
                                       <div className="flex items-center gap-2">
-                                        <span className="font-black text-[0.6rem] text-amber-500/90">
+                                        <span className="font-semibold text-xs text-amber-500/90">
                                           ↳ D{dropIdx + 1}
                                         </span>
                                       </div>
                                       <div className="flex items-center gap-4">
                                         <span className="font-bold text-white/80">{drop.weight || 0} kg</span>
-                                        <span className="text-white/30">×</span>
+                                        <span className="text-ink-2">×</span>
                                         <span className="font-bold text-white/80">{drop.reps || 0} reps</span>
                                         {(drop.rpe !== undefined && drop.rpe !== null && drop.rpe !== '') && (
-                                          <span className="text-[0.55rem] font-black text-amber-500/70 bg-amber-500/10 px-2 py-0.5 rounded-md">
+                                          <span className="text-xs font-semibold text-amber-500/70 bg-amber-500/10 px-2 py-0.5 rounded-md">
                                             {(norm.effortScale || workout.effortScale || 'RPE')} {drop.rpe}
                                           </span>
                                         )}
@@ -290,7 +290,7 @@ const WorkoutDetailModal = ({ isOpen, workout, onClose, onEdit, onDelete }) => {
                         })}
                       </div>
                       {restToNextExStr && (
-                        <div className="text-[0.6rem] font-black text-amber-400/90 uppercase tracking-widest text-center py-1 bg-amber-500/10 rounded-xl border border-amber-500/20 my-2 flex items-center justify-center gap-1.5">
+                        <div className="text-xs font-semibold text-amber-400/90 text-center py-1 bg-amber-500/10 rounded-xl border border-amber-500/20 my-2 flex items-center justify-center gap-1.5">
                           <Clock size={12} /> Transición al siguiente ejercicio: {restToNextExStr}
                         </div>
                       )}

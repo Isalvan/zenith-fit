@@ -1,4 +1,5 @@
 import React, { useState, useEffect } from 'react';
+import { sheetMotion } from '../ui/motionPresets';
 import { AnimatePresence, motion as Motion } from 'framer-motion';
 import { ShieldCheck, Calendar, AlertCircle, Trash2, X, Check } from 'lucide-react';
 import { Button } from '../ui/Button';
@@ -112,22 +113,20 @@ export const ProtectStreakModal = ({
         <AnimatePresence>
             <div className="fixed inset-0 z-[200] flex items-center justify-center p-4 bg-black/80 backdrop-blur-md">
                 <Motion.div
-                    initial={{ opacity: 0, scale: 0.95, y: 20 }}
-                    animate={{ opacity: 1, scale: 1, y: 0 }}
-                    exit={{ opacity: 0, scale: 0.95, y: 20 }}
-                    className="relative w-full max-w-lg bg-[#0A0A0B] border border-white/10 rounded-3xl md:rounded-[2.5rem] p-6 md:p-8 shadow-[0_25px_70px_rgba(0,0,0,0.85)] max-h-[90vh] overflow-y-auto text-left"
+                    {...sheetMotion}
+                    className="relative w-full max-w-lg bg-[#0A0A0B] border border-line rounded-2xl p-4 md:p-6 shadow-[0_25px_70px_rgba(0,0,0,0.85)] max-h-[90vh] overflow-y-auto text-left"
                 >
                     {/* Header */}
-                    <div className="flex items-center justify-between pb-5 border-b border-white/5">
+                    <div className="flex items-center justify-between pb-5 border-b border-line">
                         <div className="flex items-center gap-3">
                             <div className="p-3 bg-accent/10 rounded-2xl text-accent">
                                 <ShieldCheck size={22} />
                             </div>
                             <div>
-                                <Badge variant="primary" className="text-[0.6rem] font-black uppercase tracking-widest">
-                                    {isEditing ? 'MODIFICAR PROTECCIÓN' : 'BLINDAJE DE RACHA'}
+                                <Badge variant="primary" className="text-xs font-semibold ">
+                                    {isEditing ? 'Modificar protección' : 'Proteger un día'}
                                 </Badge>
-                                <h2 className="text-xl md:text-2xl font-display font-black uppercase tracking-tight text-white mt-0.5">
+                                <h2 className="text-xl md:text-2xl font-display font-semibold tracking-tight text-white mt-0.5">
                                     {isEditing ? 'Editar Día Protegido' : 'Proteger Día'}
                                 </h2>
                             </div>
@@ -136,7 +135,7 @@ export const ProtectStreakModal = ({
                         <button
                             type="button"
                             onClick={onClose}
-                            className="p-2 text-white/30 hover:text-white rounded-xl transition-colors cursor-pointer"
+                            className="p-2 text-ink-2 hover:text-white rounded-xl transition-colors cursor-pointer"
                             aria-label="Cerrar modal"
                         >
                             <X size={20} />
@@ -148,8 +147,8 @@ export const ProtectStreakModal = ({
                         <div className="mt-4 p-3.5 rounded-2xl bg-accent/10 border border-accent/20 flex items-start gap-3">
                             <AlertCircle size={16} className="text-accent shrink-0 mt-0.5" />
                             <div className="text-xs">
-                                <p className="font-black uppercase tracking-wider text-accent">Día ya protegido</p>
-                                <p className="text-white/60 text-[0.7rem] mt-0.5">
+                                <p className="font-semibold text-accent">Día ya protegido</p>
+                                <p className="text-white/60 text-xs mt-0.5">
                                     Esta fecha ya cuenta con protección. Puedes actualizar el motivo o las notas, o eliminarla.
                                 </p>
                             </div>
@@ -159,7 +158,7 @@ export const ProtectStreakModal = ({
                     <form onSubmit={handleSave} className="space-y-6 mt-6">
                         {/* 1. Selector de fecha */}
                         <div className="space-y-2">
-                            <label className="text-[0.65rem] font-black text-white/40 uppercase tracking-[0.2em] flex items-center gap-2">
+                            <label className="text-xs font-semibold text-ink-2 flex items-center gap-2">
                                 <Calendar size={12} className="text-accent" /> Fecha a Proteger (1 día)
                             </label>
                             <input
@@ -167,13 +166,13 @@ export const ProtectStreakModal = ({
                                 value={selectedDate}
                                 onChange={(e) => setSelectedDate(e.target.value)}
                                 required
-                                className="w-full h-14 px-4 rounded-2xl bg-white/[0.03] border border-white/10 text-white font-bold text-sm focus:border-accent focus:bg-white/5 outline-none transition-all"
+                                className="w-full h-14 px-4 rounded-2xl bg-surface border border-line text-white font-bold text-sm focus:border-accent focus:bg-surface-2 outline-none transition-all"
                             />
                         </div>
 
                         {/* 2. Selector obligatorio de motivo */}
                         <div className="space-y-2.5">
-                            <label className="text-[0.65rem] font-black text-white/40 uppercase tracking-[0.2em] block">
+                            <label className="text-xs font-semibold text-ink-2 block">
                                 Motivo Justificado <span className="text-accent">*</span>
                             </label>
                             <div className="grid grid-cols-2 gap-2.5">
@@ -184,10 +183,10 @@ export const ProtectStreakModal = ({
                                             type="button"
                                             key={opt.key}
                                             onClick={() => setReason(opt.key)}
-                                            className={`py-3.5 px-4 rounded-2xl border text-xs font-black uppercase tracking-wider transition-all flex items-center justify-between cursor-pointer active:scale-95 ${
+                                            className={`py-3.5 px-4 rounded-2xl border text-xs font-semibold uppercase  transition-all flex items-center justify-between cursor-pointer active:scale-95 ${
                                                 isSelected
-                                                    ? 'bg-accent text-black border-accent shadow-[0_0_20px_rgba(var(--accent-rgb),0.3)]'
-                                                    : 'bg-white/5 border-white/10 text-white/50 hover:bg-white/10 hover:text-white'
+                                                    ? 'bg-accent text-black border-accent '
+                                                    : 'bg-surface-2 border-line text-ink-2 hover:bg-surface-3 hover:text-white'
                                             }`}
                                         >
                                             <span>{opt.label}</span>
@@ -201,10 +200,10 @@ export const ProtectStreakModal = ({
                         {/* 3. Campo de notas opcional */}
                         <div className="space-y-2">
                             <div className="flex justify-between items-center">
-                                <label className="text-[0.65rem] font-black text-white/40 uppercase tracking-[0.2em] block">
+                                <label className="text-xs font-semibold text-ink-2 block">
                                     Notas Adicionales (Opcional)
                                 </label>
-                                <span className={`text-[0.65rem] font-bold tracking-widest ${notes.length > 500 ? 'text-red-400' : 'text-white/30'}`}>
+                                <span className={`text-xs font-bold ${notes.length > 500 ? 'text-red-400' : 'text-ink-2'}`}>
                                     {notes.length} / 500
                                 </span>
                             </div>
@@ -214,7 +213,7 @@ export const ProtectStreakModal = ({
                                 maxLength={500}
                                 rows={3}
                                 placeholder="Describe brevemente el motivo justificado..."
-                                className="w-full p-4 rounded-2xl bg-white/[0.03] border border-white/10 text-white text-xs focus:border-accent focus:bg-white/5 outline-none resize-none transition-all placeholder:text-white/20"
+                                className="w-full p-4 rounded-2xl bg-surface border border-line text-white text-xs focus:border-accent focus:bg-surface-2 outline-none resize-none transition-all placeholder:text-ink-3"
                             />
                         </div>
 
@@ -223,7 +222,7 @@ export const ProtectStreakModal = ({
                             <Button
                                 type="submit"
                                 disabled={isSaving || isDeleting}
-                                className="w-full py-5 font-black uppercase tracking-widest bg-accent text-black shadow-[0_10px_30px_rgba(var(--accent-rgb),0.25)] border-none"
+                                className="w-full py-5 font-semibold bg-accent text-black border-none"
                                 icon={ShieldCheck}
                             >
                                 {isSaving ? 'Guardando...' : isEditing ? 'Actualizar Protección' : 'Guardar Protección'}
@@ -233,7 +232,7 @@ export const ProtectStreakModal = ({
                                 <button
                                     type="button"
                                     onClick={() => setShowDeleteConfirm(true)}
-                                    className="w-full py-3.5 text-xs font-black uppercase tracking-wider text-red-500/70 hover:text-red-400 hover:bg-red-500/10 rounded-2xl transition-all flex items-center justify-center gap-2 cursor-pointer"
+                                    className="w-full py-3.5 text-xs font-semibold text-red-500/70 hover:text-red-400 hover:bg-red-500/10 rounded-2xl transition-all flex items-center justify-center gap-2 cursor-pointer"
                                 >
                                     <Trash2 size={15} /> Eliminar protección
                                 </button>
@@ -241,7 +240,7 @@ export const ProtectStreakModal = ({
 
                             {isEditing && showDeleteConfirm && (
                                 <div className="p-4 rounded-2xl bg-red-500/10 border border-red-500/20 space-y-3">
-                                    <p className="text-xs font-bold text-red-400 text-center uppercase tracking-wide">
+                                    <p className="text-xs font-bold text-red-400 text-center ">
                                         ¿Confirmas eliminar esta protección?
                                     </p>
                                     <div className="flex gap-2">
@@ -249,14 +248,14 @@ export const ProtectStreakModal = ({
                                             type="button"
                                             onClick={handleDelete}
                                             disabled={isDeleting}
-                                            className="flex-1 py-3 bg-red-500 text-black font-black text-xs uppercase tracking-wider rounded-xl hover:bg-red-400 transition-all cursor-pointer"
+                                            className="flex-1 py-3 bg-red-500 text-black font-semibold text-xs rounded-xl hover:bg-red-400 transition-all cursor-pointer"
                                         >
                                             {isDeleting ? 'Borrando...' : 'Sí, eliminar'}
                                         </button>
                                         <button
                                             type="button"
                                             onClick={() => setShowDeleteConfirm(false)}
-                                            className="flex-1 py-3 bg-white/5 text-white/70 font-black text-xs uppercase tracking-wider rounded-xl hover:bg-white/10 transition-all cursor-pointer"
+                                            className="flex-1 py-3 bg-surface-2 text-white/70 font-semibold text-xs rounded-xl hover:bg-surface-3 transition-all cursor-pointer"
                                         >
                                             Cancelar
                                         </button>
@@ -268,7 +267,7 @@ export const ProtectStreakModal = ({
                                 <button
                                     type="button"
                                     onClick={onClose}
-                                    className="w-full py-3 text-xs font-bold uppercase tracking-wider text-white/40 hover:text-white transition-colors cursor-pointer"
+                                    className="w-full py-3 text-xs font-bold text-ink-2 hover:text-white transition-colors cursor-pointer"
                                 >
                                     Cancelar
                                 </button>

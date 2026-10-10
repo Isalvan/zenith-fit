@@ -1,6 +1,7 @@
 import React, { useState, useEffect, useMemo } from 'react';
+import { toSentenceCase } from '../../utils/formatText';
 import { ChevronRight, Save, Dumbbell, CheckCircle2, ChevronLeft, List, LogIn, LogOut, MessageSquare, Zap, Layers, Plus } from 'lucide-react';
-import { AnimatePresence } from 'framer-motion';
+import { motion, AnimatePresence } from 'framer-motion';
 import { Card } from '../ui/Card';
 import { Button } from '../ui/Button';
 import { Input } from '../ui/Input';
@@ -53,7 +54,7 @@ const ActiveSession = ({
         dropIdx: null,
         dropId: null,
         isDrop: false,
-        label: `SERIE ${setIdx + 1}`,
+        label: `Serie ${setIdx + 1}`,
         typeLabel: norm.setType === 'W' ? 'Calentamiento' : norm.setType === 'F' ? 'Al Fallo' : 'Efectiva',
         targetRpe: getValOrFallback(norm.targetRpe, getValOrFallback(norm.rpe, null)),
         weight: norm.weight,
@@ -70,7 +71,7 @@ const ActiveSession = ({
             dropIdx,
             dropId: d.id,
             isDrop: true,
-            label: `SERIE ${setIdx + 1} • D${dropIdx + 1}`,
+            label: `Serie ${setIdx + 1} · drop ${dropIdx + 1}`,
             typeLabel: `Drop ${dropIdx + 1}`,
             targetRpe: getValOrFallback(d.targetRpe, getValOrFallback(d.rpe, null)),
             weight: d.weight,
@@ -91,16 +92,16 @@ const ActiveSession = ({
 
   // Next entry label for navigation button
   const nextEntryLabel = useMemo(() => {
-    if (isLastEntryOfEx) return 'TERMINAR EJERCICIO';
+    if (isLastEntryOfEx) return 'Terminar ejercicio';
     const next = exerciseEntries[activeEntryIdx + 1];
     if (next) {
       if (next.isDrop) {
-        return `SIGUIENTE: D${next.dropIdx + 1}`;
+        return `Siguiente: drop ${next.dropIdx + 1}`;
       } else {
-        return `SIGUIENTE SERIE (${next.setIdx + 1})`;
+        return `Siguiente serie (${next.setIdx + 1})`;
       }
     }
-    return 'SIGUIENTE';
+    return 'Siguiente';
   }, [exerciseEntries, activeEntryIdx, isLastEntryOfEx]);
 
   if (!exercises || exercises.length === 0) return null;
@@ -148,7 +149,7 @@ const ActiveSession = ({
   };
 
   const setTypeLabels = {
-    'W': { label: 'Calentamiento', color: 'text-white/40 bg-white/5 border-white/10' },
+    'W': { label: 'Calentamiento', color: 'text-ink-2 bg-surface-2 border-line' },
     'R': { label: 'Efectiva', color: 'text-accent bg-accent/10 border-accent/20' },
     'F': { label: 'Al Fallo', color: 'text-red-500 bg-red-500/10 border-red-500/20' }
   };
@@ -158,46 +159,46 @@ const ActiveSession = ({
     return (
         <div className="flex flex-col h-full max-w-md mx-auto pt-8 px-4 pb-24 text-left">
             <div className="text-center mb-12">
-                <div className="w-20 h-20 bg-accent/10 rounded-full flex items-center justify-center text-accent mx-auto mb-6 shadow-[0_0_40px_rgba(var(--accent-rgb),0.2)]">
+                <div className="w-20 h-20 bg-accent/10 rounded-full flex items-center justify-center text-accent mx-auto mb-6 ">
                     <CheckCircle2 size={40} />
                 </div>
-                <h2 className="text-4xl font-display font-black uppercase tracking-tighter mb-2">Resumen Final</h2>
-                <p className="text-white/30 text-[0.6rem] font-bold uppercase tracking-[0.3em]">Casi hemos terminado</p>
+                <h2 className="text-4xl font-display font-semibold tracking-tight mb-2">Resumen Final</h2>
+                <p className="text-ink-2 text-xs font-bold ">Casi hemos terminado</p>
             </div>
 
             <div className="space-y-6 mb-12">
                 <div className="grid grid-cols-2 gap-4">
-                    <div className="bg-white/[0.02] border border-white/5 p-6 rounded-[2rem]">
+                    <div className="bg-surface border border-line p-6 rounded-2xl">
                         <div className="flex items-center gap-3 mb-4 text-accent">
                             <LogIn size={16} />
-                            <span className="text-[0.6rem] font-black uppercase tracking-widest">Entrada</span>
+                            <span className="text-xs font-semibold ">Entrada</span>
                         </div>
                         <Input
                             type="time"
                             value={startTime}
                             onChange={(e) => setStartTime(e.target.value)}
-                            className="bg-transparent border-none text-3xl font-display font-black p-0 h-auto focus:ring-0"
+                            className="bg-transparent border-none text-3xl font-display font-semibold p-0 h-auto focus:ring-0"
                         />
                     </div>
-                    <div className="bg-white/[0.02] border border-white/5 p-6 rounded-[2rem]">
-                        <div className="flex items-center gap-3 mb-4 text-white/40">
+                    <div className="bg-surface border border-line p-6 rounded-2xl">
+                        <div className="flex items-center gap-3 mb-4 text-ink-2">
                             <LogOut size={16} />
-                            <span className="text-[0.6rem] font-black uppercase tracking-widest">Salida</span>
+                            <span className="text-xs font-semibold ">Salida</span>
                         </div>
                         <Input
                             type="time"
                             value={endTime}
                             onChange={(e) => setEndTime(e.target.value)}
                             placeholder="Ahora"
-                            className="bg-transparent border-none text-3xl font-display font-black p-0 h-auto focus:ring-0"
+                            className="bg-transparent border-none text-3xl font-display font-semibold p-0 h-auto focus:ring-0"
                         />
                     </div>
                 </div>
 
-                <div className="bg-white/[0.02] border border-white/5 p-6 rounded-[2rem]">
-                    <div className="flex items-center gap-3 mb-4 text-white/40">
+                <div className="bg-surface border border-line p-6 rounded-2xl">
+                    <div className="flex items-center gap-3 mb-4 text-ink-2">
                         <MessageSquare size={16} />
-                        <span className="text-[0.65rem] font-black uppercase tracking-widest">Notas del entrenamiento</span>
+                        <span className="text-xs font-semibold ">Notas del entrenamiento</span>
                     </div>
                     <textarea
                         className="w-full bg-transparent border-none text-sm font-medium text-white/60 placeholder:text-white/10 focus:ring-0 min-h-[120px] resize-none"
@@ -210,7 +211,7 @@ const ActiveSession = ({
 
             <div className="flex gap-4">
                 <Button variant="secondary" onClick={() => setIsViewingSummary(false)} className="flex-1 py-6 rounded-2xl">Volver</Button>
-                <Button onClick={onComplete} className="flex-1 py-6 bg-accent text-black font-black rounded-2xl" icon={Save}>Guardar</Button>
+                <Button onClick={onComplete} className="flex-1 py-6 bg-accent text-black font-semibold rounded-2xl" icon={Save}>Guardar</Button>
             </div>
         </div>
     );
@@ -225,30 +226,30 @@ const ActiveSession = ({
     return (
         <div className="flex flex-col h-full max-w-md mx-auto relative pt-4 pb-24 text-left">
           <div className="flex items-center justify-between mb-8 px-2">
-            <button onClick={() => { setSelectedExIdx(null); setActiveEntryIdx(0); }} className="text-white/40 hover:text-white p-2 text-xs font-black uppercase tracking-widest flex items-center gap-1">
+            <button onClick={() => { setSelectedExIdx(null); setActiveEntryIdx(0); }} className="text-ink-2 hover:text-white p-2 text-xs font-semibold flex items-center gap-1">
               <ChevronLeft size={16} /> Lista
             </button>
-            <div className="text-[0.6rem] font-black tracking-[0.2em] text-accent uppercase">
-              {currentEntry.label} (PASO {activeEntryIdx + 1} / {totalEntries})
+            <div className="text-xs font-semibold text-accent ">
+              {currentEntry.label} (paso {activeEntryIdx + 1} de {totalEntries})
             </div>
           </div>
 
-          <div className="w-full h-1 bg-white/5 rounded-full mb-8 overflow-hidden">
+          <div className="w-full h-1 bg-surface-2 rounded-full mb-8 overflow-hidden">
             <motion.div
-                className="h-full bg-accent shadow-[0_0_10px_rgba(var(--accent-rgb),0.8)]"
+                className="h-full bg-accent "
                 initial={{ width: 0 }}
                 animate={{ width: `${progressPct}%` }}
             />
           </div>
 
           <div className="text-center mb-10 px-2">
-            <Badge variant="muted" className="mb-4 text-[0.55rem] tracking-widest">{currentEx.muscle} • {currentEx.type}</Badge>
-            <h2 className="text-3xl md:text-4xl font-display font-black uppercase tracking-tight leading-tight text-white mb-3">
-              {currentEx.name}
+            <Badge variant="muted" className="mb-4 text-xs ">{currentEx.muscle} • {currentEx.type}</Badge>
+            <h2 className="text-3xl md:text-4xl font-display font-semibold tracking-tight leading-tight text-white mb-3">
+              {toSentenceCase(currentEx.name)}
             </h2>
             {currentEx.alternatives && currentEx.alternatives.length > 0 && (
               <div className="mt-3 flex items-center justify-center gap-2 flex-wrap mb-3">
-                <span className="text-[0.55rem] font-black text-white/30 uppercase tracking-widest">Opción:</span>
+                <span className="text-xs font-semibold text-ink-2 ">Opción:</span>
                 <button
                   type="button"
                   onClick={() => onSelectExerciseOption && onSelectExerciseOption(currentEx.id, {
@@ -259,8 +260,8 @@ const ActiveSession = ({
                   })}
                   className={`px-2.5 py-1 rounded-lg text-[0.6rem] uppercase transition-all cursor-pointer ${
                     !currentEx.selectedAltIndex && currentEx.selectedAltIndex !== 0
-                      ? 'bg-accent text-black font-black shadow-[0_0_15px_rgba(var(--accent-rgb),0.3)]'
-                      : 'bg-white/5 text-white/50 hover:text-white font-bold'
+                      ? 'bg-accent text-black font-semibold '
+                      : 'bg-surface-2 text-ink-2 hover:text-white font-bold'
                   }`}
                 >
                   ★ {currentEx.mainName || currentEx.name}
@@ -272,11 +273,11 @@ const ActiveSession = ({
                     onClick={() => onSelectExerciseOption && onSelectExerciseOption(currentEx.id, alt, altIdx)}
                     className={`px-2.5 py-1 rounded-lg text-[0.6rem] uppercase transition-all cursor-pointer ${
                       currentEx.selectedAltIndex === altIdx
-                        ? 'bg-accent text-black font-black shadow-[0_0_15px_rgba(var(--accent-rgb),0.3)]'
-                        : 'bg-white/5 text-white/50 hover:text-white font-bold'
+                        ? 'bg-accent text-black font-semibold '
+                        : 'bg-surface-2 text-ink-2 hover:text-white font-bold'
                     }`}
                   >
-                    {alt.name}
+                    {toSentenceCase(alt.name)}
                   </button>
                 ))}
               </div>
@@ -301,8 +302,8 @@ const ActiveSession = ({
 
                 <div className="flex justify-between items-center mb-8 relative z-10">
                   <div className="flex flex-col gap-1.5">
-                    <span className="text-[0.6rem] font-black text-white/40 uppercase tracking-widest">Tipo</span>
-                    <div className={`px-3 py-1.5 rounded-lg border text-[0.65rem] font-black uppercase tracking-widest w-fit ${isDrop ? 'text-amber-500 bg-amber-500/10 border-amber-500/20' : setConfig.color}`}>
+                    <span className="text-xs font-semibold text-ink-2 ">Tipo</span>
+                    <div className={`px-3 py-1.5 rounded-lg border text-xs font-semibold w-fit ${isDrop ? 'text-amber-500 bg-amber-500/10 border-amber-500/20' : setConfig.color}`}>
                       {isDrop ? currentEntry.typeLabel : setConfig.label}
                     </div>
                   </div>
@@ -312,27 +313,27 @@ const ActiveSession = ({
                         className="flex items-center gap-2 px-4 py-2 bg-accent/10 border border-accent/20 text-accent rounded-xl active:scale-95 transition-all animate-pulse hover:animate-none"
                     >
                         <Zap size={14} fill="currentColor" />
-                        <span className="text-[0.6rem] font-black uppercase tracking-widest">Sugerir Calentamiento</span>
+                        <span className="text-xs font-semibold ">Sugerir Calentamiento</span>
                     </button>
                   )}
                   {/* Muestra el objetivo correspondiente a CADA entrada (principal o drop) */}
                   <div className="flex flex-col gap-1 items-end">
-                    <span className="text-[0.6rem] font-black text-white/40 uppercase tracking-widest">Target {localStorage.getItem('zenith_effort_scale') || 'RPE'}</span>
-                    <div className="text-xl font-display font-black text-accent">{getValOrFallback(currentEntry.targetRpe, '-')}</div>
+                    <span className="text-xs font-semibold text-ink-2 ">Target {localStorage.getItem('zenith_effort_scale') || 'RPE'}</span>
+                    <div className="text-xl font-display font-semibold text-accent">{getValOrFallback(currentEntry.targetRpe, '-')}</div>
                   </div>
                 </div>
 
                 <div className="space-y-6 relative z-10">
                   <div className="grid grid-cols-2 gap-4">
-                    <div className="bg-black/50 p-4 rounded-2xl border border-white/10 focus-within:border-accent/50 transition-colors">
-                      <label className="block text-[0.55rem] font-black text-white/40 uppercase tracking-widest mb-2 text-center">Peso (KG)</label>
+                    <div className="bg-black/50 p-4 rounded-2xl border border-line focus-within:border-accent/50 transition-colors">
+                      <label className="block text-xs font-semibold text-ink-2 mb-2 text-center">Peso (KG)</label>
                       <Input
                         type="tel"
                         inputMode="decimal"
                         pattern="[0-9.,]*"
                         autoFocus
                         placeholder="0"
-                        className="text-center text-3xl font-display font-black bg-transparent border-none focus:ring-0 p-0 h-12"
+                        className="text-center text-3xl font-display font-semibold bg-transparent border-none focus:ring-0 p-0 h-12"
                         value={isDrop ? (currentEntry.drop.weight ?? '') : (currentEntry.set.weight ?? '')}
                         onChange={(e) => {
                           if (isDrop) onUpdateDrop(currentEx.id, currentEntry.setIdx, currentEntry.dropId, 'weight', e.target.value);
@@ -341,15 +342,15 @@ const ActiveSession = ({
                         onKeyDown={(e) => e.key === 'Enter' && document.getElementById('focus-reps').focus()}
                       />
                     </div>
-                    <div className="bg-black/50 p-4 rounded-2xl border border-white/10 focus-within:border-accent/50 transition-colors">
-                      <label className="block text-[0.55rem] font-black text-white/40 uppercase tracking-widest mb-2 text-center">Reps</label>
+                    <div className="bg-black/50 p-4 rounded-2xl border border-line focus-within:border-accent/50 transition-colors">
+                      <label className="block text-xs font-semibold text-ink-2 mb-2 text-center">Reps</label>
                       <Input
                         id="focus-reps"
                         type="tel"
                         inputMode="numeric"
                         pattern="[0-9]*"
                         placeholder="0"
-                        className="text-center text-3xl font-display font-black bg-transparent border-none focus:ring-0 p-0 h-12"
+                        className="text-center text-3xl font-display font-semibold bg-transparent border-none focus:ring-0 p-0 h-12"
                         value={isDrop ? (currentEntry.drop.reps ?? '') : (currentEntry.set.reps ?? '')}
                         onChange={(e) => {
                           if (isDrop) onUpdateDrop(currentEx.id, currentEntry.setIdx, currentEntry.dropId, 'reps', e.target.value);
@@ -360,15 +361,15 @@ const ActiveSession = ({
                     </div>
                   </div>
 
-                  <div className="bg-black/50 p-4 rounded-2xl border border-white/10 focus-within:border-accent/50 transition-colors">
-                    <label className="block text-[0.55rem] font-black text-white/40 uppercase tracking-widest mb-2 text-center">Tu {localStorage.getItem('zenith_effort_scale') || 'RPE'} Real</label>
+                  <div className="bg-black/50 p-4 rounded-2xl border border-line focus-within:border-accent/50 transition-colors">
+                    <label className="block text-xs font-semibold text-ink-2 mb-2 text-center">Tu {localStorage.getItem('zenith_effort_scale') || 'RPE'} Real</label>
                     <Input
                       id="focus-rpe"
                       type="tel"
                       inputMode="decimal"
                       pattern="[0-9.,]*"
                       placeholder={localStorage.getItem('zenith_effort_scale') === 'RIR' ? "Ej: 2" : "Ej: 8"}
-                      className="text-center text-2xl font-display font-black bg-transparent border-none focus:ring-0 p-0 h-10 text-accent"
+                      className="text-center text-2xl font-display font-semibold bg-transparent border-none focus:ring-0 p-0 h-10 text-accent"
                       value={isDrop ? (currentEntry.drop.rpe ?? '') : (currentEntry.set.rpe ?? '')}
                       onChange={(e) => {
                         if (isDrop) onUpdateDrop(currentEx.id, currentEntry.setIdx, currentEntry.dropId, 'rpe', e.target.value);
@@ -379,8 +380,8 @@ const ActiveSession = ({
                   </div>
 
                   {/* Única Hora Global de la Serie */}
-                  <div className="bg-black/30 p-3 rounded-2xl border border-white/5 flex items-center justify-between px-4">
-                    <span className="text-[0.55rem] font-black text-white/40 uppercase tracking-widest">Hora Global Serie</span>
+                  <div className="bg-black/30 p-3 rounded-2xl border border-line flex items-center justify-between px-4">
+                    <span className="text-xs font-semibold text-ink-2 ">Hora Global Serie</span>
                     <input
                       type="text"
                       placeholder="HH:mm:ss"
@@ -399,7 +400,7 @@ const ActiveSession = ({
               <Button variant="secondary" onClick={handlePrev} className="aspect-square p-0 flex items-center justify-center flex-shrink-0 opacity-50 hover:opacity-100">
                 <ChevronLeft size={24} />
               </Button>
-              <Button onClick={handleNext} className="flex-1 py-6 bg-accent text-black font-black text-sm uppercase tracking-widest rounded-3xl shadow-[0_10px_30px_rgba(var(--accent-rgb),0.3)] active:scale-95 transition-transform">
+              <Button onClick={handleNext} className="flex-1 py-6 bg-accent text-black font-semibold text-sm rounded-2xl active:scale-95 transition-transform">
                 {nextEntryLabel} <ChevronRight size={18} className="ml-2 inline" />
               </Button>
             </div>
@@ -412,7 +413,7 @@ const ActiveSession = ({
                   onClick={() => {
                     onAddDrop(currentEx.id, currentEntry.setIdx);
                   }}
-                  className="flex-1 py-3 text-amber-500/60 hover:text-amber-500 border border-dashed border-amber-500/20 rounded-2xl text-[0.65rem] uppercase tracking-widest"
+                  className="flex-1 py-3 text-amber-500/60 hover:text-amber-500 border border-dashed border-amber-500/20 rounded-2xl text-xs "
                 >
                   + Añadir Drop a esta serie
                 </Button>
@@ -425,20 +426,20 @@ const ActiveSession = ({
                 <Button
                   variant="ghost"
                   onClick={() => setShowAddMenu(true)}
-                  className="w-full border border-dashed border-white/10 hover:border-accent/40 rounded-2xl py-3 text-[0.65rem] uppercase tracking-widest text-white/40"
+                  className="w-full border border-dashed border-line hover:border-accent/40 rounded-2xl py-3 text-xs text-ink-2"
                   icon={Plus}
                 >
                   + Nueva serie
                 </Button>
               ) : (
-                <div className="flex items-center gap-2 p-2 bg-white/[0.03] border border-white/10 rounded-2xl">
+                <div className="flex items-center gap-2 p-2 bg-surface border border-line rounded-2xl">
                   <button
                     type="button"
                     onClick={() => {
                       onAddSet(currentEx.id, 'normal');
                       setShowAddMenu(false);
                     }}
-                    className="flex-1 py-2 px-3 rounded-xl bg-white/5 hover:bg-accent hover:text-black text-[0.65rem] font-black uppercase tracking-widest text-white transition-all"
+                    className="flex-1 py-2 px-3 rounded-xl bg-surface-2 hover:bg-accent hover:text-black text-xs font-semibold text-white transition-all"
                   >
                     Serie Normal
                   </button>
@@ -448,14 +449,14 @@ const ActiveSession = ({
                       onAddSet(currentEx.id, 'dropset');
                       setShowAddMenu(false);
                     }}
-                    className="flex-1 py-2 px-3 rounded-xl bg-amber-500/10 hover:bg-amber-500 hover:text-black text-[0.65rem] font-black uppercase tracking-widest text-amber-400 transition-all flex items-center justify-center gap-1"
+                    className="flex-1 py-2 px-3 rounded-xl bg-amber-500/10 hover:bg-amber-500 hover:text-black text-xs font-semibold text-amber-400 transition-all flex items-center justify-center gap-1"
                   >
                     <Layers size={12} /> Dropset
                   </button>
                   <button
                     type="button"
                     onClick={() => setShowAddMenu(false)}
-                    className="p-2 text-white/40 hover:text-white text-xs"
+                    className="p-2 text-ink-2 hover:text-white text-xs"
                   >
                     ✕
                   </button>
@@ -471,15 +472,15 @@ const ActiveSession = ({
   return (
     <div className="flex flex-col h-full max-w-md mx-auto pt-4 px-2 pb-32 text-left">
         <div className="flex items-center justify-between mb-10">
-            <button onClick={onExitFocus} className="text-white/40 hover:text-white p-2 text-[0.65rem] font-black uppercase tracking-widest flex items-center gap-2">
+            <button onClick={onExitFocus} className="text-ink-2 hover:text-white p-2 text-xs font-semibold flex items-center gap-2">
                 <ChevronLeft size={16} /> Salir
             </button>
-            <Badge variant="primary" className="text-[0.6rem] font-black tracking-widest">EN CURSO</Badge>
+            <Badge variant="primary" className="text-xs font-semibold ">En curso</Badge>
         </div>
 
         <div className="mb-10 text-center">
-            <h2 className="text-4xl font-display font-black uppercase tracking-tighter mb-4 leading-none italic">ELIGE TU<br/>PROXIMO PASO</h2>
-            <p className="text-white/20 text-[0.65rem] font-bold uppercase tracking-[0.3em]">Selecciona el ejercicio disponible</p>
+            <h2 className="text-4xl font-display font-semibold tracking-tight mb-4 leading-none ">Elige ejercicio</h2>
+            <p className="text-ink-3 text-xs font-bold ">Selecciona el ejercicio disponible</p>
         </div>
 
         <div className="space-y-4">
@@ -496,26 +497,26 @@ const ActiveSession = ({
                                 setActiveEntryIdx(0);
                             }
                         }}
-                        className={`p-6 border-white/5 cursor-pointer transition-all active:scale-[0.98] group relative overflow-hidden ${status.isDone ? 'bg-black/40 border-white/5 opacity-40 grayscale' : 'bg-white/[0.02] hover:border-accent/40'}`}
+                        className={`p-6 border-line cursor-pointer transition-all active:scale-[0.98] group relative overflow-hidden ${status.isDone ? 'bg-black/40 border-line opacity-40 grayscale' : 'bg-surface hover:border-accent/40'}`}
                     >
                         {status.isDone && (
-                            <div className="absolute top-0 right-0 p-3 text-white/40">
+                            <div className="absolute top-0 right-0 p-3 text-ink-2">
                                 <CheckCircle2 size={16} />
                             </div>
                         )}
                         <div className="flex items-center gap-5">
-                            <div className={`w-12 h-12 rounded-xl flex items-center justify-center font-display font-black text-xl italic ${status.isDone ? 'bg-white/5 text-white/20' : 'bg-white/5 text-white/20 group-hover:bg-accent group-hover:text-black transition-colors'}`}>
+                            <div className={`w-12 h-12 rounded-xl flex items-center justify-center font-display font-semibold text-xl ${status.isDone ? 'bg-surface-2 text-ink-3' : 'bg-surface-2 text-ink-3 group-hover:bg-accent group-hover:text-black transition-colors'}`}>
                                 {idx + 1}
                             </div>
                             <div className="flex-1">
-                                <h3 className={`text-lg font-bold uppercase tracking-tight leading-tight mb-1 transition-colors ${status.isDone ? 'text-white/40 line-through' : 'text-white group-hover:text-accent'}`}>
-                                    {ex.name}
+                                <h3 className={`text-lg font-bold tracking-tight leading-tight mb-1 transition-colors ${status.isDone ? 'text-ink-2 line-through' : 'text-white group-hover:text-accent'}`}>
+                                    {toSentenceCase(ex.name)}
                                 </h3>
                                 <div className="flex items-center gap-3">
-                                    <span className={`text-[0.55rem] font-black uppercase tracking-[0.15em] ${status.isDone ? 'text-white/20 line-through' : 'text-white/30'}`}>{ex.muscle}</span>
-                                    <div className="h-1 w-1 bg-white/10 rounded-full" />
-                                    <span className={`text-[0.55rem] font-black uppercase tracking-[0.15em] ${status.isDone ? 'text-white/30' : 'text-accent'}`}>
-                                        {status.completed} / {status.total} SERIES
+                                    <span className={`text-xs font-semibold ${status.isDone ? 'text-ink-3 line-through' : 'text-ink-2'}`}>{toSentenceCase(ex.muscle)}</span>
+                                    <div className="h-1 w-1 bg-surface-3 rounded-full" />
+                                    <span className={`text-xs font-semibold ${status.isDone ? 'text-ink-2' : 'text-accent'}`}>
+                                        {status.completed} / {status.total} Series
                                     </span>
                                 </div>
                             </div>
@@ -526,12 +527,12 @@ const ActiveSession = ({
             })}
         </div>
 
-        <div className="fixed bottom-[calc(1.5rem+env(safe-area-inset-bottom))] left-4 right-4 p-2 bg-black/80 backdrop-blur-2xl border border-white/10 rounded-[2rem] shadow-[0_10px_40px_rgba(0,0,0,0.5)] md:relative md:bg-transparent md:border-none md:p-0 md:shadow-none z-[100] md:z-auto">
+        <div className="fixed bottom-[calc(1.5rem+env(safe-area-inset-bottom))] left-4 right-4 p-2 bg-black/80 backdrop-blur-2xl border border-line rounded-2xl shadow-[0_10px_40px_rgba(0,0,0,0.5)] md:relative md:bg-transparent md:border-none md:p-0 md:shadow-none z-[100] md:z-auto">
             <div className="flex gap-2 max-w-[850px] mx-auto">
-                <Button variant="secondary" onClick={onExitFocus} className="w-16 py-4 rounded-2xl md:rounded-3xl border-transparent md:border-white/10 hover:border-white/20" icon={List}>
+                <Button variant="secondary" onClick={onExitFocus} className="w-16 py-4 rounded-2xl md:rounded-2xl border-transparent md:border-line hover:border-white/20" icon={List}>
                 </Button>
-                <Button onClick={() => setIsViewingSummary(true)} className="flex-1 py-4 rounded-2xl md:rounded-3xl font-black bg-accent text-black shadow-[0_10px_30px_rgba(var(--accent-rgb),0.2)] md:shadow-none" icon={CheckCircle2}>
-                    <span className="text-[0.65rem] md:text-xs font-black tracking-widest uppercase">FINALIZAR</span>
+                <Button onClick={() => setIsViewingSummary(true)} className="flex-1 py-4 rounded-2xl md:rounded-2xl font-semibold bg-accent text-black md:shadow-none" icon={CheckCircle2}>
+                    <span className="text-xs md:text-xs font-semibold ">Finalizar</span>
                 </Button>
             </div>
         </div>

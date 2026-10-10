@@ -1,4 +1,5 @@
 import React, { useState, useEffect } from 'react';
+import { sheetMotion, fadeMotion } from '../ui/motionPresets';
 import { motion, AnimatePresence } from 'framer-motion';
 import { Minus, Plus, Calendar, Clock, StickyNote, Save, X, RotateCcw } from 'lucide-react';
 import { Card } from '../ui/Card';
@@ -18,7 +19,7 @@ const Stepper = ({ value, onChange }) => {
                 type="button"
                 onClick={() => adjust(-0.1)}
                 onPointerDown={(e) => e.currentTarget.setPointerCapture(e.pointerId)}
-                className="w-14 h-14 md:w-16 md:h-16 rounded-2xl bg-white/5 border border-white/10 flex items-center justify-center text-white/60 active:scale-90 active:bg-accent/20 active:text-accent transition-all"
+                className="w-14 h-14 md:w-16 md:h-16 rounded-2xl bg-surface-2 border border-line flex items-center justify-center text-white/60 active:scale-90 active:bg-accent/20 active:text-accent transition-all"
                 aria-label="Bajar 0.1"
             >
                 <Minus size={22} />
@@ -34,10 +35,10 @@ const Stepper = ({ value, onChange }) => {
                         const v = parseFloat(e.target.value);
                         onChange(isNaN(v) ? 0 : v);
                     }}
-                    className="w-full text-center bg-transparent text-6xl md:text-7xl font-display font-black italic bg-zenith-gradient bg-clip-text text-transparent leading-none outline-none [appearance:textfield] [&::-webkit-outer-spin-button]:appearance-none [&::-webkit-inner-spin-button]:appearance-none"
+                    className="w-full text-center bg-transparent text-6xl md:text-7xl font-display font-semibold text-white leading-none outline-none [appearance:textfield] [&::-webkit-outer-spin-button]:appearance-none [&::-webkit-inner-spin-button]:appearance-none"
                     aria-label="Peso en kg"
                 />
-                <span className="text-[0.6rem] font-black text-white/30 uppercase tracking-[0.3em] mt-2">
+                <span className="text-xs font-semibold text-ink-2 mt-2">
                     kilogramos
                 </span>
             </div>
@@ -45,7 +46,7 @@ const Stepper = ({ value, onChange }) => {
             <button
                 type="button"
                 onClick={() => adjust(0.1)}
-                className="w-14 h-14 md:w-16 md:h-16 rounded-2xl bg-white/5 border border-white/10 flex items-center justify-center text-white/60 active:scale-90 active:bg-accent/20 active:text-accent transition-all"
+                className="w-14 h-14 md:w-16 md:h-16 rounded-2xl bg-surface-2 border border-line flex items-center justify-center text-white/60 active:scale-90 active:bg-accent/20 active:text-accent transition-all"
                 aria-label="Subir 0.1"
             >
                 <Plus size={22} />
@@ -114,29 +115,24 @@ const LogWeightModal = ({
             {isOpen && (
                 <div className="fixed inset-0 z-[210] flex items-end md:items-center justify-center p-0 md:p-6 bg-black/95 backdrop-blur-sm">
                     <motion.div
-                        initial={{ opacity: 0 }}
-                        animate={{ opacity: 1 }}
-                        exit={{ opacity: 0 }}
+                        {...fadeMotion}
                         className="absolute inset-0"
                         onClick={onClose}
                     />
                     <motion.div
-                        initial={{ opacity: 0, y: 100 }}
-                        animate={{ opacity: 1, y: 0 }}
-                        exit={{ opacity: 0, y: 100 }}
-                        transition={{ type: 'spring', damping: 28, stiffness: 280 }}
+                        {...sheetMotion}
                         className="w-full max-w-md relative"
                     >
-                        <Card className="p-8 md:p-10 border-accent/20 text-left bg-[#0A0A0B] rounded-t-[2.5rem] md:rounded-3xl shadow-[0_-20px_100px_rgba(0,0,0,1)]">
-                            <div className="w-12 h-1 bg-white/10 rounded-full mx-auto mb-6 md:hidden" />
+                        <Card className="p-4 md:p-6 border-accent/20 text-left bg-[#0A0A0B] rounded-t-[2.5rem] md:rounded-2xl shadow-[0_-20px_100px_rgba(0,0,0,1)]">
+                            <div className="w-12 h-1 bg-surface-3 rounded-full mx-auto mb-6 md:hidden" />
 
                             <div className="flex items-center justify-between mb-8">
-                                <h3 className="text-2xl md:text-3xl font-display font-black text-accent italic uppercase tracking-tight">
+                                <h3 className="text-2xl md:text-3xl font-display font-semibold text-accent tracking-tight">
                                     {editingEntry ? 'Editar pesaje' : 'Nuevo pesaje'}
                                 </h3>
                                 <button
                                     onClick={onClose}
-                                    className="p-2 text-white/30 hover:text-white/60 transition-colors"
+                                    className="p-2 text-ink-2 hover:text-white/60 transition-colors"
                                     aria-label="Cerrar"
                                 >
                                     <X size={20} />
@@ -149,7 +145,7 @@ const LogWeightModal = ({
                                 <button
                                     type="button"
                                     onClick={useSameAsLast}
-                                    className="mx-auto mt-2 mb-6 flex items-center gap-2 px-4 py-2 rounded-full bg-white/5 border border-white/10 text-[0.65rem] font-black text-white/50 hover:text-accent hover:border-accent/30 uppercase tracking-widest transition-all"
+                                    className="mx-auto mt-2 mb-6 flex items-center gap-2 px-4 py-2 rounded-full bg-surface-2 border border-line text-xs font-semibold text-ink-2 hover:text-accent hover:border-accent/30 transition-all"
                                 >
                                     <RotateCcw size={11} />
                                     Igual que el último ({lastEntry.weight} kg)
@@ -158,7 +154,7 @@ const LogWeightModal = ({
 
                             <div className="space-y-5 mt-4">
                                 <div className="space-y-2">
-                                    <label className="text-[0.65rem] font-black text-white/30 uppercase tracking-[0.2em] block flex items-center gap-2">
+                                    <label className="text-xs font-semibold text-ink-2 block flex items-center gap-2">
                                         <Calendar size={11} /> Fecha
                                     </label>
                                     <input
@@ -166,24 +162,24 @@ const LogWeightModal = ({
                                         value={date}
                                         max={toDateId(new Date())}
                                         onChange={(e) => setDate(e.target.value)}
-                                        className="w-full h-12 px-4 rounded-xl bg-white/[0.02] border border-white/10 text-white focus:border-accent outline-none font-bold"
+                                        className="w-full h-12 px-4 rounded-xl bg-surface border border-line text-white focus:border-accent outline-none font-bold"
                                     />
                                 </div>
 
                                 <div className="space-y-2">
-                                    <label className="text-[0.65rem] font-black text-white/30 uppercase tracking-[0.2em] block flex items-center gap-2">
+                                    <label className="text-xs font-semibold text-ink-2 block flex items-center gap-2">
                                         <Clock size={11} /> Hora (opcional)
                                     </label>
                                     <input
                                         type="time"
                                         value={time}
                                         onChange={(e) => setTime(e.target.value)}
-                                        className="w-full h-12 px-4 rounded-xl bg-white/[0.02] border border-white/10 text-white focus:border-accent outline-none font-bold"
+                                        className="w-full h-12 px-4 rounded-xl bg-surface border border-line text-white focus:border-accent outline-none font-bold"
                                     />
                                 </div>
 
                                 <div className="space-y-2">
-                                    <label className="text-[0.65rem] font-black text-white/30 uppercase tracking-[0.2em] block flex items-center gap-2">
+                                    <label className="text-xs font-semibold text-ink-2 block flex items-center gap-2">
                                         <StickyNote size={11} /> Nota (opcional)
                                     </label>
                                     <input
@@ -191,7 +187,7 @@ const LogWeightModal = ({
                                         value={note}
                                         onChange={(e) => setNote(e.target.value)}
                                         placeholder="Ej: post-cardio, en ayunas..."
-                                        className="w-full h-12 px-4 rounded-xl bg-white/[0.02] border border-white/10 text-white focus:border-accent outline-none text-sm"
+                                        className="w-full h-12 px-4 rounded-xl bg-surface border border-line text-white focus:border-accent outline-none text-sm"
                                     />
                                 </div>
                             </div>
@@ -199,7 +195,7 @@ const LogWeightModal = ({
                             <div className="flex flex-col gap-3 pt-8">
                                 <Button
                                     variant="primary"
-                                    className="py-5 text-base font-black"
+                                    className="py-5 text-base font-semibold"
                                     onClick={handleSave}
                                     disabled={isSaving}
                                     icon={Save}
@@ -208,7 +204,7 @@ const LogWeightModal = ({
                                 </Button>
                                 <Button
                                     variant="ghost"
-                                    className="py-4 text-sm font-bold text-white/40"
+                                    className="py-4 text-sm font-bold text-ink-2"
                                     onClick={onClose}
                                 >
                                     Cancelar

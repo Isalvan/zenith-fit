@@ -1,4 +1,5 @@
 import React, { useState } from 'react';
+import { sheetMotion } from '../ui/motionPresets';
 import { motion, AnimatePresence } from 'framer-motion';
 import { X, UploadCloud, FileJson, Copy, Zap, Dumbbell, Sparkles } from 'lucide-react';
 import { db, auth } from '../../firebase';
@@ -186,34 +187,32 @@ const SingleUseImportModal = ({ isOpen, onClose, onStartSingleUseWorkout }) => {
     <AnimatePresence>
       <div className="fixed inset-0 z-[250] flex items-center justify-center p-4 bg-black/90 backdrop-blur-xl">
         <motion.div
-          initial={{ opacity: 0, scale: 0.95, y: 15 }}
-          animate={{ opacity: 1, scale: 1, y: 0 }}
-          exit={{ opacity: 0, scale: 0.95, y: 15 }}
-          className="relative w-full max-w-xl bg-[#09090B] border border-accent/30 rounded-[2rem] p-6 shadow-[0_30px_90px_rgba(0,0,0,0.95)] max-h-[92vh] flex flex-col overflow-hidden text-left"
+          {...sheetMotion}
+          className="relative w-full max-w-xl bg-[#09090B] border border-accent/30 rounded-2xl p-6 shadow-[0_30px_90px_rgba(0,0,0,0.95)] max-h-[92vh] flex flex-col overflow-hidden text-left"
         >
           {/* Header */}
-          <div className="flex items-center justify-between pb-4 border-b border-white/10 shrink-0">
+          <div className="flex items-center justify-between pb-4 border-b border-line shrink-0">
             <div className="flex items-center gap-3">
               <div className="p-3 bg-accent/10 rounded-2xl text-accent border border-accent/20">
                 <Zap size={22} fill="currentColor" />
               </div>
               <div>
                 <div className="flex items-center gap-2">
-                  <h2 className="text-xl font-display font-black uppercase tracking-tight text-white">
-                    ENTRENO DE 1 USO
+                  <h2 className="text-xl font-display font-semibold tracking-tight text-white">
+                    Entreno de 1 uso
                   </h2>
-                  <Badge variant="primary" className="text-[0.55rem] font-black uppercase bg-accent/20 text-accent">
-                    PUNTUAL
+                  <Badge variant="primary" className="text-xs font-semibold bg-accent/20 text-accent">
+                    Puntual
                   </Badge>
                 </div>
-                <p className="text-[0.65rem] font-bold text-white/40 uppercase tracking-widest">
+                <p className="text-xs font-bold text-ink-2 ">
                   Sin guardar en tu inventario de rutinas
                 </p>
               </div>
             </div>
             <button
               onClick={onClose}
-              className="p-2.5 rounded-full bg-white/5 hover:bg-white/10 text-white/40 hover:text-white transition-colors cursor-pointer"
+              className="p-2.5 rounded-full bg-surface-2 hover:bg-surface-3 text-ink-2 hover:text-white transition-colors cursor-pointer"
             >
               <X size={20} />
             </button>
@@ -226,7 +225,7 @@ const SingleUseImportModal = ({ isOpen, onClose, onStartSingleUseWorkout }) => {
                 variant="secondary"
                 onClick={handlePasteClipboard}
                 icon={Copy}
-                className="text-[0.65rem] py-2 px-3 border-white/10 flex-1"
+                className="text-xs py-2 px-3 border-line flex-1"
               >
                 Pegar Portapapeles
               </Button>
@@ -234,14 +233,14 @@ const SingleUseImportModal = ({ isOpen, onClose, onStartSingleUseWorkout }) => {
                 variant="secondary"
                 onClick={handleLoadExample}
                 icon={FileJson}
-                className="text-[0.65rem] py-2 px-3 border-accent/20 text-accent flex-1"
+                className="text-xs py-2 px-3 border-accent/20 text-accent flex-1"
               >
                 Cargar Ejemplo
               </Button>
             </div>
 
             <textarea
-              className="w-full bg-white/5 border border-white/10 rounded-2xl p-4 text-white font-mono text-xs focus:outline-none focus:border-accent resize-none min-h-[220px]"
+              className="w-full bg-surface-2 border border-line rounded-2xl p-4 text-white font-mono text-xs focus:outline-none focus:border-accent resize-none min-h-[220px]"
               value={jsonInput}
               onChange={(e) => setJsonInput(e.target.value)}
               placeholder="Pega aquí el JSON del entrenamiento de 1 uso..."
@@ -253,23 +252,23 @@ const SingleUseImportModal = ({ isOpen, onClose, onStartSingleUseWorkout }) => {
               </p>
             )}
 
-            <p className="text-[0.65rem] font-bold text-white/40 uppercase tracking-wider bg-white/[0.02] p-3 rounded-xl border border-white/5">
+            <p className="text-xs font-bold text-ink-2 bg-surface p-3 rounded-xl border border-line">
               💡 Este entrenamiento se iniciará directamente en el logger. Al finalizar y guardar, quedará registrado en tu Historial sin ensuciar tus rutinas guardadas.
             </p>
           </div>
 
           {/* Footer Actions */}
-          <div className="pt-4 border-t border-white/10 flex justify-end gap-3 shrink-0">
-            <Button variant="ghost" onClick={onClose} className="px-5 py-3 text-xs font-black uppercase text-white/40">
-              CANCELAR
+          <div className="pt-4 border-t border-line flex justify-end gap-3 shrink-0">
+            <Button variant="ghost" onClick={onClose} className="px-5 py-3 text-xs font-semibold text-ink-2">
+              Cancelar
             </Button>
             <Button
               onClick={handleStartWorkout}
               disabled={isProcessing}
-              className="px-6 py-3.5 bg-accent text-black font-black text-xs uppercase tracking-widest shadow-[0_10px_30px_rgba(var(--accent-rgb),0.3)]"
+              className="px-6 py-3.5 bg-accent text-black font-semibold text-xs "
               icon={UploadCloud}
             >
-              {isProcessing ? 'PROCESANDO...' : 'INICIAR (1 USO)'}
+              {isProcessing ? 'Procesando…' : 'Iniciar (1 uso)'}
             </Button>
           </div>
         </motion.div>

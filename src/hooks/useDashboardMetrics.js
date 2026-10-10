@@ -2,6 +2,9 @@
 import { db, auth } from '../firebase';
 import { collection, query, where, onSnapshot, orderBy, doc, limit } from 'firebase/firestore';
 import { calculateCanonicalStreak } from '../utils/streakCalculator';
+import { toDateId } from '../utils/dateUtils';
+
+const WEEK_LABELS = ['L', 'M', 'X', 'J', 'V', 'S', 'D'];
 
 export const useDashboardMetrics = (protections = []) => {
     const [metrics, setMetrics] = useState({ 
@@ -9,7 +12,8 @@ export const useDashboardMetrics = (protections = []) => {
         sessionsWeek: 0,
         consistencyScore: 0,
         targetSessions: 4,
-        currentStreak: 0
+        currentStreak: 0,
+        weekDays: []
     });
     const [loading, setLoading] = useState(true);
 
@@ -39,6 +43,25 @@ export const useDashboardMetrics = (protections = []) => {
 
             const consistency = Math.min((weekWorkouts.length / weeklyTarget) * 100, 100);
 
+            // Estado de cada día de la semana en curso (lunes a domingo)
+            const todayId = toDateId(now);
+            const trainedIds = new Set(
+                workoutsData.filter(w => w.createdAt >= firstDayOfWeek).map(w => toDateId(w.createdAt))
+            );
+            const protectedIds = new Set((protectionsData || []).map(p => p.date));
+            const weekDays = WEEK_LABELS.map((label, i) => {
+                const day = new Date(firstDayOfWeek.getFullYear(), firstDayOfWeek.getMonth(), firstDayOfWeek.getDate() + i);
+                const id = toDateId(day);
+                return {
+                    id,
+                    label,
+                    trained: trainedIds.has(id),
+                    protected: protectedIds.has(id),
+                    isToday: id === todayId,
+                    isFuture: id > todayId
+                };
+            });
+
             const currentStreak = calculateCanonicalStreak({
                 workouts: workoutsData,
                 protections: protectionsData,
@@ -51,7 +74,8 @@ export const useDashboardMetrics = (protections = []) => {
                 sessionsWeek: weekWorkouts.length,
                 consistencyScore: Math.round(consistency),
                 targetSessions: weeklyTarget,
-                currentStreak: currentStreak
+                currentStreak: currentStreak,
+                weekDays
             });
             setLoading(false);
         };

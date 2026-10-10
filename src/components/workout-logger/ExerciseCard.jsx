@@ -1,114 +1,87 @@
-import React, { useState } from 'react';
-import { Info, GripVertical, Trash2, History, X, Plus, Trophy, Clock, RefreshCw, Layers } from 'lucide-react';
-import { motion, AnimatePresence, Reorder, useDragControls } from 'framer-motion';
-import { Card } from '../ui/Card';
-import { Badge } from '../ui/Badge';
-import { Input } from '../ui/Input';
-import { Button } from '../ui/Button';
+import React, { useRef, useState } from 'react';
+import { Info, Trash2, Plus, Trophy, Clock, RefreshCw, Layers, MoreHorizontal, ChevronDown, Check, CornerDownRight, ArrowUpDown, Flame } from 'lucide-react';
 import { getEligiblePREntries, getValOrFallback } from '../../utils/setMetrics';
 import { createEmptyDrop } from '../../utils/dropSet';
+import { toSentenceCase } from '../../utils/formatText';
+import { hasVal, getExerciseSummary } from './exerciseSummary';
+
+const isDropsetSet = (set) => set.setKind === 'dropset' || (Array.isArray(set.drops) && set.drops.length > 0);
+
+const getBestEntry = (workouts) => {
+  let best = { weight: 0, reps: 0, label: 'Principal' };
+  workouts.forEach((w) => {
+    (w.sets || []).forEach((s) => {
+      getEligiblePREntries(s).forEach((entry) => {
+        if (entry.weight > best.weight || (entry.weight === best.weight && entry.reps > best.reps)) {
+          best = { weight: entry.weight, reps: entry.reps, label: entry.label };
+        }
+      });
+    });
+  });
+  return best;
+};
 
 export const BestSetReference = ({ historyData }) => {
   const [viewMode, setViewMode] = useState('historical');
 
   if (!historyData || !historyData.allWorkouts || historyData.allWorkouts.length === 0) {
-    return (
-      <div className="mb-4 flex items-center gap-2 text-white/20 text-[0.6rem] font-bold tracking-widest uppercase bg-white/[0.02] p-2 rounded-xl w-fit border border-white/5">
-        <Trophy size={12} className="text-white/20" />
-        <span>Sin registros previos</span>
-      </div>
-    );
+    return <span className="text-sm text-ink-3">Sin registros previos</span>;
   }
 
-  let bestHistorical = { weight: 0, reps: 0, label: 'Principal' };
-  historyData.allWorkouts.forEach(w => {
-    (w.sets || []).forEach(s => {
-      const eligibleEntries = getEligiblePREntries(s);
-      eligibleEntries.forEach(entry => {
-        if (entry.weight > bestHistorical.weight || (entry.weight === bestHistorical.weight && entry.reps > bestHistorical.reps)) {
-          bestHistorical = { weight: entry.weight, reps: entry.reps, label: entry.label };
-        }
-      });
-    });
-  });
-
-  const lastWorkout = historyData.allWorkouts[0];
-  let bestLastWorkout = { weight: 0, reps: 0, label: 'Principal' };
-  if (lastWorkout && lastWorkout.sets) {
-    lastWorkout.sets.forEach(s => {
-      const eligibleEntries = getEligiblePREntries(s);
-      eligibleEntries.forEach(entry => {
-        if (entry.weight > bestLastWorkout.weight || (entry.weight === bestLastWorkout.weight && entry.reps > bestLastWorkout.reps)) {
-          bestLastWorkout = { weight: entry.weight, reps: entry.reps, label: entry.label };
-        }
-      });
-    });
-  }
+  const isHistorical = viewMode === 'historical';
+  const current = isHistorical
+    ? getBestEntry(historyData.allWorkouts)
+    : getBestEntry([historyData.allWorkouts[0]]);
+  const hasValue = current.weight > 0;
 
   const toggleMode = (e) => {
     e.stopPropagation();
-    setViewMode(prev => prev === 'historical' ? 'last_workout' : 'historical');
+    setViewMode((prev) => (prev === 'historical' ? 'last_workout' : 'historical'));
   };
-
-  const isHistorical = viewMode === 'historical';
-  const currentSetDisplay = isHistorical ? bestHistorical : bestLastWorkout;
-  const hasValue = currentSetDisplay.weight > 0;
 
   return (
     <button
       type="button"
       onClick={toggleMode}
-      className={`mb-4 flex items-center gap-2 px-3 py-1.5 rounded-xl border text-[0.6rem] font-black tracking-wider uppercase transition-all cursor-pointer active:scale-95 select-none ${
-        isHistorical
-          ? 'bg-amber-500/10 border-amber-500/30 text-amber-400 hover:bg-amber-500/20'
-          : 'bg-accent/10 border-accent/30 text-accent hover:bg-accent/20'
-      }`}
-      title="Pulsa para cambiar entre Récord Histórico y Último Entrenamiento"
+      className="inline-flex items-center gap-1.5 text-sm text-ink-2 cursor-pointer select-none"
+      title="Cambiar entre récord y último entreno"
     >
-      {isHistorical ? <Trophy size={13} className="text-amber-400 shrink-0" /> : <Clock size={13} className="text-accent shrink-0" />}
-      <span className="text-white/50">{isHistorical ? 'Récord Histórico:' : 'Último Entreno:'}</span>
-      <span className="font-extrabold text-white">
-        {hasValue ? `${currentSetDisplay.weight}kg × ${currentSetDisplay.reps}${currentSetDisplay.label !== 'Principal' ? ` (${currentSetDisplay.label})` : ''}` : 'Sin datos'}
+      {isHistorical ? <Trophy size={14} className="text-amber-400 shrink-0" /> : <Clock size={14} className="text-accent shrink-0" />}
+      <span>{isHistorical ? 'Récord' : 'Último'}</span>
+      <span className="num font-semibold text-white">
+        {hasValue ? `${current.weight} × ${current.reps}${current.label !== 'Principal' ? ` (${current.label})` : ''}` : 'sin datos'}
       </span>
-      <span className="ml-1 text-[0.55rem] text-white/30 lowercase italic">(toca para cambiar)</span>
     </button>
   );
 };
 
-export const RPETooltip = ({ effortScale = 'RPE' }) => {
+const RPETooltip = ({ effortScale = 'RPE' }) => {
   const isRIR = effortScale === 'RIR';
   const rpeItems = [
-    { val: '10', title: 'AL LÍMITE', color: 'text-red-500', desc: 'Fallo total (0 RIR)' },
-    { val: '8-9', title: 'MUY DURO', color: 'text-orange-500', desc: '1-2 reps reserva' },
-    { val: '5-7', title: 'MODERADO', color: 'text-accent', desc: '3-5 reps reserva' },
-    { val: '1-4', title: 'SUAVE', color: 'text-white/40', desc: 'Calentamiento' }
+    { val: '10', title: 'Al límite', color: 'text-red-400', desc: 'Fallo total (0 RIR)' },
+    { val: '8-9', title: 'Muy duro', color: 'text-orange-400', desc: '1-2 reps en reserva' },
+    { val: '5-7', title: 'Moderado', color: 'text-accent', desc: '3-5 reps en reserva' },
+    { val: '1-4', title: 'Suave', color: 'text-ink-2', desc: 'Calentamiento' }
   ];
   const rirItems = [
-    { val: '0', title: 'AL LÍMITE', color: 'text-red-500', desc: 'Fallo total (RPE 10)' },
-    { val: '1-2', title: 'MUY DURO', color: 'text-orange-500', desc: 'RPE 8-9' },
-    { val: '3-5', title: 'MODERADO', color: 'text-accent', desc: 'RPE 5-7' },
-    { val: '6+', title: 'SUAVE', color: 'text-white/40', desc: 'Calentamiento' }
+    { val: '0', title: 'Al límite', color: 'text-red-400', desc: 'Fallo total (RPE 10)' },
+    { val: '1-2', title: 'Muy duro', color: 'text-orange-400', desc: 'RPE 8-9' },
+    { val: '3-5', title: 'Moderado', color: 'text-accent', desc: 'RPE 5-7' },
+    { val: '6+', title: 'Suave', color: 'text-ink-2', desc: 'Calentamiento' }
   ];
   const items = isRIR ? rirItems : rpeItems;
 
   return (
-    <div className="absolute bottom-full left-0 mb-4 w-64 md:w-72 bg-black border-2 border-accent/40 p-4 md:p-5 rounded-2xl shadow-[0_20px_80px_rgba(0,0,0,1)] z-[100] text-left ring-1 ring-white/10 opacity-[0.98]">
-      <div className="flex items-center gap-2 mb-4">
-          <div className="p-1.5 bg-accent/20 rounded-lg text-accent">
-              <Info size={14} />
-          </div>
-          <p className="text-[0.7rem] font-black text-white tracking-[0.2em] uppercase">
-            {isRIR ? '¿Cuántas reps te quedaban? (RIR)' : '¿Cuánto te ha costado? (RPE)'}
-          </p>
-      </div>
-      <div className="space-y-1.5">
+    <div className="w-64 bg-surface-3 border border-line p-3 rounded-xl shadow-xl text-left">
+      <p className="text-sm font-semibold mb-2">
+        {isRIR ? '¿Cuántas reps te quedaban?' : '¿Cuánto te ha costado?'}
+      </p>
+      <div className="space-y-1">
         {items.map((item) => (
-          <div key={item.val} className="flex items-center justify-between p-2.5 rounded-xl bg-white/[0.07] border border-white/5">
-            <div className="flex items-center gap-3">
-              <span className={`font-black text-xs ${item.color} w-6`}>{item.val}</span>
-              <span className="text-[0.6rem] font-bold text-white uppercase">{item.title}</span>
-            </div>
-            <span className="text-[0.55rem] text-white/20 italic">{item.desc}</span>
+          <div key={item.val} className="flex items-center gap-3 text-sm">
+            <span className={`num font-semibold w-8 ${item.color}`}>{item.val}</span>
+            <span className="flex-1">{item.title}</span>
+            <span className="text-xs text-ink-3">{item.desc}</span>
           </div>
         ))}
       </div>
@@ -116,27 +89,66 @@ export const RPETooltip = ({ effortScale = 'RPE' }) => {
   );
 };
 
-export const SetTypeBadge = ({ type, onClick }) => {
-  const configs = {
-    'W': { label: 'W', color: 'text-white/40 bg-white/5 border-white/10', title: 'Calentamiento' },
-    'R': { label: 'R', color: 'text-accent bg-accent/10 border-accent/20', title: 'Serie Efectiva' },
-    'F': { label: 'F', color: 'text-red-500 bg-red-500/10 border-red-500/20', title: 'Al Fallo' }
-  };
-  const config = configs[type] || configs['R'];
+const SET_TYPES = {
+  W: { short: 'C', label: 'Calentamiento', color: 'text-ink-3' },
+  R: { label: 'Efectiva', color: 'text-accent' },
+  F: { label: 'Al fallo', color: 'text-red-400' }
+};
 
-  return (
-    <button
-      onClick={onClick}
-      className={`w-8 h-8 md:w-10 md:h-10 flex items-center justify-center rounded-xl border text-[0.65rem] font-black transition-colors cursor-pointer active:scale-95 ${config.color}`}
-      title={config.title}
-    >
-      {config.label}
-    </button>
-  );
+const fieldClass =
+  'w-full h-11 rounded-xl bg-surface-2 border border-transparent text-center text-base font-semibold num text-white placeholder:text-ink-3 placeholder:font-normal focus:outline-none focus:border-accent transition-colors select-text';
+
+const NumberField = ({ id, value, placeholder, decimal, onChange, onKeyDown, small }) => (
+  <input
+    id={id}
+    type="number"
+    inputMode={decimal ? 'decimal' : 'numeric'}
+    step="any"
+    placeholder={placeholder}
+    value={value ?? ''}
+    onChange={onChange}
+    onKeyDown={onKeyDown}
+    className={`${fieldClass} ${small ? 'h-10 text-[0.9375rem]' : ''}`}
+  />
+);
+
+/* Mantener pulsado para entrar en el modo reordenar */
+const useLongPress = (callback, ms = 450) => {
+  const timer = useRef(null);
+  const fired = useRef(false);
+
+  const clear = () => {
+    if (timer.current) window.clearTimeout(timer.current);
+    timer.current = null;
+  };
+
+  return {
+    fired,
+    handlers: {
+      onPointerDown: () => {
+        fired.current = false;
+        if (!callback) return;
+        clear();
+        timer.current = window.setTimeout(() => {
+          fired.current = true;
+          callback();
+        }, ms);
+      },
+      onPointerUp: clear,
+      onPointerLeave: clear,
+      onPointerCancel: clear,
+      onPointerMove: (e) => {
+        if (Math.abs(e.movementX) + Math.abs(e.movementY) > 6) clear();
+      },
+      onContextMenu: (e) => callback && e.preventDefault()
+    }
+  };
 };
 
 export const ExerciseCard = ({
   exercise,
+  isExpanded = true,
+  onToggle,
   onAddSet,
   onUpdateSet,
   onRemoveSet,
@@ -144,34 +156,34 @@ export const ExerciseCard = ({
   onUpdateDrop,
   onRemoveDrop,
   onRemoveExercise,
-  dragControls,
+  onRequestReorder,
+  onInjectWarmup,
   historyData,
   isEditingRoutine,
   onOpenAlternativesModal,
   onSelectExerciseOption
 }) => {
   const [showRPEInfo, setShowRPEInfo] = useState(false);
-  const [showAddMenu, setShowAddMenu] = useState(false);
-  const effortScale = localStorage.getItem('zenith_effort_scale') || 'RPE';
-  const labelScale = isEditingRoutine ? `${effortScale} Obj.` : effortScale;
+  const [showMenu, setShowMenu] = useState(false);
+  const [confirmDelete, setConfirmDelete] = useState(false);
+  const [showAlternatives, setShowAlternatives] = useState(false);
+  const [openRow, setOpenRow] = useState(null);
+  const longPress = useLongPress(onRequestReorder);
 
-  const cycleSetType = (idx, currentType, setKind) => {
-    let nextType;
-    if (setKind === 'dropset') {
-      nextType = currentType === 'R' ? 'F' : 'R';
-    } else {
-      nextType = { 'W': 'R', 'R': 'F', 'F': 'W' }[currentType] || 'R';
-    }
-    onUpdateSet(exercise.id, idx, 'setType', nextType);
+  const effortScale = localStorage.getItem('zenith_effort_scale') || 'RPE';
+  const labelScale = isEditingRoutine ? `${effortScale} objetivo` : effortScale;
+  const hasAlternatives = exercise.alternatives && exercise.alternatives.length > 0;
+  const summary = getExerciseSummary(exercise, isEditingRoutine);
+  const lastSets = (!isEditingRoutine && historyData?.allWorkouts?.[0]?.sets) || [];
+
+  const closeMenu = () => {
+    setShowMenu(false);
+    setConfirmDelete(false);
   };
 
   const toggleSetKind = (idx, set) => {
-    const isDropset = set.setKind === 'dropset' || (Array.isArray(set.drops) && set.drops.length > 0);
-    if (isDropset) {
-      onUpdateSet(exercise.id, idx, {
-        setKind: 'normal',
-        drops: []
-      });
+    if (isDropsetSet(set)) {
+      onUpdateSet(exercise.id, idx, { setKind: 'normal', drops: [] });
     } else {
       const newType = set.setType === 'W' ? 'R' : set.setType || 'R';
       onUpdateSet(exercise.id, idx, {
@@ -183,428 +195,404 @@ export const ExerciseCard = ({
   };
 
   const handleKeyDown = (e, field, idx) => {
-    if (e.key === 'Enter') {
-      e.preventDefault();
-      let nextId = '';
-      if (field === 'weight') {
-        nextId = `input-reps-${exercise.id}-${idx}`;
-      } else if (field === 'reps' || field === 'rpe') {
-        if (idx < exercise.sets.length - 1) {
-          nextId = isEditingRoutine ? `input-rpe-${exercise.id}-${idx + 1}` : `input-weight-${exercise.id}-${idx + 1}`;
-        } else {
-          onAddSet(exercise.id, 'normal');
-          setTimeout(() => {
-              const el = document.getElementById(isEditingRoutine ? `input-rpe-${exercise.id}-${idx + 1}` : `input-weight-${exercise.id}-${idx + 1}`);
-              if (el) el.focus();
-          }, 50);
-          return;
-        }
-      }
-      if (nextId) {
-        const nextEl = document.getElementById(nextId);
-        if (nextEl) nextEl.focus();
-      }
+    if (e.key !== 'Enter') return;
+    e.preventDefault();
+    const firstFieldOf = (i) => (isEditingRoutine ? `input-rpe-${exercise.id}-${i}` : `input-weight-${exercise.id}-${i}`);
+
+    if (field === 'weight') {
+      document.getElementById(`input-reps-${exercise.id}-${idx}`)?.focus();
+      return;
+    }
+    if (field === 'reps' && !isEditingRoutine) {
+      document.getElementById(`input-rpe-${exercise.id}-${idx}`)?.focus();
+      return;
+    }
+    if (idx < exercise.sets.length - 1) {
+      document.getElementById(firstFieldOf(idx + 1))?.focus();
+    } else {
+      onAddSet(exercise.id, 'normal');
+      setTimeout(() => document.getElementById(firstFieldOf(idx + 1))?.focus(), 50);
     }
   };
 
-  const gridColsClass = isEditingRoutine
-    ? "md:grid-cols-[40px_1fr_80px_40px]"
-    : "md:grid-cols-[40px_1fr_1fr_1fr_80px_40px]";
+  const gridCols = isEditingRoutine ? 'grid-cols-[2.5rem_1fr]' : 'grid-cols-[2.5rem_1fr_1fr_1fr]';
+
+  // Numeración visible: los calentamientos van aparte ("C") y el resto se cuenta desde 1
+  const setLabels = exercise.sets.reduce((labels, set) => {
+    const working = labels.filter((l) => l !== SET_TYPES.W.short).length;
+    labels.push(set.setType === 'W' ? SET_TYPES.W.short : working + 1);
+    return labels;
+  }, []);
 
   return (
-    <Card className="border-l-2 border-accent group text-left relative pl-10 md:pl-12 select-none overflow-hidden mb-4 md:mb-6">
-      {/* Zona de Arrastre */}
-      <div
-        className="absolute left-0 top-0 bottom-0 w-8 md:w-10 flex items-center justify-center cursor-grab active:cursor-grabbing hover:bg-white/5 transition-colors border-r border-white/5 touch-none"
-        onPointerDown={(e) => dragControls.start(e)}
-      >
-        <GripVertical size={16} className="text-white/10 group-hover:text-accent/40 transition-colors" />
-      </div>
+    <div className={`reveal bg-surface border rounded-2xl text-left select-none transition-colors ${isExpanded ? 'border-line' : 'border-transparent'}`}>
+      {/* Cabecera: tocar pliega o despliega, mantener pulsado reordena */}
+      <div className="flex items-start gap-1 p-4 pb-3">
+        <button
+          type="button"
+          {...longPress.handlers}
+          onClick={() => {
+            if (longPress.fired.current) return;
+            onToggle && onToggle();
+          }}
+          className="flex-1 min-w-0 text-left cursor-pointer"
+          aria-expanded={isExpanded}
+        >
+          <span className={`block font-semibold leading-snug break-words ${isExpanded ? 'text-lg' : 'text-base'} ${summary.isDone && !isExpanded ? 'text-ink-2' : 'text-white'}`}>
+            {toSentenceCase(exercise.name)}
+          </span>
+          <span className="block text-sm text-ink-2 mt-0.5">
+            {isExpanded ? toSentenceCase(exercise.muscle) : summary.text}
+          </span>
+        </button>
 
-      <div className="flex justify-between items-start mb-2 pr-2">
-        <div>
-          <div className="flex items-center gap-2">
-            <h3 className="text-lg md:text-xl font-bold tracking-tight group-hover:text-accent transition-colors uppercase leading-tight">
-              {exercise.name}
-            </h3>
-            {exercise.alternatives && exercise.alternatives.length > 0 && (
-              <span className="text-[0.55rem] font-extrabold text-accent bg-accent/10 px-2 py-0.5 rounded-full border border-accent/20">
-                +{exercise.alternatives.length} Alt
-              </span>
-            )}
-          </div>
-          <div className="flex gap-2 mt-2">
-            <Badge variant="primary" className="text-[0.5rem] md:text-[0.6rem]">{exercise.muscle}</Badge>
-            <Badge variant="muted" className="text-[0.5rem] md:text-[0.6rem]">{exercise.type}</Badge>
-          </div>
-        </div>
-        <div className="flex items-center gap-2">
-          {onOpenAlternativesModal && (
-            <button
-              onClick={() => onOpenAlternativesModal(exercise.id)}
-              className="p-2 text-white/40 hover:text-accent hover:bg-accent/10 rounded-xl transition-all"
-              title="Cambiar versión del ejercicio"
-            >
-              <RefreshCw size={14} />
-            </button>
-          )}
-          <button
-            onClick={() => onRemoveExercise(exercise.id)}
-            className="p-2 text-red-500/40 hover:text-red-500 hover:bg-red-500/10 rounded-lg transition-all cursor-pointer shrink-0"
-          >
-            <Trash2 size={18} />
-          </button>
-        </div>
-      </div>
-
-      {/* Selector de Alternativas durante el Entrenamiento */}
-      {exercise.alternatives && exercise.alternatives.length > 0 && (
-        <div className="mb-3 p-2 bg-white/[0.02] border border-white/5 rounded-xl flex items-center gap-2 overflow-x-auto custom-scrollbar">
-          <span className="text-[0.55rem] font-black text-white/30 uppercase tracking-widest shrink-0">Opciones:</span>
-          {/* Opción Principal */}
-          <button
-            type="button"
-            onClick={() => onSelectExerciseOption && onSelectExerciseOption(exercise.id, { name: exercise.mainName || exercise.name, muscle: exercise.mainMuscle || exercise.muscle, type: exercise.mainType || exercise.type })}
-            className={`px-2.5 py-1 rounded-lg text-[0.6rem] font-extrabold uppercase transition-all shrink-0 cursor-pointer ${
-              !exercise.selectedAltIndex && exercise.selectedAltIndex !== 0
-                ? 'bg-accent text-black font-black shadow-[0_0_15px_rgba(var(--accent-rgb),0.3)]'
-                : 'bg-white/5 text-white/50 hover:text-white'
-            }`}
-          >
-            ★ {exercise.mainName || exercise.name}
-          </button>
-          {/* Opciones Alternativas */}
-          {exercise.alternatives.map((alt, altIdx) => (
-            <button
-              key={altIdx}
-              type="button"
-              onClick={() => onSelectExerciseOption && onSelectExerciseOption(exercise.id, alt, altIdx)}
-              className={`px-2.5 py-1 rounded-lg text-[0.6rem] font-bold uppercase transition-all shrink-0 cursor-pointer ${
-                exercise.selectedAltIndex === altIdx
-                  ? 'bg-accent text-black font-black shadow-[0_0_15px_rgba(var(--accent-rgb),0.3)]'
-                  : 'bg-white/5 text-white/50 hover:text-white'
-              }`}
-            >
-              {alt.name}
-            </button>
-          ))}
-        </div>
-      )}
-
-      {/* Referencia Récord: Mejor Serie Histórica / Último Entrenamiento */}
-      {!isEditingRoutine && (
-        <BestSetReference historyData={historyData} />
-      )}
-      {isEditingRoutine && <div className="mb-4"></div>}
-
-      {/* Cabeceras - Adaptativas */}
-      <div className={`flex items-center md:grid ${gridColsClass} gap-2 md:gap-4 mb-2 md:mb-3 text-[0.55rem] md:text-[0.6rem] font-black tracking-widest uppercase text-center px-2 md:px-0`}>
-        <span className="w-8 md:w-10 shrink-0 text-white/30">Tipo</span>
-        {!isEditingRoutine && (
-          <>
-            <span className="flex-1 md:flex-none text-white/30">KG</span>
-            <span className="flex-1 md:flex-none text-white/30">Reps</span>
-          </>
+        {!isExpanded && (
+          <span className="h-10 w-10 flex items-center justify-center shrink-0" aria-hidden="true">
+            {summary.isDone ? <Check size={20} className="pop-in text-accent" /> : <ChevronDown size={20} className="text-ink-3" />}
+          </span>
         )}
-        <div className="relative flex-1">
-          <button
-            onMouseEnter={() => setShowRPEInfo(true)}
-            onMouseLeave={() => setShowRPEInfo(false)}
-            onClick={() => setShowRPEInfo(!showRPEInfo)}
-            className="flex items-center justify-center gap-1 text-white/30 hover:text-accent transition-colors cursor-help group/rpe w-full"
-          >
-            <span className="truncate">{labelScale}</span>
-            <Info size={10} className="group-hover/rpe:scale-110 transition-transform shrink-0" />
-          </button>
-          <AnimatePresence>
-            {showRPEInfo && (
-              <motion.div
-                initial={{ opacity: 0, y: 10, scale: 0.95 }}
-                animate={{ opacity: 1, y: 0, scale: 1 }}
-                exit={{ opacity: 0, y: 10, scale: 0.95 }}
-                className="absolute bottom-full left-1/2 -translate-x-1/2 md:left-0 md:translate-x-0 z-[100] pointer-events-none mb-2"
-              >
-                <RPETooltip effortScale={effortScale} />
-              </motion.div>
+
+        {isExpanded && (
+          <div className="relative shrink-0">
+            <button
+              type="button"
+              onClick={() => (showMenu ? closeMenu() : setShowMenu(true))}
+              className="h-10 w-10 rounded-xl flex items-center justify-center text-ink-2 hover:bg-surface-2 cursor-pointer"
+              aria-label="Opciones del ejercicio"
+              aria-expanded={showMenu}
+            >
+              <MoreHorizontal size={20} />
+            </button>
+            {showMenu && (
+              <>
+                <div className="fixed inset-0 z-[60]" onClick={closeMenu} />
+                <div className="absolute right-0 top-full mt-1 z-[70] w-60 bg-surface-3 border border-line rounded-xl shadow-xl p-1" role="menu">
+                  {onOpenAlternativesModal && (
+                    <MenuItem icon={RefreshCw} label="Añadir alternativa" onClick={() => { closeMenu(); onOpenAlternativesModal(exercise.id); }} />
+                  )}
+                  {!isEditingRoutine && onInjectWarmup && (
+                    <MenuItem icon={Flame} label="Sugerir calentamiento" onClick={() => { closeMenu(); onInjectWarmup(exercise.id); }} />
+                  )}
+                  {onRequestReorder && (
+                    <MenuItem icon={ArrowUpDown} label="Reordenar ejercicios" onClick={() => { closeMenu(); onRequestReorder(); }} />
+                  )}
+                  <MenuItem
+                    icon={Trash2}
+                    danger
+                    label={confirmDelete ? 'Confirmar: eliminar' : 'Eliminar ejercicio'}
+                    onClick={() => {
+                      if (!confirmDelete) return setConfirmDelete(true);
+                      closeMenu();
+                      onRemoveExercise(exercise.id);
+                    }}
+                  />
+                </div>
+              </>
             )}
-          </AnimatePresence>
-        </div>
-        <span className="hidden md:block text-white/30">Hora Global</span>
-        <span className="hidden md:block"></span>
+          </div>
+        )}
       </div>
 
-      {/* Listado de Series */}
-      <div className="space-y-3 md:space-y-2">
-        <AnimatePresence initial={false}>
-          {exercise.sets.map((set, idx) => {
-            const isDropset = set.setKind === 'dropset' || (Array.isArray(set.drops) && set.drops.length > 0);
-            return (
-              <React.Fragment key={set.id || idx}>
-              <motion.div
-                initial={{ opacity: 0, height: 0 }}
-                animate={{ opacity: 1, height: 'auto' }}
-                exit={{ opacity: 0, x: 20 }}
-                className={`flex items-center md:grid ${gridColsClass} gap-2 md:gap-4 bg-white/[0.03] md:bg-transparent p-3 md:p-0 rounded-2xl border ${isDropset ? 'border-amber-500/20 bg-amber-500/[0.02]' : 'border-white/5'} md:border-none relative mb-3 md:mb-0`}
+      {isExpanded && (
+        <div className="reveal px-4 pb-4" style={{ '--i': 0 }}>
+          {/* Récord y alternativas */}
+          {(!isEditingRoutine || hasAlternatives) && (
+            <div className="flex items-center justify-between gap-3 mb-3 min-h-6">
+              {!isEditingRoutine ? <BestSetReference historyData={historyData} /> : <span />}
+              {hasAlternatives && (
+                <button
+                  type="button"
+                  onClick={() => setShowAlternatives(!showAlternatives)}
+                  className="text-sm text-accent font-medium flex items-center gap-1 cursor-pointer shrink-0"
+                  aria-expanded={showAlternatives}
+                >
+                  {exercise.alternatives.length + 1} opciones
+                  <ChevronDown size={14} className={`transition-transform ${showAlternatives ? 'rotate-180' : ''}`} />
+                </button>
+              )}
+            </div>
+          )}
+
+          {hasAlternatives && showAlternatives && (
+            <div className="flex flex-wrap gap-2 mb-4">
+              <OptionChip
+                active={!exercise.selectedAltIndex && exercise.selectedAltIndex !== 0}
+                label={toSentenceCase(exercise.mainName || exercise.name)}
+                onClick={() => onSelectExerciseOption && onSelectExerciseOption(exercise.id, { name: exercise.mainName || exercise.name, muscle: exercise.mainMuscle || exercise.muscle, type: exercise.mainType || exercise.type })}
+              />
+              {exercise.alternatives.map((alt, altIdx) => (
+                <OptionChip
+                  key={altIdx}
+                  active={exercise.selectedAltIndex === altIdx}
+                  label={toSentenceCase(alt.name)}
+                  onClick={() => onSelectExerciseOption && onSelectExerciseOption(exercise.id, alt, altIdx)}
+                />
+              ))}
+            </div>
+          )}
+
+          {/* Cabeceras de columna */}
+          <div className={`grid ${gridCols} gap-2 text-xs text-ink-3 text-center mb-1`}>
+            <span />
+            {!isEditingRoutine && (
+              <>
+                <span>kg</span>
+                <span>reps</span>
+              </>
+            )}
+            <div className="relative">
+              <button
+                type="button"
+                onClick={() => setShowRPEInfo(!showRPEInfo)}
+                className="inline-flex items-center gap-1 cursor-pointer"
+                aria-expanded={showRPEInfo}
               >
-                  {/* Tipo de Serie */}
-                  <div className="flex items-center gap-1 shrink-0 w-12 md:w-14">
-                      <SetTypeBadge
-                        type={set.setType || 'R'}
-                        onClick={() => cycleSetType(idx, set.setType || 'R', isDropset ? 'dropset' : 'normal')}
-                      />
-                      <button
-                        type="button"
-                        onClick={() => toggleSetKind(idx, set)}
-                        className={`p-1 rounded-lg text-[0.55rem] font-black border uppercase transition-colors ${
-                          isDropset ? 'bg-amber-500/20 border-amber-500/40 text-amber-400' : 'bg-white/5 border-white/10 text-white/30 hover:text-white'
-                        }`}
-                        title={isDropset ? 'Cambiar a serie normal' : 'Convertir a Dropset'}
-                      >
-                        <Layers size={10} />
-                      </button>
+                {labelScale}
+                <Info size={12} />
+              </button>
+              {showRPEInfo && (
+                <>
+                  <div className="fixed inset-0 z-[60]" onClick={() => setShowRPEInfo(false)} />
+                  <div className="absolute right-0 top-full mt-2 z-[70]">
+                    <RPETooltip effortScale={effortScale} />
+                  </div>
+                </>
+              )}
+            </div>
+          </div>
+
+          {/* Series */}
+          <div className="space-y-2">
+            {exercise.sets.map((set, idx) => {
+              const isDropset = isDropsetSet(set);
+              const type = SET_TYPES[set.setType] ? set.setType : 'R';
+              const typeCfg = SET_TYPES[type];
+              const setLabel = setLabels[idx];
+              const rowKey = `set-${idx}`;
+              const isOpen = openRow === rowKey;
+              const last = lastSets[idx];
+
+              return (
+                <div key={set.id || idx}>
+                  <div className={`grid ${gridCols} gap-2 items-center`}>
+                    <button
+                      type="button"
+                      onClick={() => setOpenRow(isOpen ? null : rowKey)}
+                      className={`h-11 rounded-xl num text-base font-semibold flex items-center justify-center cursor-pointer transition-colors ${typeCfg.color} ${isOpen ? 'bg-surface-3' : 'hover:bg-surface-2'}`}
+                      aria-label={`Serie ${idx + 1}, ${typeCfg.label}. Opciones`}
+                      aria-expanded={isOpen}
+                    >
+                      {setLabel}
+                    </button>
+
+                    {!isEditingRoutine && (
+                      <>
+                        <NumberField
+                          id={`input-weight-${exercise.id}-${idx}`}
+                          decimal
+                          placeholder={hasVal(last?.weight) ? String(last.weight) : '–'}
+                          value={set.weight}
+                          onChange={(e) => onUpdateSet(exercise.id, idx, 'weight', e.target.value)}
+                          onKeyDown={(e) => handleKeyDown(e, 'weight', idx)}
+                        />
+                        <NumberField
+                          id={`input-reps-${exercise.id}-${idx}`}
+                          placeholder={hasVal(last?.reps) ? String(last.reps) : '–'}
+                          value={set.reps}
+                          onChange={(e) => onUpdateSet(exercise.id, idx, 'reps', e.target.value)}
+                          onKeyDown={(e) => handleKeyDown(e, 'reps', idx)}
+                        />
+                      </>
+                    )}
+
+                    <NumberField
+                      id={`input-rpe-${exercise.id}-${idx}`}
+                      decimal
+                      placeholder={!isEditingRoutine && hasVal(set.targetRpe) ? String(set.targetRpe) : '–'}
+                      value={isEditingRoutine ? getValOrFallback(set.targetRpe, set.rpe) : set.rpe}
+                      onChange={(e) => onUpdateSet(exercise.id, idx, isEditingRoutine ? 'targetRpe' : 'rpe', e.target.value)}
+                      onKeyDown={(e) => handleKeyDown(e, 'rpe', idx)}
+                    />
                   </div>
 
-                  {!isEditingRoutine && (
-                    <>
-                      {/* Peso (KG) */}
-                      <div className="flex-1 md:flex-none min-w-0">
-                          <Input
-                              id={`input-weight-${exercise.id}-${idx}`}
-                              type="number"
-                              inputMode="decimal"
-                              placeholder="0"
-                              value={set.weight}
-                              onChange={(e) => onUpdateSet(exercise.id, idx, 'weight', e.target.value)}
-                              onKeyDown={(e) => handleKeyDown(e, 'weight', idx)}
-                              className="select-text h-11 md:h-10 text-base md:text-sm text-center px-1 font-bold bg-white/[0.03] md:bg-transparent"
-                          />
+                  {/* Opciones de la serie */}
+                  {isOpen && (
+                    <div className="mt-2 p-3 rounded-xl bg-surface-2 space-y-3">
+                      <div className={`grid gap-1 p-1 rounded-lg bg-surface ${isDropset ? 'grid-cols-2' : 'grid-cols-3'}`}>
+                        {Object.entries(SET_TYPES)
+                          .filter(([key]) => !(isDropset && key === 'W'))
+                          .map(([key, cfg]) => (
+                            <button
+                              key={key}
+                              type="button"
+                              onClick={() => onUpdateSet(exercise.id, idx, 'setType', key)}
+                              className={`h-9 rounded-md text-sm font-medium cursor-pointer transition-colors ${type === key ? `bg-surface-3 ${cfg.color}` : 'text-ink-2'}`}
+                            >
+                              {cfg.label}
+                            </button>
+                          ))}
                       </div>
 
-                      {/* Repeticiones */}
-                      <div className="flex-1 md:flex-none min-w-0">
-                          <Input
-                              id={`input-reps-${exercise.id}-${idx}`}
-                              type="number"
-                              inputMode="numeric"
-                              placeholder="0"
-                              value={set.reps}
-                              onChange={(e) => onUpdateSet(exercise.id, idx, 'reps', e.target.value)}
-                              onKeyDown={(e) => handleKeyDown(e, 'reps', idx)}
-                              className="select-text h-11 md:h-10 text-base md:text-sm text-center px-1 font-bold bg-white/[0.03] md:bg-transparent"
+                      {!isEditingRoutine && (
+                        <label className="flex items-center justify-between gap-3 text-sm text-ink-2">
+                          Hora de la serie
+                          <input
+                            type="text"
+                            placeholder="HH:mm:ss"
+                            value={set.timestamp || ''}
+                            onChange={(e) => onUpdateSet(exercise.id, idx, 'timestamp', e.target.value)}
+                            className="w-28 h-9 rounded-lg bg-surface text-center num text-sm text-white placeholder:text-ink-3 focus:outline-none focus:ring-1 focus:ring-accent select-text"
                           />
+                        </label>
+                      )}
+
+                      <div className="grid grid-cols-2 gap-2">
+                        <button
+                          type="button"
+                          onClick={() => toggleSetKind(idx, set)}
+                          className="h-10 rounded-lg bg-surface text-sm font-medium text-amber-400 flex items-center justify-center gap-2 cursor-pointer"
+                        >
+                          <Layers size={16} />
+                          {isDropset ? 'Quitar dropset' : 'Hacer dropset'}
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setOpenRow(null);
+                            onRemoveSet(exercise.id, idx);
+                          }}
+                          className="h-10 rounded-lg bg-surface text-sm font-medium text-red-400 flex items-center justify-center gap-2 cursor-pointer"
+                        >
+                          <Trash2 size={16} />
+                          Borrar serie
+                        </button>
                       </div>
-                    </>
+                    </div>
                   )}
 
-                  {/* RPE */}
-                  <div className="flex-1 md:flex-none min-w-0">
-                      <Input
-                          id={`input-rpe-${exercise.id}-${idx}`}
-                          type="number"
-                          inputMode="decimal"
-                          placeholder={isEditingRoutine ? "Obj" : "-"}
-                          value={isEditingRoutine ? getValOrFallback(set.targetRpe, set.rpe) : set.rpe}
-                          onChange={(e) => onUpdateSet(exercise.id, idx, isEditingRoutine ? 'targetRpe' : 'rpe', e.target.value)}
-                          onKeyDown={(e) => handleKeyDown(e, 'rpe', idx)}
-                          className={`select-text h-11 md:h-10 ${isEditingRoutine ? 'text-base bg-white/[0.03]' : 'text-sm border-accent/10 bg-transparent'} text-center px-1 font-bold md:bg-transparent focus:border-accent/40 w-full`}
-                      />
-                  </div>
+                  {/* Drops de la serie */}
+                  {isDropset && (
+                    <div className="mt-2 space-y-2">
+                      {(set.drops || []).map((drop, dropIdx) => {
+                        const dropKey = `drop-${idx}-${drop.id}`;
+                        const isDropOpen = openRow === dropKey;
+                        return (
+                          <div key={drop.id}>
+                            <div className={`grid ${gridCols} gap-2 items-center`}>
+                              <button
+                                type="button"
+                                onClick={() => setOpenRow(isDropOpen ? null : dropKey)}
+                                className={`h-10 rounded-xl flex items-center justify-center text-amber-400 cursor-pointer transition-colors ${isDropOpen ? 'bg-surface-3' : 'hover:bg-surface-2'}`}
+                                aria-label={`Drop ${dropIdx + 1} de la serie ${idx + 1}. Opciones`}
+                                aria-expanded={isDropOpen}
+                              >
+                                <CornerDownRight size={18} />
+                              </button>
 
-                  {/* Número de Serie o Hora Global (Timestamp) */}
-                  <div className="hidden md:flex flex-col items-center justify-center">
-                    {!isEditingRoutine ? (
-                      <input
-                        type="text"
-                        placeholder="HH:mm:ss"
-                        value={set.timestamp || ''}
-                        onChange={(e) => onUpdateSet(exercise.id, idx, 'timestamp', e.target.value)}
-                        className="text-center text-[0.65rem] font-bold text-white/50 bg-white/[0.03] hover:bg-white/[0.08] focus:bg-white/10 py-1 px-1.5 rounded-lg border border-white/5 w-full outline-none transition-colors"
-                        title="Hora global de finalización (HH:mm:ss). Se registra al completar la última entrada."
-                      />
-                    ) : (
-                      <div className="text-center text-[0.7rem] font-black text-white/30 uppercase tracking-widest bg-white/5 py-2 rounded-xl border border-white/5 w-full">
-                          #{idx + 1}
-                      </div>
-                    )}
-                  </div>
-
-                  {/* Botón Borrar */}
-                  <button
-                      onClick={() => onRemoveSet(exercise.id, idx)}
-                      className="flex justify-center items-center w-10 h-10 text-white/10 hover:text-red-500 hover:bg-red-500/10 rounded-xl transition-all cursor-pointer group/del shrink-0 active:scale-95"
-                  >
-                      <X size={18} className="group-hover/del:scale-125 transition-transform" />
-                  </button>
-              </motion.div>
-
-              {/* INTERFAZ DE DROPS */}
-              {isDropset && (
-                <div className="pl-6 md:pl-10 mt-1 mb-3">
-                  <AnimatePresence initial={false}>
-                    {Array.isArray(set.drops) && set.drops.length > 0 && (
-                      <div className="space-y-2 border-l-2 border-amber-500/30 pl-2 ml-2 md:ml-4 py-1">
-                        {set.drops.map((drop, dropIdx) => (
-                          <motion.div
-                            key={drop.id}
-                            initial={{ opacity: 0, height: 0 }}
-                            animate={{ opacity: 1, height: 'auto' }}
-                            exit={{ opacity: 0, x: -10 }}
-                            className={`flex items-center md:grid ${gridColsClass} gap-2 md:gap-4`}
-                          >
-                            <div className="flex justify-center shrink-0 w-8 md:w-10">
-                              <Badge variant="muted" className="text-[0.6rem] bg-amber-500/10 text-amber-500 border-amber-500/20 px-1 py-1">
-                                D{dropIdx + 1}
-                              </Badge>
-                            </div>
-
-                            {!isEditingRoutine && (
-                              <>
-                                <div className="flex-1 md:flex-none min-w-0">
-                                  <Input
-                                      type="number"
-                                      inputMode="decimal"
-                                      placeholder="0"
-                                      value={drop.weight}
-                                      onChange={(e) => onUpdateDrop(exercise.id, idx, drop.id, 'weight', e.target.value)}
-                                      className="select-text h-10 md:h-9 text-sm text-center px-1 font-bold bg-white/[0.03] md:bg-transparent border-amber-500/10 focus:border-amber-500/40"
+                              {!isEditingRoutine && (
+                                <>
+                                  <NumberField
+                                    small
+                                    decimal
+                                    placeholder="–"
+                                    value={drop.weight}
+                                    onChange={(e) => onUpdateDrop(exercise.id, idx, drop.id, 'weight', e.target.value)}
                                   />
-                                </div>
-
-                                <div className="flex-1 md:flex-none min-w-0">
-                                  <Input
-                                      type="number"
-                                      inputMode="numeric"
-                                      placeholder="0"
-                                      value={drop.reps}
-                                      onChange={(e) => onUpdateDrop(exercise.id, idx, drop.id, 'reps', e.target.value)}
-                                      className="select-text h-10 md:h-9 text-sm text-center px-1 font-bold bg-white/[0.03] md:bg-transparent border-amber-500/10 focus:border-amber-500/40"
+                                  <NumberField
+                                    small
+                                    placeholder="–"
+                                    value={drop.reps}
+                                    onChange={(e) => onUpdateDrop(exercise.id, idx, drop.id, 'reps', e.target.value)}
                                   />
-                                </div>
-                              </>
-                            )}
+                                </>
+                              )}
 
-                            <div className="flex-1 md:flex-none min-w-0">
-                              <Input
-                                  type="number"
-                                  inputMode="decimal"
-                                  placeholder={isEditingRoutine ? "Obj" : "-"}
-                                  value={isEditingRoutine ? getValOrFallback(drop.targetRpe, drop.rpe) : drop.rpe}
-                                  onChange={(e) => onUpdateDrop(exercise.id, idx, drop.id, isEditingRoutine ? 'targetRpe' : 'rpe', e.target.value)}
-                                  className="select-text h-10 md:h-9 text-sm text-center px-1 font-bold bg-white/[0.03] md:bg-transparent border-amber-500/10 focus:border-amber-500/40 w-full"
+                              <NumberField
+                                small
+                                decimal
+                                placeholder={!isEditingRoutine && hasVal(drop.targetRpe) ? String(drop.targetRpe) : '–'}
+                                value={isEditingRoutine ? getValOrFallback(drop.targetRpe, drop.rpe) : drop.rpe}
+                                onChange={(e) => onUpdateDrop(exercise.id, idx, drop.id, isEditingRoutine ? 'targetRpe' : 'rpe', e.target.value)}
                               />
                             </div>
 
-                            <div className="hidden md:flex flex-col items-center justify-center text-[0.6rem] text-white/20 italic">
-                              (Hora global)
-                            </div>
+                            {isDropOpen && (
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  setOpenRow(null);
+                                  onRemoveDrop(exercise.id, idx, drop.id);
+                                }}
+                                className="mt-2 w-full h-10 rounded-xl bg-surface-2 text-sm font-medium text-red-400 flex items-center justify-center gap-2 cursor-pointer"
+                              >
+                                <Trash2 size={16} />
+                                Quitar drop {dropIdx + 1}
+                              </button>
+                            )}
+                          </div>
+                        );
+                      })}
 
-                            <button
-                                onClick={() => onRemoveDrop(exercise.id, idx, drop.id)}
-                                className="flex justify-center items-center w-8 h-8 text-white/20 hover:text-red-400 hover:bg-red-500/10 rounded-xl transition-all shrink-0 active:scale-95"
-                            >
-                                <X size={14} />
-                            </button>
-                          </motion.div>
-                        ))}
-                      </div>
-                    )}
-                  </AnimatePresence>
-
-                  <div className="flex ml-4 md:ml-6 mt-1">
-                    {Array.isArray(set.drops) && set.drops.length < 14 && (
-                      <button
-                        type="button"
-                        onClick={() => onAddDrop(exercise.id, idx)}
-                        className="text-[0.6rem] font-black tracking-widest uppercase text-amber-500/60 hover:text-amber-500 bg-amber-500/5 hover:bg-amber-500/10 px-2.5 py-1 rounded-md transition-colors flex items-center gap-1"
-                      >
-                        <Plus size={10} /> Añadir Drop (D{(set.drops?.length || 0) + 1})
-                      </button>
-                    )}
-                  </div>
+                      {Array.isArray(set.drops) && set.drops.length < 14 && (
+                        <div className={`grid ${gridCols} gap-2`}>
+                          <span />
+                          <button
+                            type="button"
+                            onClick={() => onAddDrop(exercise.id, idx)}
+                            className="justify-self-start h-9 px-1 text-sm font-medium text-amber-400 flex items-center gap-1 cursor-pointer"
+                          >
+                            <Plus size={16} /> Drop
+                          </button>
+                        </div>
+                      )}
+                    </div>
+                  )}
                 </div>
-              )}
-              </React.Fragment>
-            );
-          })}
-        </AnimatePresence>
-      </div>
+              );
+            })}
+          </div>
 
-      <div className="relative mt-4">
-        {!showAddMenu ? (
-          <Button
-            variant="ghost"
-            onClick={() => setShowAddMenu(true)}
-            className="w-full border border-dashed border-white/10 hover:border-accent/40 rounded-2xl py-3.5 md:py-3 active:bg-accent/5 transition-colors"
-            icon={Plus}
-          >
-            Añadir serie
-          </Button>
-        ) : (
-          <div className="flex items-center gap-2 p-2 bg-white/[0.03] border border-white/10 rounded-2xl animate-in fade-in zoom-in duration-150">
+          {/* Añadir */}
+          <div className="grid grid-cols-2 gap-2 mt-4">
             <button
               type="button"
-              onClick={() => {
-                onAddSet(exercise.id, 'normal');
-                setShowAddMenu(false);
-              }}
-              className="flex-1 py-3 px-4 rounded-xl bg-white/5 hover:bg-accent hover:text-black border border-white/10 text-xs font-black uppercase tracking-widest text-white transition-all cursor-pointer"
+              onClick={() => onAddSet(exercise.id, 'normal')}
+              className="h-11 rounded-xl bg-surface-2 hover:bg-surface-3 text-sm font-medium flex items-center justify-center gap-2 cursor-pointer transition-colors"
             >
-              Serie Normal
+              <Plus size={16} /> Serie
             </button>
             <button
               type="button"
-              onClick={() => {
-                onAddSet(exercise.id, 'dropset');
-                setShowAddMenu(false);
-              }}
-              className="flex-1 py-3 px-4 rounded-xl bg-amber-500/10 hover:bg-amber-500 hover:text-black border border-amber-500/30 text-xs font-black uppercase tracking-widest text-amber-400 transition-all cursor-pointer flex items-center justify-center gap-2"
+              onClick={() => onAddSet(exercise.id, 'dropset')}
+              className="h-11 rounded-xl bg-surface-2 hover:bg-surface-3 text-sm font-medium text-amber-400 flex items-center justify-center gap-2 cursor-pointer transition-colors"
             >
-              <Layers size={14} /> Dropset (Principal + D1)
-            </button>
-            <button
-              type="button"
-              onClick={() => setShowAddMenu(false)}
-              className="p-3 rounded-xl bg-white/5 text-white/40 hover:text-white text-xs font-bold uppercase"
-            >
-              ✕
+              <Layers size={16} /> Dropset
             </button>
           </div>
-        )}
-      </div>
-    </Card>
+        </div>
+      )}
+    </div>
   );
 };
 
-export const DraggableExercise = ({ exercise, onAddSet, onUpdateSet, onRemoveSet, onAddDrop, onUpdateDrop, onRemoveDrop, onRemoveExercise, historyData, isEditingRoutine, onInjectWarmup, onOpenAlternativesModal, onSelectExerciseOption }) => {
-    const dragControls = useDragControls();
+const MenuItem = ({ icon: Icon, label, onClick, danger }) => (
+  <button
+    type="button"
+    role="menuitem"
+    onClick={onClick}
+    className={`w-full h-11 px-3 rounded-lg flex items-center gap-3 text-sm font-medium text-left cursor-pointer hover:bg-white/5 ${danger ? 'text-red-400' : 'text-white'}`}
+  >
+    {Icon && <Icon size={16} className={danger ? '' : 'text-ink-2'} />}
+    {label}
+  </button>
+);
 
-    return (
-        <Reorder.Item
-            value={exercise}
-            id={exercise.id}
-            dragListener={false}
-            dragControls={dragControls}
-            initial={{ opacity: 0, y: 20 }}
-            animate={{ opacity: 1, y: 0 }}
-            exit={{ opacity: 0, scale: 0.95 }}
-            className="mb-4 md:mb-6 list-none select-none"
-        >
-            <ExerciseCard
-                exercise={exercise}
-                onAddSet={onAddSet}
-                onUpdateSet={onUpdateSet}
-                onRemoveSet={onRemoveSet}
-                onAddDrop={onAddDrop}
-                onUpdateDrop={onUpdateDrop}
-                onRemoveDrop={onRemoveDrop}
-                onRemoveExercise={onRemoveExercise}
-                dragControls={dragControls}
-                historyData={historyData}
-                isEditingRoutine={isEditingRoutine}
-                onInjectWarmup={onInjectWarmup}
-                onOpenAlternativesModal={onOpenAlternativesModal}
-                onSelectExerciseOption={onSelectExerciseOption}
-            />
-        </Reorder.Item>
-    );
-};
+const OptionChip = ({ active, label, onClick }) => (
+  <button
+    type="button"
+    onClick={onClick}
+    className={`px-3 h-9 rounded-lg text-sm font-medium cursor-pointer transition-colors ${active ? 'bg-accent text-black' : 'bg-surface-2 text-ink-2'}`}
+  >
+    {label}
+  </button>
+);

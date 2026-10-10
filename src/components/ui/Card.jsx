@@ -1,21 +1,16 @@
 import React from 'react';
-import { motion } from 'framer-motion';
 import { clsx } from 'clsx';
 import { twMerge } from 'tailwind-merge';
 
 const cn = (...inputs) => twMerge(clsx(inputs));
 
-export const Card = ({ children, className, delay = 0, ...props }) => (
-  <motion.div
+// `delay` se acepta por compatibilidad: el escalonado lo pone la clase .reveal.
+// eslint-disable-next-line no-unused-vars
+export const Card = ({ children, className, delay, ...props }) => (
+  <div
     {...props}
-    initial={{ opacity: 0, y: 20 }}
-    animate={{ opacity: 1, y: 0 }}
-    transition={{ duration: 0.5, delay, ease: [0.16, 1, 0.3, 1] }}
-    className={cn(
-      "bg-white/5 backdrop-blur-xl border border-white/10 rounded-xl p-6 transition-all duration-300 hover:border-accent/30 hover:-translate-y-1 shadow-2xl shadow-black/40",
-      className
-    )}
+    className={cn("reveal bg-surface border border-line rounded-2xl p-5 transition-colors duration-200", className)}
   >
     {children}
-  </motion.div>
+  </div>
 );

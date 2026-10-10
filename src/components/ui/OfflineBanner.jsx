@@ -46,7 +46,7 @@ export function OfflineBanner() {
           className="fixed top-0 left-0 right-0 z-[9998] flex items-center justify-center gap-2 bg-yellow-500/90 backdrop-blur-sm py-2 px-4 shadow-md"
         >
           <WifiOff size={14} className="text-black animate-pulse" />
-          <span className="text-[0.65rem] font-black uppercase tracking-widest text-black">
+          <span className="text-xs font-semibold text-black">
             Sin conexión · Mostrando datos guardados en caché local
           </span>
         </motion.div>
@@ -60,7 +60,7 @@ export function OfflineBanner() {
           className="fixed top-0 left-0 right-0 z-[9998] flex items-center justify-center gap-2 bg-emerald-500/90 backdrop-blur-sm py-2 px-4 shadow-md"
         >
           <CheckCircle2 size={14} className="text-black" />
-          <span className="text-[0.65rem] font-black uppercase tracking-widest text-black">
+          <span className="text-xs font-semibold text-black">
             Conexión restablecida · Datos sincronizados con la nube
           </span>
         </motion.div>

@@ -1,6 +1,6 @@
 import React, { useState, useEffect, useMemo } from 'react';
-import { Plus, Save, ChevronLeft, Dumbbell, Calendar, ClipboardList, Focus } from 'lucide-react';
-import { motion, AnimatePresence, Reorder } from 'framer-motion';
+import { Plus, ChevronLeft, Dumbbell, Focus, ArrowUpDown, NotebookPen, GripVertical, Check } from 'lucide-react';
+import { Reorder, useDragControls } from 'framer-motion';
 import { EXERCISES as STATIC_EXERCISES } from '../db/exercises';
 import { getExerciseDisplayName } from '../db/exerciseVisuals';
 import { db, auth } from '../firebase';
@@ -11,20 +11,60 @@ import { createNewDropset, addDropToSet, removeDropFromSet, hasPartialDrop } fro
 import { useToast } from './ui/Toast';
 import { canonicalizeExerciseSnapshot, getExerciseGroupingKey, deduplicateCustomExercises, applySelectedExerciseOption } from '../utils/exerciseResolution';
 
-// UI Components
-import { Card } from './ui/Card';
-import { Button } from './ui/Button';
-import { Badge } from './ui/Badge';
+import { toSentenceCase } from '../utils/formatText';
 
 // Modular Logger Components
-import { DraggableExercise } from './workout-logger/ExerciseCard';
+import { ExerciseCard } from './workout-logger/ExerciseCard';
+import { getExerciseSummary } from './workout-logger/exerciseSummary';
 import ExerciseLibrary from './workout-logger/ExerciseLibrary';
 import CreateExerciseModal from './workout-logger/CreateExerciseModal';
 import SessionSummary from './workout-logger/SessionSummary';
 import ActiveSession from './workout-logger/ActiveSession';
 
+/* Fila compacta del modo reordenar: se arrastra desde el asa de la derecha */
+const ReorderRow = ({ exercise, index, summary }) => {
+  const dragControls = useDragControls();
+  return (
+    <Reorder.Item
+      value={exercise}
+      id={exercise.id}
+      dragListener={false}
+      dragControls={dragControls}
+      className="list-none select-none bg-surface border border-line rounded-2xl flex items-center gap-3 pl-4 pr-1 h-16"
+    >
+      <span className="num text-sm text-ink-3 w-5 text-center">{index + 1}</span>
+      <div className="flex-1 min-w-0">
+        <p className="text-base font-semibold truncate">{toSentenceCase(exercise.name)}</p>
+        <p className="text-sm text-ink-2 truncate">{summary}</p>
+      </div>
+      <button
+        type="button"
+        onPointerDown={(e) => dragControls.start(e)}
+        className="h-14 w-14 flex items-center justify-center text-ink-2 cursor-grab active:cursor-grabbing touch-none"
+        aria-label={`Mover ${toSentenceCase(exercise.name)}`}
+      >
+        <GripVertical size={22} />
+      </button>
+    </Reorder.Item>
+  );
+};
+
+const minutesSince = (hhmm) => {
+  if (!/^\d{2}:\d{2}$/.test(hhmm || '')) return null;
+  const [h, m] = hhmm.split(':').map(Number);
+  const now = new Date();
+  let diff = now.getHours() * 60 + now.getMinutes() - (h * 60 + m);
+  if (diff < 0) diff += 24 * 60;
+  return diff;
+};
+
 const WorkoutLogger = ({ onBack, editData = null, config = null }) => {
   const toast = useToast();
+  const [expandedIds, setExpandedIds] = useState(() => new Set());
+  const [hasAutoExpanded, setHasAutoExpanded] = useState(false);
+  const [isReordering, setIsReordering] = useState(false);
+  const [showSession, setShowSession] = useState(false);
+  const [, setClockTick] = useState(0);
   const [exercises, setExercises] = useState([]);
   const [isRestored, setIsRestored] = useState(false);
   const [isSaving, setIsSaving] = useState(false);
@@ -55,7 +95,7 @@ const WorkoutLogger = ({ onBack, editData = null, config = null }) => {
   const routineData = config?.routine || null;
   const actualEditData = editData || config?.editData || (isEditingRoutine ? routineData : null);
 
-  const [isFocusMode, setIsFocusMode] = useState(!!routineData && !isEditingRoutine);
+  const [isFocusMode, setIsFocusMode] = useState(false);
 
   const displayDate = useMemo(() => {
     if (isEditingRoutine) return routineData?.name || 'Rutina';
@@ -225,6 +265,28 @@ const WorkoutLogger = ({ onBack, editData = null, config = null }) => {
     }
   }, [actualEditData, routineData, isEditingRoutine]);
 
+  // Al cargar, deja abierto solo el primer ejercicio pendiente
+  if (isRestored && !hasAutoExpanded && exercises.length > 0) {
+    const firstPending = exercises.find(ex => !getExerciseSummary(ex, isEditingRoutine).isDone) || exercises[0];
+    setExpandedIds(new Set([firstPending.id]));
+    setHasAutoExpanded(true);
+  }
+
+  // Refresca el tiempo transcurrido de la cabecera
+  useEffect(() => {
+    const interval = window.setInterval(() => setClockTick(t => t + 1), 30000);
+    return () => window.clearInterval(interval);
+  }, []);
+
+  const toggleExpanded = (id) => {
+    setExpandedIds(prev => {
+      const next = new Set(prev);
+      if (next.has(id)) next.delete(id);
+      else next.add(id);
+      return next;
+    });
+  };
+
   // Auto-save draft
   useEffect(() => {
     if (!isRestored || isEditingRoutine) return;
@@ -385,6 +447,8 @@ const WorkoutLogger = ({ onBack, editData = null, config = null }) => {
         newExEntry.mainExerciseId = canonicalExercise.exerciseId;
       }
       setExercises([...exercises, newExEntry]);
+      setExpandedIds(prev => new Set(prev).add(newExEntry.id));
+      setHasAutoExpanded(true);
     }
     setShowLibrary(false);
     setSearchQuery('');
@@ -690,78 +754,67 @@ const WorkoutLogger = ({ onBack, editData = null, config = null }) => {
     );
   }
 
+  const isEditing = !!actualEditData || isEditingRoutine;
+  const rawElapsed = !isEditing ? minutesSince(startTime) : null;
+  // Un borrador antiguo daría una duración absurda: no se muestra a partir de 6 horas
+  const elapsed = rawElapsed !== null && rawElapsed < 360 ? rawElapsed : null;
+  const subtitle = isEditingRoutine
+    ? 'Editando rutina'
+    : actualEditData
+      ? 'Editando entreno'
+      : [routineData?.name && toSentenceCase(routineData.name), startTime, elapsed !== null && `${elapsed} min`].filter(Boolean).join(' · ');
+  const saveLabel = isSaving ? 'Guardando…' : (isEditing ? 'Actualizar' : 'Guardar');
+  const iconButton = "h-10 w-10 rounded-xl flex items-center justify-center text-ink-2 hover:bg-surface-2 cursor-pointer transition-colors";
+
   return (
-    <div className="max-w-[850px] mx-auto px-4 md:px-[5%] py-4 md:py-12 select-none">
-      <div className="flex items-center justify-between mb-6 md:mb-12">
-        <Button variant="ghost" onClick={onBack} className="px-3 md:px-0 text-white/40 hover:text-white" icon={ChevronLeft}>
-            <span className="text-[0.65rem] font-black tracking-widest uppercase">{actualEditData || isEditingRoutine ? 'CANCELAR' : 'VOLVER'}</span>
-        </Button>
-        <div className="flex items-center gap-2">
+    <div className="max-w-[720px] mx-auto select-none">
+      {/* Cabecera fija */}
+      <header className="sticky top-0 z-[90] bg-background/95 backdrop-blur-md border-b border-line px-2 h-14 flex items-center gap-1">
+        {isReordering ? (
+          <>
+            <span className="w-10" />
+            <p className="flex-1 text-center text-base font-semibold">Reordenar ejercicios</p>
+            <button type="button" onClick={() => setIsReordering(false)} className="h-10 px-3 text-sm font-semibold text-accent cursor-pointer">
+              Hecho
+            </button>
+          </>
+        ) : (
+          <>
+            <button type="button" onClick={onBack} className={iconButton} aria-label={isEditing ? 'Cancelar' : 'Volver'}>
+              <ChevronLeft size={22} />
+            </button>
+            <div className="flex-1 min-w-0 text-center">
+              <p className="text-[0.9375rem] font-semibold truncate leading-tight">{toSentenceCase(displayDate)}</p>
+              {subtitle && <p className="num text-xs text-ink-2 truncate">{subtitle}</p>}
+            </div>
             {!isEditingRoutine && exercises.length > 0 && (
-                <button
-                    onClick={() => setIsFocusMode(true)}
-                    className="md:hidden p-1.5 px-3 bg-accent/10 text-accent rounded-lg border border-accent/20 flex items-center gap-1.5 active:scale-95 transition-transform"
-                >
-                    <Focus size={12} />
-                    <span className="text-[0.55rem] font-black tracking-widest uppercase">Focus</span>
-                </button>
+              <button type="button" onClick={() => setIsFocusMode(true)} className={`${iconButton} md:hidden`} aria-label="Modo focus" title="Modo focus">
+                <Focus size={20} />
+              </button>
             )}
-            <div className="flex flex-col items-end md:hidden">
-                <Badge variant="muted" className="text-[0.5rem] font-black tracking-[0.15em] border-accent/20 text-accent/80">
-                    {isEditingRoutine ? 'EDITANDO RUTINA' : (actualEditData ? 'MODO EDICIÓN' : 'ENTRENAMIENTO')}
-                </Badge>
-            </div>
-        </div>
-      </div>
-
-      <motion.div initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} className="mb-8 md:mb-16 text-center relative">
-        <div className="hidden md:flex items-center justify-center gap-2 mb-4">
-            {isEditingRoutine ? <ClipboardList size={14} className="text-accent" /> : <Calendar size={14} className="text-accent" />}
-            <Badge variant="muted" className="text-[0.55rem] md:text-xs tracking-widest">{isEditingRoutine ? 'EDITANDO PLANTILLA' : (actualEditData ? 'MODO EDICIÓN' : 'NUEVO PROTOCOLO')}</Badge>
-        </div>
-        <h1 className="text-4xl md:text-7xl font-display font-black bg-zenith-gradient bg-clip-text text-transparent uppercase tracking-tighter py-1 leading-[0.9] min-h-[1.1em]">
-            {displayDate}
-        </h1>
-        <p className="md:hidden text-[0.6rem] font-bold text-white/20 tracking-[0.3em] uppercase mt-3 italic">{isEditingRoutine ? 'Edición de Rutina' : 'Registro de actividad'}</p>
-      </motion.div>
-
-      <div className="flex flex-col pb-24 md:pb-0">
-        <Reorder.Group axis="y" values={exercises} onReorder={setExercises}>
-            <AnimatePresence mode="popLayout">
-                {exercises.map((ex) => (
-                    <DraggableExercise
-                        key={ex.id}
-                        exercise={ex}
-                        onAddSet={addSet}
-                        onUpdateSet={updateSet}
-                        onRemoveSet={removeSet}
-                        onAddDrop={addDrop}
-                        onUpdateDrop={updateDrop}
-                        onRemoveDrop={removeDrop}
-                        onRemoveExercise={removeExercise}
-                        historyData={historyMap[getExerciseGroupingKey(ex)] || historyMap[ex.name ? ex.name.trim().toUpperCase() : '']}
-                        isEditingRoutine={isEditingRoutine}
-                        onInjectWarmup={handleInjectWarmup}
-                        onOpenAlternativesModal={handleOpenAlternativesModal}
-                        onSelectExerciseOption={handleSelectExerciseOption}
-                    />
-                ))}
-            </AnimatePresence>
-        </Reorder.Group>
-
-        {exercises.length === 0 && (
-          <Card className="py-24 md:py-32 text-center border-dashed border-white/5 mb-8 bg-white/[0.01]">
-            <div className="flex flex-col items-center gap-6 text-white/10">
-              <Dumbbell size={56} className="md:size-64 opacity-20" />
-              <div className="space-y-2">
-                <p className="text-[0.7rem] md:text-xs font-black tracking-[0.3em] uppercase px-4 text-white/40">{isEditingRoutine ? 'Rutina vacía' : 'Protocolo vacío'}</p>
-                <p className="text-[0.55rem] font-bold text-white/10 uppercase tracking-widest">Añade un ejercicio para comenzar</p>
-              </div>
-            </div>
-          </Card>
+            {exercises.length > 1 && (
+              <button type="button" onClick={() => setIsReordering(true)} className={iconButton} aria-label="Reordenar ejercicios" title="Reordenar ejercicios">
+                <ArrowUpDown size={20} />
+              </button>
+            )}
+            {!isEditingRoutine && (
+              <button
+                type="button"
+                onClick={() => setShowSession(!showSession)}
+                className={`${iconButton} ${showSession || notes ? 'text-accent' : ''}`}
+                aria-label="Horas y notas"
+                aria-expanded={showSession}
+                title="Horas y notas"
+              >
+                <NotebookPen size={20} />
+              </button>
+            )}
+          </>
         )}
+      </header>
 
-        {exercises.length > 0 && !isEditingRoutine && (
+      <div className="px-3 md:px-0 pt-3 pb-[calc(6rem+var(--safe-bottom))] md:pb-8">
+        {showSession && !isEditingRoutine && !isReordering && (
           <SessionSummary
             startTime={startTime}
             setStartTime={setStartTime}
@@ -772,17 +825,79 @@ const WorkoutLogger = ({ onBack, editData = null, config = null }) => {
           />
         )}
 
-        {/* Botones Flotantes o Fijos en móvil */}
-        <div className="fixed bottom-[calc(1.5rem+env(safe-area-inset-bottom))] left-4 right-4 p-2 bg-black/80 backdrop-blur-2xl border border-white/10 rounded-[2rem] shadow-[0_10px_40px_rgba(0,0,0,0.5)] md:relative md:bg-transparent md:border-none md:p-0 md:shadow-none z-[100] md:z-auto">
-            <div className="grid grid-cols-2 gap-2 max-w-[850px] mx-auto">
-              <Button variant="secondary" className="w-full py-4 rounded-2xl md:rounded-3xl border-transparent md:border-white/10 hover:border-white/20 transition-all" onClick={() => setShowLibrary(true)} icon={Plus}>
-                <span className="text-[0.65rem] md:text-xs font-black tracking-widest uppercase">Ejercicio</span>
-              </Button>
+        {isReordering ? (
+          <Reorder.Group axis="y" values={exercises} onReorder={setExercises} className="space-y-2">
+            {exercises.map((ex, idx) => (
+              <ReorderRow key={ex.id} exercise={ex} index={idx} summary={getExerciseSummary(ex, isEditingRoutine).text} />
+            ))}
+          </Reorder.Group>
+        ) : (
+          <div className="space-y-2">
+            {exercises.map((ex) => (
+              <ExerciseCard
+                key={ex.id}
+                exercise={ex}
+                isExpanded={expandedIds.has(ex.id)}
+                onToggle={() => toggleExpanded(ex.id)}
+                onAddSet={addSet}
+                onUpdateSet={updateSet}
+                onRemoveSet={removeSet}
+                onAddDrop={addDrop}
+                onUpdateDrop={updateDrop}
+                onRemoveDrop={removeDrop}
+                onRemoveExercise={removeExercise}
+                onRequestReorder={exercises.length > 1 ? () => setIsReordering(true) : undefined}
+                historyData={historyMap[getExerciseGroupingKey(ex)] || historyMap[ex.name ? ex.name.trim().toUpperCase() : '']}
+                isEditingRoutine={isEditingRoutine}
+                onInjectWarmup={handleInjectWarmup}
+                onOpenAlternativesModal={handleOpenAlternativesModal}
+                onSelectExerciseOption={handleSelectExerciseOption}
+              />
+            ))}
+          </div>
+        )}
 
-              <Button onClick={saveWorkout} disabled={isSaving || (exercises.length === 0 && !actualEditData && !isEditingRoutine)} className="py-4 rounded-2xl md:rounded-3xl font-black bg-accent text-black shadow-[0_10px_30px_rgba(var(--accent-rgb),0.2)] md:shadow-none transition-all" icon={Save}>
-                <span className="text-[0.65rem] md:text-xs font-black tracking-widest uppercase">{isSaving ? '...' : (actualEditData || isEditingRoutine ? 'ACTUALIZAR' : 'GUARDAR')}</span>
-              </Button>
+        {exercises.length === 0 && (
+          <div className="py-16 px-6 text-center">
+            <div className="w-14 h-14 rounded-2xl bg-surface mx-auto flex items-center justify-center text-ink-3 mb-4">
+              <Dumbbell size={26} />
             </div>
+            <p className="text-lg font-semibold">{isEditingRoutine ? 'Rutina sin ejercicios' : 'Empieza tu entreno'}</p>
+            <p className="text-sm text-ink-2 mt-1">Añade el primer ejercicio para registrar series.</p>
+          </div>
+        )}
+
+        {/* Acciones: ancladas abajo en móvil, en línea en escritorio */}
+        <div className="bottom-dock md:static md:bg-transparent md:border-0 md:backdrop-blur-none md:mt-4">
+          <div className="grid grid-cols-2 gap-2 p-3 md:p-0 max-w-[720px] mx-auto">
+            {isReordering ? (
+              <button
+                type="button"
+                onClick={() => setIsReordering(false)}
+                className="col-span-2 h-12 rounded-xl bg-accent text-black text-base font-semibold flex items-center justify-center gap-2 cursor-pointer"
+              >
+                <Check size={18} /> Hecho
+              </button>
+            ) : (
+              <>
+                <button
+                  type="button"
+                  onClick={() => setShowLibrary(true)}
+                  className="h-12 rounded-xl bg-surface-2 hover:bg-surface-3 text-base font-medium flex items-center justify-center gap-2 cursor-pointer transition-colors"
+                >
+                  <Plus size={18} /> Ejercicio
+                </button>
+                <button
+                  type="button"
+                  onClick={saveWorkout}
+                  disabled={isSaving || (exercises.length === 0 && !actualEditData && !isEditingRoutine)}
+                  className="h-12 rounded-xl bg-accent text-black text-base font-semibold flex items-center justify-center cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed"
+                >
+                  {saveLabel}
+                </button>
+              </>
+            )}
+          </div>
         </div>
       </div>
 
