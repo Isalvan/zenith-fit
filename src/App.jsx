@@ -1,6 +1,4 @@
 import React, { useState, useEffect, Suspense, lazy } from 'react';
-import { signOut } from 'firebase/auth';
-import { auth } from './firebase';
 import { motion } from 'framer-motion';
 
 import Dashboard from './components/Dashboard';
@@ -11,6 +9,8 @@ import { useNotifications } from './hooks/useNotifications';
 import ErrorBoundary from './components/ErrorBoundary';
 import { ToastProvider } from './components/ui/Toast';
 import { OfflineBanner } from './components/ui/OfflineBanner';
+import { LogoutModal } from './components/ui/LogoutModal';
+import { logoutAndClearData, setupLogoutListener } from './utils/logoutUtils';
 
 // Vistas secundarias en diferido; se precargan en segundo plano tras iniciar sesión
 const viewLoaders = {
@@ -33,6 +33,7 @@ const ProfileView = lazy(viewLoaders.profile);
 const WeightView = lazy(viewLoaders.weight);
 const AchievementsView = lazy(viewLoaders.achievements);
 const CardioLogger = lazy(viewLoaders.cardio);
+const McpAuthorize = lazy(() => import('./components/McpAuthorize'));
 
 // Pantallas principales: una vez visitadas siguen montadas (ocultas), así volver a ellas es inmediato
 const TAB_VIEWS = ['dashboard', 'routines', 'stats', 'history', 'weight', 'profile', 'export', 'achievements'];
@@ -62,6 +63,24 @@ function App() {
   });
   const [loggerConfig, setLoggerConfig] = useState(null);
   const [visitedViews, setVisitedViews] = useState(() => new Set(['dashboard']));
+  const [logoutModalOpen, setLogoutModalOpen] = useState(false);
+  const [isLoggingOut, setIsLoggingOut] = useState(false);
+
+  useEffect(() => {
+    const unsubscribe = setupLogoutListener(() => {
+      window.location.reload();
+    });
+    return () => unsubscribe();
+  }, []);
+
+  const handleConfirmLogout = async (forceWipe) => {
+    setIsLoggingOut(true);
+    const res = await logoutAndClearData({ forceWipe });
+    if (res.warningMessage) {
+      alert(res.warningMessage);
+    }
+    window.location.reload();
+  };
 
   // Precarga el código del resto de pantallas para que la primera visita no espere a la red
   useEffect(() => {
@@ -127,7 +146,17 @@ function App() {
     return <Auth />;
   }
 
+  // Consentimiento OAuth del MCP (ChatGPT u otros clientes): pantalla independiente.
+  if (window.location.pathname === '/mcp-authorize') {
+    return (
+      <Suspense fallback={<ViewLoadingFallback />}>
+        <McpAuthorize />
+      </Suspense>
+    );
+  }
+
   const isLoggerView = currentView === 'logger' || currentView === 'cardio';
+  const requestLogout = () => setLogoutModalOpen(true);
 
   const startLogger = (config = null) => {
     setLoggerConfig(config);
@@ -146,7 +175,7 @@ function App() {
       case 'routines': return <RoutinesView onStartRoutine={(routine) => startLogger({ routine })} onEditRoutine={(routine) => startLogger({ isEditingRoutine: true, routine })} />;
       case 'stats': return <StatsView />;
       case 'export': return <ExportView />;
-      case 'profile': return <ProfileView onLogout={() => signOut(auth)} />;
+      case 'profile': return <ProfileView onLogout={requestLogout} />;
       case 'weight': return <WeightView />;
       case 'achievements': return <AchievementsView />;
       default: return null;
@@ -160,7 +189,7 @@ function App() {
         <OfflineBanner />
         {!isLoggerView && (
           <>
-              <Navbar onNavigate={goTo} currentView={currentView} onLogout={() => signOut(auth)} />
+              <Navbar onNavigate={goTo} currentView={currentView} onLogout={requestLogout} />
               <BottomBar onNavigate={goTo} currentView={currentView} />
           </>
         )}
@@ -187,6 +216,13 @@ function App() {
             </div>
           )}
         </main>
+
+        <LogoutModal
+          isOpen={logoutModalOpen}
+          onClose={() => setLogoutModalOpen(false)}
+          onConfirmLogout={handleConfirmLogout}
+          isLoggingOut={isLoggingOut}
+        />
       </div>
     </ToastProvider>
   );

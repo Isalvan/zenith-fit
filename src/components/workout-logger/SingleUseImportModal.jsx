@@ -11,6 +11,7 @@ import { Badge } from '../ui/Badge';
 import { useToast } from '../ui/Toast';
 import { normalizeSet } from '../../utils/setMetrics';
 import { resolveExercise, canonicalizeExerciseSnapshot, normalizeExerciseString } from '../../utils/exerciseResolution';
+import { validateAndSanitizeRoutine, sanitizeString } from '../../utils/sanitizer';
 
 const EXAMPLE_SINGLE_USE = {
   "name": "PUNTUAL: PECHO Y BÍCEPS",
@@ -81,26 +82,34 @@ const SingleUseImportModal = ({ isOpen, onClose, onStartSingleUseWorkout }) => {
     setIsProcessing(true);
 
     try {
-      const parsed = JSON.parse(jsonInput);
+      const rawParsed = JSON.parse(jsonInput);
 
       let workoutName = 'ENTRENO PUNTUAL (1 USO)';
       let rawExercises = [];
 
-      if (Array.isArray(parsed)) {
-        if (parsed[0]?.exercises) {
-          workoutName = parsed[0].name || workoutName;
-          rawExercises = parsed[0].exercises;
-        } else if (parsed[0]?.name && (parsed[0]?.sets || parsed[0]?.muscle)) {
-          rawExercises = parsed;
+      if (Array.isArray(rawParsed)) {
+        if (rawParsed[0]?.exercises) {
+          workoutName = rawParsed[0].name || workoutName;
+          rawExercises = rawParsed[0].exercises;
+        } else if (rawParsed[0]?.name && (rawParsed[0]?.sets || rawParsed[0]?.muscle)) {
+          rawExercises = rawParsed;
         }
-      } else if (parsed && typeof parsed === 'object') {
-        workoutName = parsed.name || workoutName;
-        rawExercises = parsed.exercises || [];
+      } else if (rawParsed && typeof rawParsed === 'object') {
+        workoutName = rawParsed.name || workoutName;
+        rawExercises = rawParsed.exercises || [];
       }
 
       if (!rawExercises || rawExercises.length === 0) {
         throw new Error('No se encontraron ejercicios válidos en el JSON.');
       }
+
+      const sanitizedRoutine = validateAndSanitizeRoutine({
+        name: sanitizeString(workoutName, 100) || 'ENTRENO PUNTUAL (1 USO)',
+        exercises: rawExercises
+      });
+
+      workoutName = sanitizedRoutine.name;
+      rawExercises = sanitizedRoutine.exercises;
 
       // Register any missing custom exercises in Firestore custom_exercises
       const customIdByName = new Map();

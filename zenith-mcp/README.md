@@ -56,23 +56,76 @@ Puedes verificar el estado en:
 
 ---
 
-## 🤖 Conexión con ChatGPT
+## 🔐 Mínimo privilegio de la cuenta de servicio del Worker
 
-1. Ve a **ChatGPT** > **Ajustes** > **Funciones avanzadas** (o a tu GPT personalizado > **Acciones**).
-2. Añade un nuevo servidor MCP o Acción con la URL del Worker:
-   - **URL MCP:** `https://zenith-mcp.<tu-subdominio>.workers.dev/mcp`
-   - **Tipo de autenticación:** `Bearer Token` (o API Key en encabezado `Authorization: Bearer <token>`)
-3. En la aplicación ZenithFit:
-   - Ve a **Ajustes** > **Zenith AI Sync (MCP Cloud & ChatGPT)**.
-   - Pulsa **Generar Nuevo Token Seguro**, copia la clave `zf_sk_...` e introdúcela en ChatGPT.
-   - Pulsa **Aplicar Ajustes** para registrar el hash en tu base de datos.
-4. Listo: ChatGPT se conectará a ZenithFit de forma fluida y autónoma.
+La única credencial administrativa vive como secreto del Worker (`FIREBASE_SERVICE_ACCOUNT`), nunca en clientes.
+
+1. Crea una cuenta de servicio **dedicada** al Worker (no reutilices la de Hosting ni la de `firebase-adminsdk`).
+2. Dale solo el rol **Cloud Datastore User** (`roles/datastore.user`). No necesita ningún otro.
+3. Crea una clave JSON, cárgala con `npx wrangler secret put FIREBASE_SERVICE_ACCOUNT` y **borra el archivo local**.
+4. Rotación: crea una clave nueva, actualiza el secreto, despliega y elimina la clave antigua en
+   [IAM → Cuentas de servicio](https://console.cloud.google.com/iam-admin/serviceaccounts?project=zenithfit-gym).
+
+Cualquier clave de cuenta de servicio que se haya descargado antes para el servidor local (`zenith-mcp` con
+`firebase-admin`) **debe revocarse** en esa misma pantalla: el adaptador local ya no la usa.
+
+---
+
+## 🤖 Conexión con ChatGPT (OAuth 2.1)
+
+No hay que copiar ninguna clave:
+
+1. En ChatGPT: **Ajustes → Conectores → Añadir conector MCP** con la URL
+   `https://zenith-mcp.<tu-subdominio>.workers.dev/mcp` y autenticación **OAuth**.
+2. ChatGPT abre ZenithFit (`/mcp-authorize`). Si no tienes sesión, inicias sesión con Google.
+3. Verás qué aplicación pide acceso y a qué dominio volverás. Pulsa **Permitir**.
+   La escritura (crear y editar rutinas) es opcional y hay que marcarla.
+4. Para desconectarla: **Ajustes → Zenith AI Sync → Apps conectadas → Desconectar** (efecto inmediato).
+
+Cómo funciona:
+
+| Pieza | Detalle |
+|---|---|
+| Descubrimiento | `/mcp` responde `401` con `WWW-Authenticate: Bearer resource_metadata=…`; metadatos en `/.well-known/oauth-protected-resource` (RFC 9728) y `/.well-known/oauth-authorization-server` (RFC 8414) |
+| Registro de clientes | Dinámico (`POST /register`, RFC 7591), solo clientes públicos con redirect `https` |
+| Autorización | `GET /authorize` con PKCE S256 obligatorio → solicitud pendiente en Firestore → consentimiento en la app (las reglas verifican que eres tú: Google, email verificado, cuenta permitida) → `GET /authorize/complete` emite el código. El ID token nunca sale de la app. |
+| Tokens | Access token de 1 h y refresh token que **rota en cada uso** (la conexión caduca tras 30 días sin usarse); reutilizar uno antiguo revoca la conexión. Solo se guardan hashes SHA-256. |
+
+Mantenimiento recomendado: en Firestore → *TTL* crea políticas sobre el campo `expiresAt` de
+`mcp_oauth_requests`, `mcp_oauth_codes` y `mcp_tokens` para que los documentos caducados se borren solos.
+
+Variables opcionales del Worker: `APP_URL` (por defecto `https://zenithfit-gym.web.app`) y `PUBLIC_ORIGIN`
+(si el Worker se sirve detrás de un dominio propio).
+
+---
+
+## 💻 Clientes MCP locales (Claude Desktop, etc.)
+
+`zenith-mcp/index.js` es un **adaptador stdio sin dependencias**: reenvía cada mensaje al Worker por HTTPS con tu
+token personal. No accede a Firebase ni necesita cuentas de servicio.
+
+```json
+{
+  "mcpServers": {
+    "zenith": {
+      "command": "node",
+      "args": ["/ruta/a/zenith-fit/zenith-mcp/index.js"],
+      "env": {
+        "ZENITH_MCP_URL": "https://zenith-mcp.<tu-subdominio>.workers.dev/mcp",
+        "ZENITH_MCP_TOKEN": "zf_sk_..."
+      }
+    }
+  }
+}
+```
+
+Requiere Node.js 18+. Si revocas el token en ZenithFit, el adaptador deja de funcionar inmediatamente.
 
 ---
 
 ## 🧪 Pruebas Locales y Verificación
 
-Ejecutar la suite completa de pruebas de protocolo, autorización y transporte:
+Ejecutar la suite completa de pruebas de protocolo, autorización, transporte y adaptador stdio:
 ```bash
 npx vitest run src/mcp/__tests__/
 ```

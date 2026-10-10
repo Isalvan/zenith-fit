@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React from 'react';
 import { Home, List, PieChart, Power, ClipboardList, User, Scale, TrendingUp, LogOut, Settings } from 'lucide-react';
 import { motion } from 'framer-motion';
 import { BentoMenu } from './BentoMenu';
@@ -49,7 +49,7 @@ export const Navbar = ({ onNavigate, currentView, onLogout }) => (
 
       <button
         className="p-2.5 rounded-lg text-ink-3 hover:text-red-400 hover:bg-red-500/10 transition-colors cursor-pointer"
-        onClick={() => window.confirm('¿Cerrar sesión?') && onLogout()}
+        onClick={onLogout}
         title="Cerrar sesión"
         aria-label="Cerrar sesión"
       >
@@ -133,38 +133,13 @@ export const ProgressTabs = ({ onNavigate, currentView }) => {
   );
 };
 
-/* Cerrar sesión con confirmación en dos pasos */
-export const LogoutButton = ({ onLogout, className = '' }) => {
-  const [confirming, setConfirming] = useState(false);
-
-  if (confirming) {
-    return (
-      <div className={`grid grid-cols-2 gap-2 ${className}`}>
-        <button
-          type="button"
-          onClick={() => setConfirming(false)}
-          className="h-12 rounded-xl bg-surface-2 text-sm font-medium cursor-pointer"
-        >
-          Cancelar
-        </button>
-        <button
-          type="button"
-          onClick={onLogout}
-          className="h-12 rounded-xl bg-red-500/15 text-red-400 text-sm font-semibold cursor-pointer"
-        >
-          Sí, cerrar sesión
-        </button>
-      </div>
-    );
-  }
-
-  return (
-    <button
-      type="button"
-      onClick={() => setConfirming(true)}
-      className={`w-full h-12 rounded-xl bg-surface border border-line text-ink-2 text-sm font-medium flex items-center justify-center gap-2 cursor-pointer ${className}`}
-    >
-      <LogOut size={16} /> Cerrar sesión
-    </button>
-  );
-};
+/* Abre el diálogo de cierre de sesión (la confirmación y el borrado de datos locales viven allí) */
+export const LogoutButton = ({ onLogout, className = '' }) => (
+  <button
+    type="button"
+    onClick={onLogout}
+    className={`w-full h-12 rounded-xl bg-surface border border-line text-ink-2 text-sm font-medium flex items-center justify-center gap-2 cursor-pointer ${className}`}
+  >
+    <LogOut size={16} /> Cerrar sesión
+  </button>
+);

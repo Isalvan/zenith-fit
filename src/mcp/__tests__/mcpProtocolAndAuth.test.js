@@ -18,7 +18,11 @@ class MockFirestoreRestClient {
     return JSON.parse(JSON.stringify(this.docs.get(norm)));
   }
 
-  async runQuery({ parent = '', collectionId, where = null, orderBy = null, limit = null }) {
+  documentName(path) {
+    return `projects/test/databases/(default)/documents/${this._normalizePath(path)}`;
+  }
+
+  async runQuery({ parent = '', collectionId, where = null, orderBy = null, limit = null, startAt = null }) {
     let list = [];
     const prefix = parent ? `${this._normalizePath(parent)}/${collectionId}/` : `${collectionId}/`;
     for (const [key, val] of this.docs.entries()) {
@@ -60,6 +64,12 @@ class MockFirestoreRestClient {
         const vb = b[field] || '';
         return dir === 'DESCENDING' ? (vb > va ? 1 : vb < va ? -1 : 0) : (va > vb ? 1 : va < vb ? -1 : 0);
       });
+    }
+
+    if (startAt) {
+      const cursorId = String(startAt.values[1].referenceValue).split('/').pop();
+      const idx = list.findIndex(item => item.id === cursorId);
+      list = idx >= 0 ? list.slice(startAt.before ? idx : idx + 1) : [];
     }
 
     if (typeof limit === 'number' && limit > 0) {
@@ -257,18 +267,18 @@ describe('Zenith MCP Protocol, Authentication and Tool Contracts', () => {
 
   it('3. Multi-tenant isolation: User A cannot read or list User B routines or profile', async () => {
     // User A calls get_user_profile
-    const profA = await service.callTool('get_user_profile', {}, { userId: userA });
+    const profA = await service.callTool('get_user_profile', {}, { userId: userA, scopes: ['read', 'write'] });
     expect(profA.structured.profile.height).toBe(180);
     expect(profA.content[0].text).toContain('79.5 kg (registrado: 2026-09-01)');
 
     // User A calls get_routines -> returns only routine_A_1, never routine_B_1
-    const routinesA = await service.callTool('get_routines', {}, { userId: userA });
+    const routinesA = await service.callTool('get_routines', {}, { userId: userA, scopes: ['read', 'write'] });
     expect(routinesA.structured.routines.length).toBe(1);
     expect(routinesA.structured.routines[0].id).toBe('routine_A_1');
     expect(routinesA.content[0].text).not.toContain('Pierna B Secreta');
 
     // User B calls get_routines -> returns only routine_B_1
-    const routinesB = await service.callTool('get_routines', {}, { userId: userB });
+    const routinesB = await service.callTool('get_routines', {}, { userId: userB, scopes: ['read', 'write'] });
     expect(routinesB.structured.routines.length).toBe(1);
     expect(routinesB.structured.routines[0].id).toBe('routine_B_1');
     expect(routinesB.content[0].text).not.toContain('Torso Fuerza');
@@ -285,7 +295,7 @@ describe('Zenith MCP Protocol, Authentication and Tool Contracts', () => {
         routineId: 'routine_B_1',
         name: 'Hacked by A',
         exercises: [{ name: 'PRESS BANCA', sets: [{ reps: 10 }] }]
-      }, { userId: userA })
+      }, { userId: userA, scopes: ['read', 'write'] })
     ).rejects.toThrow(/Permiso denegado/);
 
     const docBAfter = await db.getDocument('routines/routine_B_1');
@@ -299,7 +309,7 @@ describe('Zenith MCP Protocol, Authentication and Tool Contracts', () => {
         routineId: 'non_existent_999',
         name: 'Fantasma',
         exercises: [{ name: 'PRESS BANCA', sets: [{ reps: 10 }] }]
-      }, { userId: userA })
+      }, { userId: userA, scopes: ['read', 'write'] })
     ).rejects.toThrow(/no encontrada/);
 
     const ghost = await db.getDocument('routines/non_existent_999');
@@ -320,7 +330,7 @@ describe('Zenith MCP Protocol, Authentication and Tool Contracts', () => {
           sets: [{ reps: 12, weight: 95 }]
         }
       ]
-    }, { userId: userA });
+    }, { userId: userA, scopes: ['read', 'write'] });
 
     const docAAfter = await db.getDocument('routines/routine_A_1');
     expect(docAAfter.name).toBe('Torso Fuerza Modificado');
@@ -362,7 +372,7 @@ describe('Zenith MCP Protocol, Authentication and Tool Contracts', () => {
     const createRes = await service.callTool('create_routine', {
       name: 'Rutina Compleja Extrema',
       exercises: complexExercises
-    }, { userId: userA });
+    }, { userId: userA, scopes: ['read', 'write'] });
 
     const createdRoutine = createRes.structured.routine;
     expect(createdRoutine.id).toBeDefined();
@@ -390,7 +400,7 @@ describe('Zenith MCP Protocol, Authentication and Tool Contracts', () => {
       db.docs.set(`workouts/w_${i}`, {
         id: `w_${i}`,
         userId: userA,
-        date: `2026-08-${dayStr}T12:00:00Z`,
+        createdAt: `2026-08-${dayStr}T12:00:00Z`,
         title: `Workout ${i}`,
         sessionType: 'strength',
         exercises: [{ name: 'PRESS BANCA', sets: [{ reps: 10, weight: 80 }] }]
@@ -398,12 +408,12 @@ describe('Zenith MCP Protocol, Authentication and Tool Contracts', () => {
     }
 
     // Default limit should be 20
-    const histDefault = await service.callTool('get_fitness_history', {}, { userId: userA });
+    const histDefault = await service.callTool('get_fitness_history', {}, { userId: userA, scopes: ['read', 'write'] });
     expect(histDefault.structured.workouts.length).toBe(20);
     expect(histDefault.structured.hasMore).toBe(true);
 
     // Limit exceeding 100 is capped at 100
-    const histCap = await service.callTool('get_fitness_history', { limit: 500 }, { userId: userA });
+    const histCap = await service.callTool('get_fitness_history', { limit: 500 }, { userId: userA, scopes: ['read', 'write'] });
     expect(histCap.structured.workouts.length).toBe(25); // returns all 25 without crash
     expect(histCap.structured.hasMore).toBe(false);
 
@@ -411,7 +421,7 @@ describe('Zenith MCP Protocol, Authentication and Tool Contracts', () => {
     const histDate = await service.callTool('get_fitness_history', {
       startDate: '2026-08-05',
       endDate: '2026-08-10'
-    }, { userId: userA });
+    }, { userId: userA, scopes: ['read', 'write'] });
     expect(histDate.structured.workouts.length).toBe(6); // 5 to 10 inclusive
 
     // Inverted dates rejected
@@ -419,17 +429,51 @@ describe('Zenith MCP Protocol, Authentication and Tool Contracts', () => {
       service.callTool('get_fitness_history', {
         startDate: '2026-08-15',
         endDate: '2026-08-05'
-      }, { userId: userA })
+      }, { userId: userA, scopes: ['read', 'write'] })
     ).rejects.toThrow(/startDate cannot be greater than endDate/);
+  });
+
+  it('8b. History cursor pages without gaps or duplicates and rejects foreign or invalid cursors', async () => {
+    for (let i = 1; i <= 25; i++) {
+      const dayStr = i < 10 ? `0${i}` : `${i}`;
+      db.docs.set(`workouts/w_${i}`, { id: `w_${i}`, userId: userA, createdAt: `2026-08-${dayStr}T12:00:00Z`, sessionType: 'strength', exercises: [] });
+    }
+    db.docs.set('workouts/foreign_1', { id: 'foreign_1', userId: userB, createdAt: '2026-08-30T12:00:00Z', sessionType: 'strength', exercises: [] });
+
+    const seen = [];
+    let cursor;
+    for (let page = 0; page < 5; page++) {
+      const res = await service.callTool('get_fitness_history', { limit: 10, ...(cursor ? { cursor } : {}) }, { userId: userA, scopes: ['read', 'write'] });
+      seen.push(...res.structured.workouts.map(w => w.id));
+      if (!res.structured.hasMore) break;
+      cursor = res.structured.nextCursor;
+    }
+    expect(seen.length).toBe(25);
+    expect(new Set(seen).size).toBe(25);
+    expect(seen[0]).toBe('w_25');
+    expect(seen.at(-1)).toBe('w_1');
+
+    await expect(service.callTool('get_fitness_history', { cursor: 'foreign_1' }, { userId: userA, scopes: ['read', 'write'] })).rejects.toThrow(/Invalid cursor/);
+    await expect(service.callTool('get_fitness_history', { cursor: '../x' }, { userId: userA, scopes: ['read', 'write'] })).rejects.toThrow(/Invalid cursor/);
+    await expect(service.callTool('get_fitness_history', { cursor: 'missing' }, { userId: userA, scopes: ['read', 'write'] })).rejects.toThrow(/Invalid cursor/);
+  });
+
+  it('8c. Oversized routines are rejected before any write', async () => {
+    const tooMany = Array.from({ length: 51 }, (_, i) => ({ name: `EJ ${i}`, sets: [] }));
+    const before = [...db.docs.keys()].length;
+    await expect(service.callTool('create_routine', { name: 'Grande', exercises: tooMany }, { userId: userA, scopes: ['read', 'write'] })).rejects.toThrow(/máximo de 50 ejercicios/);
+    const tooManySets = [{ name: 'PRESS', sets: Array.from({ length: 31 }, () => ({ reps: 5, weight: 10 })) }];
+    await expect(service.callTool('create_routine', { name: 'Series', exercises: tooManySets }, { userId: userA, scopes: ['read', 'write'] })).rejects.toThrow(/máximo de 30 series/);
+    expect([...db.docs.keys()].length).toBe(before);
   });
 
   it('9. Interleaved A/B calls detect no shared context or state pollution', async () => {
     // Interleave calls between A and B in rapid succession
     const calls = await Promise.all([
-      service.callTool('get_user_profile', {}, { userId: userA }),
-      service.callTool('get_user_profile', {}, { userId: userB }),
-      service.callTool('get_routines', {}, { userId: userA }),
-      service.callTool('get_routines', {}, { userId: userB })
+      service.callTool('get_user_profile', {}, { userId: userA, scopes: ['read', 'write'] }),
+      service.callTool('get_user_profile', {}, { userId: userB, scopes: ['read', 'write'] }),
+      service.callTool('get_routines', {}, { userId: userA, scopes: ['read', 'write'] }),
+      service.callTool('get_routines', {}, { userId: userB, scopes: ['read', 'write'] })
     ]);
 
     expect(calls[0].structured.profile.id).toBe(userA);

@@ -2,7 +2,20 @@ import { useState, useEffect } from 'react';
 import { auth } from '../firebase';
 import { onAuthStateChanged } from 'firebase/auth';
 
-export const ALLOWED_EMAILS = ['aberodiag@gmail.com', 'isalvan12345@gmail.com'];
+import { ALLOWED_EMAILS } from '../shared/allowedUsers';
+
+export { ALLOWED_EMAILS };
+
+/**
+ * Mirrors firestore.rules: only verified Google accounts on the allowlist.
+ * (The real enforcement is server-side; this just avoids a half-working session.)
+ */
+export const isAuthorizedUser = (user) => !!user
+  && !!user.email
+  && ALLOWED_EMAILS.includes(user.email)
+  && user.emailVerified === true
+  && Array.isArray(user.providerData)
+  && user.providerData.some(p => p?.providerId === 'google.com');
 
 export const useAuth = () => {
   const [user, setUser] = useState(null);
@@ -12,7 +25,7 @@ export const useAuth = () => {
   useEffect(() => {
     const unsubscribe = onAuthStateChanged(auth, async (currentUser) => {
       if (currentUser) {
-        if (!currentUser.email || !ALLOWED_EMAILS.includes(currentUser.email)) {
+        if (!isAuthorizedUser(currentUser)) {
           console.error('Unauthorized user in ZenithFit');
           const { signOut } = await import('firebase/auth');
           await signOut(auth);

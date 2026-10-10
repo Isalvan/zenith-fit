@@ -1,10 +1,14 @@
-import React from 'react';
-import { User, Save, Bell, BellOff, Clock, Calendar, Key, Copy, RefreshCw, Check } from 'lucide-react';
+import React, { useState, useEffect } from 'react';
+import { db, auth } from '../../firebase';
+import { collection, query, where, getDocs, doc, setDoc, updateDoc, serverTimestamp } from 'firebase/firestore';
+import { User, Save, Bell, BellOff, Clock, Calendar, Key, Copy, RefreshCw, Check, ShieldAlert, Trash2 } from 'lucide-react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { Card } from '../ui/Card';
 import { Button } from '../ui/Button';
 import { Input } from '../ui/Input';
 import { useToast } from '../ui/Toast';
+import { generateMcpTokenPair, MCP_SCOPES, MAX_TOKEN_LIFETIME_DAYS } from '../../mcp/tokenUtils';
+import { COLLECTIONS } from '../../db/models';
 
 const DAYS = [
     { id: 1, label: 'L' },
@@ -16,16 +20,60 @@ const DAYS = [
     { id: 0, label: 'D' },
 ];
 
-const UserProfileSettings = ({ 
+// Firestore Timestamp, Date o ISO string -> Date
+const toDate = (value) => {
+  if (!value) return null;
+  if (typeof value.toDate === 'function') return value.toDate();
+  const d = new Date(value);
+  return isNaN(d.getTime()) ? null : d;
+};
+const fmtDate = (value) => toDate(value)?.toLocaleDateString() ?? '—';
+
+const UserProfileSettings = ({
   notificationEnabled, setNotificationEnabled,
   notificationTime, setNotificationTime,
   notificationDays = [], setNotificationDays,
-  mcpKey, setMcpKey,
-  onSave, isSaving 
+  onSave, isSaving
 }) => {
-  
   const toast = useToast();
-  const [copiedKey, setCopiedKey] = React.useState(false);
+  const [copiedKey, setCopiedKey] = useState(false);
+  const [newlyGeneratedToken, setNewlyGeneratedToken] = useState('');
+  const [activeTokens, setActiveTokens] = useState([]);
+  const [loadingTokens, setLoadingTokens] = useState(true);
+  const [allowWrite, setAllowWrite] = useState(false);
+  const [connectedApps, setConnectedApps] = useState([]);
+
+  const fetchActiveTokens = async () => {
+    if (!auth.currentUser) return;
+    try {
+      const q = query(
+        collection(db, COLLECTIONS.MCP_TOKENS),
+        where('userId', '==', auth.currentUser.uid)
+      );
+      const snap = await getDocs(q);
+      // Los access tokens OAuth se gestionan como "Apps conectadas", no como tokens personales.
+      const tokens = snap.docs
+        .map(d => ({ id: d.id, ...d.data() }))
+        .filter(t => !t.revokedAt && t.kind !== 'oauth');
+      setActiveTokens(tokens);
+
+      const grantsSnap = await getDocs(query(
+        collection(db, 'mcp_oauth_grants'),
+        where('userId', '==', auth.currentUser.uid)
+      ));
+      setConnectedApps(grantsSnap.docs
+        .map(d => ({ id: d.id, ...d.data() }))
+        .filter(g => !g.revokedAt && (toDate(g.expiresAt)?.getTime() ?? 0) > Date.now()));
+    } catch (err) {
+      console.warn('Error fetching active MCP tokens:', err);
+    } finally {
+      setLoadingTokens(false);
+    }
+  };
+
+  useEffect(() => {
+    fetchActiveTokens();
+  }, []);
 
   const handleToggleNotifications = async () => {
     if (!notificationEnabled) {
@@ -52,14 +100,71 @@ const UserProfileSettings = ({
     }
   };
 
-  const generateNewKey = () => {
-    const newKey = 'zf_sk_' + window.crypto.randomUUID().replace(/-/g, '');
-    setMcpKey(newKey);
+  const handleGenerateNewToken = async () => {
+    if (!auth.currentUser) return;
+    if (allowWrite && !window.confirm(
+      'Este token podrá CREAR y MODIFICAR tus rutinas desde ChatGPT u otro cliente MCP. ¿Generarlo con permiso de escritura?'
+    )) return;
+    try {
+      const scopes = allowWrite ? [MCP_SCOPES.READ, MCP_SCOPES.WRITE] : [MCP_SCOPES.READ];
+      const { rawToken, tokenMeta, tokenHash } = await generateMcpTokenPair({
+        userId: auth.currentUser.uid,
+        scopes,
+        expiresInDays: MAX_TOKEN_LIFETIME_DAYS,
+        name: allowWrite ? 'ChatGPT (lectura y escritura)' : 'ChatGPT (solo lectura)'
+      });
+
+      // Solo se guarda el hash. Fechas como Timestamp para que las reglas limiten la caducidad.
+      const tokenRef = doc(db, COLLECTIONS.MCP_TOKENS, tokenHash);
+      await setDoc(tokenRef, {
+        tokenId: tokenMeta.tokenId,
+        tokenHash,
+        userId: tokenMeta.userId,
+        name: tokenMeta.name,
+        scopes: tokenMeta.scopes,
+        createdAt: serverTimestamp(),
+        expiresAt: new Date(tokenMeta.expiresAt),
+        revokedAt: null,
+        lastUsedAt: null
+      });
+      setAllowWrite(false);
+
+      setNewlyGeneratedToken(rawToken);
+      toast('Nuevo token MCP generado y registrado de forma segura (Hash SHA-256).', 'success');
+      await fetchActiveTokens();
+    } catch (err) {
+      console.error('Error generating MCP token:', err);
+      toast('Error al generar el token MCP.', 'error');
+    }
   };
 
-  const copyKey = () => {
-    if (!mcpKey) return;
-    navigator.clipboard.writeText(mcpKey);
+  const handleRevokeToken = async (tokenHash) => {
+    try {
+      const tokenRef = doc(db, COLLECTIONS.MCP_TOKENS, tokenHash);
+      await updateDoc(tokenRef, { revokedAt: serverTimestamp() });
+      toast('Token MCP revocado correctamente.', 'success');
+      await fetchActiveTokens();
+    } catch (err) {
+      console.error('Error revoking token:', err);
+      toast('Error al revocar el token MCP.', 'error');
+    }
+  };
+
+  const handleRevokeApp = async (grantId) => {
+    if (!window.confirm('¿Desconectar esta aplicación? Dejará de poder acceder a tus datos inmediatamente.')) return;
+    try {
+      await updateDoc(doc(db, 'mcp_oauth_grants', grantId), { revokedAt: serverTimestamp() });
+      toast('Aplicación desconectada.', 'success');
+      await fetchActiveTokens();
+    } catch (err) {
+      console.error('Error revoking OAuth grant:', err);
+      toast('No se pudo desconectar la aplicación.', 'error');
+    }
+  };
+
+  const copyKey = (keyToCopy) => {
+    if (!keyToCopy) return;
+    navigator.clipboard.writeText(keyToCopy);
     setCopiedKey(true);
     setTimeout(() => setCopiedKey(false), 2000);
   };
@@ -80,8 +185,42 @@ const UserProfileSettings = ({
         </div>
 
         <div className="space-y-4">
-          <p className="text-xs text-ink-2 mb-4 leading-relaxed">
-            Genera un Bearer Token seguro con scopes y expiración para conectar ChatGPT directamente a tu servidor MCP en la nube, sin PC encendido ni costes de hosting.
+          <div className="p-4 rounded-2xl bg-accent/[0.04] border border-accent/20 space-y-2">
+            <p className="text-xs font-semibold text-accent">ChatGPT y otros clientes MCP (recomendado)</p>
+            <p className="text-xs text-white/60 leading-relaxed">
+              En ChatGPT añade un conector MCP con la URL de tu servidor (<code>https://zenith-mcp.&lt;tu-subdominio&gt;.workers.dev/mcp</code>) y autenticación <strong>OAuth</strong>.
+              ChatGPT abrirá ZenithFit para que inicies sesión y elijas los permisos. No tienes que copiar ninguna clave.
+            </p>
+          </div>
+
+          <div className="space-y-2">
+            <span className="text-xs font-semibold text-white/60">
+              Apps conectadas ({connectedApps.length})
+            </span>
+            {!loadingTokens && connectedApps.length === 0 && (
+              <p className="text-xs text-ink-2">Ninguna aplicación conectada.</p>
+            )}
+            {connectedApps.map(g => (
+              <div key={g.id} className="p-3.5 rounded-xl bg-surface border border-line flex items-center justify-between gap-3">
+                <div className="min-w-0">
+                  <p className="text-xs text-white/80 font-bold truncate">{g.clientName || 'Aplicación'}</p>
+                  <p className="text-xs text-ink-2 ">
+                    {(g.scopes || []).includes(MCP_SCOPES.WRITE) ? 'Lectura y escritura' : 'Solo lectura'}
+                    {' · '}Conectada: {fmtDate(g.createdAt)} · Último uso: {g.lastUsedAt ? fmtDate(g.lastUsedAt) : '—'}
+                  </p>
+                </div>
+                <button
+                  onClick={() => handleRevokeApp(g.id)}
+                  className="min-h-11 px-3 text-xs font-semibold text-red-400/80 hover:text-red-400 hover:bg-red-500/10 rounded-lg transition-colors"
+                >
+                  Desconectar
+                </button>
+              </div>
+            ))}
+          </div>
+
+          <p className="text-xs text-ink-2 pt-4 leading-relaxed">
+            <strong className="text-white/70">Tokens personales</strong> (solo para clientes locales como el adaptador <code>zenith-mcp</code>): la clave nunca se guarda en texto claro; solo su hash SHA-256.
           </p>
 
           <div className="p-4 rounded-2xl bg-surface border border-line space-y-3">
@@ -93,44 +232,93 @@ const UserProfileSettings = ({
               </div>
             </div>
             <p className="text-xs text-ink-2">
-              💡 <strong>Instrucciones para ChatGPT:</strong> En ChatGPT ve a <em>Ajustes &gt; Funciones avanzadas / MCP</em> o crea una <em>Acción</em> hacia <code>https://zenith-mcp.&lt;tu-subdominio&gt;.workers.dev/mcp</code> con autenticación <code>Bearer</code> usando esta clave.
+              Configura el cliente local con <code>ZENITH_MCP_URL</code> y <code>ZENITH_MCP_TOKEN</code> (ver <code>zenith-mcp/README.md</code>).
             </p>
           </div>
-          
-          <div className="flex items-center gap-2">
-            <div className="relative flex-1">
-              <Input 
-                type="text" 
-                value={mcpKey || 'No hay clave generada...'} 
-                readOnly
-                className="font-mono text-xs md:text-sm h-14 bg-black/40 border-line text-white/70 pr-12"
-              />
-              {mcpKey && (
-                <button 
-                  onClick={copyKey}
-                  className="absolute right-3 top-1/2 -translate-y-1/2 p-2 text-ink-2 hover:text-accent transition-colors"
-                  title="Copiar Clave"
+
+          {newlyGeneratedToken && (
+            <div className="p-4 rounded-2xl bg-amber-500/10 border border-amber-500/20 space-y-3">
+              <div className="flex items-center gap-2 text-amber-400 font-bold text-xs ">
+                <ShieldAlert size={16} />
+                <span>¡Copia esta clave ahora!</span>
+              </div>
+              <p className="text-xs text-white/70">
+                Por razones de seguridad, esta es la única vez que verás la clave completa en texto plano.
+              </p>
+              <div className="flex items-center gap-2">
+                <Input
+                  type="text"
+                  value={newlyGeneratedToken}
+                  readOnly
+                  className="font-mono text-xs h-12 bg-black/60 border-amber-500/30 text-amber-300 pr-12"
+                />
+                <button
+                  onClick={() => copyKey(newlyGeneratedToken)}
+                  className="h-12 px-4 flex items-center gap-2 bg-amber-500 text-black font-semibold text-xs rounded-xl hover:bg-amber-400 transition-colors"
                 >
-                  {copiedKey ? <Check size={16} className="text-green-400" /> : <Copy size={16} />}
+                  {copiedKey ? <Check size={16} /> : <Copy size={16} />}
+                  <span>{copiedKey ? 'Copiada' : 'Copiar'}</span>
                 </button>
-              )}
+              </div>
             </div>
-            <button 
-              onClick={generateNewKey}
-              className="h-14 aspect-square flex items-center justify-center bg-surface-2 hover:bg-surface-3 border border-line rounded-xl transition-all text-white/60 hover:text-white"
-              title="Generar Nuevo Token Seguro"
+          )}
+
+          <label className="flex items-start gap-3 min-h-11 cursor-pointer text-xs text-white/60 pt-2">
+            <input
+              type="checkbox"
+              className="w-5 h-5 mt-0.5 accent-accent"
+              checked={allowWrite}
+              onChange={(e) => setAllowWrite(e.target.checked)}
+            />
+            <span>
+              <strong className="text-white/80">Permitir escritura</strong> (crear y editar rutinas). Por defecto el token es de solo lectura.
+              Caduca a los {MAX_TOKEN_LIFETIME_DAYS} días.
+            </span>
+          </label>
+
+          <div className="flex items-center justify-between pt-2">
+            <span className="text-xs font-semibold text-white/60">
+              Tokens Registrados ({activeTokens.length})
+            </span>
+            <button
+              onClick={handleGenerateNewToken}
+              className="px-4 py-2.5 flex items-center gap-2 bg-accent text-black font-semibold text-xs rounded-xl transition-all hover:bg-accent/90 cursor-pointer"
             >
-              <RefreshCw size={18} />
+              <RefreshCw size={14} />
+              <span>Generar Nuevo Token</span>
             </button>
           </div>
-          {mcpKey && (
-            <p className="text-xs text-accent/80 font-bold mt-1">
-              🔒 Clave generada con scopes: lectura y escritura. Pulsa &quot;Aplicar Ajustes&quot; para registrarla.
-            </p>
+
+          {!loadingTokens && activeTokens.length > 0 && (
+            <div className="space-y-2 pt-2">
+              {activeTokens.map(t => (
+                <div key={t.id} className="p-3.5 rounded-xl bg-surface border border-line flex items-center justify-between">
+                  <div>
+                    <p className="text-xs font-mono text-white/80 font-bold">
+                      {t.tokenId || `mcp_${t.id.slice(0, 12)}`}
+                    </p>
+                    <p className="text-xs text-ink-2 ">
+                      {(t.scopes || []).includes(MCP_SCOPES.WRITE) ? 'Lectura y escritura' : 'Solo lectura'}
+                      {' · '}Creado: {fmtDate(t.createdAt)} · Expira: {fmtDate(t.expiresAt)}
+                      {' · '}Último uso: {t.lastUsedAt ? fmtDate(t.lastUsedAt) : 'nunca'}
+                      {toDate(t.expiresAt) && toDate(t.expiresAt) < new Date() ? ' · CADUCADO' : ''}
+                    </p>
+                  </div>
+                  <button
+                    onClick={() => handleRevokeToken(t.id)}
+                    className="p-2 text-red-400/60 hover:text-red-400 hover:bg-red-500/10 rounded-lg transition-colors"
+                    title="Revocar Token"
+                  >
+                    <Trash2 size={16} />
+                  </button>
+                </div>
+              ))}
+            </div>
           )}
-          {!mcpKey && (
-            <p className="text-xs text-orange-400/80 font-bold mt-2">
-              ⚠️ Necesitas generar un token seguro y guardar los ajustes.
+
+          {!loadingTokens && activeTokens.length === 0 && !newlyGeneratedToken && (
+            <p className="text-xs text-ink-2 font-bold mt-2">
+              No hay tokens MCP activos. Pulsa &quot;Generar Nuevo Token&quot; para crear uno.
             </p>
           )}
         </div>
@@ -155,11 +343,11 @@ const UserProfileSettings = ({
                         <p className="text-xs font-bold text-ink-3 ">Avisos de sesión en tu móvil</p>
                     </div>
                 </div>
-                <button 
+                <button
                   onClick={handleToggleNotifications}
                   className={`w-12 h-6 rounded-full transition-all relative ${notificationEnabled ? 'bg-accent' : 'bg-surface-3'}`}
                 >
-                    <motion.div 
+                    <motion.div
                       animate={{ x: notificationEnabled ? 24 : 4 }}
                       className="absolute top-1 w-4 h-4 bg-white rounded-full shadow-lg"
                     />
@@ -168,7 +356,7 @@ const UserProfileSettings = ({
 
             <AnimatePresence>
                 {notificationEnabled && (
-                    <motion.div 
+                    <motion.div
                         initial={{ opacity: 0, height: 0 }}
                         animate={{ opacity: 1, height: 'auto' }}
                         exit={{ opacity: 0, height: 0 }}
@@ -184,7 +372,7 @@ const UserProfileSettings = ({
                                 <button
                                     key={day.id}
                                     onClick={() => toggleDay(day.id)}
-                                    className={`flex-1 aspect-square rounded-xl text-[0.65rem] font-semibold transition-all border ${
+                                    className={`flex-1 aspect-square rounded-xl text-[0.65rem] font-black transition-all border ${
                                         notificationDays.includes(day.id)
                                             ? 'bg-accent border-accent text-black '
                                             : 'bg-surface-2 border-line text-ink-2 hover:bg-surface-3'
@@ -201,7 +389,7 @@ const UserProfileSettings = ({
                               <Clock size={12} />
                               <span>Hora del Recordatorio</span>
                           </div>
-                          <Input 
+                          <Input
                               type="time"
                               value={notificationTime}
                               onChange={(e) => setNotificationTime(e.target.value)}
@@ -214,7 +402,7 @@ const UserProfileSettings = ({
         </div>
       </Card>
 
-      <Button 
+      <Button
         onClick={onSave}
         disabled={isSaving}
         className="w-full py-5 md:py-6 font-semibold bg-accent text-black "

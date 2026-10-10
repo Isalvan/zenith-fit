@@ -1,0 +1,12 @@
+title = "ZenithFit gitleaks config"
+
+[extend]
+useDefault = true
+
+# Synthetic fixtures used by tests (not real credentials)
+[allowlist]
+description = "Test fixtures"
+paths = [
+  '''src/mcp/__tests__/.*''',
+  '''src/utils/__tests__/.*''',
+]

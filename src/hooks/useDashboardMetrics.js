@@ -19,6 +19,7 @@ export const useDashboardMetrics = (protections = []) => {
 
     useEffect(() => {
         if (!auth.currentUser) return;
+        // eslint-disable-next-line react-hooks/set-state-in-effect -- loading flag set before subscribing
         setLoading(true);
 
         let target = 4;

@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { collection, query, where, onSnapshot, addDoc, deleteDoc, doc, updateDoc, getDoc, setDoc, getDocs } from 'firebase/firestore';
+import { collection, query, where, onSnapshot, addDoc, deleteDoc, doc, updateDoc, setDoc, getDocs } from 'firebase/firestore';
 import { db, auth } from '../firebase';
 import { Card } from './ui/Card';
 import { Button } from './ui/Button';
@@ -10,6 +10,7 @@ import { EXERCISES as STATIC_EXERCISES } from '../db/exercises';
 import { useToast } from './ui/Toast';
 import { normalizeWeeklyPlan, getCurrentCycleWeek } from '../utils/routineUtils';
 import { resolveExercise, canonicalizeExerciseSnapshot, deduplicateCustomExercises, normalizeExerciseString } from '../utils/exerciseResolution';
+import { validateAndSanitizeRoutinesList, sanitizeString } from '../utils/sanitizer';
 
 const DAYS_OF_WEEK = [
   { id: 1, label: 'Lunes', short: 'L' },
@@ -706,27 +707,30 @@ const RoutinesView = ({ onStartRoutine, onEditRoutine }) => {
   }, []);
 
   const createRoutine = async () => {
-    if (!newRoutineName.trim()) return;
+    const cleanName = sanitizeString(newRoutineName, 100).trim();
+    if (!cleanName) return;
     
     try {
       const docRef = await addDoc(collection(db, 'routines'), {
         userId: auth.currentUser.uid,
-        name: newRoutineName,
+        name: cleanName,
         exercises: [],
         createdAt: new Date()
       });
       setNewRoutineName('');
       setIsCreating(false);
-      onEditRoutine({ id: docRef.id, name: newRoutineName, exercises: [] });
+      onEditRoutine({ id: docRef.id, name: cleanName, exercises: [] });
     } catch (error) {
       console.error("Error creating routine:", error);
     }
   };
 
-  const importRoutinesFromJson = async (parsedRoutines) => {
+  const importRoutinesFromJson = async (rawParsedRoutines) => {
     if (!auth.currentUser) return;
     
     try {
+      const parsedRoutines = validateAndSanitizeRoutinesList(rawParsedRoutines);
+
       // 1. Fetch current custom exercises
       const qCustom = query(collection(db, 'custom_exercises'), where('userId', '==', auth.currentUser.uid));
       const snap = await getDocs(qCustom);

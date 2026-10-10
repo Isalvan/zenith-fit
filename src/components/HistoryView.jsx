@@ -72,6 +72,7 @@ const HistoryView = ({ onEditCardio, onEditWorkout }) => {
 
   useEffect(() => {
     if (!auth.currentUser) return;
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- loading flag set before subscribing
     setLoading(true);
     const q = query(
       collection(db, 'workouts'),
