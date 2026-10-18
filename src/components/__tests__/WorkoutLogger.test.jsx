@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import React, { useState } from 'react';
 import { beforeEach, afterEach, describe, expect, it, vi } from 'vitest';
-import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 
 vi.mock('../../firebase', () => ({ auth: { currentUser: null }, db: {} }));
 vi.mock('../../context/WorkoutsContext', () => ({ useWorkouts: () => ({ workouts: [] }) }));
@@ -22,7 +22,7 @@ beforeEach(() => {
   localStorage.setItem('zenith_workout_draft', JSON.stringify(draft));
   vi.spyOn(window, 'scrollTo').mockImplementation(() => {});
 });
-afterEach(() => { cleanup(); localStorage.clear(); vi.restoreAllMocks(); });
+afterEach(() => { cleanup(); localStorage.clear(); vi.restoreAllMocks(); vi.useRealTimers(); });
 
 const Navigation = () => {
   const [view, setView] = useState('logger');
@@ -30,6 +30,58 @@ const Navigation = () => {
 };
 
 describe('borrador del registro', () => {
+  it('inicia el descanso al rellenar la serie y cambiar RPE no lo reinicia', () => {
+    vi.useFakeTimers();
+    render(<Navigation />);
+    fireEvent.change(document.getElementById('input-weight-1-0'), { target: { value: '60' } });
+    expect(screen.queryByTestId('rest-timer-bar')).toBeNull();
+    fireEvent.change(document.getElementById('input-reps-1-0'), { target: { value: '10' } });
+    expect(screen.getByTestId('rest-timer-bar')).toBeTruthy();
+    const completedAt = JSON.parse(localStorage.getItem('zenith_workout_draft')).exercises[0].sets[0].completedAt;
+    act(() => vi.advanceTimersByTime(5000));
+    fireEvent.change(document.getElementById('input-rpe-1-0'), { target: { value: '8' } });
+    expect(screen.getByRole('timer').textContent).toBe('0:05 / 2:00');
+    expect(JSON.parse(localStorage.getItem('zenith_workout_draft')).exercises[0].sets[0].completedAt).toBe(completedAt);
+  });
+
+  it('oculta el descanso al empezar otra serie y reaparece al completarla', () => {
+    vi.useFakeTimers();
+    const exercises = [{ ...draft.exercises[0], sets: [{ weight: 60, reps: 10, completedAt: Date.now() }, { weight: '', reps: '' }] }];
+    localStorage.setItem('zenith_workout_draft', JSON.stringify({ ...draft, exercises }));
+    render(<Navigation />);
+    expect(screen.getByTestId('rest-timer-bar')).toBeTruthy();
+    act(() => vi.advanceTimersByTime(1000));
+    fireEvent.change(document.getElementById('input-weight-1-1'), { target: { value: '60' } });
+    expect(screen.queryByTestId('rest-timer-bar')).toBeNull();
+    fireEvent.change(document.getElementById('input-reps-1-1'), { target: { value: '8' } });
+    expect(screen.getByRole('timer').textContent).toBe('0:00 / 2:00');
+    fireEvent.change(document.getElementById('input-reps-1-1'), { target: { value: '' } });
+    expect(JSON.parse(localStorage.getItem('zenith_workout_draft')).exercises[0].sets[1].completedAt).toBeUndefined();
+  });
+
+  it('espera a completar todas las drops y conserva el sello al editar su RPE', () => {
+    vi.useFakeTimers();
+    const exercises = [{ ...draft.exercises[0], sets: [{ setKind: 'dropset', weight: 60, reps: 10, drops: [{ id: 'd1', weight: 40, reps: '' }] }] }];
+    localStorage.setItem('zenith_workout_draft', JSON.stringify({ ...draft, exercises }));
+    render(<Navigation />);
+    expect(screen.queryByTestId('rest-timer-bar')).toBeNull();
+    fireEvent.change(screen.getAllByRole('spinbutton')[4], { target: { value: '8' } });
+    expect(screen.getByRole('timer').textContent).toBe('0:00 / 2:30');
+    act(() => vi.advanceTimersByTime(5000));
+    fireEvent.change(screen.getAllByRole('spinbutton')[5], { target: { value: '8' } });
+    expect(screen.getByRole('timer').textContent).toBe('0:05 / 2:30');
+  });
+
+  it('también inicia el descanso desde el modo focus', () => {
+    vi.useFakeTimers();
+    render(<Navigation />);
+    fireEvent.click(screen.getByRole('button', { name: 'Modo focus' }));
+    fireEvent.click(screen.getByText('Press banca'));
+    fireEvent.change(screen.getAllByPlaceholderText('0')[0], { target: { value: '60' } });
+    fireEvent.change(document.getElementById('focus-reps'), { target: { value: '10' } });
+    expect(screen.getByTestId('rest-timer-bar')).toBeTruthy();
+  });
+
   it('confirma el descarte, borra el borrador y vuelve a Hoy', () => {
     render(<Navigation />);
     fireEvent.click(screen.getByRole('button', { name: 'Descartar entreno' }));
