@@ -18,7 +18,9 @@ import { toSentenceCase } from '../utils/formatText';
 
 // Modular Logger Components
 import { ExerciseCard } from './workout-logger/ExerciseCard';
-import { getExerciseSummary } from './workout-logger/exerciseSummary';
+import { getExerciseSummary, hasVal, isSetFilled } from './workout-logger/exerciseSummary';
+import useRestTimer from '../hooks/useRestTimer';
+import RestTimerBar from './workout-logger/RestTimerBar';
 import ExerciseLibrary from './workout-logger/ExerciseLibrary';
 import CreateExerciseModal from './workout-logger/CreateExerciseModal';
 import SessionSummary from './workout-logger/SessionSummary';
@@ -98,6 +100,7 @@ const WorkoutLogger = ({ onBack, editData = null, config = null }) => {
   const { workouts: pastWorkouts } = useWorkouts();
 
   const isEditingRoutine = config?.isEditingRoutine || false;
+  const rest = useRestTimer(exercises, { enabled: !isEditingRoutine });
   const routineData = config?.routine || null;
   const actualEditData = editData || config?.editData || (isEditingRoutine ? routineData : null);
 
@@ -504,7 +507,10 @@ const WorkoutLogger = ({ onBack, editData = null, config = null }) => {
                 }
               }
 
-              return normalizeSet(updated);
+              const fields = typeof fieldOrObj === 'object' ? Object.keys(fieldOrObj) : [fieldOrObj];
+              const normalized = normalizeSet(updated);
+              updateRestCompletion(normalized, fields.some(field => ['weight', 'reps', 'drops'].includes(field)));
+              return normalized;
             }
             return set;
           })}
@@ -512,12 +518,25 @@ const WorkoutLogger = ({ onBack, editData = null, config = null }) => {
     ));
   };
 
+  const updateRestCompletion = (set, touchesValues) => {
+    if (isEditingRoutine) return;
+    if (isSetFilled(set)) {
+      if (touchesValues) set.completedAt = Date.now();
+    } else {
+      delete set.completedAt;
+      const entries = [set, ...(set.drops || [])];
+      if (entries.some(entry => hasVal(entry.weight) || hasVal(entry.reps))) rest.dismiss();
+    }
+  };
+
   const addDrop = (exerciseId, setIndex) => {
     setExercises(exercises.map(ex =>
       ex.id === exerciseId
         ? { ...ex, sets: ex.sets.map((set, idx) => {
             if (idx === setIndex) {
-              return addDropToSet(set);
+              const updated = addDropToSet(set);
+              updateRestCompletion(updated, false);
+              return updated;
             }
             return set;
           })}
@@ -551,6 +570,7 @@ const WorkoutLogger = ({ onBack, editData = null, config = null }) => {
                 }
               }
 
+              updateRestCompletion(updatedSet, field === 'weight' || field === 'reps');
               return updatedSet;
             }
             return set;
@@ -682,6 +702,7 @@ const WorkoutLogger = ({ onBack, editData = null, config = null }) => {
               targetRpe: getValOrFallback(norm.targetRpe, null),
               effortScale: activeEffortScale,
               timestamp: norm.timestamp || null,
+              completedAt: norm.completedAt ?? null,
               drops: (norm.drops || []).map(d => ({
                 id: d.id,
                 weight: isEditingRoutine ? d.weight : (Number(d.weight) || 0),
@@ -729,6 +750,8 @@ const WorkoutLogger = ({ onBack, editData = null, config = null }) => {
 
   if (isFocusMode && !isEditingRoutine) {
     return (
+      <>
+      <div className={rest.active ? 'pb-24' : ''}>
       <ActiveSession
         exercises={exercises}
         onUpdateSet={updateSet}
@@ -748,6 +771,10 @@ const WorkoutLogger = ({ onBack, editData = null, config = null }) => {
         historyMap={historyMap}
         onSelectExerciseOption={handleSelectExerciseOption}
       />
+      </div>
+      {rest.active && <RestTimerBar {...rest} onAdjust={rest.adjust} onDismiss={rest.dismiss}
+        className="fixed inset-x-0 mx-3 bottom-[calc(7rem+var(--safe-bottom))] z-[140] md:bottom-3 md:max-w-[696px] md:mx-auto" />}
+      </>
     );
   }
 
@@ -834,7 +861,7 @@ const WorkoutLogger = ({ onBack, editData = null, config = null }) => {
         }}
       />
 
-      <div className="px-3 md:px-0 pt-3 pb-[calc(6rem+var(--safe-bottom))] md:pb-8">
+      <div className={`px-3 md:px-0 pt-3 ${rest.active ? 'pb-[calc(11rem+var(--safe-bottom))] md:pb-28' : 'pb-[calc(6rem+var(--safe-bottom))] md:pb-8'}`}>
         {showSession && !isEditingRoutine && !isReordering && (
           <SessionSummary
             startTime={startTime}
@@ -921,6 +948,9 @@ const WorkoutLogger = ({ onBack, editData = null, config = null }) => {
           </div>
         </div>
       </div>
+
+      {rest.active && <RestTimerBar {...rest} onAdjust={rest.adjust} onDismiss={rest.dismiss}
+        className="fixed inset-x-0 mx-3 bottom-[calc(4.5rem+var(--safe-bottom))] z-[140] md:bottom-3 md:max-w-[696px] md:mx-auto" />}
 
       <ExerciseLibrary
         isOpen={showLibrary}
