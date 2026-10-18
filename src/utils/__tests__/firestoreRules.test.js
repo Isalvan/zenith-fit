@@ -99,6 +99,15 @@ describeWithEmulator('firestore.rules Web Push', () => {
             await assertFails(setDoc(device(as()), data));
         }
     });
+    it('restPushEnabled solo admite booleanos y escrituras del dueño', async () => {
+        const ref = doc(as(), 'user_settings', ownerId);
+        await assertSucceeds(setDoc(ref, { restPushEnabled: true }));
+        await assertSucceeds(updateDoc(ref, { restPushEnabled: false }));
+        for (const value of [null, 1, 'true', [], {}]) {
+            await assertFails(updateDoc(ref, { restPushEnabled: value }));
+        }
+        await assertFails(setDoc(doc(as('other-user'), 'user_settings', ownerId), { restPushEnabled: true }));
+    });
     it('timeZone admite hasta 64 caracteres solo para el dueño sin campos adicionales', async () => {
         const ref = doc(as(), 'user_settings', ownerId);
         await assertSucceeds(setDoc(ref, { notificationEnabled: true, timeZone: 'Europe/Madrid' }));

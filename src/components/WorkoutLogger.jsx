@@ -20,6 +20,7 @@ import { toSentenceCase } from '../utils/formatText';
 import { ExerciseCard } from './workout-logger/ExerciseCard';
 import { getExerciseSummary, isSetFilled } from './workout-logger/exerciseSummary';
 import useRestTimer from '../hooks/useRestTimer';
+import { useRestPush } from '../hooks/useRestPush';
 import RestTimerBar from './workout-logger/RestTimerBar';
 import ExerciseLibrary from './workout-logger/ExerciseLibrary';
 import CreateExerciseModal from './workout-logger/CreateExerciseModal';
@@ -101,6 +102,18 @@ const WorkoutLogger = ({ onBack, editData = null, config = null }) => {
 
   const isEditingRoutine = config?.isEditingRoutine || false;
   const rest = useRestTimer(exercises, { enabled: !isEditingRoutine });
+  const [restPushEnabled, setRestPushEnabled] = useState(false);
+  const [restPushReady, setRestPushReady] = useState(false);
+  const cancelRestAlarm = useRestPush(rest, {
+    restPushEnabled, enabled: !isEditingRoutine, ready: isRestored && restPushReady
+  });
+  useEffect(() => {
+    if (!auth.currentUser || isEditingRoutine) return;
+    return onSnapshot(doc(db, 'user_settings', auth.currentUser.uid), snap => {
+      setRestPushEnabled(snap.exists() && snap.data().restPushEnabled === true);
+      setRestPushReady(true);
+    }, () => console.warn('No se pudo leer el ajuste de descanso.'));
+  }, [isEditingRoutine]);
   const routineData = config?.routine || null;
   const actualEditData = editData || config?.editData || (isEditingRoutine ? routineData : null);
 
@@ -736,6 +749,7 @@ const WorkoutLogger = ({ onBack, editData = null, config = null }) => {
           });
       }
       if (result === 'queued') toast('Guardado en el dispositivo. Se sincronizará al recuperar la conexión.', 'info');
+      if (!isEditingRoutine) void cancelRestAlarm();
       setIsRestored(false);
       localStorage.removeItem('zenith_workout_draft');
       setIsSaving(false);
@@ -853,6 +867,7 @@ const WorkoutLogger = ({ onBack, editData = null, config = null }) => {
         onCancel={() => setShowDiscard(false)}
         onConfirm={() => {
           discarded.current = true;
+          void cancelRestAlarm();
           localStorage.removeItem('zenith_workout_draft');
           setShowDiscard(false);
           setIsRestored(false);

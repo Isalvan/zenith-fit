@@ -12,6 +12,7 @@ import { generateMcpTokenPair, MCP_SCOPES, MAX_TOKEN_LIFETIME_DAYS } from '../..
 import { COLLECTIONS } from '../../db/models';
 import { getTimeZone, isPushSupported, subscribeToPush, unsubscribeFromPush } from '../../utils/pushSubscription';
 import { PUSH_API_URL } from '../../utils/pushConfig';
+import { cancelRestPush } from '../../utils/restPush';
 
 const DAYS = [
     { id: 1, label: 'L' },
@@ -34,6 +35,7 @@ const fmtDate = (value) => toDate(value)?.toLocaleDateString() ?? '—';
 
 const UserProfileSettings = ({
   notificationEnabled, setNotificationEnabled,
+  restPushEnabled = false, setRestPushEnabled,
   notificationTime, setNotificationTime,
   notificationDays = [], setNotificationDays,
   onSave, isSaving
@@ -80,16 +82,16 @@ const UserProfileSettings = ({
     fetchActiveTokens();
   }, []);
 
-  const handleToggleNotifications = async () => {
+  const handleToggleNotifications = async (rest = false) => {
     if (!auth.currentUser || pushBusy) return;
-    if (!notificationEnabled && !isPushSupported()) {
+    const enabled = !(rest ? restPushEnabled : notificationEnabled);
+    if (enabled && !isPushSupported()) {
       toast('Este navegador no admite notificaciones. En iPhone, añade Zenith a la pantalla de inicio.', 'warning');
       return;
     }
     setPushBusy(true);
     try {
       const uid = auth.currentUser.uid;
-      const enabled = !notificationEnabled;
       if (enabled) {
         const permission = await Notification.requestPermission();
         if (permission !== 'granted') {
@@ -97,14 +99,16 @@ const UserProfileSettings = ({
           return;
         }
         await subscribeToPush(uid);
-      } else {
+      } else if (!(rest ? notificationEnabled : restPushEnabled)) {
         await unsubscribeFromPush(uid);
       }
+      if (rest && !enabled) await cancelRestPush();
       await setDoc(doc(db, 'user_settings', uid), {
-        notificationEnabled: enabled, notificationTime, notificationDays,
+        ...(rest ? { restPushEnabled: enabled } : { notificationEnabled: enabled, notificationTime, notificationDays }),
         timeZone: getTimeZone(), updatedAt: serverTimestamp()
       }, { merge: true });
-      setNotificationEnabled(enabled);
+      if (rest) setRestPushEnabled(enabled);
+      else setNotificationEnabled(enabled);
     } catch {
       toast('No se pudieron actualizar las notificaciones.', 'error');
     } finally {
@@ -394,7 +398,7 @@ const UserProfileSettings = ({
                     </div>
                 </div>
                 <button
-                  onClick={handleToggleNotifications}
+                  onClick={() => handleToggleNotifications()}
                   disabled={pushBusy}
                   aria-label="Activar notificaciones"
                   role="switch"
@@ -406,12 +410,21 @@ const UserProfileSettings = ({
                       className="absolute top-1 w-4 h-4 bg-white rounded-full shadow-lg"
                     />
                 </button>
-                {notificationEnabled && (
+                {(notificationEnabled || restPushEnabled) && (
                   <button onClick={handleTestPush} disabled={pushBusy}
                     className="min-h-11 px-3 text-xs font-semibold text-accent disabled:opacity-50">
                     Enviar prueba
                   </button>
                 )}
+            </div>
+
+            <div className="flex items-center justify-between gap-3 p-4 rounded-2xl bg-surface border border-line">
+                <p className="text-xs font-semibold text-white/80">Avisar al terminar el descanso</p>
+                <button type="button" role="switch" aria-label="Avisar al terminar el descanso"
+                  aria-checked={restPushEnabled} disabled={pushBusy} onClick={() => handleToggleNotifications(true)}
+                  className={`w-12 h-6 rounded-full relative ${restPushEnabled ? 'bg-accent' : 'bg-surface-3'}`}>
+                  <span className={`absolute top-1 w-4 h-4 bg-white rounded-full ${restPushEnabled ? 'left-7' : 'left-1'}`} />
+                </button>
             </div>
 
             <AnimatePresence>

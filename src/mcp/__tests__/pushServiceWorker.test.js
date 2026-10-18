@@ -21,6 +21,14 @@ function setup() {
 }
 
 describe('service worker push importado por Workbox', () => {
+  it('la alarma de descanso renotifica y vibra también con ventanas abiertas', async () => {
+    const { self, invoke } = setup();
+    self.clients.matchAll.mockResolvedValue([{ url: self.location.origin }]);
+    await invoke('push', { data: { json: () => ({ title: 'Descanso terminado', body: 'Press', tag: 'zenith-rest' }) } });
+    expect(self.registration.showNotification).toHaveBeenCalledWith('Descanso terminado', expect.objectContaining({
+      tag: 'zenith-rest', renotify: true, vibrate: [200, 100, 200]
+    }));
+  });
   it('muestra el payload con los iconos y la URL de navegación', async () => {
     const { self, invoke } = setup();
     await invoke('push', { data: { json: () => ({ title: 'Prueba', body: 'Texto', url: '/', tag: 'zenith-test' }) } });

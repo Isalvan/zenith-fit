@@ -11,8 +11,8 @@ import {
   ListToolsRequestSchema
 } from '@modelcontextprotocol/sdk/types.js';
 
-import { GoogleAuthClient } from './googleAuth.js';
-import { FirestoreRestClient } from './firestoreRest.js';
+import { resolveDb } from './resolveDb.js';
+export { RestAlarm } from './restAlarm.js';
 import { ZenithMcpService, ZENITH_MCP_TOOLS, READ_TOOL_NAMES } from './zenithMcpCore.js';
 import { MCP_SCOPES, requiredScopeForTool } from './tokenUtils.js';
 import { createRateLimiter } from './rateLimiter.js';
@@ -98,18 +98,13 @@ const jsonResponse = (body, status = 200, headers = {}) => new Response(JSON.str
   headers: { 'Content-Type': 'application/json', 'Cache-Control': 'no-store', ...headers }
 });
 
-function resolveDb(env) {
-  let serviceAccount = null;
-  if (env.FIREBASE_SERVICE_ACCOUNT) {
-    serviceAccount = typeof env.FIREBASE_SERVICE_ACCOUNT === 'string'
-      ? JSON.parse(env.FIREBASE_SERVICE_ACCOUNT)
-      : env.FIREBASE_SERVICE_ACCOUNT;
-  }
-  const projectId = serviceAccount?.project_id || env.FIREBASE_PROJECT_ID || 'zenithfit-gym';
-  const getAccessToken = serviceAccount
-    ? (() => { const c = new GoogleAuthClient(serviceAccount); return () => c.getAccessToken(); })()
-    : () => Promise.resolve(env.FIREBASE_AUTH_TOKEN || '');
-  return { db: new FirestoreRestClient({ projectId, getAccessToken }), projectId };
+export async function verifyFirebaseIdToken(idToken, env, fetchFn = fetch) {
+  const lookup = await fetchFn(`https://identitytoolkit.googleapis.com/v1/accounts:lookup?key=${encodeURIComponent(env.FIREBASE_WEB_API_KEY)}`, {
+    method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ idToken })
+  });
+  if (!lookup.ok) return null;
+  const uid = (await lookup.json()).users?.[0]?.localId;
+  return typeof uid === 'string' && uid && !uid.includes('/') ? uid : null;
 }
 
 /**
@@ -142,14 +137,14 @@ export function createWorker(deps = {}) {
       }
 
       if (request.method === 'OPTIONS') {
-        return new Response(null, { status: 204, headers: path === '/push/test' ? pushCors : MCP_CORS });
+        return new Response(null, { status: 204, headers: path.startsWith('/push/') ? pushCors : MCP_CORS });
       }
 
       if (path === '/' || path === '/health') {
         return jsonResponse({ status: 'healthy', server: 'zenith-mcp', version: '2.1.0', timestamp: new Date().toISOString() }, 200, { 'Access-Control-Allow-Origin': '*' });
       }
 
-      const known = ['/mcp', '/register', '/authorize', '/authorize/complete', '/token', '/push/test',
+      const known = ['/mcp', '/register', '/authorize', '/authorize/complete', '/token', '/push/test', '/push/rest', '/push/rest/cancel',
         '/.well-known/oauth-protected-resource', '/.well-known/oauth-protected-resource/mcp',
         '/.well-known/oauth-authorization-server'];
       if (!known.includes(path)) return new Response('Not Found', { status: 404 });
@@ -159,28 +154,42 @@ export function createWorker(deps = {}) {
       if (!ipCheck.allowed) {
         console.warn(JSON.stringify({ event: 'mcp_rate_limited', scope: 'ip' }));
         const response = tooManyRequests(null, ipCheck.retryAfterSec);
-        if (path !== '/push/test') return response;
+        if (!path.startsWith('/push/')) return response;
         return new Response(response.body, { status: 429, headers: { ...pushCors, 'Content-Type': 'application/json', 'Retry-After': String(ipCheck.retryAfterSec) } });
       }
 
-      if (path === '/push/test') {
+      if (path.startsWith('/push/')) {
         const reply = (body, status = 200) => jsonResponse(body, status, pushCors);
         if (request.method !== 'POST') return reply({ error: 'invalid_request' }, 405);
         const body = await request.json().catch(() => null);
         if (typeof body?.idToken !== 'string' || !body.idToken) return reply({ error: 'invalid_request' }, 400);
         try {
-          const fetchFn = deps.fetchFn || fetch;
-          const lookup = await fetchFn(`https://identitytoolkit.googleapis.com/v1/accounts:lookup?key=${encodeURIComponent(env.FIREBASE_WEB_API_KEY)}`, {
-            method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ idToken: body.idToken })
-          });
-          if (!lookup.ok) return reply({ error: 'unauthorized' }, 401);
-          const uid = (await lookup.json()).users?.[0]?.localId;
-          if (typeof uid !== 'string' || !uid || uid.includes('/')) return reply({ error: 'unauthorized' }, 401);
+          const uid = await verifyFirebaseIdToken(body.idToken, env, deps.fetchFn || fetch);
+          if (!uid) return reply({ error: 'unauthorized' }, 401);
+          if (path !== '/push/test') {
+            const cancel = path === '/push/rest/cancel';
+            const time = now();
+            if (!cancel && (typeof body.fireAt !== 'number' || !Number.isFinite(body.fireAt)
+              || body.fireAt < time + 5000 || body.fireAt > time + 15 * 60_000
+              || (body.exerciseName !== undefined && typeof body.exerciseName !== 'string')
+              || (body.targetSeconds !== undefined && (typeof body.targetSeconds !== 'number'
+                || !Number.isFinite(body.targetSeconds) || body.targetSeconds < 0 || body.targetSeconds > 900)))) {
+              return reply({ error: 'invalid_request' }, 400);
+            }
+            const stub = env.REST_ALARM.get(env.REST_ALARM.idFromName(uid));
+            const data = cancel ? {} : { uid, fireAt: body.fireAt,
+              exerciseName: body.exerciseName?.trim().slice(0, 120) || '', targetSeconds: body.targetSeconds ?? 0 };
+            const response = await stub.fetch(new Request(`https://rest.internal/${cancel ? 'cancel' : 'schedule'}`, {
+              method: 'POST', body: JSON.stringify(data), headers: { 'Content-Type': 'application/json' }
+            }));
+            if (!response.ok) throw new Error('rest_alarm_failed');
+            return reply(cancel ? { cancelled: true } : { scheduled: true, fireAt: body.fireAt });
+          }
           const result = await sendToDevices(getDb(env), uid, TEST_PAYLOAD, env, pushOptions());
           console.log(JSON.stringify({ event: 'push_test', userId: uid, ...result }));
           return reply(result);
         } catch {
-          console.error(JSON.stringify({ event: 'push_test', error: 'push_test_failed' }));
+          console.error(JSON.stringify({ event: 'push_request', error: 'request_failed' }));
           return reply({ error: 'server_error' }, 500);
         }
       }
