@@ -11,7 +11,28 @@
     "VAPID_PUBLIC_KEY": "BAjbF5VZiXiTmqGLUVsDjJaVrFj14Rc7P4MLz3NjlBM8JOKeD-70x_DeAC4iylCdN8QM7y3GKyM85kRlvb7E-94",
     "VAPID_SUBJECT": "https://zenithfit-gym.web.app"
   },
-  "durable_objects": { "bindings": [{ "name": "REST_ALARM", "class_name": "RestAlarm" }] },
-  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["RestAlarm"] }],
-  "triggers": { "crons": ["*/5 * * * *"] }
+  "durable_objects": {
+    "bindings": [
+      {
+        "name": "REST_ALARM",
+        "class_name": "RestAlarm"
+      }
+    ]
+  },
+  "migrations": [
+    {
+      "tag": "v1",
+      "new_sqlite_classes": [
+        "RestAlarm"
+      ]
+    }
+  ],
+  "triggers": {
+    "crons": [
+      "*/5 * * * *"
+    ]
+  },
+  "observability": {
+    "enabled": true
+  }
 }
