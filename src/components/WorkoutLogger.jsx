@@ -18,7 +18,7 @@ import { toSentenceCase } from '../utils/formatText';
 
 // Modular Logger Components
 import { ExerciseCard } from './workout-logger/ExerciseCard';
-import { getExerciseSummary, hasVal, isSetFilled } from './workout-logger/exerciseSummary';
+import { getExerciseSummary, isSetFilled } from './workout-logger/exerciseSummary';
 import useRestTimer from '../hooks/useRestTimer';
 import RestTimerBar from './workout-logger/RestTimerBar';
 import ExerciseLibrary from './workout-logger/ExerciseLibrary';
@@ -509,7 +509,7 @@ const WorkoutLogger = ({ onBack, editData = null, config = null }) => {
 
               const fields = typeof fieldOrObj === 'object' ? Object.keys(fieldOrObj) : [fieldOrObj];
               const normalized = normalizeSet(updated);
-              updateRestCompletion(normalized, fields.some(field => ['weight', 'reps', 'drops'].includes(field)));
+              updateRestCompletion(normalized, fields.includes('reps'));
               return normalized;
             }
             return set;
@@ -518,14 +518,14 @@ const WorkoutLogger = ({ onBack, editData = null, config = null }) => {
     ));
   };
 
-  const updateRestCompletion = (set, touchesValues) => {
+  // El descanso arranca al meter las reps; el peso se puede ir apuntando durante el descanso.
+  // Si se borran las reps, la serie pierde su sello y sigue contando el descanso anterior.
+  const updateRestCompletion = (set, touchesReps) => {
     if (isEditingRoutine) return;
     if (isSetFilled(set)) {
-      if (touchesValues) set.completedAt = Date.now();
+      if (touchesReps || !set.completedAt) set.completedAt = Date.now();
     } else {
       delete set.completedAt;
-      const entries = [set, ...(set.drops || [])];
-      if (entries.some(entry => hasVal(entry.weight) || hasVal(entry.reps))) rest.dismiss();
     }
   };
 
@@ -570,7 +570,7 @@ const WorkoutLogger = ({ onBack, editData = null, config = null }) => {
                 }
               }
 
-              updateRestCompletion(updatedSet, field === 'weight' || field === 'reps');
+              updateRestCompletion(updatedSet, field === 'reps');
               return updatedSet;
             }
             return set;
