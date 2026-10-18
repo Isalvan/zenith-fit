@@ -8,6 +8,7 @@ import { ClipboardList, Plus, Play, Trash2, Dumbbell, Edit2, CalendarDays, FileJ
 import { motion, AnimatePresence } from 'framer-motion';
 import { EXERCISES as STATIC_EXERCISES } from '../db/exercises';
 import { useToast } from './ui/Toast';
+import { useConfirm } from './ui/ConfirmDialog';
 import { normalizeWeeklyPlan, getCurrentCycleWeek } from '../utils/routineUtils';
 import { resolveExercise, canonicalizeExerciseSnapshot, deduplicateCustomExercises, normalizeExerciseString } from '../utils/exerciseResolution';
 import { validateAndSanitizeRoutinesList, sanitizeString } from '../utils/sanitizer';
@@ -238,6 +239,7 @@ const JsonImportExportModal = ({ isOpen, onClose, routines, onImport, onReplaceE
 
 const WeeklyPlanner = ({ routines }) => {
   const toast = useToast();
+  const confirm = useConfirm();
   const [planData, setPlanData] = useState(normalizeWeeklyPlan(null));
   const [selectedWeekTab, setSelectedWeekTab] = useState(0);
   const [editingDay, setEditingDay] = useState(null);
@@ -354,7 +356,12 @@ const WeeklyPlanner = ({ routines }) => {
 
   const activateTemplate = async (template) => {
     if (!auth.currentUser) return;
-    if (window.confirm(`¿Activar plantilla "${template.name}"? Esto reemplazará tu planificación actual.`)) {
+    const ok = await confirm({
+      title: `¿Activar plantilla "${template.name}"?`,
+      message: 'Esto reemplazará tu planificación actual.',
+      confirmLabel: 'Activar',
+    });
+    if (ok) {
       try {
         let newPlan;
         if (template.weeks) {
@@ -380,7 +387,13 @@ const WeeklyPlanner = ({ routines }) => {
   };
 
   const deleteTemplate = async (id) => {
-    if (window.confirm('¿Eliminar esta plantilla?')) {
+    const ok = await confirm({
+      title: '¿Eliminar esta plantilla?',
+      message: 'Esta acción no se puede deshacer.',
+      confirmLabel: 'Eliminar',
+      tone: 'danger',
+    });
+    if (ok) {
       await deleteDoc(doc(db, 'weekly_templates', id));
     }
   };
@@ -684,6 +697,7 @@ const WeeklyPlanner = ({ routines }) => {
 const RoutinesView = ({ onStartRoutine, onEditRoutine }) => {
   const [menuRoutineId, setMenuRoutineId] = useState(null);
   const toast = useToast();
+  const confirm = useConfirm();
   const [routines, setRoutines] = useState([]);
   const [loading, setLoading] = useState(true);
   const [isCreating, setIsCreating] = useState(false);
@@ -939,7 +953,13 @@ const RoutinesView = ({ onStartRoutine, onEditRoutine }) => {
   };
 
   const deleteRoutine = async (id) => {
-    if(window.confirm('¿Seguro que quieres eliminar esta rutina?')) {
+    const ok = await confirm({
+      title: '¿Eliminar esta rutina?',
+      message: 'Esta acción no se puede deshacer.',
+      confirmLabel: 'Eliminar',
+      tone: 'danger',
+    });
+    if (ok) {
         await deleteDoc(doc(db, 'routines', id));
     }
   };

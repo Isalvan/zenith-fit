@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import React from 'react';
 import { describe, test, expect, beforeEach, afterEach, vi } from 'vitest';
-import { render, screen, fireEvent, cleanup, within } from '@testing-library/react';
+import { render, screen, fireEvent, cleanup, within, waitFor } from '@testing-library/react';
 import ReportBuilder from '../settings/ReportBuilder';
 import { ToastProvider } from '../ui/Toast';
 
@@ -84,7 +84,7 @@ describe('ReportBuilder UI', () => {
     expect(screen.getAllByText(/30 días/).length).toBeGreaterThanOrEqual(1);
   });
 
-  test('6. Guardar, cargar, duplicar y eliminar un preset', () => {
+  test('6. Guardar, cargar, duplicar y eliminar un preset', async () => {
     setup();
     fireEvent.change(screen.getByLabelText('Nombre del preset'), { target: { value: 'Mi reporte' } });
     fireEvent.click(screen.getByRole('button', { name: /Guardar/ }));
@@ -97,7 +97,9 @@ describe('ReportBuilder UI', () => {
 
     vi.spyOn(window, 'confirm').mockReturnValue(true);
     fireEvent.click(screen.getByRole('button', { name: /Eliminar/ }));
-    expect(within(select).queryByText('Mi reporte (copia)')).toBeNull();
+    await waitFor(() => {
+      expect(within(select).queryByText('Mi reporte (copia)')).toBeNull();
+    });
     expect(within(select).getByText('Mi reporte')).toBeTruthy();
   });
 

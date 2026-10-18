@@ -8,9 +8,11 @@ import { useAuth } from './hooks/useAuth';
 import { useNotifications } from './hooks/useNotifications';
 import ErrorBoundary from './components/ErrorBoundary';
 import { ToastProvider } from './components/ui/Toast';
+import ConfirmDialog, { ConfirmProvider } from './components/ui/ConfirmDialog';
 import { OfflineBanner } from './components/ui/OfflineBanner';
 import { LogoutModal } from './components/ui/LogoutModal';
 import { logoutAndClearData, setupLogoutListener } from './utils/logoutUtils';
+import { usePendingWorkoutRecovery } from './hooks/usePendingWorkoutRecovery';
 
 // Vistas secundarias en diferido; se precargan en segundo plano tras iniciar sesión
 const viewLoaders = {
@@ -47,6 +49,12 @@ const wantsLogin = () =>
 // Pantallas principales: una vez visitadas siguen montadas (ocultas), así volver a ellas es inmediato
 const TAB_VIEWS = ['dashboard', 'routines', 'stats', 'history', 'weight', 'profile', 'export', 'achievements'];
 
+// Reintenta o recupera entrenos guardados sin conexión que no llegaron al servidor
+const PendingWorkoutRecovery = ({ user }) => {
+  usePendingWorkoutRecovery(user);
+  return null;
+};
+
 const ViewLoadingFallback = () => (
   <div className="flex justify-center items-center py-20">
     <div className="w-6 h-6 border-2 border-accent/20 border-t-accent rounded-full animate-spin" />
@@ -74,6 +82,7 @@ function App() {
   const [visitedViews, setVisitedViews] = useState(() => new Set(['dashboard']));
   const [logoutModalOpen, setLogoutModalOpen] = useState(false);
   const [isLoggingOut, setIsLoggingOut] = useState(false);
+  const [logoutWarning, setLogoutWarning] = useState(null);
   const [loginRequested, setLoginRequested] = useState(wantsLogin);
 
   useEffect(() => {
@@ -101,7 +110,8 @@ function App() {
     setIsLoggingOut(true);
     const res = await logoutAndClearData({ forceWipe });
     if (res.warningMessage) {
-      alert(res.warningMessage);
+      setLogoutWarning(res.warningMessage);
+      return;
     }
     window.location.reload();
   };
@@ -122,6 +132,22 @@ function App() {
     setCurrentView(view);
     window.scrollTo(0, 0);
   };
+
+  // Al cerrar sesión desaparece el árbol autenticado: el aviso se muestra solo y recarga al aceptarlo
+  if (logoutWarning) {
+    return (
+      <div className="min-h-screen bg-background">
+        <ConfirmDialog
+          isOpen
+          title="Aviso"
+          message={logoutWarning}
+          confirmLabel="Entendido"
+          hideCancel
+          onConfirm={() => window.location.reload()}
+        />
+      </div>
+    );
+  }
 
   if (loading) {
     return (
@@ -221,46 +247,49 @@ function App() {
 
   return (
     <ToastProvider>
-      <div className="min-h-screen bg-background text-white selection:bg-accent/30 font-sans overflow-x-hidden">
-        <div className="app-glow" aria-hidden="true" />
-        <OfflineBanner />
-        {!isLoggerView && (
-          <>
-              <Navbar onNavigate={goTo} currentView={currentView} onLogout={requestLogout} />
-              <BottomBar onNavigate={goTo} currentView={currentView} />
-          </>
-        )}
-
-        <main id="main-content" className={`relative z-[1] ${!isLoggerView ? "pb-[calc(4rem+var(--safe-bottom))] md:pb-0" : ""}`}>
-          {!isLoggerView && <ProgressTabs onNavigate={goTo} currentView={currentView} />}
-
-          {TAB_VIEWS.filter((view) => visitedViews.has(view)).map((view) => (
-            <div key={view} hidden={currentView !== view} className="view-enter">
-              <ErrorBoundary>
-                <Suspense fallback={<ViewLoadingFallback />}>{renderTab(view)}</Suspense>
-              </ErrorBoundary>
-            </div>
-          ))}
-
-          {isLoggerView && (
-            <div key={currentView} className="view-enter">
-              <ErrorBoundary>
-                <Suspense fallback={<ViewLoadingFallback />}>
-                  {currentView === 'logger' && <WorkoutLogger onBack={closeLogger} config={loggerConfig} editData={loggerConfig?.editData} />}
-                  {currentView === 'cardio' && <CardioLogger onBack={closeLogger} editData={loggerConfig?.editData} />}
-                </Suspense>
-              </ErrorBoundary>
-            </div>
+      <ConfirmProvider>
+        <PendingWorkoutRecovery user={user} />
+        <div className="min-h-screen bg-background text-white selection:bg-accent/30 font-sans overflow-x-hidden">
+          <div className="app-glow" aria-hidden="true" />
+          <OfflineBanner />
+          {!isLoggerView && (
+            <>
+                <Navbar onNavigate={goTo} currentView={currentView} onLogout={requestLogout} />
+                <BottomBar onNavigate={goTo} currentView={currentView} />
+            </>
           )}
-        </main>
 
-        <LogoutModal
-          isOpen={logoutModalOpen}
-          onClose={() => setLogoutModalOpen(false)}
-          onConfirmLogout={handleConfirmLogout}
-          isLoggingOut={isLoggingOut}
-        />
-      </div>
+          <main id="main-content" className={`relative z-[1] ${!isLoggerView ? "pb-[calc(4rem+var(--safe-bottom))] md:pb-0" : ""}`}>
+            {!isLoggerView && <ProgressTabs onNavigate={goTo} currentView={currentView} />}
+
+            {TAB_VIEWS.filter((view) => visitedViews.has(view)).map((view) => (
+              <div key={view} hidden={currentView !== view} className="view-enter">
+                <ErrorBoundary>
+                  <Suspense fallback={<ViewLoadingFallback />}>{renderTab(view)}</Suspense>
+                </ErrorBoundary>
+              </div>
+            ))}
+
+            {isLoggerView && (
+              <div key={currentView} className="view-enter">
+                <ErrorBoundary>
+                  <Suspense fallback={<ViewLoadingFallback />}>
+                    {currentView === 'logger' && <WorkoutLogger onBack={closeLogger} config={loggerConfig} editData={loggerConfig?.editData} />}
+                    {currentView === 'cardio' && <CardioLogger onBack={closeLogger} editData={loggerConfig?.editData} />}
+                  </Suspense>
+                </ErrorBoundary>
+              </div>
+            )}
+          </main>
+
+          <LogoutModal
+            isOpen={logoutModalOpen}
+            onClose={() => setLogoutModalOpen(false)}
+            onConfirmLogout={handleConfirmLogout}
+            isLoggingOut={isLoggingOut}
+          />
+        </div>
+      </ConfirmProvider>
     </ToastProvider>
   );
 }

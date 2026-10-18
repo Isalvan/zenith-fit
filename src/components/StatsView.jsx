@@ -1,7 +1,6 @@
 import React, { useState, useEffect, useMemo } from 'react';
 import { toSentenceCase } from '../utils/formatText';
-import { db, auth } from '../firebase';
-import { collection, query, where, onSnapshot, orderBy } from 'firebase/firestore';
+import { useWorkouts } from '../context/WorkoutsContext';
 import {
   AreaChart, Area, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer,
   BarChart, Bar
@@ -19,8 +18,8 @@ import { getExerciseVolume, getSetVolume, getSetReps, getEligiblePREntries, calc
 import { getExerciseGroupingKey, resolveExercise } from '../utils/exerciseResolution';
 
 const StatsView = ({ embed = false, type = "volume" }) => {
-  const [workouts, setWorkouts] = useState([]);
-  const [loading, setLoading] = useState(true);
+  const { workouts: sharedWorkouts, loading } = useWorkouts();
+  const workouts = useMemo(() => [...sharedWorkouts].sort((a, b) => a.createdAt - b.createdAt), [sharedWorkouts]);
   const [selectedExercise, setSelectedExercise] = useState(null);
   const [searchTerm, setSearchTerm] = useState('');
   const [isMounted, setIsMounted] = useState(false);
@@ -29,24 +28,6 @@ const StatsView = ({ embed = false, type = "volume" }) => {
 
   useEffect(() => {
     setIsMounted(true);
-    if (!auth.currentUser) return;
-    const q = query(
-        collection(db, 'workouts'),
-        where('userId', '==', auth.currentUser.uid),
-        orderBy('createdAt', 'asc')
-    );
-    const unsubscribe = onSnapshot(q, (querySnapshot) => {
-        const data = querySnapshot.docs.map(doc => ({
-            ...doc.data(),
-            createdAt: doc.data().createdAt?.toDate() || new Date()
-        }));
-        setWorkouts(data);
-        setLoading(false);
-    }, (err) => {
-        console.error(err);
-        setLoading(false);
-    });
-    return unsubscribe;
   }, []);
 
   const exerciseStats = useMemo(() => {

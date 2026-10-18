@@ -23,14 +23,15 @@ export class GoogleAuthClient {
    */
   constructor(serviceAccount, fetchFn = fetch) {
     this.serviceAccount = serviceAccount;
-    this.fetch = fetchFn;
+    // En Workers, llamar al fetch nativo como mÃ©todo (this.fetch) lanza "Illegal invocation".
+    this.fetch = (...args) => fetchFn(...args);
     this._cachedToken = null;
     this._cachedExpiry = 0;
   }
 
   async getAccessToken() {
     const now = Math.floor(Date.now() / 1000);
-    // Reutilizar token si aún le quedan más de 5 minutos de vida
+    // Reutilizar token si aï¿½n le quedan mï¿½s de 5 minutos de vida
     if (this._cachedToken && this._cachedExpiry > now + 300) {
       return this._cachedToken;
     }

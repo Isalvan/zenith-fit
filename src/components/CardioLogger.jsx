@@ -3,7 +3,8 @@ import { toSentenceCase } from '../utils/formatText';
 import { Save, ChevronLeft, Activity, Calendar, Footprints, Heart, Flame, Clock, Route } from 'lucide-react';
 import { motion } from 'framer-motion';
 import { db, auth } from '../firebase';
-import { collection, addDoc, serverTimestamp, doc, updateDoc } from 'firebase/firestore';
+import { serverTimestamp, doc, updateDoc } from 'firebase/firestore';
+import { newWorkoutId, saveNewWorkout, settleOrQueue } from '../utils/workoutPersistence';
 import { useToast } from './ui/Toast';
 import { Card } from './ui/Card';
 import { Button } from './ui/Button';
@@ -37,6 +38,7 @@ const CardioLogger = ({ onBack, editData = null }) => {
         : new Date().toLocaleDateString('es-ES', { weekday: 'long', day: 'numeric', month: 'long' }).toUpperCase();
 
     const handleSave = async () => {
+        if (isSaving || !auth.currentUser) return;
         if (!duration || !type) {
             toast("Debes ingresar el tipo y la duración al menos", 'warning');
             return;
@@ -57,18 +59,15 @@ const CardioLogger = ({ onBack, editData = null }) => {
                 calories: calories ? Number(calories) : null,
                 heartRate: heartRate ? Number(heartRate) : null,
                 steps: steps ? Number(steps) : null,
-            },
-            updatedAt: serverTimestamp()
+            }
         };
 
         try {
-            if (editData?.id) {
-                await updateDoc(doc(db, 'workouts', editData.id), dataToSave);
-            } else {
-                dataToSave.createdAt = serverTimestamp();
-                await addDoc(collection(db, 'workouts'), dataToSave);
-            }
-            toast("Sesión de cardio guardada", 'success');
+            const result = editData?.id
+                ? await settleOrQueue(updateDoc(doc(db, 'workouts', editData.id), { ...dataToSave, updatedAt: serverTimestamp() }))
+                : await saveNewWorkout({ id: newWorkoutId(), userId: dataToSave.userId, kind: 'cardio', data: dataToSave, sessionDate: new Date() });
+            if (result === 'queued') toast('Guardado en el dispositivo. Se sincronizará al recuperar la conexión.', 'info');
+            else toast("Sesión de cardio guardada", 'success');
             if (onBack) onBack();
         } catch (err) {
             console.error(err);

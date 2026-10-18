@@ -120,3 +120,54 @@ python main.py
 1. **Plazo de cumplimiento:** Un entrenamiento programado para el día `D` se puede realizar desde las 00:00:00 del día `D` hasta las 23:59:59.999999 del día `D+1` en `Europe/Madrid`.
 2. **Asignación 1-a-1:** Cada entrenamiento realizado satisface un único día programado, priorizando el día pendiente más antiguo.
 3. **Planes Históricos:** La opción `plan_effective_from` (por defecto `2026-07-27`) limita el análisis para no reevaluar retroactivamente días pasados. Modificar el plan de entrenamiento requiere actualizar esta fecha en la configuración.
+
+## Espejo en ZenithFit
+
+Al terminar las fases (también si fallan), el worker intenta actualizar el Firestore
+de Zenith, siempre que la fase 1 haya cargado configuración y ambos clientes.
+Es de **mejor esfuerzo**: un fallo muestra `⚠️ No se pudo actualizar el espejo en Zenith: ...`,
+sin cambiar el código de salida ni propagar excepciones del espejo. Se ejecuta
+después de las operaciones financieras y no modifica las reglas de multas.
+En `--dry-run` solo imprime qué actualizaría y realiza **cero escrituras**.
+
+Contrato de `penalty_status/{zenith_user_id}`:
+
+```text
+userId: str (= zenith_user_id)
+evaluatedAt: datetime UTC con zona horaria (inicio de esta ejecución)
+updatedAt: SERVER_TIMESTAMP
+timezone: "Europe/Madrid"
+penaltyAmount: float
+currency: "EUR"
+flexibleWeekly: bool
+planEffectiveFrom: "YYYY-MM-DD"
+lastRun: {
+  ok: bool,
+  at: datetime UTC con zona horaria (= evaluatedAt),
+  message: str | None (None si ok; fallo en español, máximo 300 caracteres),
+  counts: { completed: int, protected: int, penalized: int, refunded: int }
+}
+```
+
+Los contadores representan el resumen de evaluación de esta ejecución, no el
+total histórico ni una confirmación de operaciones aplicadas si una fase falla.
+Si la evaluación falla antes de producir un resumen válido, todos son cero.
+
+Contrato de `penalty_status/{zenith_user_id}/days/{YYYY-MM-DD}`:
+
+```text
+date: "YYYY-MM-DD"
+status: "MULTADO" | "COMPLETADO" | "PROTEGIDO"
+amount: float (= penalty_amount de auditoría; 0.0 si no hubo multa)
+refundedAmount: float | None (= reverted_penalty_amount, si existe)
+reason: str | None (= protection_reason, si existe)
+workoutId: str | None (= matched_workout_id, si existe)
+updatedAt: SERVER_TIMESTAMP
+```
+
+Las auditorías se releen de Flowt al final. La carga inicial copia todas; las
+siguientes actualizan fechas desde hoy en Madrid menos `max(lookback_days, 35)`
+(inclusive), sin borrar días antiguos. Los lotes tienen como máximo 400 escrituras
+y el estado se publica al final para permitir reintentar una carga inicial incompleta.
+Solo se copian los campos del contrato: nunca `flowt_user_id`, `movement_id`,
+`movement_ids`, `source_hucha_id`, `target_hucha_id` ni `reverted_movements`.

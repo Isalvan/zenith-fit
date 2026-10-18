@@ -4,7 +4,9 @@ import { Reorder, useDragControls } from 'framer-motion';
 import { EXERCISES as STATIC_EXERCISES } from '../db/exercises';
 import { getExerciseDisplayName } from '../db/exerciseVisuals';
 import { db, auth } from '../firebase';
-import { collection, addDoc, serverTimestamp, doc, updateDoc, onSnapshot, query, where, orderBy } from 'firebase/firestore';
+import { collection, serverTimestamp, doc, setDoc, updateDoc, onSnapshot, query, where } from 'firebase/firestore';
+import { useWorkouts } from '../context/WorkoutsContext';
+import { newWorkoutId, resolveSessionDate, saveNewWorkout, settleOrQueue } from '../utils/workoutPersistence';
 import { checkAchievements } from '../utils/achievementTracker';
 import { normalizeSet, getValOrFallback } from '../utils/setMetrics';
 import { createNewDropset, addDropToSet, removeDropFromSet, hasPartialDrop } from '../utils/dropSet';
@@ -67,6 +69,7 @@ const WorkoutLogger = ({ onBack, editData = null, config = null }) => {
   const [, setClockTick] = useState(0);
   const [exercises, setExercises] = useState([]);
   const [isRestored, setIsRestored] = useState(false);
+  const [session, setSession] = useState(() => ({ workoutId: newWorkoutId(), startedAt: Date.now() }));
   const [isSaving, setIsSaving] = useState(false);
   const [showLibrary, setShowLibrary] = useState(false);
   const [searchQuery, setSearchQuery] = useState('');
@@ -89,7 +92,7 @@ const WorkoutLogger = ({ onBack, editData = null, config = null }) => {
 
   const [customExercises, setCustomExercises] = useState([]);
   const [newEx, setNewEx] = useState({ name: '', muscle: 'PECHO', type: 'MANCUERNA' });
-  const [historyMap, setHistoryMap] = useState({});
+  const { workouts: pastWorkouts } = useWorkouts();
 
   const isEditingRoutine = config?.isEditingRoutine || false;
   const routineData = config?.routine || null;
@@ -116,52 +119,30 @@ const WorkoutLogger = ({ onBack, editData = null, config = null }) => {
         }));
     }, (err) => console.error(err));
 
-    // Fetch History for Best Set references
-    let unsubHistory = () => {};
-    if (!actualEditData && !isEditingRoutine) {
-        const qHistory = query(
-            collection(db, 'workouts'),
-            where('userId', '==', auth.currentUser.uid),
-            orderBy('createdAt', 'desc')
-        );
-        unsubHistory = onSnapshot(qHistory, (snapHistory) => {
-            const map = {};
-            snapHistory.docs.forEach(doc => {
-                const data = doc.data();
-                if (data.exercises) {
-                    data.exercises.forEach(ex => {
-                        if (!ex.name && !ex.exerciseId) return;
-                        const keyName = ex.name ? ex.name.trim().toUpperCase() : '';
-                        const groupingKey = getExerciseGroupingKey(ex);
+    return unsubCustom;
+  }, []);
 
-                        const targetKeys = new Set([groupingKey]);
-                        if (keyName) targetKeys.add(keyName);
+  // Referencias de la mejor serie: salen del historial compartido, del más reciente al más antiguo
+  const historyMap = useMemo(() => {
+    const map = {};
+    if (actualEditData || isEditingRoutine) return map;
+    pastWorkouts.forEach(workout => {
+        (workout.exercises || []).forEach(ex => {
+            if (!ex.name && !ex.exerciseId) return;
+            const keyName = ex.name ? ex.name.trim().toUpperCase() : '';
+            const targetKeys = new Set([getExerciseGroupingKey(ex)]);
+            if (keyName) targetKeys.add(keyName);
 
-                        targetKeys.forEach(k => {
-                            if (!map[k]) {
-                                map[k] = {
-                                    date: data.createdAt,
-                                    sets: ex.sets || [],
-                                    allWorkouts: []
-                                };
-                            }
-                            map[k].allWorkouts.push({
-                                date: data.createdAt,
-                                sets: ex.sets || []
-                            });
-                        });
-                    });
+            targetKeys.forEach(k => {
+                if (!map[k]) {
+                    map[k] = { date: workout.createdAt, sets: ex.sets || [], allWorkouts: [] };
                 }
+                map[k].allWorkouts.push({ date: workout.createdAt, sets: ex.sets || [] });
             });
-            setHistoryMap(map);
-        }, (err) => console.error(err));
-    }
-
-    return () => {
-        unsubCustom();
-        unsubHistory();
-    };
-  }, [actualEditData, isEditingRoutine]);
+        });
+    });
+    return map;
+  }, [pastWorkouts, actualEditData, isEditingRoutine]);
 
   useEffect(() => {
     if (actualEditData) {
@@ -183,6 +164,7 @@ const WorkoutLogger = ({ onBack, editData = null, config = null }) => {
         if (draft) {
             try {
                 const parsed = JSON.parse(draft);
+                setSession({ workoutId: parsed.workoutId || newWorkoutId(), startedAt: parsed.startedAt ?? parsed.lastUpdated ?? Date.now() });
                 if (!isEditingRoutine && parsed.exercises && parsed.exercises.length > 0) {
                     setExercises(parsed.exercises.map(ex => ({
                       ...ex,
@@ -239,6 +221,7 @@ const WorkoutLogger = ({ onBack, editData = null, config = null }) => {
         if (draft) {
             try {
                 const parsed = JSON.parse(draft);
+                setSession({ workoutId: parsed.workoutId || newWorkoutId(), startedAt: parsed.startedAt ?? parsed.lastUpdated ?? Date.now() });
                 if (parsed.exercises && parsed.exercises.length > 0) {
                     setExercises(parsed.exercises.map(ex => ({
                       ...ex,
@@ -295,6 +278,7 @@ const WorkoutLogger = ({ onBack, editData = null, config = null }) => {
     const saveDraft = () => {
         if (exercises.length > 0) {
             const draft = {
+                ...session,
                 exercises,
                 startTime,
                 endTime,
@@ -310,15 +294,16 @@ const WorkoutLogger = ({ onBack, editData = null, config = null }) => {
 
     const timeoutId = setTimeout(saveDraft, 1000);
     return () => clearTimeout(timeoutId);
-  }, [exercises, startTime, endTime, notes, isRestored, isEditingRoutine]);
+  }, [exercises, startTime, endTime, notes, isRestored, isEditingRoutine, session]);
 
   // Visibility save
   useEffect(() => {
-    if (isEditingRoutine) return;
+    if (!isRestored || isEditingRoutine) return;
 
     const handleVisibilityChange = () => {
         if (document.visibilityState === 'hidden' && exercises.length > 0) {
             const draft = {
+                ...session,
                 exercises,
                 startTime,
                 endTime,
@@ -332,7 +317,7 @@ const WorkoutLogger = ({ onBack, editData = null, config = null }) => {
 
     document.addEventListener('visibilitychange', handleVisibilityChange);
     return () => document.removeEventListener('visibilitychange', handleVisibilityChange);
-  }, [exercises, startTime, endTime, notes, isEditingRoutine]);
+  }, [exercises, startTime, endTime, notes, isRestored, isEditingRoutine, session]);
 
   const fullLibrary = useMemo(() => {
     const lib = {};
@@ -375,7 +360,8 @@ const WorkoutLogger = ({ onBack, editData = null, config = null }) => {
     const customExerciseId = `custom-${Date.now()}`;
     const exercise = { ...candidate, exerciseId: customExerciseId, id: customExerciseId, userId: auth.currentUser.uid };
     try {
-        const createdDoc = await addDoc(collection(db, 'custom_exercises'), exercise);
+        const createdDoc = doc(collection(db, 'custom_exercises'));
+        await settleOrQueue(setDoc(createdDoc, exercise));
         setCustomExercises(prev => [...prev, { ...exercise, docId: createdDoc.id }]);
         setIsCreatingExercise(false);
         setNewEx({ name: '', muscle: 'PECHO', type: 'MANCUERNA' });
@@ -704,22 +690,30 @@ const WorkoutLogger = ({ onBack, editData = null, config = null }) => {
             };
           })
         };
-      }),
-      updatedAt: serverTimestamp()
+      })
     };
 
     try {
+      let result;
       if (isEditingRoutine) {
-          await updateDoc(doc(db, 'routines', routineData.id), dataToSave);
+          result = await settleOrQueue(updateDoc(doc(db, 'routines', routineData.id), { ...dataToSave, updatedAt: serverTimestamp() }));
       } else if (actualEditData?.id) {
-          await updateDoc(doc(db, 'workouts', actualEditData.id), dataToSave);
+          result = await settleOrQueue(updateDoc(doc(db, 'workouts', actualEditData.id), { ...dataToSave, updatedAt: serverTimestamp() }));
       } else {
-          dataToSave.createdAt = serverTimestamp();
-          await addDoc(collection(db, 'workouts'), dataToSave);
-          if (!isEditingRoutine) {
-              await checkAchievements(auth.currentUser.uid, dataToSave);
-          }
+          const draft = { ...session, exercises, startTime, endTime: finalEndTime, notes, scrollPosition: window.scrollY, lastUpdated: Date.now() };
+          localStorage.setItem('zenith_workout_draft', JSON.stringify(draft));
+          result = await saveNewWorkout({
+              id: session.workoutId,
+              userId: dataToSave.userId,
+              kind: 'strength',
+              data: dataToSave,
+              sessionDate: resolveSessionDate(session.startedAt),
+              draft,
+              onConfirmed: () => checkAchievements(dataToSave.userId, dataToSave),
+          });
       }
+      if (result === 'queued') toast('Guardado en el dispositivo. Se sincronizará al recuperar la conexión.', 'info');
+      setIsRestored(false);
       localStorage.removeItem('zenith_workout_draft');
       setIsSaving(false);
       setExercises([]);

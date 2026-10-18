@@ -1,14 +1,18 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, lazy, Suspense } from 'react';
 import { Flame, Play, Trophy, ChevronRight, Dumbbell, Activity, UploadCloud, ShieldCheck, Check } from 'lucide-react';
 import { doc, getDoc } from 'firebase/firestore';
 import { db, auth } from '../firebase';
-import StatsView from './StatsView';
 import { useDashboardMetrics } from '../hooks/useDashboardMetrics';
 import { useStreakProtections } from '../hooks/useStreakProtections';
 import { getAssignedRoutineIdForDate } from '../utils/routineUtils';
 import SingleUseImportModal from './workout-logger/SingleUseImportModal';
 import ProtectStreakModal from './streak/ProtectStreakModal';
 import { CountUp } from './ui/CountUp';
+import PenaltyCard from './penalty/PenaltyCard';
+import { useWorkouts } from '../context/WorkoutsContext';
+
+// Las gráficas quedan bajo el pliegue: Recharts se descarga aparte para no frenar el arranque
+const StatsView = lazy(() => import('./StatsView'));
 
 const formatToday = () => {
     const text = new Date().toLocaleDateString('es-ES', { weekday: 'long', day: 'numeric', month: 'short' });
@@ -147,7 +151,7 @@ const ChartCard = ({ title, hint, heightClass, children }) => (
             <h2 className="text-base font-semibold">{title}</h2>
             {hint && <span className="text-xs text-ink-3">{hint}</span>}
         </div>
-        <div className={`p-2 md:p-4 ${heightClass}`}>{children}</div>
+        <div className={`p-2 md:p-4 ${heightClass}`}><Suspense fallback={null}>{children}</Suspense></div>
     </section>
 );
 
@@ -162,6 +166,7 @@ export const DashboardContent = ({
     onImport,
     onProtectDay,
     onOpenAchievements,
+    penaltyCard = null,
     charts = true
 }) => (
     <div className="max-w-[1400px] mx-auto px-4 md:px-8 pt-5 md:pt-10 pb-6 md:pb-16">
@@ -192,6 +197,8 @@ export const DashboardContent = ({
                 <div className="reveal order-2" style={{ '--i': 2 }}>
                     <WeekCard metrics={metrics} onProtectDay={onProtectDay} />
                 </div>
+
+                {penaltyCard}
 
                 <div className="reveal order-3 grid grid-cols-2 gap-3 md:gap-5" style={{ '--i': 3 }}>
                     <Stat label="Series efectivas" value={metrics.effectiveSetsWeek} hint="Esta semana, esfuerzo 8+" />
@@ -230,6 +237,7 @@ export const DashboardContent = ({
 const Dashboard = ({ onNavigate, onViewChange, isActive = true }) => {
     const { protections, protectionsMap, addProtection, updateProtection, deleteProtection } = useStreakProtections();
     const { metrics, loading } = useDashboardMetrics(protections);
+    const { workouts } = useWorkouts();
     const [todaysRoutine, setTodaysRoutine] = useState(null);
     const [protectModalOpen, setProtectModalOpen] = useState(false);
     const [showSingleUseModal, setShowSingleUseModal] = useState(false);
@@ -277,6 +285,7 @@ const Dashboard = ({ onNavigate, onViewChange, isActive = true }) => {
                 onImport={() => setShowSingleUseModal(true)}
                 onProtectDay={() => setProtectModalOpen(true)}
                 onOpenAchievements={() => onViewChange('achievements')}
+                penaltyCard={<PenaltyCard workouts={workouts} protections={protections} className="reveal order-2" style={{ '--i': 2 }} />}
             />
 
             <SingleUseImportModal

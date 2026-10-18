@@ -1,8 +1,12 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useMemo } from 'react';
 import { db, auth } from '../firebase';
 import { doc, getDoc, setDoc } from 'firebase/firestore';
 import { useToast } from './ui/Toast';
 import { LogoutButton } from './layout/Navigation';
+import { useWorkouts } from '../context/WorkoutsContext';
+
+// La importación de Strava ocurre fuera de la app: aquí solo se puede saber qué ha llegado
+const isStravaWorkout = (w) => w.source === 'strava' || /^strava[_-]/i.test(w.id || '') || /strava/i.test(w.name || '');
 
 const DAYS = [
     { id: 1, label: 'L' },
@@ -16,6 +20,8 @@ const DAYS = [
 
 const ProfileView = ({ onLogout }) => {
   const toast = useToast();
+  const { workouts } = useWorkouts();
+  const lastStravaImport = useMemo(() => workouts.find(isStravaWorkout)?.createdAt || null, [workouts]);
   const [loading, setLoading] = useState(true);
   const [isSaving, setIsSaving] = useState(false);
   
@@ -220,9 +226,13 @@ const ProfileView = ({ onLogout }) => {
         <section className="reveal bg-surface border border-line rounded-2xl p-4 md:p-6 flex items-center justify-between gap-3">
           <div>
             <h2 className="text-base font-semibold">Strava</h2>
-            <p className="text-sm text-ink-2">Sincronización activa por Gmail</p>
+            <p className="text-sm text-ink-2">
+              {lastStravaImport
+                ? `Última actividad importada: ${lastStravaImport.toLocaleDateString('es-ES', { day: 'numeric', month: 'long', year: 'numeric' })}`
+                : 'Sin actividades importadas detectadas'}
+            </p>
           </div>
-          <span className="w-2.5 h-2.5 rounded-full bg-accent" aria-hidden="true" />
+          {lastStravaImport && <span className="w-2.5 h-2.5 rounded-full bg-accent" aria-hidden="true" />}
         </section>
 
         <button

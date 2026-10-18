@@ -1,7 +1,8 @@
 import React, { useState, useEffect, useMemo, useRef } from 'react';
 import { toSentenceCase } from '../utils/formatText';
 import { db, auth } from '../firebase';
-import { collection, query, where, onSnapshot, orderBy, deleteDoc, doc, addDoc } from 'firebase/firestore';
+import { collection, deleteDoc, doc, addDoc } from 'firebase/firestore';
+import { useWorkouts } from '../context/WorkoutsContext';
 import { Trash2, Clock, GitMerge, Check, ShieldCheck, LayoutGrid, List as ListIcon, ChevronRight, Dumbbell, Activity } from 'lucide-react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { List } from 'react-window';
@@ -31,8 +32,7 @@ const formatRowDate = (date) => {
 
 const HistoryView = ({ onEditCardio, onEditWorkout }) => {
   const toast = useToast();
-  const [workouts, setWorkouts] = useState([]);
-  const [loading, setLoading] = useState(true);
+  const { workouts, loading } = useWorkouts();
   const [deleteConfirm, setDeleteConfirm] = useState(null);
   const [selectedWorkout, setSelectedWorkout] = useState(null);
   
@@ -69,29 +69,6 @@ const HistoryView = ({ onEditCardio, onEditWorkout }) => {
     observer.observe(containerRef.current);
     return () => observer.disconnect();
   }, [loading]);
-
-  useEffect(() => {
-    if (!auth.currentUser) return;
-    // eslint-disable-next-line react-hooks/set-state-in-effect -- loading flag set before subscribing
-    setLoading(true);
-    const q = query(
-      collection(db, 'workouts'),
-      where('userId', '==', auth.currentUser.uid),
-      orderBy('createdAt', 'desc')
-    );
-    const unsubscribe = onSnapshot(q, (querySnapshot) => {
-      setWorkouts(querySnapshot.docs.map(d => ({
-        id: d.id,
-        ...d.data(),
-        createdAt: d.data().createdAt?.toDate() || new Date()
-      })));
-      setLoading(false);
-    }, (err) => {
-      console.error(err);
-      setLoading(false);
-    });
-    return () => unsubscribe();
-  }, []);
 
   const handleDelete = async (id) => {
     try {

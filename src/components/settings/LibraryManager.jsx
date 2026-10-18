@@ -11,10 +11,12 @@ import { Input } from '../ui/Input';
 import { Badge } from '../ui/Badge';
 import { EXERCISES as STATIC_EXERCISES } from '../../db/exercises';
 import { useToast } from '../ui/Toast';
+import { useConfirm } from '../ui/ConfirmDialog';
 import { deduplicateCustomExercises } from '../../utils/exerciseResolution';
 
 const LibraryManager = () => {
     const toast = useToast();
+    const confirm = useConfirm();
     const [customExercises, setCustomExercises] = useState([]);
     const [searchQuery, setSearchQuery] = useState('');
     const [editingEx, setEditingEx] = useState(null);
@@ -47,7 +49,13 @@ const LibraryManager = () => {
 
     const handleDelete = async (id) => {
         if (!auth.currentUser) return toast('Debes iniciar sesión', 'error');
-        if (!window.confirm('¿Eliminar este ejercicio permanentemente?')) return;
+        const ok = await confirm({
+            title: '¿Eliminar este ejercicio?',
+            message: 'Esta acción no se puede deshacer.',
+            confirmLabel: 'Eliminar',
+            tone: 'danger',
+        });
+        if (!ok) return;
         try {
             await deleteDoc(doc(db, 'custom_exercises', id));
             toast('Ejercicio eliminado', 'success');

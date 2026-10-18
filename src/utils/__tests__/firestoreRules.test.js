@@ -3,8 +3,13 @@ import process from 'node:process';
 import { beforeAll, afterAll, beforeEach, describe, expect, it } from 'vitest';
 import {
     deleteDoc,
+    collection,
     doc,
     getDoc,
+    getDocs,
+    limit,
+    orderBy,
+    query,
     serverTimestamp,
     setDoc,
     updateDoc
@@ -36,6 +41,53 @@ const validProtection = (overrides = {}) => ({
     createdAt: serverTimestamp(),
     updatedAt: serverTimestamp(),
     ...overrides
+});
+
+describeWithEmulator('firestore.rules penalty mirror', () => {
+    let testEnv;
+    beforeAll(async () => {
+        testEnv = await rulesTesting.initializeTestEnvironment({
+            projectId: 'zenithfit-rules-test',
+            firestore: { rules: await readFile('firestore.rules', 'utf8') }
+        });
+    });
+    beforeEach(async () => {
+        await testEnv.clearFirestore();
+        await testEnv.withSecurityRulesDisabled(async (context) => {
+            await setDoc(doc(context.firestore(), 'penalty_status', ownerId), { userId: ownerId, penaltyAmount: 10 });
+            await setDoc(doc(context.firestore(), 'penalty_status', ownerId, 'days', entryId), { date: entryId, status: 'MULTADO', amount: 10 });
+        });
+    });
+    afterAll(async () => { await testEnv?.cleanup(); });
+    const refs = (database) => [
+        doc(database, 'penalty_status', ownerId),
+        doc(database, 'penalty_status', ownerId, 'days', entryId)
+    ];
+
+    it('permite al dueño leer el estado y sus días', async () => {
+        const database = testEnv.authenticatedContext(ownerId, googleClaims).firestore();
+        for (const ref of refs(database)) {
+            await assertSucceeds(getDoc(ref));
+        }
+        await assertSucceeds(getDocs(query(collection(database, 'penalty_status', ownerId, 'days'), orderBy('date', 'desc'), limit(180))));
+    });
+    it('impide lecturas de otro usuario autorizado y anónimas', async () => {
+        for (const database of [testEnv.authenticatedContext('other-user', googleClaims).firestore(), testEnv.unauthenticatedContext().firestore()]) {
+            for (const ref of refs(database)) await assertFails(getDoc(ref));
+            await assertFails(getDocs(query(collection(database, 'penalty_status', ownerId, 'days'), orderBy('date', 'desc'), limit(180))));
+        }
+    });
+    it('nadie puede crear, actualizar ni borrar el espejo desde el cliente', async () => {
+        for (const database of [testEnv.authenticatedContext(ownerId, googleClaims).firestore(), testEnv.authenticatedContext('other-user', googleClaims).firestore(), testEnv.unauthenticatedContext().firestore()]) {
+            for (const ref of refs(database)) {
+                await assertFails(setDoc(ref, { penaltyAmount: 0 }));
+                await assertFails(updateDoc(ref, { amount: 0 }));
+                await assertFails(deleteDoc(ref));
+            }
+            await assertFails(setDoc(doc(database, 'penalty_status', 'new-user'), { userId: 'new-user' }));
+            await assertFails(setDoc(doc(database, 'penalty_status', ownerId, 'days', '2026-09-04'), { date: '2026-09-04' }));
+        }
+    });
 });
 
 describeWithEmulator('firestore.rules streak protections', () => {

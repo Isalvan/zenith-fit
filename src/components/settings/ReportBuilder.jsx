@@ -4,6 +4,7 @@ import { ChevronDown, ChevronRight, Download, Copy, Check, Eye, EyeOff, Save, Tr
 import { Card } from '../ui/Card';
 import { Button } from '../ui/Button';
 import { useToast } from '../ui/Toast';
+import { useConfirm } from '../ui/ConfirmDialog';
 import { buildReport, renderReport } from '../../utils/reportBuilder';
 import {
   SECTION_META, SECTION_ORDER, RANGE_OPTIONS, DETAIL_LEVELS, FORMAT_OPTIONS, DEFAULT_PRESETS,
@@ -146,6 +147,7 @@ const SectionSettings = ({ sectionKey, config, onChange, muscles, exercises }) =
 
 const ReportBuilder = ({ workouts, weightEntries, customExercises, athleteConfig, muscles, exercises }) => {
   const toast = useToast();
+  const confirm = useConfirm();
   const [store, setStore] = useState(() => loadPresetStore(typeof window !== 'undefined' ? window.localStorage : null));
   const [activePresetId, setActivePresetId] = useState(DEFAULT_PRESETS[0].id);
   const [config, setConfig] = useState(() => JSON.parse(JSON.stringify(DEFAULT_PRESETS[0].config)));
@@ -212,9 +214,15 @@ const ReportBuilder = ({ workouts, weightEntries, customExercises, athleteConfig
     if (persist(res)) { setActivePresetId(res.preset.id); setPresetName(res.preset.name); toast('Preset duplicado.', 'success'); }
   };
 
-  const handleDelete = () => {
+  const handleDelete = async () => {
     if (!activePreset) return;
-    if (!window.confirm(`¿Eliminar el preset "${activePreset.name}"?`)) return;
+    const ok = await confirm({
+      title: `¿Eliminar el preset "${activePreset.name}"?`,
+      message: 'Esta acción no se puede deshacer.',
+      confirmLabel: 'Eliminar',
+      tone: 'danger',
+    });
+    if (!ok) return;
     if (persist(deletePreset(store, activePreset.id))) { setActivePresetId(''); setPresetName(''); }
   };
 

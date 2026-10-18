@@ -1,4 +1,4 @@
-import { doc, getDoc, setDoc, collection, query, where, getDocs, orderBy } from 'firebase/firestore';
+import { doc, getDoc, setDoc, collection, getDocs } from 'firebase/firestore';
 import { db } from '../firebase';
 import { getExerciseVolume, getEligiblePREntries } from './setMetrics';
 
@@ -55,17 +55,8 @@ export const checkAchievements = async (uid, workoutData) => {
   return newUnlocks.length > 0 ? newUnlocks : null;
 };
 
-export const syncRetroactiveAchievements = async (uid) => {
+export const syncRetroactiveAchievements = async (uid, workouts) => {
   if (!uid) return;
-
-  const workoutsQuery = query(
-    collection(db, 'workouts'),
-    where('userId', '==', uid),
-    orderBy('createdAt', 'asc')
-  );
-
-  const snap = await getDocs(workoutsQuery);
-  const workouts = snap.docs.map(d => d.data());
 
   let weight_entries_total = 0;
   try {
