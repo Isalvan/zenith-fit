@@ -48,6 +48,7 @@ beforeEach(() => {
   vi.setSystemTime(MONDAY);
   mocks.penalty = { status: null, days: [], weeklyPlan: null, loading: false };
   mocks.workouts = [];
+  localStorage.clear();
 });
 
 afterEach(() => {
@@ -56,6 +57,24 @@ afterEach(() => {
 });
 
 describe('Dashboard', () => {
+  it('muestra el borrador en curso y permite continuarlo', () => {
+    localStorage.setItem('zenith_workout_draft', JSON.stringify({ exercises: [{}, {}], startTime: '09:35' }));
+    const onNavigate = vi.fn();
+    render(<Dashboard onNavigate={onNavigate} onViewChange={vi.fn()} />);
+    expect(screen.getByRole('status').textContent).toBe('Entreno en curso · 2 ejercicios · empezado 09:35');
+    fireEvent.click(screen.getByRole('button', { name: 'Continuar' }));
+    expect(onNavigate).toHaveBeenCalledWith();
+    expect(screen.queryByRole('button', { name: 'Empezar' })).toBeNull();
+  });
+
+  it('ignora borradores vacíos o ilegibles', () => {
+    localStorage.setItem('zenith_workout_draft', '{invalid');
+    const { rerender } = render(<Dashboard onNavigate={vi.fn()} onViewChange={vi.fn()} />);
+    expect(screen.getByRole('button', { name: 'Empezar' })).toBeTruthy();
+    localStorage.setItem('zenith_workout_draft', JSON.stringify({ exercises: [] }));
+    rerender(<Dashboard onNavigate={vi.fn()} onViewChange={vi.fn()} />);
+    expect(screen.queryByRole('button', { name: 'Continuar' })).toBeNull();
+  });
   it('saluda y carga las gráficas en diferido', async () => {
     render(<Dashboard onNavigate={vi.fn()} onViewChange={vi.fn()} />);
     expect(screen.getByText('Ana')).toBeTruthy();

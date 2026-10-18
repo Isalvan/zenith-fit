@@ -190,10 +190,10 @@ const StatsView = ({ embed = false, type = "volume" }) => {
         return (
             <div className="w-full h-full min-h-[280px]">
               <ResponsiveContainer width="100%" height="100%" minWidth={1} minHeight={1}>
-                <BarChart data={freqData} margin={{ top: 10, right: 10, left: -20, bottom: 0 }}>
+                <BarChart data={freqData} margin={{ top: 10, right: 10, left: -15, bottom: 0 }}>
                   <CartesianGrid strokeDasharray="3 3" stroke="rgba(255,255,255,0.03)" vertical={false} />
-                  <XAxis dataKey="name" stroke="rgba(255,255,255,0.2)" fontSize={10} tickLine={false} axisLine={false} dy={10} />
-                  <YAxis stroke="rgba(255,255,255,0.2)" fontSize={10} tickLine={false} axisLine={false} />
+                  <XAxis dataKey="name" stroke="rgba(255,255,255,0.2)" fontSize={11} tick={{ fontSize: 11 }} tickLine={false} axisLine={false} dy={10} />
+                  <YAxis stroke="rgba(255,255,255,0.2)" fontSize={11} tick={{ fontSize: 11 }} tickLine={false} axisLine={false} allowDecimals={false} width={32} />
                   <Tooltip content={<CustomTooltip />} cursor={{ fill: 'rgba(255,255,255,0.05)' }} />
                   <Bar isAnimationActive animationDuration={700} animationEasing="ease-out" dataKey="sesiones" fill="#00EEFF" radius={[4, 4, 0, 0]} barSize={20} />
                 </BarChart>
@@ -240,7 +240,7 @@ const StatsView = ({ embed = false, type = "volume" }) => {
     return (
         <div className="w-full h-full min-h-[200px]">
           <ResponsiveContainer width="100%" height="100%" minWidth={1} minHeight={1}>
-            <AreaChart data={chartData} margin={{ top: 10, right: 10, left: -20, bottom: 0 }}>
+            <AreaChart data={chartData} margin={{ top: 10, right: 10, left: -10, bottom: 0 }}>
               <defs>
                 <linearGradient id="colorVolEmbed" x1="0" y1="0" x2="0" y2="1">
                   <stop offset="5%" stopColor="#00EEFF" stopOpacity={0.3}/>
@@ -248,8 +248,8 @@ const StatsView = ({ embed = false, type = "volume" }) => {
                 </linearGradient>
               </defs>
               <CartesianGrid strokeDasharray="3 3" stroke="rgba(255,255,255,0.03)" vertical={false} />
-              <XAxis dataKey="name" stroke="rgba(255,255,255,0.2)" fontSize={9} tickLine={false} axisLine={false} interval={Math.max(0, Math.floor(chartData.length / 6))} />
-              <YAxis stroke="rgba(255,255,255,0.2)" fontSize={9} tickLine={false} axisLine={false} tickFormatter={(v) => `${(v/1000).toFixed(1)}k`} />
+              <XAxis dataKey="name" stroke="rgba(255,255,255,0.2)" fontSize={11} tick={{ fontSize: 11 }} tickLine={false} axisLine={false} interval="preserveStartEnd" minTickGap={24} />
+              <YAxis stroke="rgba(255,255,255,0.2)" fontSize={11} tick={{ fontSize: 11 }} tickLine={false} axisLine={false} tickFormatter={(v) => `${(v/1000).toFixed(1)}k`} width={40} />
               <Tooltip content={<CustomTooltip />} />
               <Area isAnimationActive animationDuration={700} animationEasing="ease-out" type="monotone" dataKey="volumen" stroke="#00EEFF" fillOpacity={1} fill="url(#colorVolEmbed)" strokeWidth={2} />
             </AreaChart>
@@ -263,27 +263,32 @@ const StatsView = ({ embed = false, type = "volume" }) => {
 
   return (
     <div className="max-w-[1400px] mx-auto px-4 md:px-8 pt-5 md:pt-10 pb-8 select-none">
-      <div className="mb-5 md:mb-8 text-center md:text-left flex flex-col md:flex-row md:items-end md:justify-between gap-6">
+      <div className="mb-5 md:mb-8 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
         <div className="text-left">
           <h1 className="text-2xl md:text-4xl font-display font-bold tracking-tight text-white">
             {activeTab === 'strength' ? 'Análisis de fuerza' : 'Análisis de cardio'}
           </h1>
         </div>
 
-        {/* Tab Toggle Control */}
-        <div className="flex justify-center md:justify-end gap-3 shrink-0">
-          <button
-            onClick={() => setActiveTab('strength')}
-            className={`px-6 py-3 rounded-2xl font-semibold text-xs transition-all duration-300 border ${activeTab === 'strength' ? 'bg-accent text-black border-accent ' : 'bg-surface text-ink-2 border-line hover:bg-surface-2 hover:border-line'}`}
-          >
-            Fuerza
-          </button>
-          <button
-            onClick={() => setActiveTab('cardio')}
-            className={`px-6 py-3 rounded-2xl font-semibold text-xs transition-all duration-300 border ${activeTab === 'cardio' ? 'bg-accent text-black border-accent ' : 'bg-surface text-ink-2 border-line hover:bg-surface-2 hover:border-line'}`}
-          >
-            Cardio
-          </button>
+        {/* Tab Toggle Control — compact segmented style matching Análisis / Peso */}
+        <div className="grid grid-cols-2 gap-1 p-1 rounded-xl bg-surface border border-line w-full sm:w-auto shrink-0" role="tablist">
+          {[
+            { id: 'strength', label: 'Fuerza' },
+            { id: 'cardio', label: 'Cardio' },
+          ].map((tab) => (
+            <button
+              key={tab.id}
+              type="button"
+              role="tab"
+              aria-selected={activeTab === tab.id}
+              onClick={() => setActiveTab(tab.id)}
+              className={`h-8 px-4 rounded-lg text-xs font-medium transition-colors cursor-pointer ${
+                activeTab === tab.id ? 'bg-surface-3 text-white' : 'text-ink-2 hover:text-white'
+              }`}
+            >
+              {tab.label}
+            </button>
+          ))}
         </div>
       </div>
 
@@ -307,7 +312,7 @@ const StatsView = ({ embed = false, type = "volume" }) => {
                         />
                     </div>
 
-                    <div className="flex lg:flex-col overflow-x-auto lg:overflow-y-auto lg:max-h-[600px] gap-2 pb-2 md:pb-0 md:pr-2 custom-scrollbar no-scrollbar text-left">
+                    <div className="flex lg:flex-col overflow-x-auto lg:overflow-y-auto lg:max-h-[600px] gap-2 pb-1 md:pb-0 md:pr-2 no-scrollbar text-left">
                         {uniqueExercisesList.map((ex) => (
                             <button
                                 key={ex.groupingKey}
@@ -331,51 +336,61 @@ const StatsView = ({ embed = false, type = "volume" }) => {
             <div className="lg:col-span-8 space-y-6 md:space-y-10 pb-8 md:pb-0">
                 {currentEx ? (
                     <div className="space-y-6 md:space-y-10">
-                        {/* Cabecera del Ejercicio */}
-                        <div className="grid grid-cols-1 md:grid-cols-3 gap-4 md:gap-8">
-                            <Card className="flex flex-col md:flex-row items-center md:items-center gap-4 md:gap-8 border-accent/20 bg-accent/[0.02] p-4 md:p-6 rounded-2xl text-center md:text-left">
-                                <div className="p-4 bg-accent/10 rounded-2xl text-accent">
+                        {/* Cabecera del Ejercicio — 3 columnas compactas en móvil */}
+                        <div className="grid grid-cols-3 gap-2.5 md:gap-8">
+                            <Card className="flex flex-col justify-between md:flex-row md:items-center md:justify-start gap-2 md:gap-6 border-accent/20 bg-accent/[0.02] p-3 md:p-6 rounded-2xl text-left">
+                                <div className="hidden md:flex p-4 bg-accent/10 rounded-2xl text-accent shrink-0">
                                     <Trophy size={28} />
                                 </div>
-                                <div className="text-left">
-                                    <p className="text-xs font-semibold text-ink-2 mb-1">Récord Absoluto</p>
-                                    <p className="text-3xl md:text-4xl font-display font-semibold leading-none ">{currentEx.maxWeight}<span className="text-base text-ink-3 ml-2 font-sans font-bold">KG</span></p>
+                                <div className="text-left min-w-0">
+                                    <p className="text-[11px] md:text-xs font-semibold text-ink-2 mb-1.5 leading-tight">Récord Absoluto</p>
+                                    <p className="num text-xl sm:text-2xl md:text-4xl font-display font-semibold leading-none">{currentEx.maxWeight}<span className="text-xs md:text-base text-ink-3 ml-1 md:ml-2 font-sans font-bold">KG</span></p>
                                 </div>
                             </Card>
-                            <Card className="flex flex-col md:flex-row items-center md:items-center gap-4 md:gap-8 border-accent/40 bg-accent/[0.05] p-4 md:p-6 rounded-2xl text-center md:text-left ">
-                                <div className="p-4 bg-accent/20 rounded-2xl text-accent">
+                            <Card className="flex flex-col justify-between md:flex-row md:items-center md:justify-start gap-2 md:gap-6 border-accent/40 bg-accent/[0.05] p-3 md:p-6 rounded-2xl text-left">
+                                <div className="hidden md:flex p-4 bg-accent/20 rounded-2xl text-accent shrink-0">
                                     <TrendingUp size={28} />
                                 </div>
-                                <div className="text-left">
-                                    <p className="text-xs font-semibold text-accent/50 mb-1">1RM Estimado</p>
-                                    <p className="text-3xl md:text-4xl font-display font-semibold leading-none ">{Math.round(currentEx.max1RM)}<span className="text-base text-accent/30 ml-2 font-sans font-bold">KG</span></p>
+                                <div className="text-left min-w-0">
+                                    <p className="text-[11px] md:text-xs font-semibold text-accent/60 mb-1.5 leading-tight">1RM Estimado</p>
+                                    <p className="num text-xl sm:text-2xl md:text-4xl font-display font-semibold leading-none">{Math.round(currentEx.max1RM)}<span className="text-xs md:text-base text-accent/40 ml-1 md:ml-2 font-sans font-bold">KG</span></p>
                                 </div>
                             </Card>
-                            <Card className="flex flex-col md:flex-row items-center md:items-center gap-4 md:gap-8 border-line bg-surface p-4 md:p-6 rounded-2xl text-center md:text-left">
-                                <div className="p-4 bg-surface-2 rounded-2xl text-ink-3">
+                            <Card className="flex flex-col justify-between md:flex-row md:items-center md:justify-start gap-2 md:gap-6 border-line bg-surface p-3 md:p-6 rounded-2xl text-left">
+                                <div className="hidden md:flex p-4 bg-surface-2 rounded-2xl text-ink-3 shrink-0">
                                     <Activity size={28} />
                                 </div>
-                                <div className="text-left">
-                                    <p className="text-xs font-semibold text-ink-2 mb-1">Volumen Total</p>
-                                    <p className="text-3xl md:text-4xl font-display font-semibold leading-none ">{(currentEx.totalVolume / 1000).toFixed(1)}<span className="text-base text-ink-3 ml-2 font-sans font-bold">Ton</span></p>
+                                <div className="text-left min-w-0">
+                                    <p className="text-[11px] md:text-xs font-semibold text-ink-2 mb-1.5 leading-tight">Volumen Total</p>
+                                    <p className="num text-xl sm:text-2xl md:text-4xl font-display font-semibold leading-none">{(currentEx.totalVolume / 1000).toFixed(1)}<span className="text-xs md:text-base text-ink-3 ml-1 md:ml-2 font-sans font-bold">Ton</span></p>
                                 </div>
                             </Card>
                         </div>
 
                         {/* Gráfico de Progresión de Peso */}
                         <Card className="p-0 overflow-hidden rounded-2xl border-line">
-                            <div className="p-4 md:p-6 border-b border-line bg-surface flex justify-between items-center text-left">
-                                <div className="flex items-center gap-4">
+                            <div className="p-4 md:p-6 border-b border-line bg-surface flex flex-wrap justify-between items-center gap-3 text-left">
+                                <div className="flex items-center gap-3">
                                     <div className="p-2 bg-accent/10 rounded-xl">
                                         <Target size={16} className="text-accent" />
                                     </div>
                                     <h3 className="text-xs font-semibold text-white/60 leading-none">Carga Máxima</h3>
                                 </div>
-                                <Badge variant="primary" className="hidden md:block">Evolución de Fuerza</Badge>
+                                <div className="flex items-center gap-4 text-xs text-ink-2">
+                                    <span className="flex items-center gap-1.5">
+                                        <span className="w-3.5 h-0.5 bg-accent rounded-full inline-block" aria-hidden="true" />
+                                        <span>1RM Estimado</span>
+                                    </span>
+                                    <span className="flex items-center gap-1.5">
+                                        <span className="w-3.5 border-t-2 border-dashed border-white/40 inline-block" aria-hidden="true" />
+                                        <span>Peso Máx</span>
+                                    </span>
+                                    <Badge variant="primary" className="hidden md:block">Evolución de Fuerza</Badge>
+                                </div>
                             </div>
                             <div className="p-4 md:p-10 h-[350px] md:h-[500px]">
                                 <ResponsiveContainer width="100%" height="100%" minWidth={1} minHeight={1}>
-                                    <AreaChart data={currentEx.history} margin={{ top: 10, right: 10, left: -25, bottom: 0 }}>
+                                    <AreaChart data={currentEx.history} margin={{ top: 10, right: 10, left: -8, bottom: 0 }}>
                                         <defs>
                                             <linearGradient id="colorWeight" x1="0" y1="0" x2="0" y2="1">
                                                 <stop offset="5%" stopColor="#ffffff" stopOpacity={0.1}/>
@@ -387,11 +402,11 @@ const StatsView = ({ embed = false, type = "volume" }) => {
                                             </linearGradient>
                                         </defs>
                                         <CartesianGrid strokeDasharray="3 3" stroke="rgba(255,255,255,0.03)" vertical={false} />
-                                        <XAxis dataKey="date" stroke="rgba(255,255,255,0.2)" fontSize={9} tickLine={false} axisLine={false} dy={10} />
-                                        <YAxis stroke="rgba(255,255,255,0.2)" fontSize={9} tickLine={false} axisLine={false} domain={['dataMin - 10', 'dataMax + 10']} />
+                                        <XAxis dataKey="date" stroke="rgba(255,255,255,0.2)" fontSize={11} tick={{ fontSize: 11 }} tickLine={false} axisLine={false} dy={10} interval="preserveStartEnd" minTickGap={24} />
+                                        <YAxis stroke="rgba(255,255,255,0.2)" fontSize={11} tick={{ fontSize: 11 }} tickLine={false} axisLine={false} domain={['dataMin - 10', 'dataMax + 10']} width={36} />
                                         <Tooltip content={<CustomTooltip />} />
                                         <Area isAnimationActive animationDuration={700} animationEasing="ease-out" type="monotone" dataKey="theoretical1RM" name="1RM Estimado" stroke="#00EEFF" fillOpacity={1} fill="url(#color1RM)" strokeWidth={3} />
-                                        <Area isAnimationActive animationDuration={700} animationEasing="ease-out" type="monotone" dataKey="weight" name="Peso Máx" stroke="rgba(255,255,255,0.2)" fillOpacity={1} fill="url(#colorWeight)" strokeWidth={2} strokeDasharray="5 5" />
+                                        <Area isAnimationActive animationDuration={700} animationEasing="ease-out" type="monotone" dataKey="weight" name="Peso Máx" stroke="rgba(255,255,255,0.35)" fillOpacity={1} fill="url(#colorWeight)" strokeWidth={2} strokeDasharray="5 5" />
                                     </AreaChart>
                                 </ResponsiveContainer>
                             </div>
@@ -409,10 +424,10 @@ const StatsView = ({ embed = false, type = "volume" }) => {
                             </div>
                             <div className="p-4 md:p-10 h-[220px] md:h-[280px]">
                                 <ResponsiveContainer width="100%" height="100%" minWidth={1} minHeight={1}>
-                                    <BarChart data={currentEx.history} margin={{ top: 0, right: 0, left: -30, bottom: 0 }}>
+                                    <BarChart data={currentEx.history} margin={{ top: 0, right: 0, left: -10, bottom: 0 }}>
                                         <CartesianGrid strokeDasharray="3 3" stroke="rgba(255,255,255,0.03)" vertical={false} />
                                         <XAxis dataKey="date" hide />
-                                        <YAxis stroke="rgba(255,255,255,0.1)" fontSize={8} tickLine={false} axisLine={false} />
+                                        <YAxis stroke="rgba(255,255,255,0.2)" fontSize={11} tick={{ fontSize: 11 }} tickLine={false} axisLine={false} width={40} tickFormatter={(v) => (v >= 1000 ? `${(v / 1000).toFixed(1)}k` : v)} />
                                         <Tooltip content={<CustomTooltip />} cursor={{ fill: 'rgba(255,255,255,0.05)' }} />
                                         <Bar isAnimationActive animationDuration={700} animationEasing="ease-out" dataKey="volume" name="volumen" fill="rgba(255,255,255,0.05)" radius={[6, 6, 0, 0]} />
                                     </BarChart>
@@ -440,7 +455,7 @@ const StatsView = ({ embed = false, type = "volume" }) => {
                   <p className="text-xs font-semibold text-ink-2 mb-3">Filtro de Cardio</p>
                 </div>
 
-                <div className="flex lg:flex-col overflow-x-auto lg:overflow-y-auto lg:max-h-[600px] gap-2 pb-2 md:pb-0 md:pr-2 custom-scrollbar no-scrollbar text-left">
+                <div className="flex lg:flex-col overflow-x-auto lg:overflow-y-auto lg:max-h-[600px] gap-2 pb-1 md:pb-0 md:pr-2 no-scrollbar text-left">
                   {uniqueCardioTypes.map((type) => (
                     <button
                       key={type}
@@ -526,7 +541,7 @@ const StatsView = ({ embed = false, type = "volume" }) => {
                     <div className="p-4 md:p-10 h-[350px] md:h-[500px]">
                       {cardioTimeline.length > 0 ? (
                         <ResponsiveContainer width="100%" height="100%" minWidth={1} minHeight={1}>
-                          <AreaChart data={cardioTimeline} margin={{ top: 10, right: 10, left: -25, bottom: 0 }}>
+                          <AreaChart data={cardioTimeline} margin={{ top: 10, right: 10, left: -8, bottom: 0 }}>
                             <defs>
                               <linearGradient id="colorCardioDuration" x1="0" y1="0" x2="0" y2="1">
                                 <stop offset="5%" stopColor="#00EEFF" stopOpacity={0.25}/>
@@ -534,8 +549,8 @@ const StatsView = ({ embed = false, type = "volume" }) => {
                               </linearGradient>
                             </defs>
                             <CartesianGrid strokeDasharray="3 3" stroke="rgba(255,255,255,0.03)" vertical={false} />
-                            <XAxis dataKey="name" stroke="rgba(255,255,255,0.2)" fontSize={9} tickLine={false} axisLine={false} dy={10} />
-                            <YAxis stroke="rgba(255,255,255,0.2)" fontSize={9} tickLine={false} axisLine={false} />
+                            <XAxis dataKey="name" stroke="rgba(255,255,255,0.2)" fontSize={11} tick={{ fontSize: 11 }} tickLine={false} axisLine={false} dy={10} interval="preserveStartEnd" minTickGap={24} />
+                            <YAxis stroke="rgba(255,255,255,0.2)" fontSize={11} tick={{ fontSize: 11 }} tickLine={false} axisLine={false} width={36} />
                             <Tooltip
                               content={<CustomTooltip />}
                               contentStyle={{ backgroundColor: '#0A0A0A', borderColor: 'rgba(255,255,255,0.1)' }}

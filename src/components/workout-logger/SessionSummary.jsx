@@ -1,7 +1,7 @@
 import React from 'react';
 
 const fieldClass =
-  'w-full h-11 px-3 rounded-xl bg-surface-2 border border-transparent text-white text-sm focus:outline-none focus:border-accent transition-colors select-text';
+  'w-full h-11 px-3 rounded-xl bg-surface-2 border border-transparent text-white text-base focus:outline-none focus:border-accent transition-colors select-text';
 
 const SessionSummary = ({ startTime, setStartTime, endTime, setEndTime, notes, setNotes }) => (
   <section className="bg-surface border border-line rounded-2xl p-4 mb-2 text-left" aria-label="Horas y notas">

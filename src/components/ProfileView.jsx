@@ -104,8 +104,8 @@ const ProfileView = ({ onLogout }) => {
 
   if (loading) return null;
 
-  const fieldClass = 'w-full h-12 px-3 rounded-xl bg-surface-2 border border-transparent text-white text-base focus:outline-none focus:border-accent transition-colors placeholder:text-ink-3';
-  const areaClass = 'w-full min-h-[110px] p-3 rounded-xl bg-surface-2 border border-transparent text-white text-sm focus:outline-none focus:border-accent transition-colors placeholder:text-ink-3 resize-none';
+  const fieldClass = 'w-full h-12 px-3.5 min-w-0 rounded-xl bg-surface-2 border border-transparent text-white text-base focus:outline-none focus:border-accent transition-colors placeholder:text-ink-3';
+  const areaClass = 'w-full min-h-[110px] p-3.5 rounded-xl bg-surface-2 border border-transparent text-white text-base focus:outline-none focus:border-accent transition-colors placeholder:text-ink-3 resize-none';
 
   return (
     <div className="max-w-[720px] mx-auto px-4 md:px-8 pt-5 md:pt-10 pb-8 text-left">
@@ -117,8 +117,8 @@ const ProfileView = ({ onLogout }) => {
       <div className="space-y-3">
         <section className="reveal bg-surface border border-line rounded-2xl p-4 md:p-6">
           <h2 className="text-base font-semibold mb-4">Datos físicos</h2>
-          <div className="grid grid-cols-2 gap-3">
-            <label className="block text-sm text-ink-2">
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <label className="block text-sm text-ink-2 min-w-0">
               Altura (cm)
               <input
                 type="number"
@@ -129,9 +129,9 @@ const ProfileView = ({ onLogout }) => {
                 className={`${fieldClass} mt-1 num`}
               />
             </label>
-            <label className="block text-sm text-ink-2">
+            <label className="block text-sm text-ink-2 min-w-0">
               Fecha de nacimiento
-              <input type="date" value={birthDate} onChange={(e) => setBirthDate(e.target.value)} className={`${fieldClass} mt-1`} />
+              <input type="date" value={birthDate} onChange={(e) => setBirthDate(e.target.value)} className={`${fieldClass} mt-1 pr-3.5`} />
             </label>
           </div>
         </section>

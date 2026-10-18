@@ -263,7 +263,7 @@ const AchievementsView = () => {
                         <div className="w-full mt-auto space-y-4 bg-black/40 p-4 rounded-xl border border-line backdrop-blur-md">
                             <div className="flex justify-between items-end">
                                 <div className="text-left">
-                                    <span className="block font-mono text-[9px] text-ink-2 mb-1.5">
+                                    <span className="block font-mono text-xs text-ink-2 mb-1.5">
                                         {ach.stackable ? `Rango` : 'Estado'}
                                     </span>
                                     <div className="flex items-center gap-2">
@@ -276,7 +276,7 @@ const AchievementsView = () => {
                                     </div>
                                 </div>
                                 <div className="text-right">
-                                    <span className="block font-mono text-[9px] text-ink-2 mb-1.5">Progreso</span>
+                                    <span className="block font-mono text-xs text-ink-2 mb-1.5">Progreso</span>
                                     <span className={`text-sm font-mono font-bold ${isUnlocked ? 'text-white/90' : 'text-ink-2'}`}>
                                         {current}<span className="text-[10px] text-ink-2 ml-0.5">{ach.unit || ''}</span> <span className="mx-0.5 text-ink-3">/</span> {target}<span className="text-[10px] text-ink-2 ml-0.5">{ach.unit || ''}</span>
                                     </span>

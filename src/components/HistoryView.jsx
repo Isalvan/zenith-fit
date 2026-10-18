@@ -1,11 +1,10 @@
-import React, { useState, useEffect, useMemo, useRef } from 'react';
+import React, { useState, useMemo } from 'react';
 import { toSentenceCase } from '../utils/formatText';
 import { db, auth } from '../firebase';
 import { collection, deleteDoc, doc, addDoc } from 'firebase/firestore';
 import { useWorkouts } from '../context/WorkoutsContext';
 import { Trash2, Clock, GitMerge, Check, ShieldCheck, LayoutGrid, List as ListIcon, ChevronRight, Dumbbell, Activity } from 'lucide-react';
 import { motion, AnimatePresence } from 'framer-motion';
-import { List } from 'react-window';
 import { useToast } from './ui/Toast';
 
 // UI Components
@@ -49,26 +48,6 @@ const HistoryView = ({ onEditCardio, onEditWorkout }) => {
   const [protectModalOpen, setProtectModalOpen] = useState(false);
   const [editingProtectionDate, setEditingProtectionDate] = useState(null);
   const [protectionToDelete, setProtectionToDelete] = useState(null);
-
-  const [listSize, setListSize] = useState({ height: 0, width: 0 });
-  const containerRef = useRef(null);
-
-  useEffect(() => {
-    if (!containerRef.current) return;
-
-    const observer = new ResizeObserver((entries) => {
-      const entry = entries[0];
-      if (entry) {
-        setListSize({
-          height: entry.contentRect.height,
-          width: entry.contentRect.width
-        });
-      }
-    });
-
-    observer.observe(containerRef.current);
-    return () => observer.disconnect();
-  }, [loading]);
 
   const handleDelete = async (id) => {
     try {
@@ -162,10 +141,10 @@ const HistoryView = ({ onEditCardio, onEditWorkout }) => {
   return (
     <div className="max-w-[900px] mx-auto px-4 md:px-8 pt-5 md:pt-10 pb-8 select-none text-left">
       <div className="reveal mb-4">
-        <div className="flex items-center justify-between gap-3 mb-4">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-4">
           <h1 className="text-2xl md:text-4xl font-display font-bold tracking-tight text-white">Historial</h1>
 
-          <div className="grid grid-cols-2 gap-1 p-1 rounded-xl bg-surface border border-line" role="tablist">
+          <div className="grid grid-cols-2 gap-1 p-1 rounded-xl bg-surface border border-line w-full sm:w-auto" role="tablist">
             {[
               { id: 'list', label: 'Lista', icon: ListIcon },
               { id: 'heatmap', label: 'Calendario', icon: LayoutGrid },
@@ -249,122 +228,110 @@ const HistoryView = ({ onEditCardio, onEditWorkout }) => {
             </div>
         </Card>
       ) : (
-        <div className="reveal h-[70vh] w-full" style={{ '--i': 1 }} ref={containerRef}>
-          {listSize.height > 0 && (
-            <List
-              height={listSize.height}
-              width={listSize.width}
-              rowCount={combinedTimeline.length}
-              rowHeight={84}
-              className="no-scrollbar"
-              rowProps={{}}
-              rowComponent={({ index, style }) => {
-                const item = combinedTimeline[index];
+        <div className="reveal flex flex-col gap-2 w-full" style={{ '--i': 1 }}>
+          {combinedTimeline.map((item) => {
+            // RENDER PROTECTED DAY ITEM
+            if (item.type === 'protection') {
+              const protection = item.data;
+              const reasonLabel = REASON_LABELS[protection.reason] || protection.reason || 'Día Protegido';
+              const todayId = toDateId(new Date());
+              const isFuture = protection.date > todayId;
+              const hasStrengthWorkout = workouts.some(
+                (workout) => workout.sessionType !== 'cardio' && toDateId(workout.createdAt) === protection.date
+              );
+              const protectionStatus = hasStrengthWorkout
+                ? 'Sin efecto: entrenaste ese día'
+                : isFuture
+                  ? 'Protección programada'
+                  : 'Racha preservada (día neutral)';
 
-                // RENDER PROTECTED DAY ITEM
-                if (item.type === 'protection') {
-                  const protection = item.data;
-                    const reasonLabel = REASON_LABELS[protection.reason] || protection.reason || 'Día Protegido';
-                  const todayId = toDateId(new Date());
-                  const isFuture = protection.date > todayId;
-                  const hasStrengthWorkout = workouts.some(
-                    (workout) => workout.sessionType !== 'cardio' && toDateId(workout.createdAt) === protection.date
-                  );
-                  const protectionStatus = hasStrengthWorkout
-                    ? 'Sin efecto: entrenaste ese día'
-                    : isFuture
-                      ? 'Protección programada'
-                      : 'Racha preservada (día neutral)';
-
-                  return (
-                    <div style={{ ...style, paddingBottom: '8px' }}>
-                      <div className="h-full bg-surface border border-line rounded-2xl flex items-center gap-3 pl-4 pr-1">
-                        <div className="w-10 h-10 rounded-xl bg-streak/10 text-streak flex items-center justify-center shrink-0">
-                          <ShieldCheck size={20} />
-                        </div>
-                        <button
-                          type="button"
-                          onClick={() => {
-                            setEditingProtectionDate(protection.date);
-                            setProtectModalOpen(true);
-                          }}
-                          className="flex-1 min-w-0 text-left cursor-pointer"
-                          title={protection.notes || protectionStatus}
-                        >
-                          <p className="text-base font-semibold truncate">{formatRowDate(item.dateObj)}</p>
-                          <p className="text-sm text-ink-2 truncate">Día protegido · {reasonLabel} · {protectionStatus}</p>
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() => setProtectionToDelete(protection.date)}
-                          className="h-11 w-11 rounded-xl flex items-center justify-center text-ink-3 hover:text-red-400 cursor-pointer shrink-0"
-                          aria-label="Eliminar día protegido"
-                        >
-                          <Trash2 size={18} />
-                        </button>
-                      </div>
+              return (
+                <div key={item.id} className="h-[84px]">
+                  <div className="h-full bg-surface border border-line rounded-2xl flex items-center gap-3 pl-4 pr-1">
+                    <div className="w-10 h-10 rounded-xl bg-streak/10 text-streak flex items-center justify-center shrink-0">
+                      <ShieldCheck size={20} />
                     </div>
-                  );
-                }
-
-                // RENDER WORKOUT ITEM
-                const workout = item.data;
-                const isCardio = workout.sessionType === 'cardio';
-                const totalVolume = isCardio ? 0 : workout.exercises?.reduce((acc, ex) => 
-                  acc + getExerciseVolume(ex), 0);
-                
-                const isSelectedForMerge = selectedMergeIds.includes(workout.id);
-
-                const exerciseCount = workout.exercises?.length || 0;
-                const autoName = workout.createdAt.toLocaleDateString('es-ES', { weekday: 'long', day: 'numeric', month: 'long' }).toUpperCase();
-                const customName = workout.name && workout.name !== autoName ? toSentenceCase(workout.name) : null;
-                const stats = isCardio
-                  ? [
-                      'Cardio',
-                      workout.cardioStats?.duration ? `${workout.cardioStats.duration} min` : null,
-                      workout.cardioStats?.distance ? `${workout.cardioStats.distance} km` : (workout.cardioStats?.calories ? `${workout.cardioStats.calories} kcal` : null),
-                    ]
-                  : [
-                      customName,
-                      `${exerciseCount} ${exerciseCount === 1 ? 'ejercicio' : 'ejercicios'}`,
-                      `${(totalVolume / 1000).toFixed(1)} t`,
-                    ];
-
-                return (
-                  <div style={{ ...style, paddingBottom: '8px' }}>
                     <button
                       type="button"
                       onClick={() => {
-                        if (isMergeMode) {
-                          toggleMergeSelect(workout.id);
-                        } else {
-                          setSelectedWorkout(workout);
-                        }
+                        setEditingProtectionDate(protection.date);
+                        setProtectModalOpen(true);
                       }}
-                      className={`w-full h-full bg-surface border rounded-2xl flex items-center gap-3 pl-4 pr-3 text-left cursor-pointer transition-colors hover:bg-surface-2 ${
-                        isSelectedForMerge ? 'border-accent bg-accent/10' : 'border-line'
-                      }`}
+                      className="flex-1 min-w-0 text-left cursor-pointer"
+                      title={protection.notes || protectionStatus}
                     >
-                      <div className={`w-10 h-10 rounded-xl flex items-center justify-center shrink-0 ${isCardio ? 'bg-orange-500/10 text-orange-400' : 'bg-accent/10 text-accent'}`}>
-                        {isCardio ? <Activity size={20} /> : <Dumbbell size={20} />}
-                      </div>
-                      <div className="flex-1 min-w-0">
-                        <p className="text-base font-semibold truncate">{formatRowDate(workout.createdAt)}</p>
-                        <p className="num text-sm text-ink-2 truncate">{stats.filter(Boolean).join(' · ')}</p>
-                      </div>
-                      {isMergeMode ? (
-                        <span className={`w-6 h-6 rounded-full border flex items-center justify-center shrink-0 ${isSelectedForMerge ? 'bg-accent border-accent text-black' : 'border-ink-3 text-transparent'}`}>
-                          <Check size={14} strokeWidth={3} />
-                        </span>
-                      ) : (
-                        <ChevronRight size={18} className="text-ink-3 shrink-0" />
-                      )}
+                      <p className="text-base font-semibold truncate">{formatRowDate(item.dateObj)}</p>
+                      <p className="text-sm text-ink-2 truncate">Día protegido · {reasonLabel} · {protectionStatus}</p>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setProtectionToDelete(protection.date)}
+                      className="h-11 w-11 rounded-xl flex items-center justify-center text-ink-3 hover:text-red-400 cursor-pointer shrink-0"
+                      aria-label="Eliminar día protegido"
+                    >
+                      <Trash2 size={18} />
                     </button>
                   </div>
-                );
-              }}
-            />
-          )}
+                </div>
+              );
+            }
+
+            // RENDER WORKOUT ITEM
+            const workout = item.data;
+            const isCardio = workout.sessionType === 'cardio';
+            const totalVolume = isCardio ? 0 : workout.exercises?.reduce((acc, ex) => 
+              acc + getExerciseVolume(ex), 0);
+            
+            const isSelectedForMerge = selectedMergeIds.includes(workout.id);
+
+            const exerciseCount = workout.exercises?.length || 0;
+            const autoName = workout.createdAt.toLocaleDateString('es-ES', { weekday: 'long', day: 'numeric', month: 'long' }).toUpperCase();
+            const customName = workout.name && workout.name !== autoName ? toSentenceCase(workout.name) : null;
+            const stats = isCardio
+              ? [
+                  'Cardio',
+                  workout.cardioStats?.duration ? `${workout.cardioStats.duration} min` : null,
+                  workout.cardioStats?.distance ? `${workout.cardioStats.distance} km` : (workout.cardioStats?.calories ? `${workout.cardioStats.calories} kcal` : null),
+                ]
+              : [
+                  customName,
+                  `${exerciseCount} ${exerciseCount === 1 ? 'ejercicio' : 'ejercicios'}`,
+                  `${(totalVolume / 1000).toFixed(1)} t`,
+                ];
+
+            return (
+              <div key={item.id} className="h-[84px]">
+                <button
+                  type="button"
+                  onClick={() => {
+                    if (isMergeMode) {
+                      toggleMergeSelect(workout.id);
+                    } else {
+                      setSelectedWorkout(workout);
+                    }
+                  }}
+                  className={`w-full h-full bg-surface border rounded-2xl flex items-center gap-3 pl-4 pr-3 text-left cursor-pointer transition-colors hover:bg-surface-2 ${
+                    isSelectedForMerge ? 'border-accent bg-accent/10' : 'border-line'
+                  }`}
+                >
+                  <div className={`w-10 h-10 rounded-xl flex items-center justify-center shrink-0 ${isCardio ? 'bg-orange-500/10 text-orange-400' : 'bg-accent/10 text-accent'}`}>
+                    {isCardio ? <Activity size={20} /> : <Dumbbell size={20} />}
+                  </div>
+                  <div className="flex-1 min-w-0">
+                    <p className="text-base font-semibold truncate">{formatRowDate(workout.createdAt)}</p>
+                    <p className="num text-sm text-ink-2 truncate">{stats.filter(Boolean).join(' · ')}</p>
+                  </div>
+                  {isMergeMode ? (
+                    <span className={`w-6 h-6 rounded-full border flex items-center justify-center shrink-0 ${isSelectedForMerge ? 'bg-accent border-accent text-black' : 'border-ink-3 text-transparent'}`}>
+                      <Check size={14} strokeWidth={3} />
+                    </span>
+                  ) : (
+                    <ChevronRight size={18} className="text-ink-3 shrink-0" />
+                  )}
+                </button>
+              </div>
+            );
+          })}
         </div>
       )}
 

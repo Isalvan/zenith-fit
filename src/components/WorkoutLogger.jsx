@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useMemo } from 'react';
+import React, { useState, useEffect, useMemo, useRef } from 'react';
 import { Plus, ChevronLeft, Dumbbell, Focus, ArrowUpDown, NotebookPen, GripVertical, Check } from 'lucide-react';
 import { Reorder, useDragControls } from 'framer-motion';
 import { EXERCISES as STATIC_EXERCISES } from '../db/exercises';
@@ -11,6 +11,7 @@ import { checkAchievements } from '../utils/achievementTracker';
 import { normalizeSet, getValOrFallback } from '../utils/setMetrics';
 import { createNewDropset, addDropToSet, removeDropFromSet, hasPartialDrop } from '../utils/dropSet';
 import { useToast } from './ui/Toast';
+import { ConfirmDialog } from './ui/ConfirmDialog';
 import { canonicalizeExerciseSnapshot, getExerciseGroupingKey, deduplicateCustomExercises, applySelectedExerciseOption } from '../utils/exerciseResolution';
 
 import { toSentenceCase } from '../utils/formatText';
@@ -62,6 +63,8 @@ const minutesSince = (hhmm) => {
 
 const WorkoutLogger = ({ onBack, editData = null, config = null }) => {
   const toast = useToast();
+  const [showDiscard, setShowDiscard] = useState(false);
+  const discarded = useRef(false);
   const [expandedIds, setExpandedIds] = useState(() => new Set());
   const [hasAutoExpanded, setHasAutoExpanded] = useState(false);
   const [isReordering, setIsReordering] = useState(false);
@@ -273,7 +276,7 @@ const WorkoutLogger = ({ onBack, editData = null, config = null }) => {
 
   // Auto-save draft
   useEffect(() => {
-    if (!isRestored || isEditingRoutine) return;
+    if (!isRestored || isEditingRoutine || discarded.current) return;
 
     const saveDraft = () => {
         if (exercises.length > 0) {
@@ -292,8 +295,7 @@ const WorkoutLogger = ({ onBack, editData = null, config = null }) => {
         }
     };
 
-    const timeoutId = setTimeout(saveDraft, 1000);
-    return () => clearTimeout(timeoutId);
+    saveDraft();
   }, [exercises, startTime, endTime, notes, isRestored, isEditingRoutine, session]);
 
   // Visibility save
@@ -301,7 +303,7 @@ const WorkoutLogger = ({ onBack, editData = null, config = null }) => {
     if (!isRestored || isEditingRoutine) return;
 
     const handleVisibilityChange = () => {
-        if (document.visibilityState === 'hidden' && exercises.length > 0) {
+        if (!discarded.current && document.visibilityState === 'hidden' && exercises.length > 0) {
             const draft = {
                 ...session,
                 exercises,
@@ -808,6 +810,30 @@ const WorkoutLogger = ({ onBack, editData = null, config = null }) => {
         )}
       </header>
 
+      {!isEditing && exercises.length > 0 && (
+        <div className="px-3 flex justify-end">
+          <button type="button" disabled={isSaving} onClick={() => setShowDiscard(true)} className="min-h-11 px-3 text-sm font-medium text-red-400 cursor-pointer disabled:opacity-40">
+            Descartar entreno
+          </button>
+        </div>
+      )}
+      <ConfirmDialog
+        isOpen={showDiscard}
+        title="¿Descartar entreno?"
+        message="Se borrará el borrador de este entreno. Esta acción no se puede deshacer."
+        confirmLabel="Descartar entreno"
+        tone="danger"
+        onCancel={() => setShowDiscard(false)}
+        onConfirm={() => {
+          discarded.current = true;
+          localStorage.removeItem('zenith_workout_draft');
+          setShowDiscard(false);
+          setIsRestored(false);
+          setExercises([]);
+          onBack?.();
+        }}
+      />
+
       <div className="px-3 md:px-0 pt-3 pb-[calc(6rem+var(--safe-bottom))] md:pb-8">
         {showSession && !isEditingRoutine && !isReordering && (
           <SessionSummary
@@ -902,6 +928,7 @@ const WorkoutLogger = ({ onBack, editData = null, config = null }) => {
         searchQuery={searchQuery}
         setSearchQuery={setSearchQuery}
         fullLibrary={fullLibrary}
+        muscleGroups={[...new Set([...Object.keys(STATIC_EXERCISES), ...customExercises.map(ex => ex.muscle || 'OTROS')])]}
         onAddExercise={addExerciseFromLibrary}
         onCreateNew={() => setIsCreatingExercise(true)}
       />

@@ -55,7 +55,7 @@ const ActiveSession = ({
         dropId: null,
         isDrop: false,
         label: `Serie ${setIdx + 1}`,
-        typeLabel: norm.setType === 'W' ? 'Calentamiento' : norm.setType === 'F' ? 'Al Fallo' : 'Efectiva',
+        typeLabel: norm.setType === 'W' ? 'Calentamiento' : norm.setType === 'F' ? 'Al fallo' : 'Efectiva',
         targetRpe: getValOrFallback(norm.targetRpe, getValOrFallback(norm.rpe, null)),
         weight: norm.weight,
         reps: norm.reps,
@@ -151,7 +151,7 @@ const ActiveSession = ({
   const setTypeLabels = {
     'W': { label: 'Calentamiento', color: 'text-ink-2 bg-surface-2 border-line' },
     'R': { label: 'Efectiva', color: 'text-accent bg-accent/10 border-accent/20' },
-    'F': { label: 'Al Fallo', color: 'text-red-500 bg-red-500/10 border-red-500/20' }
+    'F': { label: 'Al fallo', color: 'text-red-500 bg-red-500/10 border-red-500/20' }
   };
 
   // 1. SUMMARY VIEW
@@ -162,8 +162,8 @@ const ActiveSession = ({
                 <div className="w-20 h-20 bg-accent/10 rounded-full flex items-center justify-center text-accent mx-auto mb-6 ">
                     <CheckCircle2 size={40} />
                 </div>
-                <h2 className="text-4xl font-display font-semibold tracking-tight mb-2">Resumen Final</h2>
-                <p className="text-ink-2 text-xs font-bold ">Casi hemos terminado</p>
+                <h2 className="text-2xl font-display font-semibold tracking-tight mb-2">Resumen final</h2>
+                <p className="text-ink-2 text-sm ">Casi hemos terminado</p>
             </div>
 
             <div className="space-y-6 mb-12">
@@ -177,7 +177,7 @@ const ActiveSession = ({
                             type="time"
                             value={startTime}
                             onChange={(e) => setStartTime(e.target.value)}
-                            className="bg-transparent border-none text-3xl font-display font-semibold p-0 h-auto focus:ring-0"
+                            className="bg-transparent border-none text-base num font-semibold p-0 h-11 focus:ring-0"
                         />
                     </div>
                     <div className="bg-surface border border-line p-6 rounded-2xl">
@@ -190,7 +190,7 @@ const ActiveSession = ({
                             value={endTime}
                             onChange={(e) => setEndTime(e.target.value)}
                             placeholder="Ahora"
-                            className="bg-transparent border-none text-3xl font-display font-semibold p-0 h-auto focus:ring-0"
+                            className="bg-transparent border-none text-base num font-semibold p-0 h-11 focus:ring-0"
                         />
                     </div>
                 </div>
@@ -201,7 +201,7 @@ const ActiveSession = ({
                         <span className="text-xs font-semibold ">Notas del entrenamiento</span>
                     </div>
                     <textarea
-                        className="w-full bg-transparent border-none text-sm font-medium text-white/60 placeholder:text-white/10 focus:ring-0 min-h-[120px] resize-none"
+                        className="w-full bg-transparent border-none text-base font-medium text-ink-2 placeholder:text-white/10 focus:ring-0 min-h-[120px] resize-none"
                         placeholder="¿Cómo te has sentido hoy?"
                         value={notes}
                         onChange={(e) => setNotes(e.target.value)}
@@ -210,8 +210,8 @@ const ActiveSession = ({
             </div>
 
             <div className="flex gap-4">
-                <Button variant="secondary" onClick={() => setIsViewingSummary(false)} className="flex-1 py-6 rounded-2xl">Volver</Button>
-                <Button onClick={onComplete} className="flex-1 py-6 bg-accent text-black font-semibold rounded-2xl" icon={Save}>Guardar</Button>
+                <Button variant="secondary" onClick={() => setIsViewingSummary(false)} className="min-h-11 min-w-11 flex-1 py-6 rounded-2xl">Volver</Button>
+                <Button onClick={onComplete} className="min-h-11 min-w-11 flex-1 py-6 bg-accent text-black font-semibold rounded-2xl" icon={Save}>Guardar</Button>
             </div>
         </div>
     );
@@ -226,7 +226,7 @@ const ActiveSession = ({
     return (
         <div className="flex flex-col h-full max-w-md mx-auto relative pt-4 pb-24 text-left">
           <div className="flex items-center justify-between mb-8 px-2">
-            <button onClick={() => { setSelectedExIdx(null); setActiveEntryIdx(0); }} className="text-ink-2 hover:text-white p-2 text-xs font-semibold flex items-center gap-1">
+            <button onClick={() => { setSelectedExIdx(null); setActiveEntryIdx(0); }} className="min-h-11 min-w-11 text-ink-2 hover:text-white p-2 text-xs font-semibold flex items-center gap-1">
               <ChevronLeft size={16} /> Lista
             </button>
             <div className="text-xs font-semibold text-accent ">
@@ -244,7 +244,7 @@ const ActiveSession = ({
 
           <div className="text-center mb-10 px-2">
             <Badge variant="muted" className="mb-4 text-xs ">{currentEx.muscle} • {currentEx.type}</Badge>
-            <h2 className="text-3xl md:text-4xl font-display font-semibold tracking-tight leading-tight text-white mb-3">
+            <h2 className="text-2xl md:text-3xl font-display font-semibold tracking-tight leading-tight text-white mb-3">
               {toSentenceCase(currentEx.name)}
             </h2>
             {currentEx.alternatives && currentEx.alternatives.length > 0 && (
@@ -258,7 +258,7 @@ const ActiveSession = ({
                     muscle: currentEx.mainMuscle || currentEx.muscle,
                     type: currentEx.mainType || currentEx.type
                   })}
-                  className={`px-2.5 py-1 rounded-lg text-[0.6rem] uppercase transition-all cursor-pointer ${
+                  className={`min-h-11 px-2.5 py-1 rounded-lg text-sm transition-all cursor-pointer ${
                     !currentEx.selectedAltIndex && currentEx.selectedAltIndex !== 0
                       ? 'bg-accent text-black font-semibold '
                       : 'bg-surface-2 text-ink-2 hover:text-white font-bold'
@@ -271,7 +271,7 @@ const ActiveSession = ({
                     key={altIdx}
                     type="button"
                     onClick={() => onSelectExerciseOption && onSelectExerciseOption(currentEx.id, alt, altIdx)}
-                    className={`px-2.5 py-1 rounded-lg text-[0.6rem] uppercase transition-all cursor-pointer ${
+                    className={`min-h-11 px-2.5 py-1 rounded-lg text-sm transition-all cursor-pointer ${
                       currentEx.selectedAltIndex === altIdx
                         ? 'bg-accent text-black font-semibold '
                         : 'bg-surface-2 text-ink-2 hover:text-white font-bold'
@@ -310,10 +310,10 @@ const ActiveSession = ({
                   {!isDrop && activeEntryIdx === 0 && historyData && currentEntry.weight === '' && (
                     <button
                         onClick={() => onInjectWarmup(currentEx.id)}
-                        className="flex items-center gap-2 px-4 py-2 bg-accent/10 border border-accent/20 text-accent rounded-xl active:scale-95 transition-all animate-pulse hover:animate-none"
+                        className="min-h-11 min-w-11 flex items-center gap-2 px-4 py-2 bg-accent/10 border border-accent/20 text-accent rounded-xl active:scale-95 transition-all animate-pulse hover:animate-none"
                     >
                         <Zap size={14} fill="currentColor" />
-                        <span className="text-xs font-semibold ">Sugerir Calentamiento</span>
+                        <span className="text-xs font-semibold ">Sugerir calentamiento</span>
                     </button>
                   )}
                   {/* Muestra el objetivo correspondiente a CADA entrada (principal o drop) */}
@@ -325,8 +325,8 @@ const ActiveSession = ({
 
                 <div className="space-y-6 relative z-10">
                   <div className="grid grid-cols-2 gap-4">
-                    <div className="bg-black/50 p-4 rounded-2xl border border-line focus-within:border-accent/50 transition-colors">
-                      <label className="block text-xs font-semibold text-ink-2 mb-2 text-center">Peso (KG)</label>
+                    <div className="bg-surface-2 p-4 rounded-2xl border border-line focus-within:border-accent/50 transition-colors">
+                      <label className="block text-xs font-semibold text-ink-2 mb-2 text-center">Peso (kg)</label>
                       <Input
                         type="tel"
                         inputMode="decimal"
@@ -342,7 +342,7 @@ const ActiveSession = ({
                         onKeyDown={(e) => e.key === 'Enter' && document.getElementById('focus-reps').focus()}
                       />
                     </div>
-                    <div className="bg-black/50 p-4 rounded-2xl border border-line focus-within:border-accent/50 transition-colors">
+                    <div className="bg-surface-2 p-4 rounded-2xl border border-line focus-within:border-accent/50 transition-colors">
                       <label className="block text-xs font-semibold text-ink-2 mb-2 text-center">Reps</label>
                       <Input
                         id="focus-reps"
@@ -361,8 +361,8 @@ const ActiveSession = ({
                     </div>
                   </div>
 
-                  <div className="bg-black/50 p-4 rounded-2xl border border-line focus-within:border-accent/50 transition-colors">
-                    <label className="block text-xs font-semibold text-ink-2 mb-2 text-center">Tu {localStorage.getItem('zenith_effort_scale') || 'RPE'} Real</label>
+                  <div className="bg-surface-2 p-4 rounded-2xl border border-line focus-within:border-accent/50 transition-colors">
+                    <label className="block text-xs font-semibold text-ink-2 mb-2 text-center">Tu {localStorage.getItem('zenith_effort_scale') || 'RPE'} real</label>
                     <Input
                       id="focus-rpe"
                       type="tel"
@@ -380,14 +380,15 @@ const ActiveSession = ({
                   </div>
 
                   {/* Única Hora Global de la Serie */}
-                  <div className="bg-black/30 p-3 rounded-2xl border border-line flex items-center justify-between px-4">
-                    <span className="text-xs font-semibold text-ink-2 ">Hora Global Serie</span>
+                  <div className="bg-surface-2 p-3 rounded-2xl border border-line flex items-center justify-between px-4">
+                    <span className="text-xs font-semibold text-ink-2 ">Hora de la serie</span>
                     <input
                       type="text"
+                      inputMode="numeric"
                       placeholder="HH:mm:ss"
                       value={currentEntry.set.timestamp || ''}
                       onChange={(e) => onUpdateSet(currentEx.id, currentEntry.setIdx, 'timestamp', e.target.value)}
-                      className="text-right text-xs font-mono font-bold text-accent bg-transparent border-none outline-none focus:text-white transition-colors"
+                      className="w-28 min-w-0 text-right text-base font-mono font-bold text-accent bg-transparent border-none outline-none focus:text-white transition-colors"
                     />
                   </div>
                 </div>
@@ -397,10 +398,10 @@ const ActiveSession = ({
 
           <div className="mt-8 flex flex-col gap-3">
             <div className="flex gap-3">
-              <Button variant="secondary" onClick={handlePrev} className="aspect-square p-0 flex items-center justify-center flex-shrink-0 opacity-50 hover:opacity-100">
+              <Button variant="secondary" onClick={handlePrev} className="min-h-11 min-w-11 aspect-square p-0 flex items-center justify-center flex-shrink-0 opacity-50 hover:opacity-100">
                 <ChevronLeft size={24} />
               </Button>
-              <Button onClick={handleNext} className="flex-1 py-6 bg-accent text-black font-semibold text-sm rounded-2xl active:scale-95 transition-transform">
+              <Button onClick={handleNext} className="min-h-11 min-w-11 flex-1 py-6 bg-accent text-black font-semibold text-sm rounded-2xl active:scale-95 transition-transform">
                 {nextEntryLabel} <ChevronRight size={18} className="ml-2 inline" />
               </Button>
             </div>
@@ -413,7 +414,7 @@ const ActiveSession = ({
                   onClick={() => {
                     onAddDrop(currentEx.id, currentEntry.setIdx);
                   }}
-                  className="flex-1 py-3 text-amber-500/60 hover:text-amber-500 border border-dashed border-amber-500/20 rounded-2xl text-xs "
+                  className="min-h-11 min-w-11 flex-1 py-3 text-amber-500/60 hover:text-amber-500 border border-dashed border-amber-500/20 rounded-2xl text-xs "
                 >
                   + Añadir Drop a esta serie
                 </Button>
@@ -426,7 +427,7 @@ const ActiveSession = ({
                 <Button
                   variant="ghost"
                   onClick={() => setShowAddMenu(true)}
-                  className="w-full border border-dashed border-line hover:border-accent/40 rounded-2xl py-3 text-xs text-ink-2"
+                  className="min-h-11 min-w-11 w-full border border-dashed border-line hover:border-accent/40 rounded-2xl py-3 text-xs text-ink-2"
                   icon={Plus}
                 >
                   + Nueva serie
@@ -439,9 +440,9 @@ const ActiveSession = ({
                       onAddSet(currentEx.id, 'normal');
                       setShowAddMenu(false);
                     }}
-                    className="flex-1 py-2 px-3 rounded-xl bg-surface-2 hover:bg-accent hover:text-black text-xs font-semibold text-white transition-all"
+                    className="min-h-11 min-w-11 flex-1 py-2 px-3 rounded-xl bg-surface-2 hover:bg-accent hover:text-black text-xs font-semibold text-white transition-all"
                   >
-                    Serie Normal
+                    Serie normal
                   </button>
                   <button
                     type="button"
@@ -449,14 +450,14 @@ const ActiveSession = ({
                       onAddSet(currentEx.id, 'dropset');
                       setShowAddMenu(false);
                     }}
-                    className="flex-1 py-2 px-3 rounded-xl bg-amber-500/10 hover:bg-amber-500 hover:text-black text-xs font-semibold text-amber-400 transition-all flex items-center justify-center gap-1"
+                    className="min-h-11 min-w-11 flex-1 py-2 px-3 rounded-xl bg-amber-500/10 hover:bg-amber-500 hover:text-black text-xs font-semibold text-amber-400 transition-all flex items-center justify-center gap-1"
                   >
                     <Layers size={12} /> Dropset
                   </button>
                   <button
                     type="button"
                     onClick={() => setShowAddMenu(false)}
-                    className="p-2 text-ink-2 hover:text-white text-xs"
+                    className="min-h-11 min-w-11 p-2 text-ink-2 hover:text-white text-xs"
                   >
                     ✕
                   </button>
@@ -472,15 +473,15 @@ const ActiveSession = ({
   return (
     <div className="flex flex-col h-full max-w-md mx-auto pt-4 px-2 pb-32 text-left">
         <div className="flex items-center justify-between mb-10">
-            <button onClick={onExitFocus} className="text-ink-2 hover:text-white p-2 text-xs font-semibold flex items-center gap-2">
+            <button onClick={onExitFocus} className="min-h-11 min-w-11 text-ink-2 hover:text-white p-2 text-xs font-semibold flex items-center gap-2">
                 <ChevronLeft size={16} /> Salir
             </button>
             <Badge variant="primary" className="text-xs font-semibold ">En curso</Badge>
         </div>
 
         <div className="mb-10 text-center">
-            <h2 className="text-4xl font-display font-semibold tracking-tight mb-4 leading-none ">Elige ejercicio</h2>
-            <p className="text-ink-3 text-xs font-bold ">Selecciona el ejercicio disponible</p>
+            <h2 className="text-2xl font-display font-semibold tracking-tight mb-4 leading-none ">Elige ejercicio</h2>
+            <p className="text-ink-2 text-sm ">Selecciona el ejercicio disponible</p>
         </div>
 
         <div className="space-y-4">
@@ -516,7 +517,7 @@ const ActiveSession = ({
                                     <span className={`text-xs font-semibold ${status.isDone ? 'text-ink-3 line-through' : 'text-ink-2'}`}>{toSentenceCase(ex.muscle)}</span>
                                     <div className="h-1 w-1 bg-surface-3 rounded-full" />
                                     <span className={`text-xs font-semibold ${status.isDone ? 'text-ink-2' : 'text-accent'}`}>
-                                        {status.completed} / {status.total} Series
+                                        {status.completed} / {status.total} series
                                     </span>
                                 </div>
                             </div>
@@ -527,12 +528,12 @@ const ActiveSession = ({
             })}
         </div>
 
-        <div className="fixed bottom-[calc(1.5rem+env(safe-area-inset-bottom))] left-4 right-4 p-2 bg-black/80 backdrop-blur-2xl border border-line rounded-2xl shadow-[0_10px_40px_rgba(0,0,0,0.5)] md:relative md:bg-transparent md:border-none md:p-0 md:shadow-none z-[100] md:z-auto">
+        <div className="fixed bottom-[calc(1.5rem+env(safe-area-inset-bottom))] left-4 right-4 p-2 bg-surface/95 backdrop-blur-2xl border border-line rounded-2xl shadow-[0_10px_40px_rgba(0,0,0,0.5)] md:relative md:bg-transparent md:border-none md:p-0 md:shadow-none z-[100] md:z-auto">
             <div className="flex gap-2 max-w-[850px] mx-auto">
-                <Button variant="secondary" onClick={onExitFocus} className="w-16 py-4 rounded-2xl md:rounded-2xl border-transparent md:border-line hover:border-white/20" icon={List}>
+                <Button variant="secondary" onClick={onExitFocus} ariaLabel="Salir del modo focus" className="min-h-11 min-w-11 w-16 py-4 rounded-2xl md:rounded-2xl border-transparent md:border-line hover:border-white/20" icon={List}>
                 </Button>
-                <Button onClick={() => setIsViewingSummary(true)} className="flex-1 py-4 rounded-2xl md:rounded-2xl font-semibold bg-accent text-black md:shadow-none" icon={CheckCircle2}>
-                    <span className="text-xs md:text-xs font-semibold ">Finalizar</span>
+                <Button onClick={() => setIsViewingSummary(true)} className="min-h-11 min-w-11 flex-1 py-4 rounded-2xl md:rounded-2xl font-semibold bg-accent text-black md:shadow-none" icon={CheckCircle2}>
+                    <span className="text-xs md:text-xs font-semibold ">Guardar</span>
                 </Button>
             </div>
         </div>

@@ -56,7 +56,16 @@ const SecondaryAction = ({ icon: Icon, label, onClick }) => (
     </button>
 );
 
-const TodayCard = ({ todaysRoutine, onStartRoutine, onStartFree, onStartCardio, onImport }) => (
+const TodayCard = ({ todaysRoutine, onStartRoutine, onStartFree, onStartCardio, onImport }) => {
+    let draft = null;
+    try {
+        const stored = JSON.parse(localStorage.getItem('zenith_workout_draft'));
+        if (Array.isArray(stored?.exercises) && stored.exercises.length > 0) draft = stored;
+    } catch { /* Un borrador ilegible no impide empezar otro entreno. */ }
+    const started = draft?.startTime || (draft?.startedAt
+        ? new Date(draft.startedAt).toLocaleTimeString('es-ES', { hour: '2-digit', minute: '2-digit' })
+        : null);
+    return (
     <section className="card-hero rounded-2xl p-4 md:p-6" aria-label="Entreno de hoy">
         <p className="text-sm text-ink-2">{todaysRoutine ? 'Hoy toca' : 'Hoy no hay rutina asignada'}</p>
         <h2 className="text-2xl md:text-3xl font-display font-bold tracking-tight mt-0.5 break-words">
@@ -65,14 +74,19 @@ const TodayCard = ({ todaysRoutine, onStartRoutine, onStartFree, onStartCardio, 
         <p className="text-sm text-ink-2 mt-1">
             {todaysRoutine ? routineMeta(todaysRoutine) : 'Añade ejercicios sobre la marcha'}
         </p>
+        {draft && (
+            <p className="text-sm text-brand mt-2" role="status">
+                Entreno en curso · {draft.exercises.length} {draft.exercises.length === 1 ? 'ejercicio' : 'ejercicios'}{started ? ` · empezado ${started}` : ''}
+            </p>
+        )}
 
         <button
             type="button"
-            onClick={todaysRoutine ? onStartRoutine : onStartFree}
+            onClick={draft ? onStartFree : todaysRoutine ? onStartRoutine : onStartFree}
             className="btn-hero mt-4 w-full min-h-[52px] rounded-xl bg-accent text-black text-base font-semibold flex items-center justify-center gap-2 cursor-pointer"
         >
             <Play size={18} fill="currentColor" />
-            Empezar
+            {draft ? 'Continuar' : 'Empezar'}
         </button>
 
         <div className={`grid gap-2 mt-2 ${todaysRoutine ? 'grid-cols-3' : 'grid-cols-2'}`}>
@@ -81,7 +95,8 @@ const TodayCard = ({ todaysRoutine, onStartRoutine, onStartFree, onStartCardio, 
             <SecondaryAction icon={UploadCloud} label="Importar" onClick={onImport} />
         </div>
     </section>
-);
+    );
+};
 
 /* ─── Semana ──────────────────────────────────────────────────────────── */
 const DayDot = ({ day, index }) => {
@@ -107,7 +122,7 @@ const DayDot = ({ day, index }) => {
             <div className={`pop-in w-9 h-9 rounded-full flex items-center justify-center text-sm font-medium ${style}`} style={{ '--i': index }} aria-label={`${day.label}: ${status}`}>
                 {content}
             </div>
-            <span className={`text-[0.6875rem] ${day.isToday ? 'text-white font-medium' : 'text-ink-3'}`}>{day.label}</span>
+            <span className={`text-xs ${day.isToday ? 'text-white font-medium' : 'text-ink-3'}`}>{day.label}</span>
         </div>
     );
 };
@@ -201,7 +216,7 @@ export const DashboardContent = ({
                 {penaltyCard}
 
                 <div className="reveal order-3 grid grid-cols-2 gap-3 md:gap-5" style={{ '--i': 3 }}>
-                    <Stat label="Series efectivas" value={metrics.effectiveSetsWeek} hint="Esta semana, esfuerzo 8+" />
+                    <Stat label="Series efectivas" value={metrics.effectiveSetsWeek} hint="Con esfuerzo 8+" />
                     <Stat label="Consistencia" value={metrics.consistencyScore} suffix="%" hint="De tu meta semanal" />
                 </div>
 

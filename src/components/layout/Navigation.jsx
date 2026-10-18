@@ -86,11 +86,11 @@ export const BottomBar = ({ onNavigate, currentView }) => {
         {items.map((item) => (
           <button
             key={item.id}
-            className={`flex-1 flex flex-col items-center justify-center gap-0.5 cursor-pointer ${item.active ? 'text-accent' : 'text-ink-3'}`}
+            className={`flex-1 min-w-0 flex flex-col items-center justify-center gap-0.5 px-0.5 cursor-pointer ${item.active ? 'text-accent' : 'text-ink-3'}`}
             onClick={() => onNavigate(item.id)}
             aria-current={item.active ? 'page' : undefined}
           >
-            <span className="relative flex items-center justify-center w-14 h-8">
+            <span className="relative flex items-center justify-center w-12 h-8">
               {item.active && (
                 <motion.span
                   layoutId="bottom-bar-pill"
@@ -100,7 +100,7 @@ export const BottomBar = ({ onNavigate, currentView }) => {
               )}
               <item.icon size={22} strokeWidth={item.active ? 2.4 : 2} className="relative" />
             </span>
-            <span className="text-[0.6875rem] font-medium leading-none">{item.label}</span>
+            <span className="text-xs font-medium leading-none truncate max-w-full">{item.label}</span>
           </button>
         ))}
       </div>

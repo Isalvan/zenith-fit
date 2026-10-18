@@ -263,7 +263,7 @@ const UserProfileSettings = ({
                   type="text"
                   value={newlyGeneratedToken}
                   readOnly
-                  className="font-mono text-xs h-12 bg-black/60 border-amber-500/30 text-amber-300 pr-12"
+                  className="font-mono text-base h-12 bg-black/60 border-amber-500/30 text-amber-300 pr-12"
                 />
                 <button
                   onClick={() => copyKey(newlyGeneratedToken)}
@@ -385,7 +385,7 @@ const UserProfileSettings = ({
                                 <button
                                     key={day.id}
                                     onClick={() => toggleDay(day.id)}
-                                    className={`flex-1 aspect-square rounded-xl text-[0.65rem] font-black transition-all border ${
+                                    className={`flex-1 aspect-square rounded-xl text-xs font-black transition-all border ${
                                         notificationDays.includes(day.id)
                                             ? 'bg-accent border-accent text-black '
                                             : 'bg-surface-2 border-line text-ink-2 hover:bg-surface-3'
