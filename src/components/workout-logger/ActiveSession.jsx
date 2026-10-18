@@ -26,7 +26,8 @@ const ActiveSession = ({
     setNotes,
     onInjectWarmup,
     historyMap,
-    onSelectExerciseOption
+    onSelectExerciseOption,
+    restBar = null
 }) => {
   const [selectedExIdx, setSelectedExIdx] = useState(null);
   const [activeEntryIdx, setActiveEntryIdx] = useState(0);
@@ -224,7 +225,7 @@ const ActiveSession = ({
     const isDrop = currentEntry.isDrop;
 
     return (
-        <div className="flex flex-col h-full max-w-md mx-auto relative pt-4 pb-24 text-left">
+        <div className="flex flex-col h-full max-w-md mx-auto relative pt-4 pb-28 text-left">
           <div className="flex items-center justify-between mb-8 px-2">
             <button onClick={() => { setSelectedExIdx(null); setActiveEntryIdx(0); }} className="min-h-11 min-w-11 text-ink-2 hover:text-white p-2 text-xs font-semibold flex items-center gap-1">
               <ChevronLeft size={16} /> Lista
@@ -465,6 +466,12 @@ const ActiveSession = ({
               )}
             </div>
           </div>
+
+          {restBar && (
+            <div className="fixed bottom-[calc(1rem+env(safe-area-inset-bottom))] left-4 right-4 max-w-md mx-auto px-3 pt-3 pb-2 bg-surface/95 backdrop-blur-2xl border border-line rounded-2xl overflow-hidden shadow-[0_10px_40px_rgba(0,0,0,0.5)] z-[100]">
+              {restBar}
+            </div>
+          )}
         </div>
     );
   }
@@ -528,7 +535,8 @@ const ActiveSession = ({
             })}
         </div>
 
-        <div className="fixed bottom-[calc(1.5rem+env(safe-area-inset-bottom))] left-4 right-4 p-2 bg-surface/95 backdrop-blur-2xl border border-line rounded-2xl shadow-[0_10px_40px_rgba(0,0,0,0.5)] md:relative md:bg-transparent md:border-none md:p-0 md:shadow-none z-[100] md:z-auto">
+        <div className="fixed bottom-[calc(1.5rem+env(safe-area-inset-bottom))] left-4 right-4 p-2 bg-surface/95 backdrop-blur-2xl border border-line rounded-2xl overflow-hidden md:overflow-visible shadow-[0_10px_40px_rgba(0,0,0,0.5)] md:relative md:bg-transparent md:border-none md:p-0 md:shadow-none z-[100] md:z-auto">
+            {restBar && <div className="px-1 pt-1 pb-2 max-w-[850px] mx-auto">{restBar}</div>}
             <div className="flex gap-2 max-w-[850px] mx-auto">
                 <Button variant="secondary" onClick={onExitFocus} ariaLabel="Salir del modo focus" className="min-h-11 min-w-11 w-16 py-4 rounded-2xl md:rounded-2xl border-transparent md:border-line hover:border-white/20" icon={List}>
                 </Button>

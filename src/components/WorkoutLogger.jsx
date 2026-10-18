@@ -18,7 +18,7 @@ import { toSentenceCase } from '../utils/formatText';
 
 // Modular Logger Components
 import { ExerciseCard } from './workout-logger/ExerciseCard';
-import { getExerciseSummary, hasVal, isSetFilled } from './workout-logger/exerciseSummary';
+import { getExerciseSummary, isSetFilled } from './workout-logger/exerciseSummary';
 import useRestTimer from '../hooks/useRestTimer';
 import RestTimerBar from './workout-logger/RestTimerBar';
 import ExerciseLibrary from './workout-logger/ExerciseLibrary';
@@ -509,7 +509,7 @@ const WorkoutLogger = ({ onBack, editData = null, config = null }) => {
 
               const fields = typeof fieldOrObj === 'object' ? Object.keys(fieldOrObj) : [fieldOrObj];
               const normalized = normalizeSet(updated);
-              updateRestCompletion(normalized, fields.some(field => ['weight', 'reps', 'drops'].includes(field)));
+              updateRestCompletion(normalized, fields.includes('reps'));
               return normalized;
             }
             return set;
@@ -518,14 +518,14 @@ const WorkoutLogger = ({ onBack, editData = null, config = null }) => {
     ));
   };
 
-  const updateRestCompletion = (set, touchesValues) => {
+  // El descanso arranca al meter las reps; el peso se puede ir apuntando durante el descanso.
+  // Si se borran las reps, la serie pierde su sello y sigue contando el descanso anterior.
+  const updateRestCompletion = (set, touchesReps) => {
     if (isEditingRoutine) return;
     if (isSetFilled(set)) {
-      if (touchesValues) set.completedAt = Date.now();
+      if (touchesReps || !set.completedAt) set.completedAt = Date.now();
     } else {
       delete set.completedAt;
-      const entries = [set, ...(set.drops || [])];
-      if (entries.some(entry => hasVal(entry.weight) || hasVal(entry.reps))) rest.dismiss();
     }
   };
 
@@ -570,7 +570,7 @@ const WorkoutLogger = ({ onBack, editData = null, config = null }) => {
                 }
               }
 
-              updateRestCompletion(updatedSet, field === 'weight' || field === 'reps');
+              updateRestCompletion(updatedSet, field === 'reps');
               return updatedSet;
             }
             return set;
@@ -748,11 +748,15 @@ const WorkoutLogger = ({ onBack, editData = null, config = null }) => {
     }
   };
 
+  // Pie del descanso: siempre presente al registrar un entreno, en reposo hasta completar una serie
+  const restBar = isEditingRoutine || isReordering ? null : (
+    <RestTimerBar idle={!rest.active} {...rest} onAdjust={rest.adjust} onDismiss={rest.dismiss} />
+  );
+
   if (isFocusMode && !isEditingRoutine) {
     return (
-      <>
-      <div className={rest.active ? 'pb-24' : ''}>
       <ActiveSession
+        restBar={restBar}
         exercises={exercises}
         onUpdateSet={updateSet}
         onAddSet={addSet}
@@ -771,10 +775,6 @@ const WorkoutLogger = ({ onBack, editData = null, config = null }) => {
         historyMap={historyMap}
         onSelectExerciseOption={handleSelectExerciseOption}
       />
-      </div>
-      {rest.active && <RestTimerBar {...rest} onAdjust={rest.adjust} onDismiss={rest.dismiss}
-        className="fixed inset-x-0 mx-3 bottom-[calc(7rem+var(--safe-bottom))] z-[140] md:bottom-3 md:max-w-[696px] md:mx-auto" />}
-      </>
     );
   }
 
@@ -861,7 +861,7 @@ const WorkoutLogger = ({ onBack, editData = null, config = null }) => {
         }}
       />
 
-      <div className={`px-3 md:px-0 pt-3 ${rest.active ? 'pb-[calc(11rem+var(--safe-bottom))] md:pb-28' : 'pb-[calc(6rem+var(--safe-bottom))] md:pb-8'}`}>
+      <div className={`px-3 md:px-0 pt-3 ${restBar ? 'pb-[calc(10rem+var(--safe-bottom))]' : 'pb-[calc(6rem+var(--safe-bottom))]'} md:pb-8`}>
         {showSession && !isEditingRoutine && !isReordering && (
           <SessionSummary
             startTime={startTime}
@@ -917,7 +917,8 @@ const WorkoutLogger = ({ onBack, editData = null, config = null }) => {
 
         {/* Acciones: ancladas abajo en móvil, en línea en escritorio */}
         <div className="bottom-dock md:static md:bg-transparent md:border-0 md:backdrop-blur-none md:mt-4">
-          <div className="grid grid-cols-2 gap-2 p-3 md:p-0 max-w-[720px] mx-auto">
+          {restBar && <div className="px-3 pt-3 md:px-0 md:pt-0 md:pb-3 max-w-[720px] mx-auto">{restBar}</div>}
+          <div className={`grid grid-cols-2 gap-2 p-3 md:p-0 max-w-[720px] mx-auto ${restBar ? 'pt-2' : ''}`}>
             {isReordering ? (
               <button
                 type="button"
@@ -948,9 +949,6 @@ const WorkoutLogger = ({ onBack, editData = null, config = null }) => {
           </div>
         </div>
       </div>
-
-      {rest.active && <RestTimerBar {...rest} onAdjust={rest.adjust} onDismiss={rest.dismiss}
-        className="fixed inset-x-0 mx-3 bottom-[calc(4.5rem+var(--safe-bottom))] z-[140] md:bottom-3 md:max-w-[696px] md:mx-auto" />}
 
       <ExerciseLibrary
         isOpen={showLibrary}
