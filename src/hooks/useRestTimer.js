@@ -59,7 +59,7 @@ export const useRestTimer = (exercises, { enabled }) => {
     }));
   };
 
-  return { active, elapsedSeconds, targetSeconds, exerciseName: latest?.exercise.name, adjust, dismiss: () => setDismissedAt(completedAt) };
+  return { active, completedAt, elapsedSeconds, targetSeconds, exerciseName: latest?.exercise.name, adjust, dismiss: () => setDismissedAt(completedAt) };
 };
 
 export default useRestTimer;

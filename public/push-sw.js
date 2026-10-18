@@ -4,7 +4,8 @@ self.addEventListener('push', event => {
   event.waitUntil(self.registration.showNotification(payload.title || 'Hora de entrenar', {
     body: payload.body || 'Tu sesión programada empieza ahora.',
     icon: '/pwa-192.png', badge: '/pwa-192.png',
-    tag: payload.tag || 'zenith-reminder', data: { url: payload.url || '/' }
+    tag: payload.tag || 'zenith-reminder', data: { url: payload.url || '/' },
+    ...(payload.tag === 'zenith-rest' ? { renotify: true, vibrate: [200, 100, 200] } : {})
   }));
 });
 

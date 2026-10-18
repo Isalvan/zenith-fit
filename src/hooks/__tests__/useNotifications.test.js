@@ -18,6 +18,12 @@ beforeEach(() => {
 });
 
 describe('sincronización push al cargar la sesión', () => {
+  it('sincroniza cuando solo están activas las alarmas de descanso', async () => {
+    getDoc.mockResolvedValue({ exists: () => true, data: () => ({ restPushEnabled: true, notificationEnabled: false }) });
+    const { unmount } = renderHook(() => useNotifications({ uid: 'u1' }));
+    await waitFor(() => expect(subscribeToPush).toHaveBeenCalledTimes(1));
+    unmount();
+  });
   it('espera al usuario y sincroniza una vez por uid, guardando una zona distinta', async () => {
     const { rerender, unmount } = renderHook(({ user }) => useNotifications(user), { initialProps: { user: null } });
     expect(getDoc).not.toHaveBeenCalled();

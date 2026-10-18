@@ -25,6 +25,7 @@ const ExportView = () => {
 
   const [weeklyTarget, setWeeklyTarget] = useState(4);
   const [notificationEnabled, setNotificationEnabled] = useState(false);
+  const [restPushEnabled, setRestPushEnabled] = useState(false);
   const [notificationTime, setNotificationTime] = useState('18:00');
   const [notificationDays, setNotificationDays] = useState([1, 2, 3, 4, 5, 6, 0]); // 0=Sun, 1=Mon...
   const [savingPrefs, setSavingPrefs] = useState(false);
@@ -58,6 +59,7 @@ const ExportView = () => {
             const data = settingsSnap.data();
             if (data.weeklyTarget) setWeeklyTarget(data.weeklyTarget);
             if (data.notificationEnabled !== undefined) setNotificationEnabled(data.notificationEnabled);
+            setRestPushEnabled(data.restPushEnabled === true);
             if (data.notificationTime) setNotificationTime(data.notificationTime);
             if (data.notificationDays) setNotificationDays(data.notificationDays);
 
@@ -86,6 +88,7 @@ const ExportView = () => {
           const settingsRef = doc(db, 'user_settings', auth.currentUser.uid);
           await setDoc(settingsRef, {
               notificationEnabled,
+              restPushEnabled,
               notificationTime,
               notificationDays,
               timeZone: getTimeZone(),
@@ -145,6 +148,8 @@ const ExportView = () => {
             <UserProfileSettings
                 notificationEnabled={notificationEnabled}
                 setNotificationEnabled={setNotificationEnabled}
+                restPushEnabled={restPushEnabled}
+                setRestPushEnabled={setRestPushEnabled}
                 notificationTime={notificationTime}
                 setNotificationTime={setNotificationTime}
                 notificationDays={notificationDays}

@@ -133,7 +133,7 @@ service cloud.firestore {
     // User Settings schema validation
     function isValidUserSettingsData(uid) {
       let data = request.resource.data;
-      return data.keys().hasOnly(['height', 'weight', 'targetWeight', 'birthDate', 'goal', 'availableDays', 'weeklyTarget', 'injuries', 'description', 'effortScale', 'updatedAt', 'mcpKey', 'mcpCreatedAt', 'mcpRevokedAt', 'exportOptions', 'unit', 'theme', 'createdAt', 'notificationEnabled', 'notificationTime', 'notificationDays', 'timeZone'])
+      return data.keys().hasOnly(['height', 'weight', 'targetWeight', 'birthDate', 'goal', 'availableDays', 'weeklyTarget', 'injuries', 'description', 'effortScale', 'updatedAt', 'mcpKey', 'mcpCreatedAt', 'mcpRevokedAt', 'exportOptions', 'unit', 'theme', 'createdAt', 'notificationEnabled', 'restPushEnabled', 'notificationTime', 'notificationDays', 'timeZone'])
           && isNumOrStr(data, 'height', 300, 20)
           && isNumOrStr(data, 'weight', 1000, 20)
           && isOptNum(data, 'targetWeight', 0, 1000)
@@ -148,6 +148,7 @@ service cloud.firestore {
           && isOptStr(data, 'unit', 0, 20)
           && isOptStr(data, 'theme', 0, 50)
           && (!('notificationEnabled' in data) || data.notificationEnabled == null || data.notificationEnabled is bool)
+          && (!('restPushEnabled' in data) || data.restPushEnabled is bool)
           && isOptStr(data, 'notificationTime', 0, 20)
           && isOptStr(data, 'timeZone', 0, 64)
           && isOptList(data, 'notificationDays', 0, 7);
@@ -213,7 +214,7 @@ service cloud.firestore {
           && isOptStr(data, 'time', 0, 20)
           && isOptStr(data, 'id', 0, 50)
           && isOptStr(data, 'date', 0, 50)
-          && isNumOrStr(data, 'weight', 1000, 20)
+          && isOptNum(data, 'weight', 0, 1000)
           && isOptStr(data, 'note', 0, 1000);
     }
 

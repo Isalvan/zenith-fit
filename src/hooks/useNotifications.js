@@ -11,7 +11,7 @@ export const useNotifications = (user) => {
         const sync = async () => {
             const ref = doc(db, 'user_settings', uid);
             const snap = await getDoc(ref);
-            if (cancelled || !snap.exists() || !snap.data().notificationEnabled) return;
+            if (cancelled || !snap.exists() || (!snap.data().notificationEnabled && !snap.data().restPushEnabled)) return;
             await subscribeToPush(uid);
             const timeZone = getTimeZone();
             if (!cancelled && snap.data().timeZone !== timeZone) {
