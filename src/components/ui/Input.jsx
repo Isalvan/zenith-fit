@@ -38,7 +38,7 @@ export const Input = ({
         onChange={onChange}
         {...rest}
         className={cn(
-          "w-full bg-surface-2 border border-transparent p-3 rounded-xl text-white focus:outline-none focus:border-accent transition-colors placeholder:text-ink-3 text-sm min-h-[44px]",
+          "w-full bg-surface-2 border border-transparent p-3 rounded-xl text-white focus:outline-none focus:border-accent transition-colors placeholder:text-ink-3 text-base min-h-[44px]",
           error && "border-red-500/50",
           className
         )}

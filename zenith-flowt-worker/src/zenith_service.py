@@ -1,5 +1,5 @@
 from typing import List, Dict, Any, Optional
-from datetime import datetime, timezone
+from datetime import datetime, timezone, timedelta
 from firebase_admin import firestore
 from google.cloud.firestore_v1.base_query import FieldFilter
 from src.evaluator import APP_TIMEZONE, classify_workout_validity, WorkoutValidity
@@ -25,6 +25,58 @@ is_valid_completed_workout = is_valid_candidate_workout
 class ZenithService:
     def __init__(self, zenith_db):
         self.db = zenith_db
+
+    def update_penalty_mirror(self, config, audits, evaluation, evaluated_at, ok, message, dry_run=False):
+        """Copia únicamente el contrato público; el llamador aísla cualquier fallo."""
+        status_ref = self.db.collection("penalty_status").document(config["zenith_user_id"])
+        initial_load = not status_ref.get().exists
+        cutoff = (datetime.now(APP_TIMEZONE).date() - timedelta(
+            days=max(int(config.get("lookback_days", 30)), 35)
+        )).isoformat()
+        # Las auditorías antiguas sin estado reconocible se omiten: no deben bloquear el resto del espejo.
+        days = [(date_str, audit) for date_str, audit in sorted(audits.items())
+                if (initial_load or date_str >= cutoff)
+                and audit.get("status") in ("MULTADO", "COMPLETADO", "PROTEGIDO")]
+        counts = {name: len(getattr(evaluation, name, []))
+                  for name in ("completed", "protected", "penalized", "refunded")}
+        status = {
+            "userId": config["zenith_user_id"],
+            "evaluatedAt": evaluated_at,
+            "updatedAt": firestore.SERVER_TIMESTAMP,
+            "timezone": "Europe/Madrid",
+            "penaltyAmount": float(config.get("penalty_amount", 10.0)),
+            "currency": "EUR",
+            "flexibleWeekly": config.get("flexible_weekly", True),
+            "planEffectiveFrom": config.get("plan_effective_from", "2026-07-27"),
+            "lastRun": {"ok": ok, "at": evaluated_at, "message": message, "counts": counts}
+        }
+        if dry_run:
+            print(f"🔎 Espejo en Zenith (simulación): actualizaría penalty_status/"
+                  f"{config['zenith_user_id']} y {len(days)} días: {[day for day, _ in days]}")
+            return
+
+        batch = self.db.batch()
+        pending = 0
+        for date_str, audit in days:
+            data = {
+                "date": date_str,
+                "status": audit["status"],
+                "amount": float(audit.get("penalty_amount") or 0.0),
+                "refundedAmount": (float(audit["reverted_penalty_amount"])
+                                   if audit.get("reverted_penalty_amount") is not None else None),
+                "reason": audit.get("protection_reason"),
+                "workoutId": audit.get("matched_workout_id"),
+                "updatedAt": firestore.SERVER_TIMESTAMP
+            }
+            batch.set(status_ref.collection("days").document(date_str), data)
+            pending += 1
+            if pending == 400:
+                batch.commit()
+                batch = self.db.batch()
+                pending = 0
+        # Publicar el estado al final permite reintentar la carga inicial si falla un lote.
+        batch.set(status_ref, status)
+        batch.commit()
 
     def get_weekly_plan(self, user_id: str) -> Dict[str, Any]:
         """

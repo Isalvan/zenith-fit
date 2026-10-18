@@ -1,5 +1,6 @@
 import React, { useState, useEffect, useMemo } from 'react';
 import { db, auth } from '../firebase';
+import { useWorkouts } from '../context/WorkoutsContext';
 import { collection, query, where, getDocs, orderBy, doc, getDoc, setDoc, deleteField } from 'firebase/firestore';
 import { Settings2 } from 'lucide-react';
 import { motion, AnimatePresence } from 'framer-motion';
@@ -18,7 +19,7 @@ import { getCanonicalDisplayName, resolveExercise } from '../utils/exerciseResol
 const ExportView = () => {
   const toast = useToast();
   const [activeTab, setActiveTab] = useState('preferences');
-  const [workouts, setWorkouts] = useState([]);
+  const { workouts, loading: workoutsLoading } = useWorkouts();
   const [loading, setLoading] = useState(true);
 
   const [weeklyTarget, setWeeklyTarget] = useState(4);
@@ -43,15 +44,6 @@ const ExportView = () => {
         const customSnap = await getDocs(qCustom);
         const customDocs = customSnap.docs.map(d => d.data());
         setCustomExercises(customDocs);
-
-        const q = query(collection(db, 'workouts'), where('userId', '==', auth.currentUser.uid), orderBy('createdAt', 'desc'));
-        const querySnapshot = await getDocs(q);
-        const data = querySnapshot.docs.map(document => ({
-          id: document.id,
-          ...document.data(),
-          createdAt: document.data().createdAt?.toDate() || new Date()
-        }));
-        setWorkouts(data);
 
         try {
           const weightRef = collection(db, 'weight_logs', auth.currentUser.uid, 'entries');
@@ -134,7 +126,7 @@ const ExportView = () => {
     [weeklyTarget, notificationEnabled, notificationTime, notificationDays]
   );
 
-  if (loading) return null;
+  if (loading || workoutsLoading) return null;
 
   return (
     <div className="max-w-[1200px] mx-auto px-4 md:px-8 pt-5 md:pt-10 pb-8 select-none text-left">

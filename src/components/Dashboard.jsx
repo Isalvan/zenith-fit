@@ -1,14 +1,18 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, lazy, Suspense } from 'react';
 import { Flame, Play, Trophy, ChevronRight, Dumbbell, Activity, UploadCloud, ShieldCheck, Check } from 'lucide-react';
 import { doc, getDoc } from 'firebase/firestore';
 import { db, auth } from '../firebase';
-import StatsView from './StatsView';
 import { useDashboardMetrics } from '../hooks/useDashboardMetrics';
 import { useStreakProtections } from '../hooks/useStreakProtections';
 import { getAssignedRoutineIdForDate } from '../utils/routineUtils';
 import SingleUseImportModal from './workout-logger/SingleUseImportModal';
 import ProtectStreakModal from './streak/ProtectStreakModal';
 import { CountUp } from './ui/CountUp';
+import PenaltyCard from './penalty/PenaltyCard';
+import { useWorkouts } from '../context/WorkoutsContext';
+
+// Las gráficas quedan bajo el pliegue: Recharts se descarga aparte para no frenar el arranque
+const StatsView = lazy(() => import('./StatsView'));
 
 const formatToday = () => {
     const text = new Date().toLocaleDateString('es-ES', { weekday: 'long', day: 'numeric', month: 'short' });
@@ -52,7 +56,16 @@ const SecondaryAction = ({ icon: Icon, label, onClick }) => (
     </button>
 );
 
-const TodayCard = ({ todaysRoutine, onStartRoutine, onStartFree, onStartCardio, onImport }) => (
+const TodayCard = ({ todaysRoutine, onStartRoutine, onStartFree, onStartCardio, onImport }) => {
+    let draft = null;
+    try {
+        const stored = JSON.parse(localStorage.getItem('zenith_workout_draft'));
+        if (Array.isArray(stored?.exercises) && stored.exercises.length > 0) draft = stored;
+    } catch { /* Un borrador ilegible no impide empezar otro entreno. */ }
+    const started = draft?.startTime || (draft?.startedAt
+        ? new Date(draft.startedAt).toLocaleTimeString('es-ES', { hour: '2-digit', minute: '2-digit' })
+        : null);
+    return (
     <section className="card-hero rounded-2xl p-4 md:p-6" aria-label="Entreno de hoy">
         <p className="text-sm text-ink-2">{todaysRoutine ? 'Hoy toca' : 'Hoy no hay rutina asignada'}</p>
         <h2 className="text-2xl md:text-3xl font-display font-bold tracking-tight mt-0.5 break-words">
@@ -61,14 +74,19 @@ const TodayCard = ({ todaysRoutine, onStartRoutine, onStartFree, onStartCardio, 
         <p className="text-sm text-ink-2 mt-1">
             {todaysRoutine ? routineMeta(todaysRoutine) : 'Añade ejercicios sobre la marcha'}
         </p>
+        {draft && (
+            <p className="text-sm text-brand mt-2" role="status">
+                Entreno en curso · {draft.exercises.length} {draft.exercises.length === 1 ? 'ejercicio' : 'ejercicios'}{started ? ` · empezado ${started}` : ''}
+            </p>
+        )}
 
         <button
             type="button"
-            onClick={todaysRoutine ? onStartRoutine : onStartFree}
+            onClick={draft ? onStartFree : todaysRoutine ? onStartRoutine : onStartFree}
             className="btn-hero mt-4 w-full min-h-[52px] rounded-xl bg-accent text-black text-base font-semibold flex items-center justify-center gap-2 cursor-pointer"
         >
             <Play size={18} fill="currentColor" />
-            Empezar
+            {draft ? 'Continuar' : 'Empezar'}
         </button>
 
         <div className={`grid gap-2 mt-2 ${todaysRoutine ? 'grid-cols-3' : 'grid-cols-2'}`}>
@@ -77,7 +95,8 @@ const TodayCard = ({ todaysRoutine, onStartRoutine, onStartFree, onStartCardio, 
             <SecondaryAction icon={UploadCloud} label="Importar" onClick={onImport} />
         </div>
     </section>
-);
+    );
+};
 
 /* ─── Semana ──────────────────────────────────────────────────────────── */
 const DayDot = ({ day, index }) => {
@@ -103,7 +122,7 @@ const DayDot = ({ day, index }) => {
             <div className={`pop-in w-9 h-9 rounded-full flex items-center justify-center text-sm font-medium ${style}`} style={{ '--i': index }} aria-label={`${day.label}: ${status}`}>
                 {content}
             </div>
-            <span className={`text-[0.6875rem] ${day.isToday ? 'text-white font-medium' : 'text-ink-3'}`}>{day.label}</span>
+            <span className={`text-xs ${day.isToday ? 'text-white font-medium' : 'text-ink-3'}`}>{day.label}</span>
         </div>
     );
 };
@@ -147,7 +166,7 @@ const ChartCard = ({ title, hint, heightClass, children }) => (
             <h2 className="text-base font-semibold">{title}</h2>
             {hint && <span className="text-xs text-ink-3">{hint}</span>}
         </div>
-        <div className={`p-2 md:p-4 ${heightClass}`}>{children}</div>
+        <div className={`p-2 md:p-4 ${heightClass}`}><Suspense fallback={null}>{children}</Suspense></div>
     </section>
 );
 
@@ -162,6 +181,7 @@ export const DashboardContent = ({
     onImport,
     onProtectDay,
     onOpenAchievements,
+    penaltyCard = null,
     charts = true
 }) => (
     <div className="max-w-[1400px] mx-auto px-4 md:px-8 pt-5 md:pt-10 pb-6 md:pb-16">
@@ -193,8 +213,10 @@ export const DashboardContent = ({
                     <WeekCard metrics={metrics} onProtectDay={onProtectDay} />
                 </div>
 
+                {penaltyCard}
+
                 <div className="reveal order-3 grid grid-cols-2 gap-3 md:gap-5" style={{ '--i': 3 }}>
-                    <Stat label="Series efectivas" value={metrics.effectiveSetsWeek} hint="Esta semana, esfuerzo 8+" />
+                    <Stat label="Series efectivas" value={metrics.effectiveSetsWeek} hint="Con esfuerzo 8+" />
                     <Stat label="Consistencia" value={metrics.consistencyScore} suffix="%" hint="De tu meta semanal" />
                 </div>
 
@@ -230,6 +252,7 @@ export const DashboardContent = ({
 const Dashboard = ({ onNavigate, onViewChange, isActive = true }) => {
     const { protections, protectionsMap, addProtection, updateProtection, deleteProtection } = useStreakProtections();
     const { metrics, loading } = useDashboardMetrics(protections);
+    const { workouts } = useWorkouts();
     const [todaysRoutine, setTodaysRoutine] = useState(null);
     const [protectModalOpen, setProtectModalOpen] = useState(false);
     const [showSingleUseModal, setShowSingleUseModal] = useState(false);
@@ -277,6 +300,7 @@ const Dashboard = ({ onNavigate, onViewChange, isActive = true }) => {
                 onImport={() => setShowSingleUseModal(true)}
                 onProtectDay={() => setProtectModalOpen(true)}
                 onOpenAchievements={() => onViewChange('achievements')}
+                penaltyCard={<PenaltyCard workouts={workouts} protections={protections} className="reveal order-2" style={{ '--i': 2 }} />}
             />
 
             <SingleUseImportModal

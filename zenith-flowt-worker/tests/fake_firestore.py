@@ -23,6 +23,9 @@ class FakeDocRef:
         self.collection_name = collection_name
         self.db_store = db_store
 
+    def collection(self, name: str):
+        return FakeCollection(f"{self.collection_name}/{self.id}/{name}", self.db_store)
+
     def get(self, transaction=None) -> FakeSnap:
         if transaction is not None:
             return transaction.get(self)
@@ -181,9 +184,36 @@ class StagedTransaction:
 
 
 
+class FakeBatch:
+    """Lote mínimo con escrituras diferidas y commit atómico."""
+    def __init__(self, db):
+        self.db = db
+        self.writes = []
+
+    def set(self, ref, data):
+        self.writes.append((ref, copy.deepcopy(data)))
+
+    def commit(self):
+        if self.db.fail_writes:
+            raise RuntimeError("Escritura de prueba rechazada")
+        if len(self.writes) > 400:
+            raise ValueError("Lote demasiado grande")
+        for ref, data in self.writes:
+            ref.set(data)
+        self.db.writes_count += len(self.writes)
+        self.db.batch_sizes.append(len(self.writes))
+        self.writes.clear()
+
+
 class FakeFirestoreDB:
     def __init__(self):
         self.store = {}
+        self.writes_count = 0
+        self.batch_sizes = []
+        self.fail_writes = False
+
+    def batch(self):
+        return FakeBatch(self)
 
     def collection(self, name: str) -> FakeCollection:
         return FakeCollection(name, self.store)

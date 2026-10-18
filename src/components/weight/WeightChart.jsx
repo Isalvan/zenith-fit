@@ -66,15 +66,18 @@ const WeightChart = ({ entries, range = '3m', mode = 'points', targetWeight = nu
                 <XAxis
                     dataKey="label"
                     stroke="rgba(255,255,255,0.2)"
-                    fontSize={10}
+                    fontSize={11}
+                    tick={{ fontSize: 11 }}
                     tickLine={false}
                     axisLine={false}
                     dy={10}
-                    interval={Math.max(0, Math.floor(data.length / 6))}
+                    interval="preserveStartEnd"
+                    minTickGap={28}
                 />
                 <YAxis
                     stroke="rgba(255,255,255,0.2)"
-                    fontSize={10}
+                    fontSize={11}
+                    tick={{ fontSize: 11 }}
                     tickLine={false}
                     axisLine={false}
                     domain={[yMin, yMax]}
@@ -93,9 +96,9 @@ const WeightChart = ({ entries, range = '3m', mode = 'points', targetWeight = nu
                             value: `OBJETIVO ${targetWeight} KG`,
                             position: 'insideTopRight',
                             fill: 'rgba(0,238,255,0.6)',
-                            fontSize: 9,
-                            fontWeight: 900,
-                            letterSpacing: '0.15em',
+                            fontSize: 11,
+                            fontWeight: 700,
+                            letterSpacing: '0.08em',
                         }}
                     />
                 )}

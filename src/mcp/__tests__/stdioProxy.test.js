@@ -2,6 +2,7 @@ import { describe, it, expect, afterEach, vi } from 'vitest';
 import { spawnSync } from 'node:child_process';
 import process from 'node:process';
 import { readFileSync } from 'node:fs';
+import { fileURLToPath } from 'node:url';
 import { createProxy, validateEndpoint, parseSse } from '../../../zenith-mcp/proxy.cjs';
 import worker from '../worker.js';
 import { generateMcpTokenPair, MCP_SCOPES } from '../tokenUtils.js';
@@ -130,7 +131,7 @@ describe('zenith-mcp stdio adapter (#18)', () => {
   });
 
   it('9. El binario sale con error claro si falta configuración', () => {
-    const entry = new URL('../../../zenith-mcp/index.js', import.meta.url).pathname;
+    const entry = fileURLToPath(new URL('../../../zenith-mcp/index.js', import.meta.url));
     const run = spawnSync(process.execPath, [entry], { env: { PATH: process.env.PATH }, input: '', encoding: 'utf8' });
     expect(run.status).toBe(1);
     expect(run.stderr).toMatch(/ZENITH_MCP_TOKEN/);

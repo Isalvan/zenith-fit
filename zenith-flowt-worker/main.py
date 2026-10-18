@@ -54,7 +54,8 @@ def phase_2_evaluate(
     zenith_service: ZenithService,
     lookback_days: int,
     ignore_min_date: bool,
-    verbose: bool = False
+    verbose: bool = False,
+    mirror_context: Optional[dict] = None
 ) -> Tuple[Optional[EvaluationResult], int]:
     """FASE 2: Lectura de datos y evaluación pura (Fail-Closed)."""
     zenith_user_id = config["zenith_user_id"]
@@ -131,6 +132,8 @@ def phase_2_evaluate(
         print(f"   • Backfills pendientes: {[(m.scheduled_date.isoformat(), m.workout_id) for m in result.legacy_backfills]}")
 
     if result.errors:
+        if mirror_context is not None:
+            mirror_context["message"] = f"Fase 2 (evaluación): {result.errors[0]}"
         print("\n❌ ERRORES DE EVALUACIÓN BLOQUEANTES:")
         for err in result.errors:
             print(f"   • {err}")
@@ -280,7 +283,7 @@ phase_5_execute_penalties = phase_7_execute_penalties
 
 
 
-def run_worker(dry_run: bool = False, lookback_days: Optional[int] = None, ignore_min_date: bool = False, verbose: bool = False) -> int:
+def _run_worker_phases(context: dict, dry_run: bool, lookback_days: Optional[int], ignore_min_date: bool, verbose: bool) -> int:
     print("=" * 60)
     print(" 🚀  ZENITH-FLOWT WORKER - EJECUCIÓN DE EVALUACIÓN  🚀")
     if dry_run:
@@ -294,12 +297,16 @@ def run_worker(dry_run: bool = False, lookback_days: Optional[int] = None, ignor
     if err1 != 0:
         return 1
 
+    context.update(config=config, flowt_service=flowt_service, zenith_service=zenith_service)
+
     effective_lookback = int(config.get("lookback_days", 30))
 
     # FASE 2
-    eval_result, err2 = phase_2_evaluate(config, flowt_service, zenith_service, effective_lookback, ignore_min_date, verbose)
+    context["message"] = "Fase 2: no se pudo completar la lectura o evaluación de entrenamientos."
+    eval_result, err2 = phase_2_evaluate(config, flowt_service, zenith_service, effective_lookback, ignore_min_date, verbose, mirror_context=context)
     if err2 != 0:
         return 1
+    context["evaluation"] = eval_result
 
     flowt_user_id = config["flowt_user_id"]
     source_id = config["source_hucha_id"]
@@ -307,26 +314,31 @@ def run_worker(dry_run: bool = False, lookback_days: Optional[int] = None, ignor
     penalty_amount = float(config.get("penalty_amount", 10.0))
 
     # FASE 3: Backfills antiguos
+    context["message"] = "Fase 3: falló la reconciliación de auditorías antiguas."
     err3 = phase_3_execute_backfills(flowt_service, flowt_user_id, eval_result.legacy_backfills, dry_run)
     if err3 != 0:
         return 1
 
     # FASE 4: Reversiones retroactivas por protecciones nuevas
+    context["message"] = "Fase 4: falló la devolución de multas."
     err4 = phase_4_execute_refunds(flowt_service, flowt_user_id, eval_result.refunded, dry_run)
     if err4 != 0:
         return 1
 
     # FASE 5: Días protegidos nuevos
+    context["message"] = "Fase 5: falló el registro de días protegidos."
     err5 = phase_5_execute_protected(flowt_service, flowt_user_id, eval_result.protected, dry_run)
     if err5 != 0:
         return 1
 
     # FASE 6: Entrenamientos completados
+    context["message"] = "Fase 6: falló el registro de días completados."
     err6 = phase_6_execute_completed(flowt_service, flowt_user_id, eval_result.completed, dry_run)
     if err6 != 0:
         return 1
 
     # FASE 7: Multas pendientes
+    context["message"] = "Fase 7: falló la aplicación de multas."
     err7 = phase_7_execute_penalties(flowt_service, flowt_user_id, source_id, target_id, penalty_amount, eval_result.penalized, dry_run)
     if err7 != 0:
         return 1
@@ -336,6 +348,31 @@ def run_worker(dry_run: bool = False, lookback_days: Optional[int] = None, ignor
     print(" ✨  PROCESO COMPLETADO EXITOSAMENTE  ✨")
     print("=" * 60 + "\n")
     return 0
+
+
+def run_worker(dry_run: bool = False, lookback_days: Optional[int] = None, ignore_min_date: bool = False, verbose: bool = False) -> int:
+    """Ejecuta las fases y después intenta el espejo sin alterar su resultado."""
+    context = {"evaluated_at": datetime.now(timezone.utc)}
+    exit_code = 1
+    try:
+        exit_code = _run_worker_phases(context, dry_run, lookback_days, ignore_min_date, verbose)
+        return exit_code
+    finally:
+        if all(context.get(key) is not None for key in ("config", "flowt_service", "zenith_service")):
+            try:
+                config = context["config"]
+                audits = context["flowt_service"].get_audited_dates(config["flowt_user_id"])
+                message = context.get("message", "No se pudo completar la ejecución.")
+                # Los mensajes tampoco deben exponer identificadores financieros.
+                for key in ("flowt_user_id", "source_hucha_id", "target_hucha_id"):
+                    if config.get(key):
+                        message = message.replace(str(config[key]), "[omitido]")
+                context["zenith_service"].update_penalty_mirror(
+                    config, audits, context.get("evaluation"), context["evaluated_at"],
+                    exit_code == 0, None if exit_code == 0 else message[:300], dry_run=dry_run
+                )
+            except Exception as e:
+                print(f"⚠️ No se pudo actualizar el espejo en Zenith: {e}")
 
 
 if __name__ == "__main__":

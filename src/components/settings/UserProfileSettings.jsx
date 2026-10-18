@@ -7,6 +7,7 @@ import { Card } from '../ui/Card';
 import { Button } from '../ui/Button';
 import { Input } from '../ui/Input';
 import { useToast } from '../ui/Toast';
+import { useConfirm } from '../ui/ConfirmDialog';
 import { generateMcpTokenPair, MCP_SCOPES, MAX_TOKEN_LIFETIME_DAYS } from '../../mcp/tokenUtils';
 import { COLLECTIONS } from '../../db/models';
 
@@ -36,6 +37,7 @@ const UserProfileSettings = ({
   onSave, isSaving
 }) => {
   const toast = useToast();
+  const confirm = useConfirm();
   const [copiedKey, setCopiedKey] = useState(false);
   const [newlyGeneratedToken, setNewlyGeneratedToken] = useState('');
   const [activeTokens, setActiveTokens] = useState([]);
@@ -102,9 +104,14 @@ const UserProfileSettings = ({
 
   const handleGenerateNewToken = async () => {
     if (!auth.currentUser) return;
-    if (allowWrite && !window.confirm(
-      'Este token podrá CREAR y MODIFICAR tus rutinas desde ChatGPT u otro cliente MCP. ¿Generarlo con permiso de escritura?'
-    )) return;
+    if (allowWrite) {
+      const ok = await confirm({
+        title: '¿Generar token con permiso de escritura?',
+        message: 'Este token podrá crear y modificar tus rutinas desde ChatGPT u otro cliente MCP.',
+        confirmLabel: 'Generar',
+      });
+      if (!ok) return;
+    }
     try {
       const scopes = allowWrite ? [MCP_SCOPES.READ, MCP_SCOPES.WRITE] : [MCP_SCOPES.READ];
       const { rawToken, tokenMeta, tokenHash } = await generateMcpTokenPair({
@@ -151,7 +158,13 @@ const UserProfileSettings = ({
   };
 
   const handleRevokeApp = async (grantId) => {
-    if (!window.confirm('¿Desconectar esta aplicación? Dejará de poder acceder a tus datos inmediatamente.')) return;
+    const ok = await confirm({
+      title: '¿Desconectar esta aplicación?',
+      message: 'Dejará de poder acceder a tus datos inmediatamente.',
+      confirmLabel: 'Desconectar',
+      tone: 'danger',
+    });
+    if (!ok) return;
     try {
       await updateDoc(doc(db, 'mcp_oauth_grants', grantId), { revokedAt: serverTimestamp() });
       toast('Aplicación desconectada.', 'success');
@@ -250,7 +263,7 @@ const UserProfileSettings = ({
                   type="text"
                   value={newlyGeneratedToken}
                   readOnly
-                  className="font-mono text-xs h-12 bg-black/60 border-amber-500/30 text-amber-300 pr-12"
+                  className="font-mono text-base h-12 bg-black/60 border-amber-500/30 text-amber-300 pr-12"
                 />
                 <button
                   onClick={() => copyKey(newlyGeneratedToken)}
@@ -372,7 +385,7 @@ const UserProfileSettings = ({
                                 <button
                                     key={day.id}
                                     onClick={() => toggleDay(day.id)}
-                                    className={`flex-1 aspect-square rounded-xl text-[0.65rem] font-black transition-all border ${
+                                    className={`flex-1 aspect-square rounded-xl text-xs font-black transition-all border ${
                                         notificationDays.includes(day.id)
                                             ? 'bg-accent border-accent text-black '
                                             : 'bg-surface-2 border-line text-ink-2 hover:bg-surface-3'

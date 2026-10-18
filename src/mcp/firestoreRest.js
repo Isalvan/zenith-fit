@@ -1,7 +1,7 @@
 /**
  * Zenith MCP Firestore REST Client (Compatible con Cloudflare Workers & Node.js)
  * Realiza consultas autenticadas mediante OAuth2 Access Token directamente a la REST API v1.
- * Maneja conversión bidireccional entre JSON nativo y Firestore Value Types.
+ * Maneja conversiï¿½n bidireccional entre JSON nativo y Firestore Value Types.
  */
 
 export function nativeToFirestoreValue(val) {
@@ -79,7 +79,7 @@ export function documentToNative(doc) {
   return { id, ...data };
 }
 
-/** Error de Firestore REST con código tipado (NOT_FOUND, ALREADY_EXISTS, PRECONDITION_FAILED...). */
+/** Error de Firestore REST con cï¿½digo tipado (NOT_FOUND, ALREADY_EXISTS, PRECONDITION_FAILED...). */
 export class FirestoreRestError extends Error {
   constructor(message, { status, code }) {
     super(message);
@@ -115,7 +115,8 @@ export class FirestoreRestClient {
     this.projectId = projectId;
     this.getAccessToken = typeof getAccessToken === 'function' ? getAccessToken : async () => getAccessToken;
     this.database = database;
-    this.fetch = fetchFn;
+    // En Workers, llamar al fetch nativo como mÃ©todo (this.fetch) lanza "Illegal invocation".
+    this.fetch = (...args) => fetchFn(...args);
     this.baseUrl = `https://firestore.googleapis.com/v1/projects/${projectId}/databases/${database}/documents`;
   }
 
@@ -151,7 +152,7 @@ export class FirestoreRestClient {
   }
 
   /**
-   * Igual que getDocument pero devuelve también updateTime (para escrituras condicionales).
+   * Igual que getDocument pero devuelve tambiï¿½n updateTime (para escrituras condicionales).
    * @returns {Promise<{ data: Object, updateTime: string } | null>}
    */
   async getDocumentWithMeta(path) {
@@ -165,7 +166,7 @@ export class FirestoreRestClient {
   }
 
   /**
-   * Ejecuta una consulta estructurada sobre una colección
+   * Ejecuta una consulta estructurada sobre una colecciï¿½n
    */
   async runQuery({ parent = '', collectionId, where = null, orderBy = null, limit = null, startAt = null }) {
     const parentPath = parent ? `/${parent.replace(/^\//, '')}` : '';
@@ -216,7 +217,7 @@ export class FirestoreRestClient {
   }
 
   /**
-   * Crea un documento con ID automático o especificado
+   * Crea un documento con ID automï¿½tico o especificado
    */
   async createDocument(collectionPath, data, documentId = null) {
     const cleanPath = collectionPath.replace(/^\//, '');
@@ -248,12 +249,12 @@ export class FirestoreRestClient {
   }
 
   /**
-   * Actualiza un documento con máscara de campos específica o upsert
+   * Actualiza un documento con mï¿½scara de campos especï¿½fica o upsert
    */
   /**
    * @param {Object} [preconditions]
    * @param {boolean} [preconditions.mustExist] - falla (NOT_FOUND) en vez de crear el documento
-   * @param {string} [preconditions.updateTime] - falla (PRECONDITION_FAILED) si el documento cambió
+   * @param {string} [preconditions.updateTime] - falla (PRECONDITION_FAILED) si el documento cambiï¿½
    */
   async patchDocument(path, data, updateMask = null, preconditions = {}) {
     const cleanPath = path.replace(/^\//, '');
@@ -294,7 +295,7 @@ export class FirestoreRestClient {
 
   /**
    * Borra un documento. Con preconditions.updateTime solo borra si no ha cambiado
-   * (útil para consumir de forma atómica códigos de un solo uso).
+   * (ï¿½til para consumir de forma atï¿½mica cï¿½digos de un solo uso).
    */
   async deleteDocument(path, preconditions = {}) {
     let url = `${this.baseUrl}/${path.replace(/^\//, '')}`;

@@ -5,13 +5,13 @@ import { Card } from './ui/Card';
 import { Badge } from './ui/Badge';
 
 // Assets
-import volumeBadge from '../assets/badges/volume.png';
-import streakBadge from '../assets/badges/streak.png';
-import prBadge from '../assets/badges/pr.png';
+import volumeBadge from '../assets/badges/volume.webp';
+import streakBadge from '../assets/badges/streak.webp';
+import prBadge from '../assets/badges/pr.webp';
 
-import titanBadge from '../assets/badges/titan.png';
-import enduranceBadge from '../assets/badges/endurance.png';
-import chronosBadge from '../assets/badges/chronos.png';
+import titanBadge from '../assets/badges/titan.webp';
+import enduranceBadge from '../assets/badges/endurance.webp';
+import chronosBadge from '../assets/badges/chronos.webp';
 
 const ACHIEVEMENTS = [
   { 
@@ -77,29 +77,19 @@ const ACHIEVEMENTS = [
 import { onSnapshot, doc } from 'firebase/firestore';
 import { db, auth } from '../firebase';
 import { syncRetroactiveAchievements } from '../utils/achievementTracker';
+import { useWorkouts } from '../context/WorkoutsContext';
 import { RefreshCw } from 'lucide-react';
 
 const AchievementsView = () => {
   const [userStats, setUserStats] = React.useState({});
   const [loading, setLoading] = React.useState(true);
   const [isSyncing, setIsSyncing] = React.useState(false);
+  const { workouts, loading: workoutsLoading, error: workoutsError } = useWorkouts();
+  const syncedUid = React.useRef(null);
 
   React.useEffect(() => {
     if (!auth.currentUser) return;
 
-    // AUTO-SYNC ON ENTRY
-    const performSync = async () => {
-      setIsSyncing(true);
-      try {
-        await syncRetroactiveAchievements(auth.currentUser.uid);
-      } catch (err) {
-        console.error("Auto-sync error:", err);
-      } finally {
-        setIsSyncing(false);
-      }
-    };
-    performSync();
-    
     // REAL-TIME REACTIVITY
     const statsRef = doc(db, 'users', auth.currentUser.uid, 'stats', 'achievements');
     const unsubscribe = onSnapshot(statsRef, (snap) => {
@@ -111,6 +101,24 @@ const AchievementsView = () => {
 
     return () => unsubscribe();
   }, []);
+
+  React.useEffect(() => {
+    const uid = auth.currentUser?.uid;
+    if (!uid || workoutsLoading || workoutsError || syncedUid.current === uid) return;
+    syncedUid.current = uid;
+
+    const performSync = async () => {
+      setIsSyncing(true);
+      try {
+        await syncRetroactiveAchievements(uid, workouts);
+      } catch (err) {
+        console.error("Auto-sync error:", err);
+      } finally {
+        setIsSyncing(false);
+      }
+    };
+    performSync();
+  }, [workouts, workoutsLoading, workoutsError]);
 
 
 
@@ -255,7 +263,7 @@ const AchievementsView = () => {
                         <div className="w-full mt-auto space-y-4 bg-black/40 p-4 rounded-xl border border-line backdrop-blur-md">
                             <div className="flex justify-between items-end">
                                 <div className="text-left">
-                                    <span className="block font-mono text-[9px] text-ink-2 mb-1.5">
+                                    <span className="block font-mono text-xs text-ink-2 mb-1.5">
                                         {ach.stackable ? `Rango` : 'Estado'}
                                     </span>
                                     <div className="flex items-center gap-2">
@@ -268,7 +276,7 @@ const AchievementsView = () => {
                                     </div>
                                 </div>
                                 <div className="text-right">
-                                    <span className="block font-mono text-[9px] text-ink-2 mb-1.5">Progreso</span>
+                                    <span className="block font-mono text-xs text-ink-2 mb-1.5">Progreso</span>
                                     <span className={`text-sm font-mono font-bold ${isUnlocked ? 'text-white/90' : 'text-ink-2'}`}>
                                         {current}<span className="text-[10px] text-ink-2 ml-0.5">{ach.unit || ''}</span> <span className="mx-0.5 text-ink-3">/</span> {target}<span className="text-[10px] text-ink-2 ml-0.5">{ach.unit || ''}</span>
                                     </span>

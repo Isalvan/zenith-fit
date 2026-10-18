@@ -43,7 +43,7 @@ export const BestSetReference = ({ historyData }) => {
     <button
       type="button"
       onClick={toggleMode}
-      className="inline-flex items-center gap-1.5 text-sm text-ink-2 cursor-pointer select-none"
+      className="inline-flex min-h-11 min-w-11 items-center gap-1.5 text-sm text-ink-2 cursor-pointer select-none"
       title="Cambiar entre récord y último entreno"
     >
       {isHistorical ? <Trophy size={14} className="text-amber-400 shrink-0" /> : <Clock size={14} className="text-accent shrink-0" />}
@@ -90,7 +90,7 @@ const RPETooltip = ({ effortScale = 'RPE' }) => {
 };
 
 const SET_TYPES = {
-  W: { short: 'C', label: 'Calentamiento', color: 'text-ink-3' },
+  W: { short: 'C', label: 'Calentamiento', color: 'text-amber-400' },
   R: { label: 'Efectiva', color: 'text-accent' },
   F: { label: 'Al fallo', color: 'text-red-400' }
 };
@@ -108,7 +108,7 @@ const NumberField = ({ id, value, placeholder, decimal, onChange, onKeyDown, sma
     value={value ?? ''}
     onChange={onChange}
     onKeyDown={onKeyDown}
-    className={`${fieldClass} ${small ? 'h-10 text-[0.9375rem]' : ''}`}
+    className={`${fieldClass} ${small ? 'h-10' : ''}`}
   />
 );
 
@@ -332,7 +332,7 @@ export const ExerciseCard = ({
           )}
 
           {/* Cabeceras de columna */}
-          <div className={`grid ${gridCols} gap-2 text-xs text-ink-3 text-center mb-1`}>
+          <div className={`grid ${gridCols} gap-2 items-center text-xs text-ink-3 text-center mb-1`}>
             <span />
             {!isEditingRoutine && (
               <>
@@ -344,7 +344,8 @@ export const ExerciseCard = ({
               <button
                 type="button"
                 onClick={() => setShowRPEInfo(!showRPEInfo)}
-                className="inline-flex items-center gap-1 cursor-pointer"
+                className="inline-flex min-h-11 min-w-11 items-center justify-center gap-1 cursor-pointer"
+                aria-label={`Información sobre ${labelScale}`}
                 aria-expanded={showRPEInfo}
               >
                 {labelScale}
@@ -382,7 +383,7 @@ export const ExerciseCard = ({
                       aria-label={`Serie ${idx + 1}, ${typeCfg.label}. Opciones`}
                       aria-expanded={isOpen}
                     >
-                      {setLabel}
+                      {type === 'F' ? 'F' : setLabel}
                     </button>
 
                     {!isEditingRoutine && (
@@ -438,10 +439,11 @@ export const ExerciseCard = ({
                           Hora de la serie
                           <input
                             type="text"
+                            inputMode="numeric"
                             placeholder="HH:mm:ss"
                             value={set.timestamp || ''}
                             onChange={(e) => onUpdateSet(exercise.id, idx, 'timestamp', e.target.value)}
-                            className="w-28 h-9 rounded-lg bg-surface text-center num text-sm text-white placeholder:text-ink-3 focus:outline-none focus:ring-1 focus:ring-accent select-text"
+                            className="w-28 h-11 rounded-lg bg-surface text-center num text-base text-white placeholder:text-ink-3 focus:outline-none focus:ring-1 focus:ring-accent select-text"
                           />
                         </label>
                       )}
@@ -553,20 +555,13 @@ export const ExerciseCard = ({
           </div>
 
           {/* Añadir */}
-          <div className="grid grid-cols-2 gap-2 mt-4">
+          <div className="grid grid-cols-1 gap-2 mt-4">
             <button
               type="button"
               onClick={() => onAddSet(exercise.id, 'normal')}
               className="h-11 rounded-xl bg-surface-2 hover:bg-surface-3 text-sm font-medium flex items-center justify-center gap-2 cursor-pointer transition-colors"
             >
               <Plus size={16} /> Serie
-            </button>
-            <button
-              type="button"
-              onClick={() => onAddSet(exercise.id, 'dropset')}
-              className="h-11 rounded-xl bg-surface-2 hover:bg-surface-3 text-sm font-medium text-amber-400 flex items-center justify-center gap-2 cursor-pointer transition-colors"
-            >
-              <Layers size={16} /> Dropset
             </button>
           </div>
         </div>

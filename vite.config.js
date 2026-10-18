@@ -8,7 +8,7 @@ export default defineConfig({
     react(),
     VitePWA({
       registerType: 'autoUpdate',
-      includeAssets: ['zenithfit-logo.png'],
+      includeAssets: ['zenithfit-logo.png', 'apple-touch-icon.png'],
       manifest: {
         name: 'Zenith Fit',
         short_name: 'Zenith',
@@ -19,21 +19,29 @@ export default defineConfig({
         orientation: 'portrait',
         icons: [
           {
-            src: 'zenithfit-logo.png',
+            src: 'pwa-192.png',
             sizes: '192x192',
             type: 'image/png',
-            purpose: 'any maskable'
+            purpose: 'any'
           },
           {
-            src: 'zenithfit-logo.png',
+            src: 'pwa-512.png',
             sizes: '512x512',
             type: 'image/png',
-            purpose: 'any maskable'
+            purpose: 'any'
+          },
+          {
+            src: 'pwa-maskable-512.png',
+            sizes: '512x512',
+            type: 'image/png',
+            purpose: 'maskable'
           }
         ]
       },
       workbox: {
         globPatterns: ['**/*.{js,css,html,svg,png,ico,woff2}'],
+        // Sin uso en la app: no merece ocupar 1 MB de la caché inicial
+        globIgnores: ['**/flowt-logo.png'],
         cleanupOutdatedCaches: true,
         clientsClaim: true,
         skipWaiting: true,
@@ -71,26 +79,19 @@ export default defineConfig({
     })
   ],
   build: {
-    rollupOptions: {
+    rolldownOptions: {
       output: {
-        manualChunks(id) {
-          if (id.includes('node_modules')) {
-            if (id.includes('react') || id.includes('react-dom') || id.includes('react-router-dom')) {
-              return 'vendor-react';
-            }
-            if (id.includes('firebase')) {
-              return 'vendor-firebase';
-            }
-            if (id.includes('recharts')) {
-              return 'vendor-recharts';
-            }
-            if (id.includes('framer-motion')) {
-              return 'vendor-motion';
-            }
-            if (id.includes('lucide-react')) {
-              return 'vendor-lucide';
-            }
-          }
+        codeSplitting: {
+          // Cada grupo arrastra también sus dependencias, así que el orden importa: lo que comparte
+          // el arranque con Recharts (clsx) debe capturarse antes, o la portada precarga Recharts entero
+          groups: [
+            { name: 'vendor-react', test: /[\\/]node_modules[\\/](react|react-dom|scheduler)[\\/]/, priority: 50 },
+            { name: 'vendor-ui', test: /[\\/]node_modules[\\/](clsx|tailwind-merge)[\\/]/, priority: 40 },
+            { name: 'vendor-firebase', test: /[\\/]node_modules[\\/](firebase|@firebase)[\\/]/, priority: 30 },
+            { name: 'vendor-motion', test: /[\\/]node_modules[\\/]framer-motion[\\/]/, priority: 20 },
+            { name: 'vendor-lucide', test: /[\\/]node_modules[\\/]lucide-react[\\/]/, priority: 20 },
+            { name: 'vendor-recharts', test: /[\\/]node_modules[\\/]recharts[\\/]/, priority: 10 }
+          ]
         }
       }
     }

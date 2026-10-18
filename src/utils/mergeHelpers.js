@@ -104,6 +104,7 @@ export function buildMergedWorkoutData({ workoutA, workoutB, mergedExercises, op
     endTime,
     notes: notes || null,
     createdAt: finalDate,
+    date: finalDate,
     exercises: (mergedExercises || []).map(ex => {
       const canonicalEx = canonicalizeExerciseSnapshot(ex);
       return {

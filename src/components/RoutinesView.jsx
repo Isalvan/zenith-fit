@@ -1,4 +1,5 @@
 import React, { useState, useEffect } from 'react';
+import { toSentenceCase } from '../utils/formatText';
 import { collection, query, where, onSnapshot, addDoc, deleteDoc, doc, updateDoc, setDoc, getDocs } from 'firebase/firestore';
 import { db, auth } from '../firebase';
 import { Card } from './ui/Card';
@@ -8,6 +9,7 @@ import { ClipboardList, Plus, Play, Trash2, Dumbbell, Edit2, CalendarDays, FileJ
 import { motion, AnimatePresence } from 'framer-motion';
 import { EXERCISES as STATIC_EXERCISES } from '../db/exercises';
 import { useToast } from './ui/Toast';
+import { useConfirm } from './ui/ConfirmDialog';
 import { normalizeWeeklyPlan, getCurrentCycleWeek } from '../utils/routineUtils';
 import { resolveExercise, canonicalizeExerciseSnapshot, deduplicateCustomExercises, normalizeExerciseString } from '../utils/exerciseResolution';
 import { validateAndSanitizeRoutinesList, sanitizeString } from '../utils/sanitizer';
@@ -238,6 +240,7 @@ const JsonImportExportModal = ({ isOpen, onClose, routines, onImport, onReplaceE
 
 const WeeklyPlanner = ({ routines }) => {
   const toast = useToast();
+  const confirm = useConfirm();
   const [planData, setPlanData] = useState(normalizeWeeklyPlan(null));
   const [selectedWeekTab, setSelectedWeekTab] = useState(0);
   const [editingDay, setEditingDay] = useState(null);
@@ -354,7 +357,12 @@ const WeeklyPlanner = ({ routines }) => {
 
   const activateTemplate = async (template) => {
     if (!auth.currentUser) return;
-    if (window.confirm(`¿Activar plantilla "${template.name}"? Esto reemplazará tu planificación actual.`)) {
+    const ok = await confirm({
+      title: `¿Activar plantilla "${template.name}"?`,
+      message: 'Esto reemplazará tu planificación actual.',
+      confirmLabel: 'Activar',
+    });
+    if (ok) {
       try {
         let newPlan;
         if (template.weeks) {
@@ -380,7 +388,13 @@ const WeeklyPlanner = ({ routines }) => {
   };
 
   const deleteTemplate = async (id) => {
-    if (window.confirm('¿Eliminar esta plantilla?')) {
+    const ok = await confirm({
+      title: '¿Eliminar esta plantilla?',
+      message: 'Esta acción no se puede deshacer.',
+      confirmLabel: 'Eliminar',
+      tone: 'danger',
+    });
+    if (ok) {
       await deleteDoc(doc(db, 'weekly_templates', id));
     }
   };
@@ -643,7 +657,7 @@ const WeeklyPlanner = ({ routines }) => {
                   className={`w-full aspect-[2/1] md:aspect-square flex flex-col items-center justify-center rounded-2xl border transition-all duration-300 p-2 text-center cursor-pointer ${assignedRoutine ? 'bg-accent/10 border-accent/30 text-accent hover:bg-accent/20' : 'bg-surface-2 border-line text-ink-3 hover:bg-surface-3 hover:text-ink-2 border-dashed'}`}
                 >
                   {assignedRoutine ? (
-                    <span className="text-xs font-semibold tracking-tight leading-tight line-clamp-2">{assignedRoutine.name}</span>
+                    <span className="text-xs font-semibold tracking-tight leading-tight line-clamp-2">{toSentenceCase(assignedRoutine.name)}</span>
                   ) : (
                     <Plus size={16} />
                   )}
@@ -665,7 +679,7 @@ const WeeklyPlanner = ({ routines }) => {
                           onClick={() => assignRoutineToDay(day.id, r.id)}
                           className="w-full text-left px-3 py-2 rounded-xl text-xs font-bold text-white hover:bg-surface-3 hover:text-accent transition-colors line-clamp-1"
                         >
-                          {r.name}
+                          {toSentenceCase(r.name)}
                         </button>
                       ))}
                     </div>
@@ -684,6 +698,7 @@ const WeeklyPlanner = ({ routines }) => {
 const RoutinesView = ({ onStartRoutine, onEditRoutine }) => {
   const [menuRoutineId, setMenuRoutineId] = useState(null);
   const toast = useToast();
+  const confirm = useConfirm();
   const [routines, setRoutines] = useState([]);
   const [loading, setLoading] = useState(true);
   const [isCreating, setIsCreating] = useState(false);
@@ -939,7 +954,13 @@ const RoutinesView = ({ onStartRoutine, onEditRoutine }) => {
   };
 
   const deleteRoutine = async (id) => {
-    if(window.confirm('¿Seguro que quieres eliminar esta rutina?')) {
+    const ok = await confirm({
+      title: '¿Eliminar esta rutina?',
+      message: 'Esta acción no se puede deshacer.',
+      confirmLabel: 'Eliminar',
+      tone: 'danger',
+    });
+    if (ok) {
         await deleteDoc(doc(db, 'routines', id));
     }
   };
@@ -964,20 +985,22 @@ const RoutinesView = ({ onStartRoutine, onEditRoutine }) => {
         {routines.map(routine => {
           const count = routine.exercises?.length || 0;
           const menuOpen = menuRoutineId === routine.id;
+          const displayName = toSentenceCase(routine.name);
           return (
             <div key={routine.id} className="reveal bg-surface border border-line rounded-2xl p-3 pl-4 flex items-center gap-2">
               <button type="button" onClick={() => onEditRoutine(routine)} className="flex-1 min-w-0 text-left cursor-pointer" title="Editar rutina">
-                <p className="text-base font-semibold truncate">{routine.name}</p>
-                <p className="text-sm text-ink-2">{count} {count === 1 ? 'ejercicio' : 'ejercicios'}</p>
+                <p className="text-base font-semibold line-clamp-2 leading-snug">{displayName}</p>
+                <p className="text-sm text-ink-2 mt-0.5">{count} {count === 1 ? 'ejercicio' : 'ejercicios'}</p>
               </button>
 
               <button
                 type="button"
                 onClick={() => onStartRoutine(routine)}
-                className="h-11 px-4 rounded-xl bg-accent text-black text-sm font-semibold flex items-center gap-2 cursor-pointer active:scale-[0.97] transition-transform shrink-0"
+                aria-label={`Iniciar ${displayName}`}
+                title={`Iniciar ${displayName}`}
+                className="h-11 w-11 rounded-xl bg-surface-2 hover:bg-surface-3 border border-line text-accent flex items-center justify-center cursor-pointer active:scale-[0.97] transition-colors shrink-0"
               >
                 <Play size={16} fill="currentColor" />
-                Iniciar
               </button>
 
               <div className="relative shrink-0">
@@ -985,7 +1008,7 @@ const RoutinesView = ({ onStartRoutine, onEditRoutine }) => {
                   type="button"
                   onClick={() => setMenuRoutineId(menuOpen ? null : routine.id)}
                   className="h-11 w-10 rounded-xl flex items-center justify-center text-ink-2 hover:bg-surface-2 cursor-pointer"
-                  aria-label={`Opciones de ${routine.name}`}
+                  aria-label={`Opciones de ${displayName}`}
                   aria-expanded={menuOpen}
                 >
                   <MoreHorizontal size={20} />
@@ -1042,7 +1065,7 @@ const RoutinesView = ({ onStartRoutine, onEditRoutine }) => {
               autoFocus
               type="text"
               placeholder="Nombre de la rutina"
-              className="w-full h-11 px-3 rounded-xl bg-surface-2 border border-transparent text-white text-sm outline-none focus:border-accent placeholder:text-ink-3 select-text"
+              className="w-full h-11 px-3 rounded-xl bg-surface-2 border border-transparent text-white text-base outline-none focus:border-accent placeholder:text-ink-3 select-text"
               value={newRoutineName}
               onChange={(e) => setNewRoutineName(e.target.value)}
               onKeyDown={(e) => e.key === 'Enter' && createRoutine()}

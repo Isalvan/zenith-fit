@@ -263,13 +263,13 @@ const EmptyState = ({ onLog }) => (
 
 /* ─── Chart controls ──────────────────────────────────────────────────── */
 const ChartControls = ({ range, setRange, mode, setMode }) => (
-    <div className="flex flex-wrap items-center justify-between gap-3">
+    <div className="flex flex-wrap items-center justify-between gap-2">
         <div className="flex items-center gap-1 p-1 rounded-xl bg-surface border border-line">
             {RANGES.map((r) => (
                 <button
                     key={r.id}
                     onClick={() => setRange(r.id)}
-                    className={`px-3 py-1.5 rounded-lg text-[0.6rem] font-semibold uppercase  transition-all ${
+                    className={`px-2.5 py-1.5 rounded-lg text-xs font-semibold uppercase transition-all ${
                         range === r.id
                             ? 'bg-accent/15 text-accent'
                             : 'text-ink-2 hover:text-white/70'
@@ -287,13 +287,13 @@ const ChartControls = ({ range, setRange, mode, setMode }) => (
                     <button
                         key={m.id}
                         onClick={() => setMode(m.id)}
-                        className={`px-3 py-1.5 rounded-lg text-[0.6rem] font-semibold uppercase  transition-all flex items-center gap-1.5 ${
+                        className={`px-2.5 py-1.5 rounded-lg text-xs font-semibold uppercase transition-all flex items-center gap-1.5 ${
                             mode === m.id
                                 ? 'bg-accent/15 text-accent'
                                 : 'text-ink-2 hover:text-white/70'
                         }`}
                     >
-                        <Icon size={11} />
+                        <Icon size={12} />
                         {m.label}
                     </button>
                 );
@@ -340,7 +340,7 @@ const TargetWeightRow = ({ value }) => {
                         onChange={(e) => setDraft(e.target.value)}
                         onKeyDown={(e) => e.key === 'Enter' && save()}
                         placeholder="kg"
-                        className="w-28 h-10 mt-1 px-3 rounded-lg bg-surface-2 border border-transparent text-white num font-semibold focus:outline-none focus:border-accent select-text"
+                        className="w-28 h-10 mt-1 px-3 rounded-lg bg-surface-2 border border-transparent text-white text-base num font-semibold focus:outline-none focus:border-accent select-text"
                     />
                 ) : (
                     <p className="num text-lg font-semibold">{value ? `${value} kg` : 'Sin definir'}</p>

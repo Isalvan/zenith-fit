@@ -18,23 +18,36 @@ ZenithFit allows users to log workouts, track personal bests (PBs), and visualiz
 ## 🏗️ Core Architecture
 
 ### Frontend
-- **Views:** Managed in `src/App.jsx` using conditional rendering and `AnimatePresence`.
-  - `dashboard`: Main entry point with quick stats.
-  - `logger`: Interactive workout logging interface.
-  - `history`: List of past workout sessions.
-  - `stats`: Data visualization of volume and max weight.
-  - `export`: Data portability options.
-- **State Management:** Functional components with React Hooks (`useState`, `useAuth`, `useDashboardMetrics`).
-- **Styling System:** Defined in `src/index.css` using Tailwind `@theme`. Key custom classes: `.glass-card`, `.zenith-input`, `.nav-link`.
+- **Views:** Managed in `src/App.jsx` using conditional rendering (`hidden` attribute for visited tabs, lazy loading, and CSS enter transitions; no router).
+  - `dashboard`: Main entry point with quick stats, targets, and penalty status.
+  - `logger`: Interactive strength workout logging interface (`WorkoutLogger.jsx`).
+  - `cardio`: Interactive cardio session logging interface (`CardioLogger.jsx`).
+  - `routines`: Routine management and weekly planning (`RoutinesView.jsx`).
+  - `history`: List of past workout sessions with session merging (`HistoryView.jsx`).
+  - `stats`: Data visualization of volume, frequency, and max weight (`StatsView.jsx`).
+  - `weight`: Body weight logging and historical progress (`WeightView.jsx`).
+  - `achievements`: Badges, milestones, and streak protections (`AchievementsView.jsx`).
+  - `profile`: User settings, goals, notifications, and account management (`ProfileView.jsx`).
+  - `export`: Data portability and summary report options (`ExportView.jsx`).
+  - `Landing`: Public landing page shown to unauthenticated users (`Landing.jsx`).
+  - `McpAuthorize`: Dedicated OAuth authorization consent screen (`McpAuthorize.jsx`).
+- **State Management:** Functional components with React Hooks (`useState`, `useAuth`, `useNotifications`) and a centralized real-time workouts subscription provider (`WorkoutsContext.jsx`).
+- **Styling System:** Defined in `src/index.css` using Tailwind `@theme`. Key custom classes: `.glass-card`, `.zenith-input`, `.nav-link`, `.section-label`, `.quick-stat-card`, `.bottom-dock`, `.num`, `.app-glow`.
 
 ### Backend & Data
 - **Firebase:** Centralized in `src/firebase.js`.
   - **Firestore:** Configured with `experimentalForceLongPolling` and `persistentLocalCache` for robust offline support.
-  - **Auth:** Google Sign-In via `GoogleAuthProvider`.
+  - **Auth:** Google Sign-In via `GoogleAuthProvider`, restricted to verified emails in `src/shared/allowedUsers.js`.
 - **Data Models:** Defined in `src/db/models.js`.
   - `users`: Profile and settings.
-  - `workouts`: Nested sessions with exercises and sets.
+  - `workouts`: Strength and cardio sessions. Effective timestamp is `date ?? createdAt`.
   - `personalBests`: Tracking maximum weight and volume per exercise.
+  - `routines`: Saved workout templates with sets and dropsets.
+  - `weekly_plans` & `weekly_templates`: Weekly schedule and multi-week templates.
+  - `weight_logs`: Daily body weight records (`weight_logs/{uid}/entries/{YYYY-MM-DD}`).
+  - `streak_protections`: Logged rest and streak exceptions (`streak_protections/{uid}/entries/{YYYY-MM-DD}`).
+  - `mcp_tokens`: SHA-256 hashed API tokens for MCP clients.
+  - `penalty_status`: Penalty summaries and daily audit history (`penalty_status/{uid}` and `days` subcollection) synced by the penalty worker.
 
 ---
 
@@ -58,6 +71,10 @@ This project contains a sophisticated `.agent/` directory that expands the capab
 | `npm run build` | Builds the production bundle |
 | `npm run lint` | Runs ESLint for code quality |
 | `npm run preview` | Previews the production build locally |
+| `npm run test` | Runs unit tests with Vitest |
+| `npm run test:mcp` | Runs MCP test suite |
+| `npm run test:rules` | Runs Firestore security rules tests against local emulator |
+| `npm run deploy:rules` | Deploys only Firestore security rules |
 | `firebase deploy` | Deploys to Firebase Hosting (requires CLI) |
 
 ---
@@ -78,6 +95,10 @@ This project contains a sophisticated `.agent/` directory that expands the capab
 - `src/firebase.js`: Firebase initialization and offline config.
 - `src/index.css`: Tailwind 4 theme and global styles.
 - `src/db/models.js`: Source of truth for database schema.
+- `src/context/WorkoutsContext.jsx`: Single source of truth for workouts subscription.
+- `src/shared/allowedUsers.js`: Authorized email whitelist for application access.
+- `zenith-flowt-worker/`: Daily penalty worker integrating ZenithFit with Flowt.
+- `zenith-mcp/`: Local stdio MCP adapter; `src/mcp/` Cloudflare Worker MCP server.
 - `.agent/ARCHITECTURE.md`: Detailed documentation for the AI Agent system.
 
 ---
