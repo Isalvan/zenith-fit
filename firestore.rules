@@ -135,7 +135,7 @@ service cloud.firestore {
       let data = request.resource.data;
       return data.keys().hasOnly(['height', 'weight', 'targetWeight', 'birthDate', 'goal', 'availableDays', 'weeklyTarget', 'injuries', 'description', 'effortScale', 'updatedAt', 'mcpKey', 'mcpCreatedAt', 'mcpRevokedAt', 'exportOptions', 'unit', 'theme', 'createdAt', 'notificationEnabled', 'notificationTime', 'notificationDays', 'timeZone'])
           && isNumOrStr(data, 'height', 300, 20)
-          && isOptNum(data, 'weight', 0, 1000)
+          && isNumOrStr(data, 'weight', 1000, 20)
           && isOptNum(data, 'targetWeight', 0, 1000)
           && isOptStr(data, 'birthDate', 0, 50)
           && isOptStr(data, 'goal', 0, 200)
@@ -213,7 +213,7 @@ service cloud.firestore {
           && isOptStr(data, 'time', 0, 20)
           && isOptStr(data, 'id', 0, 50)
           && isOptStr(data, 'date', 0, 50)
-          && isOptNum(data, 'weight', 0, 1000)
+          && isNumOrStr(data, 'weight', 1000, 20)
           && isOptStr(data, 'note', 0, 1000);
     }
 
