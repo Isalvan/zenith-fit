@@ -748,11 +748,15 @@ const WorkoutLogger = ({ onBack, editData = null, config = null }) => {
     }
   };
 
+  // Pie del descanso: siempre presente al registrar un entreno, en reposo hasta completar una serie
+  const restBar = isEditingRoutine || isReordering ? null : (
+    <RestTimerBar idle={!rest.active} {...rest} onAdjust={rest.adjust} onDismiss={rest.dismiss} />
+  );
+
   if (isFocusMode && !isEditingRoutine) {
     return (
-      <>
-      <div className={rest.active ? 'pb-24' : ''}>
       <ActiveSession
+        restBar={restBar}
         exercises={exercises}
         onUpdateSet={updateSet}
         onAddSet={addSet}
@@ -771,10 +775,6 @@ const WorkoutLogger = ({ onBack, editData = null, config = null }) => {
         historyMap={historyMap}
         onSelectExerciseOption={handleSelectExerciseOption}
       />
-      </div>
-      {rest.active && <RestTimerBar {...rest} onAdjust={rest.adjust} onDismiss={rest.dismiss}
-        className="fixed inset-x-0 mx-3 bottom-[calc(7rem+var(--safe-bottom))] z-[140] md:bottom-3 md:max-w-[696px] md:mx-auto" />}
-      </>
     );
   }
 
@@ -861,7 +861,7 @@ const WorkoutLogger = ({ onBack, editData = null, config = null }) => {
         }}
       />
 
-      <div className={`px-3 md:px-0 pt-3 ${rest.active ? 'pb-[calc(11rem+var(--safe-bottom))] md:pb-28' : 'pb-[calc(6rem+var(--safe-bottom))] md:pb-8'}`}>
+      <div className={`px-3 md:px-0 pt-3 ${restBar ? 'pb-[calc(10rem+var(--safe-bottom))]' : 'pb-[calc(6rem+var(--safe-bottom))]'} md:pb-8`}>
         {showSession && !isEditingRoutine && !isReordering && (
           <SessionSummary
             startTime={startTime}
@@ -917,7 +917,8 @@ const WorkoutLogger = ({ onBack, editData = null, config = null }) => {
 
         {/* Acciones: ancladas abajo en móvil, en línea en escritorio */}
         <div className="bottom-dock md:static md:bg-transparent md:border-0 md:backdrop-blur-none md:mt-4">
-          <div className="grid grid-cols-2 gap-2 p-3 md:p-0 max-w-[720px] mx-auto">
+          {restBar && <div className="px-3 pt-3 md:px-0 md:pt-0 md:pb-3 max-w-[720px] mx-auto">{restBar}</div>}
+          <div className={`grid grid-cols-2 gap-2 p-3 md:p-0 max-w-[720px] mx-auto ${restBar ? 'pt-2' : ''}`}>
             {isReordering ? (
               <button
                 type="button"
@@ -948,9 +949,6 @@ const WorkoutLogger = ({ onBack, editData = null, config = null }) => {
           </div>
         </div>
       </div>
-
-      {rest.active && <RestTimerBar {...rest} onAdjust={rest.adjust} onDismiss={rest.dismiss}
-        className="fixed inset-x-0 mx-3 bottom-[calc(4.5rem+var(--safe-bottom))] z-[140] md:bottom-3 md:max-w-[696px] md:mx-auto" />}
 
       <ExerciseLibrary
         isOpen={showLibrary}

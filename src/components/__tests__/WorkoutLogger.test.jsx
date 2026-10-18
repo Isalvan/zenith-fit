@@ -34,9 +34,9 @@ describe('borrador del registro', () => {
     vi.useFakeTimers();
     render(<Navigation />);
     fireEvent.change(document.getElementById('input-weight-1-0'), { target: { value: '60' } });
-    expect(screen.queryByTestId('rest-timer-bar')).toBeNull();
+    expect(screen.getByTestId('rest-timer-bar').dataset.state).toBe('idle');
     fireEvent.change(document.getElementById('input-reps-1-0'), { target: { value: '10' } });
-    expect(screen.getByTestId('rest-timer-bar')).toBeTruthy();
+    expect(screen.getByTestId('rest-timer-bar').dataset.state).toBe('resting');
     const completedAt = JSON.parse(localStorage.getItem('zenith_workout_draft')).exercises[0].sets[0].completedAt;
     act(() => vi.advanceTimersByTime(5000));
     fireEvent.change(document.getElementById('input-rpe-1-0'), { target: { value: '8' } });
@@ -85,7 +85,7 @@ describe('borrador del registro', () => {
     const exercises = [{ ...draft.exercises[0], sets: [{ setKind: 'dropset', weight: 60, reps: 10, drops: [{ id: 'd1', weight: 40, reps: '' }] }] }];
     localStorage.setItem('zenith_workout_draft', JSON.stringify({ ...draft, exercises }));
     render(<Navigation />);
-    expect(screen.queryByTestId('rest-timer-bar')).toBeNull();
+    expect(screen.getByTestId('rest-timer-bar').dataset.state).toBe('idle');
     fireEvent.change(screen.getAllByRole('spinbutton')[4], { target: { value: '8' } });
     expect(screen.getByRole('timer').textContent).toBe('0:00 / 2:30');
     act(() => vi.advanceTimersByTime(5000));
@@ -100,7 +100,7 @@ describe('borrador del registro', () => {
     fireEvent.click(screen.getByText('Press banca'));
     fireEvent.change(screen.getAllByPlaceholderText('0')[0], { target: { value: '60' } });
     fireEvent.change(document.getElementById('focus-reps'), { target: { value: '10' } });
-    expect(screen.getByTestId('rest-timer-bar')).toBeTruthy();
+    expect(screen.getByTestId('rest-timer-bar').dataset.state).toBe('resting');
   });
 
   it('confirma el descarte, borra el borrador y vuelve a Hoy', () => {
