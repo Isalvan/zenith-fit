@@ -110,6 +110,14 @@ describeWithEmulator('firestore.rules Web Push', () => {
         await assertFails(getDoc(foreign));
         await assertFails(setDoc(foreign, { timeZone: 'UTC' }));
     });
+    it('el peso guardado como texto corto (formularios antiguos) no bloquea los ajustes', async () => {
+        const ref = doc(as(), 'user_settings', ownerId);
+        await assertSucceeds(setDoc(ref, { weight: '80', notificationEnabled: false }));
+        await assertSucceeds(setDoc(ref, { notificationEnabled: true, timeZone: 'Europe/Madrid' }, { merge: true }));
+        await assertSucceeds(updateDoc(ref, { weight: 81.5 }));
+        await assertFails(updateDoc(ref, { weight: 'x'.repeat(21) }));
+        await assertFails(updateDoc(ref, { weight: 1001 }));
+    });
     it('notification_state solo lo lee el dueño y ningún cliente puede escribirlo ni borrarlo', async () => {
         await testEnv.withSecurityRulesDisabled(async ctx => {
             await setDoc(doc(ctx.firestore(), 'notification_state', ownerId), { lastReminderOn: '2026-10-18' });
