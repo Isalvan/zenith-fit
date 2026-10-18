@@ -15,6 +15,7 @@ import ReportBuilder from './settings/ReportBuilder';
 import LibraryManager from './settings/LibraryManager';
 import { useToast } from './ui/Toast';
 import { getCanonicalDisplayName, resolveExercise } from '../utils/exerciseResolution';
+import { getTimeZone } from '../utils/pushSubscription';
 
 const ExportView = () => {
   const toast = useToast();
@@ -87,6 +88,7 @@ const ExportView = () => {
               notificationEnabled,
               notificationTime,
               notificationDays,
+              timeZone: getTimeZone(),
               mcpKey: deleteField(), // Delete legacy plaintext key if exists
               updatedAt: new Date()
           }, { merge: true });
