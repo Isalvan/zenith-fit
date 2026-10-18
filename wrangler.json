@@ -7,6 +7,10 @@
     "nodejs_compat"
   ],
   "vars": {
-    "FIREBASE_PROJECT_ID": "zenithfit-gym"
-  }
+    "FIREBASE_PROJECT_ID": "zenithfit-gym",
+    "FIREBASE_WEB_API_KEY": "AIzaSyAmEpD_ViF1o09_HKYInclTV4BRmhy6Hg0",
+    "VAPID_PUBLIC_KEY": "BAjbF5VZiXiTmqGLUVsDjJaVrFj14Rc7P4MLz3NjlBM8JOKeD-70x_DeAC4iylCdN8QM7y3GKyM85kRlvb7E-94",
+    "VAPID_SUBJECT": "https://zenithfit-gym.web.app"
+  },
+  "triggers": { "crons": ["*/5 * * * *"] }
 }

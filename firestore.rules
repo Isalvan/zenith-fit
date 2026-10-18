@@ -133,7 +133,7 @@ service cloud.firestore {
     // User Settings schema validation
     function isValidUserSettingsData(uid) {
       let data = request.resource.data;
-      return data.keys().hasOnly(['height', 'weight', 'targetWeight', 'birthDate', 'goal', 'availableDays', 'weeklyTarget', 'injuries', 'description', 'effortScale', 'updatedAt', 'mcpKey', 'mcpCreatedAt', 'mcpRevokedAt', 'exportOptions', 'unit', 'theme', 'createdAt', 'notificationEnabled', 'notificationTime', 'notificationDays'])
+      return data.keys().hasOnly(['height', 'weight', 'targetWeight', 'birthDate', 'goal', 'availableDays', 'weeklyTarget', 'injuries', 'description', 'effortScale', 'updatedAt', 'mcpKey', 'mcpCreatedAt', 'mcpRevokedAt', 'exportOptions', 'unit', 'theme', 'createdAt', 'notificationEnabled', 'notificationTime', 'notificationDays', 'timeZone'])
           && isNumOrStr(data, 'height', 300, 20)
           && isOptNum(data, 'weight', 0, 1000)
           && isOptNum(data, 'targetWeight', 0, 1000)
@@ -149,7 +149,31 @@ service cloud.firestore {
           && isOptStr(data, 'theme', 0, 50)
           && (!('notificationEnabled' in data) || data.notificationEnabled == null || data.notificationEnabled is bool)
           && isOptStr(data, 'notificationTime', 0, 20)
+          && isOptStr(data, 'timeZone', 0, 64)
           && isOptList(data, 'notificationDays', 0, 7);
+    }
+
+    function isValidPushSubscription() {
+      let data = request.resource.data;
+      return data.keys().hasOnly(['endpoint', 'keys', 'userAgent', 'createdAt', 'updatedAt'])
+          && isStr(data.endpoint, 1, 1000)
+          && isMap(data.keys)
+          && data.keys.keys().hasOnly(['p256dh', 'auth'])
+          && isStr(data.keys.p256dh, 1, 200)
+          && isStr(data.keys.auth, 1, 100)
+          && isStr(data.userAgent, 0, 300)
+          && data.createdAt is timestamp
+          && data.updatedAt is timestamp;
+    }
+
+    match /push_subscriptions/{uid}/devices/{deviceId} {
+      allow read, delete: if isDocOwner(uid);
+      allow create, update: if isDocOwner(uid) && isSafeWrite() && isValidPushSubscription();
+    }
+
+    match /notification_state/{uid} {
+      allow read: if isDocOwner(uid);
+      allow write: if false;
     }
 
     // Weekly Plan schema validation

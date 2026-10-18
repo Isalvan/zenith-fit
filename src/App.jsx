@@ -63,7 +63,7 @@ const ViewLoadingFallback = () => (
 
 function App() {
   const { user, loading } = useAuth();
-  useNotifications();
+  useNotifications(user);
   const [currentView, setCurrentView] = useState(() => {
     try {
       const draft = localStorage.getItem('zenith_workout_draft');

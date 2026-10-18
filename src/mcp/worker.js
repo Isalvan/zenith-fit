@@ -17,6 +17,7 @@ import { ZenithMcpService, ZENITH_MCP_TOOLS, READ_TOOL_NAMES } from './zenithMcp
 import { MCP_SCOPES, requiredScopeForTool } from './tokenUtils.js';
 import { createRateLimiter } from './rateLimiter.js';
 import { OAuthServer, SUPPORTED_SCOPES } from './oauth/oauthServer.js';
+import { runPushReminders, sendToDevices, TEST_PAYLOAD } from './pushReminders.js';
 
 export function createMcpServer(service, fixedAuthContext = null) {
   const server = new Server(
@@ -117,23 +118,38 @@ function resolveDb(env) {
  */
 export function createWorker(deps = {}) {
   const now = deps.now || (() => Date.now());
+  const getDb = env => deps.db || resolveDb(env).db;
+  const pushOptions = () => ({ now: now(), fetchFn: deps.fetchFn || fetch, sendPush: deps.sendPush });
 
   return {
+    async scheduled(_controller, env = {}, ctx = {}) {
+      const task = Promise.resolve().then(() => runPushReminders(getDb(env), env, pushOptions()));
+      ctx.waitUntil?.(task);
+      return task;
+    },
     async fetch(request, env = {}) {
       const url = new URL(request.url);
       const issuer = (env.PUBLIC_ORIGIN || url.origin).replace(/\/$/, '');
       const appUrl = (env.APP_URL || DEFAULT_APP_URL).replace(/\/$/, '');
       const path = url.pathname.replace(/\/+$/, '') || '/';
 
+      const pushCors = {
+        'Access-Control-Allow-Methods': 'POST, OPTIONS',
+        'Access-Control-Allow-Headers': 'Content-Type', Vary: 'Origin'
+      };
+      if (['https://zenithfit-gym.web.app', 'http://localhost:5199'].includes(request.headers.get('Origin'))) {
+        pushCors['Access-Control-Allow-Origin'] = request.headers.get('Origin');
+      }
+
       if (request.method === 'OPTIONS') {
-        return new Response(null, { status: 204, headers: MCP_CORS });
+        return new Response(null, { status: 204, headers: path === '/push/test' ? pushCors : MCP_CORS });
       }
 
       if (path === '/' || path === '/health') {
         return jsonResponse({ status: 'healthy', server: 'zenith-mcp', version: '2.1.0', timestamp: new Date().toISOString() }, 200, { 'Access-Control-Allow-Origin': '*' });
       }
 
-      const known = ['/mcp', '/register', '/authorize', '/authorize/complete', '/token',
+      const known = ['/mcp', '/register', '/authorize', '/authorize/complete', '/token', '/push/test',
         '/.well-known/oauth-protected-resource', '/.well-known/oauth-protected-resource/mcp',
         '/.well-known/oauth-authorization-server'];
       if (!known.includes(path)) return new Response('Not Found', { status: 404 });
@@ -142,7 +158,31 @@ export function createWorker(deps = {}) {
       const ipCheck = ipLimiter.check(`ip:${clientIp}`);
       if (!ipCheck.allowed) {
         console.warn(JSON.stringify({ event: 'mcp_rate_limited', scope: 'ip' }));
-        return tooManyRequests(null, ipCheck.retryAfterSec);
+        const response = tooManyRequests(null, ipCheck.retryAfterSec);
+        if (path !== '/push/test') return response;
+        return new Response(response.body, { status: 429, headers: { ...pushCors, 'Content-Type': 'application/json', 'Retry-After': String(ipCheck.retryAfterSec) } });
+      }
+
+      if (path === '/push/test') {
+        const reply = (body, status = 200) => jsonResponse(body, status, pushCors);
+        if (request.method !== 'POST') return reply({ error: 'invalid_request' }, 405);
+        const body = await request.json().catch(() => null);
+        if (typeof body?.idToken !== 'string' || !body.idToken) return reply({ error: 'invalid_request' }, 400);
+        try {
+          const fetchFn = deps.fetchFn || fetch;
+          const lookup = await fetchFn(`https://identitytoolkit.googleapis.com/v1/accounts:lookup?key=${encodeURIComponent(env.FIREBASE_WEB_API_KEY)}`, {
+            method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ idToken: body.idToken })
+          });
+          if (!lookup.ok) return reply({ error: 'unauthorized' }, 401);
+          const uid = (await lookup.json()).users?.[0]?.localId;
+          if (typeof uid !== 'string' || !uid || uid.includes('/')) return reply({ error: 'unauthorized' }, 401);
+          const result = await sendToDevices(getDb(env), uid, TEST_PAYLOAD, env, pushOptions());
+          console.log(JSON.stringify({ event: 'push_test', userId: uid, ...result }));
+          return reply(result);
+        } catch {
+          console.error(JSON.stringify({ event: 'push_test', error: 'push_test_failed' }));
+          return reply({ error: 'server_error' }, 500);
+        }
       }
 
       let db;

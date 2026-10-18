@@ -10,6 +10,8 @@ import { useToast } from '../ui/Toast';
 import { useConfirm } from '../ui/ConfirmDialog';
 import { generateMcpTokenPair, MCP_SCOPES, MAX_TOKEN_LIFETIME_DAYS } from '../../mcp/tokenUtils';
 import { COLLECTIONS } from '../../db/models';
+import { getTimeZone, isPushSupported, subscribeToPush, unsubscribeFromPush } from '../../utils/pushSubscription';
+import { PUSH_API_URL } from '../../utils/pushConfig';
 
 const DAYS = [
     { id: 1, label: 'L' },
@@ -44,6 +46,7 @@ const UserProfileSettings = ({
   const [loadingTokens, setLoadingTokens] = useState(true);
   const [allowWrite, setAllowWrite] = useState(false);
   const [connectedApps, setConnectedApps] = useState([]);
+  const [pushBusy, setPushBusy] = useState(false);
 
   const fetchActiveTokens = async () => {
     if (!auth.currentUser) return;
@@ -78,19 +81,53 @@ const UserProfileSettings = ({
   }, []);
 
   const handleToggleNotifications = async () => {
-    if (!notificationEnabled) {
-      if ('Notification' in window) {
+    if (!auth.currentUser || pushBusy) return;
+    if (!notificationEnabled && !isPushSupported()) {
+      toast('Este navegador no admite notificaciones. En iPhone, añade Zenith a la pantalla de inicio.', 'warning');
+      return;
+    }
+    setPushBusy(true);
+    try {
+      const uid = auth.currentUser.uid;
+      const enabled = !notificationEnabled;
+      if (enabled) {
         const permission = await Notification.requestPermission();
-        if (permission === 'granted') {
-          setNotificationEnabled(true);
-        } else {
+        if (permission !== 'granted') {
           toast('Se requiere permiso para las notificaciones.', 'warning');
+          return;
         }
+        await subscribeToPush(uid);
       } else {
-        toast('Este navegador no soporta notificaciones.', 'warning');
+        await unsubscribeFromPush(uid);
       }
-    } else {
-      setNotificationEnabled(false);
+      await setDoc(doc(db, 'user_settings', uid), {
+        notificationEnabled: enabled, notificationTime, notificationDays,
+        timeZone: getTimeZone(), updatedAt: serverTimestamp()
+      }, { merge: true });
+      setNotificationEnabled(enabled);
+    } catch {
+      toast('No se pudieron actualizar las notificaciones.', 'error');
+    } finally {
+      setPushBusy(false);
+    }
+  };
+
+  const handleTestPush = async () => {
+    if (!auth.currentUser || pushBusy) return;
+    setPushBusy(true);
+    try {
+      const idToken = await auth.currentUser.getIdToken();
+      if (!PUSH_API_URL.startsWith('https://')) throw new Error('Falta configurar el Worker.');
+      const response = await fetch(`${PUSH_API_URL.replace(/\/$/, '')}/push/test`, {
+        method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ idToken })
+      });
+      if (!response.ok) throw new Error('Error al enviar la prueba.');
+      const { sent, failed, removed } = await response.json();
+      toast(`Prueba: ${sent} enviadas, ${failed} fallidas, ${removed} suscripciones caducadas eliminadas.`, sent ? 'success' : 'warning');
+    } catch {
+      toast('No se pudo enviar la notificación de prueba.', 'error');
+    } finally {
+      setPushBusy(false);
     }
   };
 
@@ -346,7 +383,7 @@ const UserProfileSettings = ({
         </div>
 
         <div className="space-y-8">
-            <div className="flex items-center justify-between p-4 rounded-2xl bg-surface border border-line">
+            <div className="flex flex-wrap items-center justify-between gap-3 p-4 rounded-2xl bg-surface border border-line">
                 <div className="flex items-center gap-4">
                     <div className={`p-3 rounded-xl transition-colors ${notificationEnabled ? 'bg-accent/20 text-accent' : 'bg-surface-2 text-ink-3'}`}>
                         {notificationEnabled ? <Bell size={20} /> : <BellOff size={20} />}
@@ -358,6 +395,10 @@ const UserProfileSettings = ({
                 </div>
                 <button
                   onClick={handleToggleNotifications}
+                  disabled={pushBusy}
+                  aria-label="Activar notificaciones"
+                  role="switch"
+                  aria-checked={notificationEnabled}
                   className={`w-12 h-6 rounded-full transition-all relative ${notificationEnabled ? 'bg-accent' : 'bg-surface-3'}`}
                 >
                     <motion.div
@@ -365,6 +406,12 @@ const UserProfileSettings = ({
                       className="absolute top-1 w-4 h-4 bg-white rounded-full shadow-lg"
                     />
                 </button>
+                {notificationEnabled && (
+                  <button onClick={handleTestPush} disabled={pushBusy}
+                    className="min-h-11 px-3 text-xs font-semibold text-accent disabled:opacity-50">
+                    Enviar prueba
+                  </button>
+                )}
             </div>
 
             <AnimatePresence>

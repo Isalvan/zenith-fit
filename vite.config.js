@@ -39,6 +39,7 @@ export default defineConfig({
         ]
       },
       workbox: {
+        importScripts: ['push-sw.js'],
         globPatterns: ['**/*.{js,css,html,svg,png,ico,woff2}'],
         // Sin uso en la app: no merece ocupar 1 MB de la caché inicial
         globIgnores: ['**/flowt-logo.png'],

@@ -43,6 +43,88 @@ const validProtection = (overrides = {}) => ({
     ...overrides
 });
 
+describeWithEmulator('firestore.rules Web Push', () => {
+    let testEnv;
+    beforeAll(async () => {
+        testEnv = await rulesTesting.initializeTestEnvironment({
+            projectId: 'zenithfit-rules-test', firestore: { rules: await readFile('firestore.rules', 'utf8') }
+        });
+    });
+    beforeEach(async () => { await testEnv.clearFirestore(); });
+    afterAll(async () => { await testEnv?.cleanup(); });
+    const as = (uid = ownerId) => testEnv.authenticatedContext(uid, googleClaims).firestore();
+    const device = database => doc(database, 'push_subscriptions', ownerId, 'devices', 'a'.repeat(40));
+    const valid = () => ({
+        endpoint: 'https://push.example.net/device', keys: { p256dh: 'public', auth: 'secret' },
+        userAgent: 'Browser', createdAt: serverTimestamp(), updatedAt: serverTimestamp()
+    });
+
+    it('el dueño puede crear, leer, listar, actualizar y borrar dispositivos', async () => {
+        const database = as();
+        await assertSucceeds(setDoc(device(database), valid()));
+        await assertSucceeds(getDoc(device(database)));
+        await assertSucceeds(getDocs(collection(database, 'push_subscriptions', ownerId, 'devices')));
+        await assertSucceeds(updateDoc(device(database), { userAgent: 'Updated', updatedAt: serverTimestamp() }));
+        await assertSucceeds(deleteDoc(device(database)));
+    });
+    it('otro usuario y un cliente anónimo no pueden acceder ni escribir', async () => {
+        await assertSucceeds(setDoc(device(as()), valid()));
+        for (const database of [as('other-user'), testEnv.unauthenticatedContext().firestore()]) {
+            await assertFails(getDoc(device(database)));
+            await assertFails(getDocs(collection(database, 'push_subscriptions', ownerId, 'devices')));
+            await assertFails(setDoc(device(database), valid()));
+            await assertFails(updateDoc(device(database), { userAgent: 'Other' }));
+            await assertFails(deleteDoc(device(database)));
+        }
+    });
+    it('rechaza campos extra, tipos incorrectos y tamaños excesivos también en actualizaciones', async () => {
+        const ref = device(as());
+        for (const changes of [
+            { extra: true }, { role: 'admin' }, { endpoint: 12 }, { endpoint: 'x'.repeat(1001) },
+            { keys: { p256dh: 'x', auth: 'y', extra: true } },
+            { keys: { p256dh: 'x'.repeat(201), auth: 'y' } },
+            { keys: { p256dh: 'x', auth: 'y'.repeat(101) } },
+            { keys: { p256dh: 'x', auth: 12 } }, { userAgent: 'x'.repeat(301) },
+            { userAgent: false }, { createdAt: 'today' }, { updatedAt: null }
+        ]) await assertFails(setDoc(ref, { ...valid(), ...changes }));
+        await assertSucceeds(setDoc(ref, valid()));
+        await assertFails(updateDoc(ref, { extra: true }));
+        await assertFails(updateDoc(ref, { keys: { p256dh: 'x', auth: 'y', extra: 1 } }));
+    });
+    it('acepta los límites exactos y exige todos los campos de la suscripción', async () => {
+        await assertSucceeds(setDoc(device(as()), { ...valid(), endpoint: 'x'.repeat(1000), keys: { p256dh: 'x'.repeat(200), auth: 'y'.repeat(100) }, userAgent: 'x'.repeat(300) }));
+        for (const key of ['endpoint', 'keys', 'userAgent', 'createdAt', 'updatedAt']) {
+            const data = valid();
+            delete data[key];
+            await assertFails(setDoc(device(as()), data));
+        }
+    });
+    it('timeZone admite hasta 64 caracteres solo para el dueño sin campos adicionales', async () => {
+        const ref = doc(as(), 'user_settings', ownerId);
+        await assertSucceeds(setDoc(ref, { notificationEnabled: true, timeZone: 'Europe/Madrid' }));
+        await assertSucceeds(updateDoc(ref, { timeZone: 'x'.repeat(64) }));
+        await assertFails(updateDoc(ref, { timeZone: 'x'.repeat(65) }));
+        await assertFails(updateDoc(ref, { timeZone: 12 }));
+        await assertFails(updateDoc(ref, { lastReminderOn: '2026-10-18' }));
+        const foreign = doc(as('other-user'), 'user_settings', ownerId);
+        await assertFails(getDoc(foreign));
+        await assertFails(setDoc(foreign, { timeZone: 'UTC' }));
+    });
+    it('notification_state solo lo lee el dueño y ningún cliente puede escribirlo ni borrarlo', async () => {
+        await testEnv.withSecurityRulesDisabled(async ctx => {
+            await setDoc(doc(ctx.firestore(), 'notification_state', ownerId), { lastReminderOn: '2026-10-18' });
+        });
+        await assertSucceeds(getDoc(doc(as(), 'notification_state', ownerId)));
+        await assertFails(getDoc(doc(as('other-user'), 'notification_state', ownerId)));
+        for (const database of [as(), as('other-user'), testEnv.unauthenticatedContext().firestore()]) {
+            const ref = doc(database, 'notification_state', ownerId);
+            await assertFails(setDoc(ref, { lastReminderOn: '2026-10-19' }));
+            await assertFails(updateDoc(ref, { lastReminderOn: '2026-10-19' }));
+            await assertFails(deleteDoc(ref));
+        }
+    });
+});
+
 describeWithEmulator('firestore.rules penalty mirror', () => {
     let testEnv;
     beforeAll(async () => {
