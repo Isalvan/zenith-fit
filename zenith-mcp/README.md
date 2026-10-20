@@ -6,6 +6,26 @@ Permite consultar entrenamientos, registrar rutinas, analizar volumen y evoluci�
 
 ---
 
+## Escritura de entrenamientos
+
+Las tres herramientas requieren scope `write`. Ninguna guarda `totalVolume` ni `mcpModified`.
+
+- `log_workout`: `requestId?`, `date?` (YYYY-MM-DD o ISO; por defecto ahora), `sessionType?` (`strength` o `cardio`), `name?`, `startTime?`/`endTime?` (HH:mm), `notes?`. Fuerza requiere `exercises` no vacío; cardio requiere `cardioStats` con `type` y `duration`. `requestId` evita duplicados por usuario. La escala de esfuerzo procede de los ajustes (RPE por defecto).
+- `update_workout`: `workoutId`, `expectedUpdatedAt?`, cabecera opcional y `exercises` (reemplazo completo) u `operations`, nunca ambos. Cada operación lleva `op`: `replace_exercise`, `update_set`, `add_set`, `remove_set`, `add_exercise`, `remove_exercise`, `move_exercise` o `update_drop`. Índices base 0; `position` opcional inserta al final por defecto. `replace_exercise` cambia solo identidad y conserva las series intactas. `cardioStats` permite modificar métricas parciales de cardio. Devuelve el entreno completo en `structured.workout`.
+- `delete_workout`: `workoutId`, `expectedUpdatedAt?`. **El cliente debe confirmar con el usuario antes de borrar.** Devuelve una copia completa en `structured.workout` para recrearlo.
+
+Edición y borrado comprueban propiedad (403), existencia (404) y versión mediante `updateTime` (409 ante cambios concurrentes). `expectedUpdatedAt` desfasado también devuelve 409. Las operaciones son atómicas y se validan antes de escribir; máximo 50 ejercicios y 30 series por ejercicio. `id`, `userId` y `createdAt` son inmutables.
+
+```json
+{
+  "workoutId": "ID_DEL_ENTRENO",
+  "operations": [
+    { "op": "replace_exercise", "exerciseIndex": 0, "exerciseId": "flat-db-press" },
+    { "op": "update_set", "exerciseIndex": 0, "setIndex": 1, "reps": 10, "rpe": 8 }
+  ]
+}
+```
+
 ## 🌟 Arquitectura y Mejoras de Seguridad
 
 1. **Sin cuentas de servicio distribuidas en clientes**:

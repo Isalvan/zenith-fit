@@ -14,7 +14,7 @@ export const DEFAULT_TOKEN_SCOPES = [MCP_SCOPES.READ];
 export const MAX_TOKEN_LIFETIME_DAYS = 90;
 
 /** Tools that modify data. Every other tool only needs the read scope. */
-export const WRITE_TOOLS = new Set(['create_routine', 'update_routine']);
+export const WRITE_TOOLS = new Set(['create_routine', 'update_routine', 'log_workout', 'update_workout', 'delete_workout']);
 
 /**
  * Scope a tool requires. Unknown tools default to WRITE so a new mutating tool
