@@ -50,7 +50,13 @@ async function validatePlan(db, value, userId, validateReferences = true) {
     }
   }
   for (let w = 0; w < count; w++) weeks[w] ??= Object.fromEntries(Array.from({ length: 7 }, (_, d) => [d, null]));
-  if (validateReferences) for (const routineId of routineIds) await owned(db, `routines/${routineId}`, userId);
+  for (const routineId of routineIds) {
+    if (validateReferences) await owned(db, `routines/${routineId}`, userId);
+    else {
+      const routine = await db.getDocument(`routines/${routineId}`);
+      if (routine && routine.userId !== userId) throw fail('La rutina no pertenece al usuario autenticado.', 403);
+    }
+  }
   return { weeksCount: count, weeks, startDate: value.startDate, manualActiveWeek: value.manualActiveWeek };
 }
 async function writePlan(db, userId, snap, data, replace = false) {

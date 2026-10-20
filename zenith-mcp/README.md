@@ -6,15 +6,92 @@ Permite consultar entrenamientos, registrar rutinas, analizar volumen y evoluci�
 
 ---
 
-## Escritura de entrenamientos
+## Herramientas disponibles
 
-Las tres herramientas requieren scope `write`. Ninguna guarda `totalVolume` ni `mcpModified`.
+El servidor MCP ofrece 31 herramientas organizadas en 7 grupos funcionales. Las herramientas de escritura requieren un token con scope `write` y están estrictamente protegidas:
 
-- `log_workout`: `requestId?`, `date?` (YYYY-MM-DD o ISO; por defecto ahora), `sessionType?` (`strength` o `cardio`), `name?`, `startTime?`/`endTime?` (HH:mm), `notes?`. Fuerza requiere `exercises` no vacío; cardio requiere `cardioStats` con `type` y `duration`. `requestId` evita duplicados por usuario. La escala de esfuerzo procede de los ajustes (RPE por defecto).
-- `update_workout`: `workoutId`, `expectedUpdatedAt?`, cabecera opcional y `exercises` (reemplazo completo) u `operations`, nunca ambos. Cada operación lleva `op`: `replace_exercise`, `update_set`, `add_set`, `remove_set`, `add_exercise`, `remove_exercise`, `move_exercise` o `update_drop`. Índices base 0; `position` opcional inserta al final por defecto. `replace_exercise` cambia solo identidad y conserva las series intactas. `cardioStats` permite modificar métricas parciales de cardio. Devuelve el entreno completo en `structured.workout`.
-- `delete_workout`: `workoutId`, `expectedUpdatedAt?`. **El cliente debe confirmar con el usuario antes de borrar.** Devuelve una copia completa en `structured.workout` para recrearlo.
 
-Edición y borrado comprueban propiedad (403), existencia (404) y versión mediante `updateTime` (409 ante cambios concurrentes). `expectedUpdatedAt` desfasado también devuelve 409. Las operaciones son atómicas y se validan antes de escribir; máximo 50 ejercicios y 30 series por ejercicio. `id`, `userId` y `createdAt` son inmutables.
+
+
+
+### Entrenos
+
+| Herramienta | Tipo | Para qué sirve | Parámetros principales |
+|---|---|---|---|
+| `get_fitness_history` | Lectura | Obtiene el historial de entrenamientos con desglose completo de series, dropsets, cardio, tiempos y notas, aplicando límites defensivos y filtros de fecha. | `limit` (opcional, 1..100, default 20), `startDate` (opcional, ISO o YYYY-MM-DD), `endDate` (opcional, ISO o YYYY-MM-DD), `cursor` (opcional, ID del último entreno para paginación estable). |
+| `log_workout` | Escritura | Guarda un nuevo entrenamiento de fuerza (requiere lista `exercises` no vacía) o de cardio (requiere `cardioStats`). | `sessionType` (opcional: `strength` o `cardio`, default `strength`), `exercises` (requerido en fuerza, hasta 50 ejercicios con series), `cardioStats` (requerido en cardio: `type`, `duration`, y opcionales `distance`, `calories`, `heartRate`, `steps`), `name` (opcional), `date` (opcional, YYYY-MM-DD o ISO), `startTime`/`endTime` (opcionales, HH:mm), `notes` (opcional), `requestId` (opcional, evita duplicados). |
+| `update_workout` | Escritura | Edita la cabecera y el contenido de un entrenamiento mediante reemplazo completo de `exercises` o mediante una lista atómica de `operations` (nunca ambos a la vez). | `workoutId` (obligatorio), `expectedUpdatedAt` (opcional), cabecera (`name`, `date`, `startTime`, `endTime`, `notes`, `cardioStats`), y bien `exercises` (reemplazo completo) o bien `operations` (lista de operaciones: `replace_exercise`, `update_set`, `add_set`, `remove_set`, `add_exercise`, `remove_exercise`, `move_exercise`, `update_drop`). |
+| `delete_workout` | Escritura | Borra un entrenamiento propio previa confirmación del usuario y devuelve una copia completa del documento eliminado para poder recrearlo. | `workoutId` (obligatorio), `expectedUpdatedAt` (opcional). |
+| `merge_workouts` | Escritura | Fusiona dos entrenamientos propios combinando y alineando series y ejercicios por volumen, conservando los originales por defecto o eliminándolos previa confirmación. | `workoutIds` (obligatorio, array de 2 IDs), `deleteOriginals` (opcional, default false), `name` (opcional), `expectedUpdatedAt` (opcional, mapa de `workoutId` a `updatedAt`), `dateChoice` (`A`, `B`, `custom`), `customDate` (opcional), `startTimeChoice` (`A`, `B`), `endTimeChoice` (`A`, `B`), `notesChoice` (`A`, `B`, `both`, `custom`), `customNotes` (opcional). |
+
+### Ejercicios
+
+| Herramienta | Tipo | Para qué sirve | Parámetros principales |
+|---|---|---|---|
+| `get_exercise_catalog` | Lectura | Consulta el catálogo unificado de ejercicios base y personalizados del usuario con nombres canónicos, grupo muscular, tipo y alternativas. | `category` (opcional, filtro por grupo muscular), `search` (opcional, término de búsqueda). |
+| `create_custom_exercise` | Escritura | Crea un ejercicio personalizado en la biblioteca del usuario, rechazando nombres duplicados al normalizar tildes, espacios y mayúsculas. | `name` (obligatorio, 1..60 caracteres), `muscle` (obligatorio: `PECHO`, `ESPALDA`, `PIERNAS`, `HOMBROS`, `BRAZOS`, `CORE`, `OTROS`), `type` (obligatorio: `BARRA`, `MANCUERNA`, `MÁQUINA`, `CABLE`, `PESO CORPORAL`, `KETTLEBELL`, `BANDA`), `requestId` (opcional, evita duplicados). |
+| `update_custom_exercise` | Escritura | Edita los metadatos de un ejercicio en la biblioteca personalizada mediante `exerciseDocId` sin modificar las copias históricas en entrenos o rutinas. | `exerciseDocId` (obligatorio), `expectedUpdatedAt` (opcional), `name` (opcional), `muscle` (opcional), `type` (opcional). |
+| `delete_custom_exercise` | Escritura | Borra un ejercicio personalizado de la biblioteca previa confirmación del usuario, conservando copias y referencias en entrenos y rutinas, y devuelve una copia completa. | `exerciseDocId` (obligatorio), `expectedUpdatedAt` (opcional). |
+
+### Rutinas y plan semanal
+
+| Herramienta | Tipo | Para qué sirve | Parámetros principales |
+|---|---|---|---|
+| `get_routines` | Lectura | Obtiene las rutinas guardadas del usuario con la lista detallada de ejercicios, alternativas, series y dropsets. | Ninguno. |
+| `create_routine` | Escritura | Crea una nueva rutina de entrenamiento validando y sanitizando rigurosamente sus ejercicios y series. | `name` (obligatorio, 1..100 caracteres), `exercises` (obligatorio, lista de ejercicios con series), `requestId` (opcional, evita duplicados). |
+| `update_routine` | Escritura | Actualiza una rutina existente comprobando atómicamente la propiedad y versión del documento. | `routineId` (obligatorio), `name` (obligatorio), `exercises` (obligatorio), `expectedUpdatedAt` (opcional). |
+| `delete_routine` | Escritura | Borra una rutina propia previa confirmación del usuario, conservando sus referencias en el plan semanal y plantillas, y devuelve una copia completa. | `routineId` (obligatorio), `expectedUpdatedAt` (opcional). |
+| `get_weekly_plan` | Lectura | Lee el plan semanal activo (días 0..6, donde 0 es domingo) y las plantillas guardadas con sus IDs, versiones y nombres de rutinas asignadas. | Ninguno. |
+| `update_weekly_plan` | Escritura | Actualiza el ciclo de entrenamiento de 1 a 12 semanas, la fecha de inicio o las asignaciones de rutinas por día (reemplazando el mapa completo). | `weeksCount` (opcional, 1..12), `weeks` (opcional, mapa de semanas 0..11 a días 0..6 con `routineId` o `null` para descanso), `startDate` (opcional, YYYY-MM-DD), `manualActiveWeek` (opcional, 0..11 o `null`), `expectedUpdatedAt` (opcional). |
+| `save_weekly_template` | Escritura | Guarda como plantilla reutilizable una copia del plan semanal actual con nombre, semanas y asignaciones. | `name` (obligatorio, 1..200 caracteres), `requestId` (opcional, evita duplicados), `expectedUpdatedAt` (opcional). |
+| `apply_weekly_template` | Escritura | Activa una plantilla propia reemplazando el plan activo, reiniciando el ciclo desde hoy y restableciendo la semana activa previa confirmación del usuario. | `templateId` (obligatorio), `expectedUpdatedAt` (opcional, del plan actual), `expectedTemplateUpdatedAt` (opcional, de la plantilla). |
+| `delete_weekly_template` | Escritura | Borra una plantilla propia previa confirmación del usuario sin modificar el plan activo y devuelve una copia completa de la plantilla eliminada. | `templateId` (obligatorio), `expectedUpdatedAt` (opcional). |
+
+### Peso
+
+| Herramienta | Tipo | Para qué sirve | Parámetros principales |
+|---|---|---|---|
+| `get_weight_history` | Lectura | Obtiene el historial de mediciones de peso corporal registradas por el usuario, ordenadas cronológicamente de forma descendente con notas. | `limit` (opcional, 1..100, default 30). |
+| `log_weight` | Escritura | Registra peso en kg redondeado a una décima para una fecha concreta (por defecto hoy en Europe/Madrid), sobrescribiendo la entrada si ya existe ese día. | `weight` (obligatorio, > 0 y <= 1000 kg), `date` (opcional, YYYY-MM-DD, no admite fechas futuras), `note` (opcional, hasta 1000 caracteres), `expectedUpdatedAt` (opcional). |
+| `update_weight_entry` | Escritura | Edita un registro de pesaje propio existente para una fecha determinada conservando los campos no enviados. | `date` (obligatorio, YYYY-MM-DD), `weight` (opcional), `note` (opcional), `expectedUpdatedAt` (opcional). |
+| `delete_weight_entry` | Escritura | Borra un registro de pesaje previa confirmación del usuario y devuelve una copia completa del pesaje eliminado. | `date` (obligatorio, YYYY-MM-DD), `expectedUpdatedAt` (opcional). |
+
+### Perfil
+
+| Herramienta | Tipo | Para qué sirve | Parámetros principales |
+|---|---|---|---|
+| `get_user_profile` | Lectura | Obtiene el perfil físico del usuario (edad calculada, peso báscula vs peso ajustes, altura, disponibilidad, lesiones y objetivos). | Ninguno. |
+| `update_user_profile` | Escritura | Edita datos físicos y de entrenamiento del perfil (al enviar `availableDays` se debe enviar también `weeklyTarget` igual a su longitud). | `expectedUpdatedAt` (opcional), `height`, `weight`, `targetWeight`, `birthDate`, `goal` (`''`, `Hipertrofia`, `Fuerza`, `Perdida de Grasa`, `Mantenimiento`, `Rendimiento`), `availableDays` (array de enteros 0..6), `weeklyTarget` (0..7), `injuries`, `description`, `effortScale` (`RPE`, `RIR`), `unit`. |
+
+### Racha y penalización
+
+| Herramienta | Tipo | Para qué sirve | Parámetros principales |
+|---|---|---|---|
+| `get_streak_protections` | Lectura | Obtiene el estado de la racha canónica actual y los días protegidos activos justificados (enfermedad, viajes, descanso). | Ninguno. |
+| `add_streak_protection` | Escritura | Crea una protección de racha para un día específico (conviene confirmación previa del usuario ya que altera la racha y posibles penalizaciones). | `date` (obligatorio, YYYY-MM-DD), `reason` (obligatorio: `sick`, `vacation`, `personal`, `other`), `notes` (opcional, hasta 500 caracteres). |
+| `update_streak_protection` | Escritura | Edita el motivo o notas de una protección de racha existente (conviene confirmación previa del usuario; omitir `notes` o enviarlo vacío las elimina). | `date` (obligatorio, YYYY-MM-DD), `reason` (obligatorio: `sick`, `vacation`, `personal`, `other`), `notes` (opcional), `expectedUpdatedAt` (opcional). |
+| `delete_streak_protection` | Escritura | Borra una protección de racha y devuelve su copia completa previa confirmación del usuario (altera la racha y las penalizaciones). | `date` (obligatorio, YYYY-MM-DD), `expectedUpdatedAt` (opcional). |
+| `get_penalty_status` | Lectura | Consulta el estado de penalizaciones, el balance semanal y los últimos días evaluados por el worker (solo lectura; nunca escribe penalizaciones). | `limit` (opcional, 1..180, default 180). |
+
+### Récords y logros
+
+| Herramienta | Tipo | Para qué sirve | Parámetros principales |
+|---|---|---|---|
+| `get_personal_records` | Lectura | Consulta los récords personales (peso máximo y 1RM estimado) por ejercicio sobre el historial hasta 1000 entrenos, excluyendo calentamientos e incluyendo dropsets. | `exercise` (opcional, ID canónico o parte del nombre), `muscle` (opcional, grupo muscular). |
+| `get_achievements` | Lectura | Consulta los logros desbloqueados por el usuario y su progreso actual según las estadísticas persistidas de la aplicación. | Ninguno. |
+
+## Garantías de escritura
+
+Todas las escrituras ejecutadas a través del servidor MCP aplican salvaguardas estrictas para mantener la consistencia de los datos y asegurar la sincronización bidireccional con la aplicación web:
+
+1. **Comprobación de propiedad (Anti-IDOR)**: Cada operación de escritura o acceso comprueba atómicamente que el documento pertenezca al `userId` autenticado. Si el documento pertenece a otro usuario se rechaza con código `403` (prohibido) y si no existe se responde con `404`, impidiendo modificar o suplantar recursos ajenos. Los campos de identidad (`id`, `userId` y `createdAt`) son estrictamente inmutables.
+2. **Control de concurrencia y versiones (`expectedUpdatedAt`)**: Las herramientas de actualización y borrado permiten enviar `expectedUpdatedAt` con la marca temporal leída previamente. Si el documento fue alterado en Firestore tras esa lectura, la petición se rechaza con código `409` (conflicto) para evitar sobreescrituras accidentales. Asimismo, las escrituras en Firestore se realizan bajo la precondición `updateTime`, lo que impide sobreescribir cambios concurrentes o recrear documentos fantasma.
+3. **Idempotencia en reintentos (`requestId`)**: Las herramientas de creación (`log_workout`, `create_routine`, `create_custom_exercise` y `save_weekly_template`) admiten un parámetro opcional `requestId` (8 a 64 caracteres `[A-Za-z0-9_-]`). Con él, el identificador del documento generado se calcula de forma determinista mediante hash SHA-256; si la petición se reintenta por problemas de red o tiempo de espera, no se duplica el recurso y se devuelve el ya creado indicando `idempotentReplay: true`.
+4. **Borrados con confirmación previa y copia de seguridad**: Las herramientas destructivas marcadas con `destructiveHint: true` (`delete_workout`, `delete_custom_exercise`, `delete_routine`, `delete_weekly_template`, `delete_weight_entry`, `delete_streak_protection`, `apply_weekly_template`, y `merge_workouts` cuando `deleteOriginals=true`) requieren que el cliente o asistente confirme explícitamente la acción con el usuario antes de proceder. Toda operación de borrado devuelve una copia íntegra del documento eliminado en la respuesta estructurada para permitir su recuperación o recreación.
+5. **Conformidad con el esquema de `firestore.rules`**: Cada escritura replica fielmente la lógica de negocio de la aplicación y respeta al detalle el esquema y las restricciones `hasOnly` impuestas por `firestore.rules`. Ninguna herramienta inyecta campos no permitidos ni omite campos requeridos, garantizando que los datos creados o modificados por el MCP puedan ser consultados y editados con normalidad desde la interfaz de usuario de ZenithFit.
+6. **Edición granular y conservación de series en `update_workout`**: En `update_workout`, las modificaciones se pueden estructurar mediante una lista ordenada de `operations` atómicas con índices base 0 idénticos a los que expone el historial (`exerciseIndex`, `setIndex`, `dropIndex`). Las operaciones soportadas son `replace_exercise`, `update_set`, `add_set`, `remove_set`, `add_exercise`, `remove_exercise`, `move_exercise` y `update_drop`. La operación `replace_exercise` sustituye la identidad del ejercicio preservando intactas todas sus series asociadas.
+
+Ejemplo de actualización granular mediante operaciones en `update_workout`:
 
 ```json
 {
@@ -25,6 +102,8 @@ Edición y borrado comprueban propiedad (403), existencia (404) y versión media
   ]
 }
 ```
+
+---
 
 ## 🌟 Arquitectura y Mejoras de Seguridad
 

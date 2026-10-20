@@ -14,7 +14,7 @@ const setFields = {
   setKind: { type: 'string', enum: ['normal', 'dropset'] }
 };
 const setSchema = { type: 'object', properties: {
-  ...setFields, targetRpe: effortInput, timestamp: { type: ['number', 'string', 'null'] },
+  ...setFields, targetRpe: effortInput, timestamp: { type: ['string', 'null'], pattern: '^([01][0-9]|2[0-3]):[0-5][0-9](:[0-5][0-9])?$' },
   completedAt: { type: ['number', 'null'] },
   drops: { type: 'array', maxItems: 14, items: dropSchema }
 } };
@@ -73,6 +73,16 @@ export function workoutTools(securityNotice) {
 
 const fail = (message, statusCode = 400) => Object.assign(new Error(message), { statusCode });
 const object = value => value && typeof value === 'object' && !Array.isArray(value);
+function safeText(value, max) {
+  const clean = sanitizeString(value, max);
+  if (/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(\.\d+)?(Z|[+-]\d{2}:\d{2})$/.test(clean)) throw fail('El texto no puede ser un timestamp ISO.');
+  return clean;
+}
+function setTimestamp(value) {
+  if (value == null) return null;
+  if (typeof value !== 'string' || !/^([01]\d|2[0-3]):[0-5]\d(?::[0-5]\d)?$/.test(value)) throw fail('timestamp debe ser HH:mm:ss o null.');
+  return value.length === 5 ? `${value}:00` : value;
+}
 function numeric(value, field, max = 1000, nullable = false) {
   if (nullable && (value === null || value === undefined || value === '')) return null;
   if (!['number', 'string'].includes(typeof value) || value === '' || !Number.isFinite(Number(value))
@@ -94,7 +104,7 @@ function headers(args) {
   const out = {};
   if (args.name !== undefined) {
     if (typeof args.name !== 'string' || !sanitizeString(args.name, 200).trim()) throw fail('name no puede estar vacío.');
-    out.name = sanitizeString(args.name, 200);
+    out.name = safeText(args.name, 200);
   }
   if (args.date !== undefined) out.date = workoutDate(args.date);
   for (const key of ['startTime', 'endTime']) {
@@ -104,7 +114,7 @@ function headers(args) {
   }
   if (args.notes !== undefined) {
     if (args.notes !== null && typeof args.notes !== 'string') throw fail('notes debe ser texto o null.');
-    out.notes = args.notes === null ? null : sanitizeString(args.notes, 5000);
+    out.notes = args.notes === null ? null : safeText(args.notes, 5000);
   }
   return out;
 }
@@ -117,8 +127,8 @@ function cardio(value) {
 function identity(value) {
   if (!object(value) || (!value.exerciseId && !value.name)) throw fail('El ejercicio requiere exerciseId o name.');
   const resolved = resolveExercise({
-    exerciseId: sanitizeString(value.exerciseId, 100) || null, name: sanitizeString(value.name, 100),
-    muscle: sanitizeString(value.muscle, 50), type: sanitizeString(value.type, 50)
+    exerciseId: safeText(value.exerciseId, 100) || null, name: safeText(value.name, 100),
+    muscle: safeText(value.muscle, 50), type: safeText(value.type, 50)
   });
   if (!value.name && !resolved.isBase) throw fail('exerciseId desconocido: indica también name.');
   const clean = validateAndSanitizeRoutine({ name: 'Entreno', exercises: [{ ...resolved, sets: [] }] }).exercises[0];
@@ -144,13 +154,12 @@ function normalizeSet(value, effortScale, isDrop = false) {
   const changes = setChanges(value, isDrop);
   const result = { weight: 0, reps: 0, rpe: null, ...changes,
     targetRpe: numeric(value.targetRpe, 'targetRpe', 10, true) };
-  if (value.id !== undefined) result.id = sanitizeString(value.id, 50);
+  if (value.id !== undefined) result.id = safeText(value.id, 50);
   if (!isDrop) {
     const drops = value.drops ?? [];
     if (!Array.isArray(drops) || drops.length > 14) throw fail('drops debe contener como máximo 14 elementos.');
     Object.assign(result, { setKind: changes.setKind || 'normal', setType: changes.setType || 'R', effortScale,
-      timestamp: value.timestamp == null ? null : (typeof value.timestamp === 'string'
-        ? workoutDate(value.timestamp) : numeric(value.timestamp, 'timestamp', Number.MAX_SAFE_INTEGER)),
+      timestamp: setTimestamp(value.timestamp),
       completedAt: numeric(value.completedAt, 'completedAt', Number.MAX_SAFE_INTEGER, true),
       drops: drops.map(drop => normalizeSet(drop, effortScale, true)) });
   }

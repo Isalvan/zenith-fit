@@ -293,10 +293,28 @@ export class FirestoreRestClient {
     return documentToNative(doc);
   }
 
-  /**
-   * Borra un documento. Con preconditions.updateTime solo borra si no ha cambiado
-   * (�til para consumir de forma at�mica c�digos de un solo uso).
-   */
+  /** Escritura condicional con timestamps del servidor; devuelve los campos escritos. */
+  async commitDocument(path, data, updateMask, preconditions, serverTimestampFields) {
+    const fields = Object.fromEntries(Object.entries(data)
+      .filter(([key, value]) => value !== undefined && !serverTimestampFields.includes(key))
+      .map(([key, value]) => [key, nativeToFirestoreValue(value)]));
+    const write = {
+      update: { name: this.documentName(path), fields },
+      updateMask: { fieldPaths: updateMask.filter(key => !serverTimestampFields.includes(key)) },
+      currentDocument: preconditions,
+      updateTransforms: serverTimestampFields.map(fieldPath => ({ fieldPath, setToServerValue: 'REQUEST_TIME' }))
+    };
+    const res = await this.fetch(`${this.baseUrl}:commit`, {
+      method: 'POST', headers: await this._headers(), body: JSON.stringify({ writes: [write] })
+    });
+    if (!res.ok) throw await toRestError(res, `Firestore COMMIT ${path}`);
+    const result = await res.json();
+    const transformed = Object.fromEntries(serverTimestampFields.map((key, i) =>
+      [key, firestoreValueToNative(result.writeResults[0].transformResults[i])]));
+    return { id: path.split('/').pop(), ...data, ...transformed };
+  }
+
+  /** Borra solo la versión indicada cuando se proporciona preconditions.updateTime. */
   async deleteDocument(path, preconditions = {}) {
     let url = `${this.baseUrl}/${path.replace(/^\//, '')}`;
     if (preconditions.updateTime) {

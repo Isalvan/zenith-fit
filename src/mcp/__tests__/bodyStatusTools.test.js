@@ -31,6 +31,12 @@ class Db {
     this.put(path, data);
     return { id, ...await this.getDocument(path) };
   }
+  async commitDocument(path, data, mask, pre, serverTimestampFields) {
+    const changes = { ...data, ...Object.fromEntries(serverTimestampFields.map(key => [key, new Date().toISOString()])) };
+    if (pre.exists === false) return this.createDocument(path.slice(0, path.lastIndexOf('/')), changes, path.split('/').pop());
+    await this.patchDocument(path, changes, mask, pre);
+    return changes;
+  }
   check(path, pre) {
     if (!this.docs.has(path)) throw typed('NOT_FOUND');
     if (this.docs.get(path).updateTime !== pre.updateTime) throw typed('PRECONDITION_FAILED');

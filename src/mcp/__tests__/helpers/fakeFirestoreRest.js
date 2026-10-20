@@ -28,6 +28,28 @@ export function createFakeFirestore() {
     const method = (init.method || 'GET').toUpperCase();
     const rest = decodeURIComponent(url.pathname.split('/documents')[1] || '');
 
+    if (rest === ':commit' && method === 'POST') {
+      const { writes } = JSON.parse(init.body);
+      const write = writes[0];
+      const path = write.update.name.split('/documents/')[1];
+      const existing = docs.get(path);
+      const pre = write.currentDocument;
+      if (pre.exists === false && existing) return error(409, 'ALREADY_EXISTS');
+      if (pre.updateTime && existing?.updateTime !== pre.updateTime) return error(400, 'FAILED_PRECONDITION');
+      const fields = { ...(existing?.fields || {}) };
+      for (const key of write.updateMask.fieldPaths) {
+        if (key in write.update.fields) fields[key] = write.update.fields[key];
+        else delete fields[key];
+      }
+      const updateTime = nextTime();
+      const transformResults = write.updateTransforms.map(transform => {
+        if (transform.setToServerValue !== 'REQUEST_TIME') throw new Error('Unsupported transform');
+        return (fields[transform.fieldPath] = { timestampValue: updateTime });
+      });
+      docs.set(path, { fields, updateTime });
+      return json({ writeResults: [{ updateTime, transformResults }], commitTime: updateTime });
+    }
+
     if (rest === ':runQuery' && method === 'POST') {
       const { structuredQuery: q } = JSON.parse(init.body);
       const collection = q.from[0].collectionId;

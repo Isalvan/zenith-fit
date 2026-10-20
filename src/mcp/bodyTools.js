@@ -113,7 +113,7 @@ export async function callBodyTool(db, name, args, userId) {
     if (name === 'add_streak_protection') {
       const data = { id: date, userId, date, reason: changes.reason, createdAt: now, updatedAt: now };
       if (changes.notes) data.notes = changes.notes;
-      return response(await db.createDocument(`streak_protections/${userId}/entries`, data, date), 'Protección creada.');
+      return response(await db.commitDocument(path, data, Object.keys(data), { exists: false }, ['createdAt', 'updatedAt']), 'Protección creada.');
     }
     const snapshot = await db.getDocumentWithMeta(path);
     const existing = snapshot?.data;
@@ -133,8 +133,10 @@ export async function callBodyTool(db, name, args, userId) {
         : ['id', 'date', 'weight', 'note', 'time', 'createdAt', 'updatedAt'];
     if (Object.keys(existing).some(k => !allowed.includes(k))) throw fail('El documento existente contiene campos incompatibles con las reglas.');
     if (protection && (existing.id !== date || existing.date !== date || existing.userId !== userId || !Number.isFinite(Date.parse(existing.createdAt)))) throw fail('La identidad de la protección existente es inválida.');
-    await db.patchDocument(path, changes, Object.keys(changes), { updateTime: snapshot.updateTime });
-    const result = { ...existing, ...changes };
+    let written;
+    if (protection) written = await db.commitDocument(path, changes, Object.keys(changes), { updateTime: snapshot.updateTime }, ['updatedAt']);
+    else await db.patchDocument(path, changes, Object.keys(changes), { updateTime: snapshot.updateTime });
+    const result = { ...existing, ...changes, ...written };
     if (result.notes === undefined) delete result.notes;
     // No devolver claves de cuenta, tokens o notificaciones del documento de ajustes.
     return response(profile ? Object.fromEntries(Object.entries(result).filter(([k]) => k in profileFields || k === 'updatedAt')) : result, 'Documento actualizado.');

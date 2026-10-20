@@ -1,4 +1,5 @@
 import { buildMergedWorkoutData, resolveSetConflict } from '../utils/mergeHelpers.js';
+import { getWorkoutDate } from '../utils/workoutDate.js';
 import { getExerciseGroupingKey, canonicalizeExerciseSnapshot } from '../utils/exerciseResolution.js';
 import { sanitizeString } from '../utils/sanitizer.js';
 import { fail, id, idSchema, expectedSchema, object, text, owned, conditional, response, versionText, userText, toolDefinition } from './librarySupport.js';
@@ -48,7 +49,7 @@ export async function callMergeTool(db, name, args, userId) {
   if (Object.keys(args.expectedUpdatedAt || {}).some(key => !args.workoutIds.includes(key))) throw fail('expectedUpdatedAt contiene un ID ajeno a la selección.');
   const snapshots = [];
   for (const workoutId of args.workoutIds) snapshots.push(await owned(db, `workouts/${workoutId}`, userId, args.expectedUpdatedAt?.[workoutId]));
-  const [a, b] = snapshots.map(snap => ({ ...snap.data, createdAt: snap.data.createdAt ? new Date(snap.data.createdAt) : new Date() }));
+  const [a, b] = snapshots.map(snap => ({ ...snap.data, createdAt: getWorkoutDate(snap.data) }));
   for (const [key, allowed] of [['dateChoice', ['A', 'B', 'custom']], ['startTimeChoice', ['A', 'B']], ['endTimeChoice', ['A', 'B']], ['notesChoice', ['A', 'B', 'both', 'custom']]]) {
     if (args[key] !== undefined && !allowed.includes(args[key])) throw fail(`${key} no válido.`);
   }
