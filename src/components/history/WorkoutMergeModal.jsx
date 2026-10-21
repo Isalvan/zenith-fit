@@ -7,6 +7,7 @@ import { Button } from '../ui/Button';
 import { Badge } from '../ui/Badge';
 import { useToast } from '../ui/Toast';
 import { areSetsIdentical, resolveSetConflict, buildMergedWorkoutData } from '../../utils/mergeHelpers';
+import { getWorkoutEffectiveDate, formatMadridDate, toMadridDateId } from './historyDates';
 import { getExerciseGroupingKey, canonicalizeExerciseSnapshot } from '../../utils/exerciseResolution';
 
 const WorkoutMergeModal = ({ isOpen, workoutA, workoutB, onClose, onMergeComplete }) => {
@@ -105,17 +106,15 @@ const WorkoutMergeModal = ({ isOpen, workoutA, workoutB, onClose, onMergeComplet
       generateSmartProposal();
 
       // Default custom date
-      const dateA = workoutA?.createdAt ? (workoutA.createdAt instanceof Date ? workoutA.createdAt : workoutA.createdAt.toDate?.() || new Date()) : new Date();
-      setCustomDate(dateA.toISOString().split('T')[0]);
+      setCustomDate(toMadridDateId(workoutA ? getWorkoutEffectiveDate(workoutA) : new Date()));
     }
   }, [workoutA, workoutB, isOpen]);
 
   if (!isOpen || !workoutA || !workoutB) return null;
 
   const formatDateStr = (w) => {
-    if (!w?.createdAt) return 'Sin fecha';
-    const date = w.createdAt instanceof Date ? w.createdAt : w.createdAt.toDate?.() || new Date();
-    return date.toLocaleDateString('es-ES', { day: 'numeric', month: 'short', year: 'numeric' });
+    if (!w?.createdAt && !w?.date) return 'Sin fecha';
+    return formatMadridDate(getWorkoutEffectiveDate(w), { day: 'numeric', month: 'short', year: 'numeric' });
   };
 
   const isSetIncluded = (exObj, setObj, source) => {

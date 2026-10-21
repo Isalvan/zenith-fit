@@ -15,6 +15,7 @@ import { ConfirmDialog } from './ui/ConfirmDialog';
 import { canonicalizeExerciseSnapshot, getExerciseGroupingKey, deduplicateCustomExercises, applySelectedExerciseOption } from '../utils/exerciseResolution';
 
 import { toSentenceCase } from '../utils/formatText';
+import { getWorkoutDate } from '../utils/workoutDate';
 
 // Modular Logger Components
 import { ExerciseCard } from './workout-logger/ExerciseCard';
@@ -148,7 +149,10 @@ const WorkoutLogger = ({ onBack, editData = null, config = null }) => {
   const historyMap = useMemo(() => {
     const map = {};
     if (actualEditData || isEditingRoutine) return map;
-    pastWorkouts.forEach(workout => {
+    // Orden por fecha efectiva (date ?? createdAt), del más reciente al más antiguo
+    const ordered = [...pastWorkouts].sort((a, b) => getWorkoutDate(b).getTime() - getWorkoutDate(a).getTime());
+    ordered.forEach(workout => {
+        const effectiveDate = getWorkoutDate(workout);
         (workout.exercises || []).forEach(ex => {
             if (!ex.name && !ex.exerciseId) return;
             const keyName = ex.name ? ex.name.trim().toUpperCase() : '';
@@ -157,9 +161,9 @@ const WorkoutLogger = ({ onBack, editData = null, config = null }) => {
 
             targetKeys.forEach(k => {
                 if (!map[k]) {
-                    map[k] = { date: workout.createdAt, sets: ex.sets || [], allWorkouts: [] };
+                    map[k] = { date: effectiveDate, sets: ex.sets || [], allWorkouts: [] };
                 }
-                map[k].allWorkouts.push({ date: workout.createdAt, sets: ex.sets || [] });
+                map[k].allWorkouts.push({ date: effectiveDate, sets: ex.sets || [] });
             });
         });
     });
@@ -512,6 +516,11 @@ const WorkoutLogger = ({ onBack, editData = null, config = null }) => {
         ? { ...ex, sets: ex.sets.filter((_, i) => i !== setIndex) }
         : ex
     ));
+  };
+
+  // Sustituye todas las series de un ejercicio de una vez (última vez, sugerencia, calentamiento)
+  const replaceSets = (exerciseId, sets) => {
+    setExercises(prev => prev.map(ex => (ex.id === exerciseId ? { ...ex, sets } : ex)));
   };
 
   const updateSet = (exerciseId, setIndex, fieldOrObj, value) => {
@@ -926,6 +935,7 @@ const WorkoutLogger = ({ onBack, editData = null, config = null }) => {
                 onToggle={() => toggleExpanded(ex.id)}
                 onAddSet={addSet}
                 onUpdateSet={updateSet}
+                onReplaceSets={replaceSets}
                 onRemoveSet={removeSet}
                 onAddDrop={addDrop}
                 onUpdateDrop={updateDrop}

@@ -5,6 +5,7 @@ import { motion, AnimatePresence } from 'framer-motion';
 import { X, Calendar, Clock, Dumbbell, Activity, Edit3, Trash2, Route, Flame, Heart, Footprints } from 'lucide-react';
 import { Badge } from '../ui/Badge';
 import { Card } from '../ui/Card';
+import { getWorkoutEffectiveDate, formatMadridDate } from './historyDates';
 import { getExerciseVolume, getSetCompletionTimestamp, normalizeSet } from "../../utils/setMetrics";
 
 const WorkoutDetailModal = ({ isOpen, workout, onClose, onEdit, onDelete }) => {
@@ -12,8 +13,8 @@ const WorkoutDetailModal = ({ isOpen, workout, onClose, onEdit, onDelete }) => {
 
   const isCardio = workout.sessionType === 'cardio';
 
-  const dateObj = workout.createdAt ? (workout.createdAt instanceof Date ? workout.createdAt : workout.createdAt.toDate?.() || new Date()) : new Date();
-  const formattedDate = dateObj.toLocaleDateString('es-ES', {
+  const dateObj = getWorkoutEffectiveDate(workout);
+  const formattedDate = formatMadridDate(dateObj, {
     weekday: 'long',
     day: 'numeric',
     month: 'long',

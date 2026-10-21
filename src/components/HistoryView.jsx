@@ -1,9 +1,9 @@
 import React, { useState, useMemo } from 'react';
 import { toSentenceCase } from '../utils/formatText';
 import { db, auth } from '../firebase';
-import { collection, deleteDoc, doc, addDoc } from 'firebase/firestore';
+import { collection, deleteDoc, doc, writeBatch } from 'firebase/firestore';
 import { useWorkouts } from '../context/WorkoutsContext';
-import { Trash2, Clock, GitMerge, Check, ShieldCheck, LayoutGrid, List as ListIcon, ChevronRight, Dumbbell, Activity } from 'lucide-react';
+import { Trash2, Clock, AlertTriangle, GitMerge, Check, ShieldCheck, LayoutGrid, List as ListIcon, ChevronRight, Dumbbell, Activity } from 'lucide-react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { useToast } from './ui/Toast';
 
@@ -13,7 +13,6 @@ import { Badge } from './ui/Badge';
 import { Button } from './ui/Button';
 import WorkoutLogger from './WorkoutLogger';
 import { getExerciseVolume } from '../utils/setMetrics';
-import { toDateId } from '../utils/dateUtils';
 import { useStreakProtections, REASON_LABELS } from '../hooks/useStreakProtections';
 import ProtectStreakModal from './streak/ProtectStreakModal';
 
@@ -22,16 +21,21 @@ import DeleteConfirmOverlay from './history/DeleteConfirmOverlay';
 import WorkoutDetailModal from './history/WorkoutDetailModal';
 import WorkoutMergeModal from './history/WorkoutMergeModal';
 import WorkoutHeatmap from './history/WorkoutHeatmap';
+import { getWorkoutDayId, getWorkoutEffectiveDate, formatMadridDate, toMadridDateId } from './history/historyDates';
+
+// Entrenos que se pintan de golpe; el resto se carga con «Cargar más».
+const PAGE_SIZE = 30;
 
 const formatRowDate = (date) => {
-  const sameYear = date.getFullYear() === new Date().getFullYear();
-  const text = date.toLocaleDateString('es-ES', { weekday: 'long', day: 'numeric', month: 'short', ...(sameYear ? {} : { year: 'numeric' }) });
+  const sameYear = formatMadridDate(date, { year: 'numeric' }) === formatMadridDate(new Date(), { year: 'numeric' });
+  const text = formatMadridDate(date, { weekday: 'long', day: 'numeric', month: 'short', ...(sameYear ? {} : { year: 'numeric' }) });
   return text.charAt(0).toUpperCase() + text.slice(1);
 };
 
 const HistoryView = ({ onEditCardio, onEditWorkout }) => {
   const toast = useToast();
-  const { workouts, loading } = useWorkouts();
+  const { workouts, loading, error } = useWorkouts();
+  const [visibleCount, setVisibleCount] = useState(PAGE_SIZE);
   const [deleteConfirm, setDeleteConfirm] = useState(null);
   const [selectedWorkout, setSelectedWorkout] = useState(null);
   
@@ -88,14 +92,11 @@ const HistoryView = ({ onEditCardio, onEditWorkout }) => {
   const handleCompleteMerge = async (mergedData, { deleteIds }) => {
     if (!auth.currentUser) return;
     try {
-      mergedData.userId = auth.currentUser.uid;
-      await addDoc(collection(db, 'workouts'), mergedData);
-
-      if (deleteIds && deleteIds.length > 0) {
-        for (const delId of deleteIds) {
-          await deleteDoc(doc(db, 'workouts', delId));
-        }
-      }
+      // Todo o nada: la sesión fusionada y el borrado de las originales van en un solo lote.
+      const batch = writeBatch(db);
+      batch.set(doc(collection(db, 'workouts')), { ...mergedData, userId: auth.currentUser.uid });
+      (deleteIds || []).forEach((delId) => batch.delete(doc(db, 'workouts', delId)));
+      await batch.commit();
 
       toast("¡Sesión fusionada guardada con éxito!", 'success');
       setIsMergeMode(false);
@@ -103,7 +104,8 @@ const HistoryView = ({ onEditCardio, onEditWorkout }) => {
       setShowMergeModal(false);
     } catch (err) {
       console.error("Error guardando fusión:", err);
-      toast("Error al guardar la fusión", 'error');
+      // Se propaga: el modal avisa del error y no se cierra como si hubiera ido bien.
+      throw err;
     }
   };
 
@@ -117,8 +119,8 @@ const HistoryView = ({ onEditCardio, onEditWorkout }) => {
       items.push({
         type: 'workout',
         id: w.id,
-        dateObj: w.createdAt,
-        dateStr: toDateId(w.createdAt),
+        dateObj: getWorkoutEffectiveDate(w),
+        dateStr: getWorkoutDayId(w),
         data: w
       });
     });
@@ -205,6 +207,17 @@ const HistoryView = ({ onEditCardio, onEditWorkout }) => {
           <div className="w-6 h-6 border-2 border-accent/20 border-t-accent rounded-full animate-spin mx-auto mb-4" />
           Sincronizando archivo...
         </div>
+      ) : error ? (
+        <Card role="alert" className="py-10 px-4 text-center border-dashed border-line bg-surface">
+          <div className="flex flex-col items-center gap-4">
+            <AlertTriangle size={40} className="text-red-400" />
+            <div className="space-y-1">
+              <p className="text-sm font-semibold">No se pudo cargar el historial</p>
+              <p className="text-xs text-ink-2">Tus entrenos siguen guardados. Comprueba la conexión e inténtalo de nuevo.</p>
+            </div>
+            <Button onClick={() => window.location.reload()}>Reintentar</Button>
+          </div>
+        </Card>
       ) : viewMode === 'heatmap' ? (
         <div className="space-y-8">
           <WorkoutHeatmap
@@ -229,15 +242,15 @@ const HistoryView = ({ onEditCardio, onEditWorkout }) => {
         </Card>
       ) : (
         <div className="reveal flex flex-col gap-2 w-full" style={{ '--i': 1 }}>
-          {combinedTimeline.map((item) => {
+          {combinedTimeline.slice(0, visibleCount).map((item) => {
             // RENDER PROTECTED DAY ITEM
             if (item.type === 'protection') {
               const protection = item.data;
               const reasonLabel = REASON_LABELS[protection.reason] || protection.reason || 'Día Protegido';
-              const todayId = toDateId(new Date());
+              const todayId = toMadridDateId(new Date());
               const isFuture = protection.date > todayId;
               const hasStrengthWorkout = workouts.some(
-                (workout) => workout.sessionType !== 'cardio' && toDateId(workout.createdAt) === protection.date
+                (workout) => workout.sessionType !== 'cardio' && getWorkoutDayId(workout) === protection.date
               );
               const protectionStatus = hasStrengthWorkout
                 ? 'Sin efecto: entrenaste ese día'
@@ -285,7 +298,7 @@ const HistoryView = ({ onEditCardio, onEditWorkout }) => {
             const isSelectedForMerge = selectedMergeIds.includes(workout.id);
 
             const exerciseCount = workout.exercises?.length || 0;
-            const autoName = workout.createdAt.toLocaleDateString('es-ES', { weekday: 'long', day: 'numeric', month: 'long' }).toUpperCase();
+            const autoName = formatMadridDate(item.dateObj, { weekday: 'long', day: 'numeric', month: 'long' }).toUpperCase();
             const customName = workout.name && workout.name !== autoName ? toSentenceCase(workout.name) : null;
             const stats = isCardio
               ? [
@@ -318,7 +331,7 @@ const HistoryView = ({ onEditCardio, onEditWorkout }) => {
                     {isCardio ? <Activity size={20} /> : <Dumbbell size={20} />}
                   </div>
                   <div className="flex-1 min-w-0">
-                    <p className="text-base font-semibold truncate">{formatRowDate(workout.createdAt)}</p>
+                    <p className="text-base font-semibold truncate">{formatRowDate(item.dateObj)}</p>
                     <p className="num text-sm text-ink-2 truncate">{stats.filter(Boolean).join(' · ')}</p>
                   </div>
                   {isMergeMode ? (
@@ -332,6 +345,15 @@ const HistoryView = ({ onEditCardio, onEditWorkout }) => {
               </div>
             );
           })}
+          {combinedTimeline.length > visibleCount && (
+            <button
+              type="button"
+              onClick={() => setVisibleCount((count) => count + PAGE_SIZE)}
+              className="h-11 rounded-xl bg-surface-2 hover:bg-surface-3 text-sm font-medium cursor-pointer transition-colors"
+            >
+              Cargar más ({combinedTimeline.length - visibleCount} restantes)
+            </button>
+          )}
         </div>
       )}
 

@@ -273,14 +273,24 @@ const WeeklyPlanner = ({ routines }) => {
   const activeWeekIndex = getCurrentCycleWeek(planData, new Date());
 
   const savePlanToFirestore = async (newPlan) => {
-    if (!auth.currentUser) return;
+    if (!auth.currentUser) return false;
     const planRef = doc(db, 'weekly_plans', auth.currentUser.uid);
     try {
       await setDoc(planRef, newPlan, { merge: true });
+      return true;
     } catch (err) {
       console.error("Error saving weekly plan:", err);
       toast("Error al guardar planificación", "error");
+      return false;
     }
+  };
+
+  // Guarda el plan; si falla, devuelve el estado local al anterior y avisa con false.
+  const commitPlan = async (updatedPlan, previousPlan) => {
+    setPlanData(updatedPlan);
+    const saved = await savePlanToFirestore(updatedPlan);
+    if (!saved) setPlanData(previousPlan);
+    return saved;
   };
 
   const updateWeeksCount = async (count) => {
@@ -296,11 +306,14 @@ const WeeklyPlanner = ({ routines }) => {
       weeksCount: num,
       weeks: newWeeks
     };
-    setPlanData(updated);
+    const previousTab = selectedWeekTab;
     if (selectedWeekTab >= num) {
       setSelectedWeekTab(0);
     }
-    await savePlanToFirestore(updated);
+    if (!(await commitPlan(updated, planData))) {
+      setSelectedWeekTab(previousTab);
+      return;
+    }
     toast(`Plan cambiado a ${num} semana(s)`, "success");
   };
 
@@ -312,15 +325,13 @@ const WeeklyPlanner = ({ routines }) => {
     const updatedWeeks = { ...planData.weeks, [weekIdx]: updatedWeek };
     const updatedPlan = { ...planData, weeks: updatedWeeks };
     
-    setPlanData(updatedPlan);
     setEditingDay(null);
-    await savePlanToFirestore(updatedPlan);
+    await commitPlan(updatedPlan, planData);
   };
 
   const setManualActiveWeek = async (weekIdx) => {
     const updatedPlan = { ...planData, manualActiveWeek: weekIdx };
-    setPlanData(updatedPlan);
-    await savePlanToFirestore(updatedPlan);
+    if (!(await commitPlan(updatedPlan, planData))) return;
     toast(`Semana ${weekIdx + 1} establecida como activa`, "success");
   };
 
@@ -331,8 +342,7 @@ const WeeklyPlanner = ({ routines }) => {
       manualActiveWeek: null,
       startDate: today.toISOString().split('T')[0]
     };
-    setPlanData(updatedPlan);
-    await savePlanToFirestore(updatedPlan);
+    if (!(await commitPlan(updatedPlan, planData))) return;
     toast("Ciclo automático reiniciado desde hoy", "success");
   };
 
