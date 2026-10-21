@@ -3,11 +3,11 @@ import React from 'react';
 import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
-const mocks = vi.hoisted(() => ({ save: vi.fn(async () => 'saved') }));
+const mocks = vi.hoisted(() => ({ save: vi.fn(async () => 'saved'), update: vi.fn(), settle: vi.fn(async () => 'synced') }));
 vi.mock('../../firebase', () => ({ db: {}, auth: { currentUser: { uid: 'u1' } } }));
-vi.mock('firebase/firestore', () => ({ serverTimestamp: vi.fn(), doc: vi.fn(), updateDoc: vi.fn() }));
+vi.mock('firebase/firestore', () => ({ serverTimestamp: vi.fn(), doc: vi.fn(), updateDoc: mocks.update }));
 vi.mock('../../utils/workoutPersistence', () => ({
-  newWorkoutId: () => 'w1', saveNewWorkout: mocks.save, settleOrQueue: vi.fn()
+  newWorkoutId: () => 'w1', saveNewWorkout: mocks.save, settleOrQueue: mocks.settle
 }));
 vi.mock('../ui/Toast', () => ({ useToast: () => vi.fn() }));
 import CardioLogger from '../CardioLogger';
@@ -43,5 +43,23 @@ describe('CardioLogger: validación', () => {
     fill('ej. 6000', '200000');
     save();
     expect(mocks.save).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe('CardioLogger: editar desde el historial', () => {
+  const session = { id: 'c1', sessionType: 'cardio', notes: 'ligero', cardioStats: { type: 'Remo', duration: 25, distance: 5, calories: null } };
+
+  it('carga los datos de la sesión y actualiza el mismo documento', async () => {
+    const onBack = vi.fn();
+    render(<CardioLogger onBack={onBack} editData={session} />);
+    expect(screen.getByPlaceholderText('ej. 30').value).toBe('25');
+    expect(screen.getByPlaceholderText('ej. 5.5').value).toBe('5');
+    fill('ej. 30', '40');
+    fireEvent.click(screen.getByRole('button', { name: /Actualizar/ }));
+    await vi.waitFor(() => expect(onBack).toHaveBeenCalled());
+    expect(mocks.update).toHaveBeenCalledWith(undefined, expect.objectContaining({
+      sessionType: 'cardio', cardioStats: expect.objectContaining({ type: 'Remo', duration: 40, distance: 5 })
+    }));
+    expect(mocks.save).not.toHaveBeenCalled();
   });
 });

@@ -11,11 +11,16 @@
  *     theme: 'dark'
  *   }
  *
+ * Custom Exercises Collection (custom_exercises):
+ * - userId, exerciseId, name, muscle, type
+ * - rest?: { W?: number, R?: number, F?: number } (descanso por tipo de serie; de 15 a 600 s; lo usa el temporizador si la rutina no define el suyo)
+ *
  * Routines Collection:
  * - id: string
  * - userId: string
  * - name: string
  * - createdAt: timestamp
+ * - rest?: { W?: number, R?: number, F?: number } (descanso en segundos por tipo de serie: calentamiento, normal y fallo; de 15 a 600)
  * - exercises: Array<{
  *     exerciseId?: string (ID canónico estable del catálogo o custom persistido),
  *     name: string (snapshot legible en el momento del guardado),

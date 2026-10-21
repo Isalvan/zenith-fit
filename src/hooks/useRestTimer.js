@@ -1,7 +1,8 @@
 import { useEffect, useRef, useState } from 'react';
 import { getRecommendedRest, REST_MAX_SECONDS, REST_MIN_TARGET } from '../utils/restTimer';
 
-export const useRestTimer = (exercises, { enabled }) => {
+// routineRest: descansos por tipo de la rutina; getLibraryRest(ejercicio): los de la biblioteca.
+export const useRestTimer = (exercises, { enabled, routineRest, getLibraryRest }) => {
   let latest = null;
   for (const exercise of exercises) {
     for (const set of exercise.sets || []) {
@@ -13,7 +14,10 @@ export const useRestTimer = (exercises, { enabled }) => {
   }
 
   const completedAt = latest?.set.completedAt ?? null;
-  const baseTarget = latest ? getRecommendedRest(latest.exercise, latest.set) : 120;
+  const baseTarget = latest ? getRecommendedRest(latest.exercise, latest.set, {
+    routineRest,
+    libraryRest: getLibraryRest?.(latest.exercise)
+  }) : 120;
   const [now, setNow] = useState(() => Date.now());
   const [adjustment, setAdjustment] = useState(null);
   const [dismissedAt, setDismissedAt] = useState(null);

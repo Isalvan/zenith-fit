@@ -69,6 +69,18 @@ describe('HistoryView', () => {
     expect(screen.getByText(/5 de may de 2020/)).toBeTruthy();
   });
 
+  it('editar una sesión de cardio desde el detalle abre el editor de cardio, no el de fuerza', () => {
+    const cardio = workout(1, { id: 'c1', sessionType: 'cardio', name: 'Cardio: Remo', cardioStats: { type: 'Remo', duration: 25 } });
+    mocks.ctx = { workouts: [cardio], loading: false, error: null };
+    const onEditCardio = vi.fn();
+    const onEditWorkout = vi.fn();
+    render(<HistoryView onEditCardio={onEditCardio} onEditWorkout={onEditWorkout} />);
+    fireEvent.click(screen.getByText(/Cardio · 25 min/));
+    fireEvent.click(screen.getByTitle('Editar entrenamiento'));
+    expect(onEditCardio).toHaveBeenCalledWith(cardio);
+    expect(onEditWorkout).not.toHaveBeenCalled();
+  });
+
   it('la fusión crea la sesión y borra las originales en un solo lote', async () => {
     mocks.ctx = { workouts: [workout(1, { id: 'a' }), workout(2, { id: 'b' })], loading: false, error: null };
     render(<HistoryView />);

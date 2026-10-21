@@ -187,3 +187,85 @@ describe('borrador del registro', () => {
     expect(screen.getByRole('heading', { name: 'Hoy' })).toBeTruthy();
   });
 });
+
+describe('retomar, guardado y descanso por tipo', () => {
+  const partial = [
+    { id: 1, name: 'PRESS BANCA', muscle: 'PECHO', sets: [{ weight: 60, reps: 10, setType: 'R' }, { weight: 60, reps: 10, setType: 'R' }] },
+    { id: 2, name: 'REMO CON BARRA', muscle: 'ESPALDA', sets: [{ weight: 50, reps: 8, setType: 'R' }, { weight: '', reps: '', setType: 'R' }] }
+  ];
+
+  it('muestra la tarjeta «Retomando» con minutos, series y siguiente ejercicio', () => {
+    localStorage.setItem('zenith_workout_draft', JSON.stringify({ ...draft, startedAt: Date.now() - 42 * 60000, exercises: partial }));
+    render(<WorkoutLogger onBack={vi.fn()} />);
+    const card = screen.getByTestId('resume-card');
+    expect(card.textContent).toContain('Retomando: 42 min · 3/4 series · siguiente: Remo con barra');
+    fireEvent.click(within(card).getByRole('button', { name: 'Continuar' }));
+    expect(screen.queryByTestId('resume-card')).toBeNull();
+    expect(localStorage.getItem('zenith_workout_draft')).not.toBeNull();
+  });
+
+  it('«Descartar» de la tarjeta pide confirmación antes de borrar el borrador', () => {
+    localStorage.setItem('zenith_workout_draft', JSON.stringify({ ...draft, exercises: partial }));
+    const onBack = vi.fn();
+    render(<WorkoutLogger onBack={onBack} />);
+    fireEvent.click(within(screen.getByTestId('resume-card')).getByRole('button', { name: 'Descartar' }));
+    expect(localStorage.getItem('zenith_workout_draft')).not.toBeNull();
+    fireEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Descartar entreno' }));
+    expect(localStorage.getItem('zenith_workout_draft')).toBeNull();
+    expect(onBack).toHaveBeenCalled();
+  });
+
+  it('no muestra la tarjeta si el borrador no tiene series apuntadas ni al editar un entreno pasado', () => {
+    const { unmount } = render(<WorkoutLogger onBack={vi.fn()} />);
+    expect(screen.queryByTestId('resume-card')).toBeNull();
+    unmount();
+    localStorage.setItem('zenith_workout_draft', JSON.stringify({ ...draft, exercises: partial }));
+    render(<WorkoutLogger onBack={vi.fn()} editData={{ id: 'p1', name: 'Pasado', exercises: partial }} />);
+    expect(screen.queryByTestId('resume-card')).toBeNull();
+    expect(screen.queryByTestId('draft-status')).toBeNull();
+  });
+
+  it('indica «Guardado hace N s» y «Sin guardar» si falla la escritura del borrador', () => {
+    vi.useFakeTimers();
+    render(<WorkoutLogger onBack={vi.fn()} />);
+    expect(screen.getByTestId('draft-status').textContent).toBe('Guardado hace 0 s');
+    act(() => vi.advanceTimersByTime(10000));
+    expect(screen.getByTestId('draft-status').textContent).toBe('Guardado hace 10 s');
+    vi.spyOn(Storage.prototype, 'setItem').mockImplementation(() => { throw new Error('cuota'); });
+    fireEvent.change(document.getElementById('input-weight-1-0'), { target: { value: '60' } });
+    expect(screen.getByTestId('draft-status').textContent).toBe('Sin guardar');
+  });
+
+  it('en la rutina no hay indicador de guardado y sus descansos se guardan con ella', async () => {
+    auth.currentUser = { uid: 'user-1' };
+    render(<WorkoutLogger onBack={vi.fn()} config={{ isEditingRoutine: true, routine: {
+      id: 'r1', name: 'Rutina', rest: { R: 100 }, exercises: draft.exercises
+    } }} />);
+    expect(screen.queryByTestId('draft-status')).toBeNull();
+    expect(screen.getByLabelText('Descanso: normal').value).toBe('100');
+    fireEvent.change(screen.getByLabelText('Descanso: fallo'), { target: { value: '200' } });
+    await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'Actualizar' })); });
+    expect(updateDoc).toHaveBeenCalledWith(
+      { collection: 'routines', id: 'r1' },
+      expect.objectContaining({ rest: { R: 100, F: 200 } })
+    );
+  });
+
+  it('rechaza un descanso de rutina fuera de rango sin guardar', async () => {
+    auth.currentUser = { uid: 'user-1' };
+    render(<WorkoutLogger onBack={vi.fn()} config={{ isEditingRoutine: true, routine: { id: 'r1', name: 'Rutina', exercises: draft.exercises } }} />);
+    fireEvent.change(screen.getByLabelText('Descanso: normal'), { target: { value: '5' } });
+    await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'Actualizar' })); });
+    expect(updateDoc).not.toHaveBeenCalled();
+  });
+
+  it('el descanso toma el valor de la rutina según el tipo de serie', () => {
+    vi.useFakeTimers();
+    const routine = { id: 'r1', name: 'Rutina', rest: { R: 100 }, exercises: draft.exercises };
+    localStorage.clear();
+    render(<WorkoutLogger onBack={vi.fn()} config={{ routine }} />);
+    fireEvent.change(document.getElementById('input-weight-1-0') || document.querySelector('input[id^="input-weight-"]'), { target: { value: '60' } });
+    fireEvent.change(document.querySelector('input[id^="input-reps-"]'), { target: { value: '10' } });
+    expect(screen.getByRole('timer').textContent).toBe('0:00 / 1:40');
+  });
+});

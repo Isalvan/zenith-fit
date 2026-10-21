@@ -16,6 +16,7 @@ import { canonicalizeExerciseSnapshot, getExerciseGroupingKey, deduplicateCustom
 
 import { toSentenceCase } from '../utils/formatText';
 import { getWorkoutDate } from '../utils/workoutDate';
+import { normalizeRestConfig, parseRestInputs } from '../utils/restTimer';
 
 // Modular Logger Components
 import { ExerciseCard } from './workout-logger/ExerciseCard';
@@ -27,6 +28,9 @@ import ExerciseLibrary from './workout-logger/ExerciseLibrary';
 import CreateExerciseModal from './workout-logger/CreateExerciseModal';
 import SessionSummary from './workout-logger/SessionSummary';
 import ActiveSession from './workout-logger/ActiveSession';
+import RestFields from './workout-logger/RestFields';
+import ResumeCard from './workout-logger/ResumeCard';
+import DraftSavedIndicator from './workout-logger/DraftSavedIndicator';
 
 /* Fila compacta del modo reordenar: se arrastra desde el asa de la derecha */
 const ReorderRow = ({ exercise, index, summary }) => {
@@ -55,6 +59,9 @@ const ReorderRow = ({ exercise, index, summary }) => {
     </Reorder.Item>
   );
 };
+
+// Un borrador con alguna serie ya apuntada merece la tarjeta de «Retomando».
+const hasFilledSets = (list) => (list || []).some(ex => (ex.sets || []).some(set => isSetFilled(normalizeSet(set))));
 
 const minutesSince = (hhmm) => {
   if (!/^\d{2}:\d{2}$/.test(hhmm || '')) return null;
@@ -98,11 +105,28 @@ const WorkoutLogger = ({ onBack, editData = null, config = null }) => {
   };
 
   const [customExercises, setCustomExercises] = useState([]);
-  const [newEx, setNewEx] = useState({ name: '', muscle: 'PECHO', type: 'MANCUERNA' });
+  const [newEx, setNewEx] = useState({ name: '', muscle: 'PECHO', type: 'MANCUERNA', restInputs: {} });
   const { workouts: pastWorkouts } = useWorkouts();
 
   const isEditingRoutine = config?.isEditingRoutine || false;
-  const rest = useRestTimer(exercises, { enabled: !isEditingRoutine });
+  const routineData = config?.routine || null;
+  // Descansos por tipo: los de la rutina activa y los del ejercicio personalizado de la biblioteca.
+  const libraryRestByKey = useMemo(() => {
+    const map = new Map();
+    customExercises.forEach(custom => {
+      if (custom.rest) map.set(getExerciseGroupingKey(custom), custom.rest);
+    });
+    return map;
+  }, [customExercises]);
+  const getLibraryRest = (exercise) => libraryRestByKey.get(getExerciseGroupingKey(exercise));
+  // Descanso de la rutina guardado en el borrador, para reanudar sin pasar por la rutina.
+  const [draftRoutineRest, setDraftRoutineRest] = useState(null);
+  const activeRoutineRest = routineData?.rest ?? draftRoutineRest ?? null;
+  const rest = useRestTimer(exercises, {
+    enabled: !isEditingRoutine,
+    routineRest: isEditingRoutine ? null : activeRoutineRest,
+    getLibraryRest
+  });
   const [restPushEnabled, setRestPushEnabled] = useState(false);
   const [restPushReady, setRestPushReady] = useState(false);
   const cancelRestAlarm = useRestPush(rest, {
@@ -115,13 +139,17 @@ const WorkoutLogger = ({ onBack, editData = null, config = null }) => {
       setRestPushReady(true);
     }, () => console.warn('No se pudo leer el ajuste de descanso.'));
   }, [isEditingRoutine]);
-  const routineData = config?.routine || null;
   const actualEditData = editData || config?.editData || (isEditingRoutine ? routineData : null);
   // Solo el entreno en curso es dueño del borrador compartido.
   const ownsActiveDraft = !actualEditData && !isEditingRoutine;
   const [routineOrigin, setRoutineOrigin] = useState({});
 
   const [isFocusMode, setIsFocusMode] = useState(false);
+  // Descansos por tipo de la rutina que se edita (textos de los campos)
+  const [routineRestInputs, setRoutineRestInputs] = useState(() => normalizeRestConfig(config?.routine?.rest));
+  // Estado del borrador: instante del último guardado y si falló la escritura
+  const [draftStatus, setDraftStatus] = useState({ savedAt: null, failed: false });
+  const [showResume, setShowResume] = useState(false);
 
   const displayDate = useMemo(() => {
     if (isEditingRoutine) return routineData?.name || 'Rutina';
@@ -204,6 +232,7 @@ const WorkoutLogger = ({ onBack, editData = null, config = null }) => {
                         ...(parsed.routineId ? { routineId: parsed.routineId } : {}),
                         ...(parsed.routineName ? { routineName: parsed.routineName } : {})
                     });
+                    setDraftRoutineRest(parsed.routineRest ?? null);
                     setExercises(parsed.exercises.map(ex => ({
                       ...ex,
                       sets: Array.isArray(ex.sets) ? ex.sets.map(normalizeSet) : []
@@ -213,6 +242,7 @@ const WorkoutLogger = ({ onBack, editData = null, config = null }) => {
                     if (parsed.notes) setNotes(parsed.notes);
                     setIsRestored(true);
                     draftRestored = true;
+                    if (hasFilledSets(parsed.exercises)) setShowResume(true);
                     if (parsed.scrollPosition !== undefined) {
                         setTimeout(() => window.scrollTo(0, parsed.scrollPosition), 100);
                     }
@@ -265,6 +295,7 @@ const WorkoutLogger = ({ onBack, editData = null, config = null }) => {
                         ...(parsed.routineId ? { routineId: parsed.routineId } : {}),
                         ...(parsed.routineName ? { routineName: parsed.routineName } : {})
                     });
+                    setDraftRoutineRest(parsed.routineRest ?? null);
                     setExercises(parsed.exercises.map(ex => ({
                       ...ex,
                       sets: Array.isArray(ex.sets) ? ex.sets.map(normalizeSet) : []
@@ -276,6 +307,7 @@ const WorkoutLogger = ({ onBack, editData = null, config = null }) => {
                     if (parsed.endTime) setEndTime(parsed.endTime);
                     if (parsed.notes) setNotes(parsed.notes);
                     if (parsed.scrollPosition !== undefined) restoredScroll = parsed.scrollPosition;
+                    if (hasFilledSets(parsed.exercises)) setShowResume(true);
                 }
             } catch (e) {
                 console.error("Error restoring draft", e);
@@ -322,6 +354,7 @@ const WorkoutLogger = ({ onBack, editData = null, config = null }) => {
             const draft = {
                 ...session,
                 ...routineOrigin,
+                routineRest: activeRoutineRest,
                 exercises,
                 startTime,
                 endTime,
@@ -329,14 +362,21 @@ const WorkoutLogger = ({ onBack, editData = null, config = null }) => {
                 scrollPosition: window.scrollY,
                 lastUpdated: Date.now()
             };
-            localStorage.setItem('zenith_workout_draft', JSON.stringify(draft));
+            try {
+                localStorage.setItem('zenith_workout_draft', JSON.stringify(draft));
+                setDraftStatus({ savedAt: draft.lastUpdated, failed: false });
+            } catch (e) {
+                console.warn('No se pudo guardar el borrador', e);
+                setDraftStatus(prev => ({ ...prev, failed: true }));
+            }
         } else {
             localStorage.removeItem('zenith_workout_draft');
+            setDraftStatus({ savedAt: null, failed: false });
         }
     };
 
     saveDraft();
-  }, [exercises, startTime, endTime, notes, isRestored, ownsActiveDraft, session, routineOrigin]);
+  }, [exercises, startTime, endTime, notes, isRestored, ownsActiveDraft, session, routineOrigin, activeRoutineRest]);
 
   // Visibility save
   useEffect(() => {
@@ -347,6 +387,7 @@ const WorkoutLogger = ({ onBack, editData = null, config = null }) => {
             const draft = {
                 ...session,
                 ...routineOrigin,
+                routineRest: activeRoutineRest,
                 exercises,
                 startTime,
                 endTime,
@@ -360,7 +401,7 @@ const WorkoutLogger = ({ onBack, editData = null, config = null }) => {
 
     document.addEventListener('visibilitychange', handleVisibilityChange);
     return () => document.removeEventListener('visibilitychange', handleVisibilityChange);
-  }, [exercises, startTime, endTime, notes, isRestored, ownsActiveDraft, session, routineOrigin]);
+  }, [exercises, startTime, endTime, notes, isRestored, ownsActiveDraft, session, routineOrigin, activeRoutineRest]);
 
   const fullLibrary = useMemo(() => {
     const lib = {};
@@ -395,19 +436,22 @@ const WorkoutLogger = ({ onBack, editData = null, config = null }) => {
     if (!trimmedName) return toast("Ponle un nombre al ejercicio", 'warning');
     if (trimmedName.length > 60) return toast("El nombre es demasiado largo (máx. 60 caracteres)", 'warning');
     const normalizedName = trimmedName.toUpperCase();
-    const candidate = { ...newEx, name: normalizedName };
+    const { restInputs, ...newFields } = newEx;
+    const { rest: restConfig, error: restError } = parseRestInputs(restInputs);
+    if (restError) return toast(restError, 'warning');
+    const candidate = { ...newFields, name: normalizedName };
     const candidateKey = getExerciseGroupingKey(candidate);
     const alreadyExists = [...customExercises, ...Object.values(STATIC_EXERCISES).flat()]
       .some(e => getExerciseGroupingKey(e) === candidateKey);
     if (alreadyExists) return toast("Ya existe un ejercicio con ese nombre", 'warning');
     const customExerciseId = `custom-${Date.now()}`;
-    const exercise = { ...candidate, exerciseId: customExerciseId, id: customExerciseId, userId: auth.currentUser.uid };
+    const exercise = { ...candidate, ...(restConfig ? { rest: restConfig } : {}), exerciseId: customExerciseId, id: customExerciseId, userId: auth.currentUser.uid };
     try {
         const createdDoc = doc(collection(db, 'custom_exercises'));
         await settleOrQueue(setDoc(createdDoc, exercise));
         setCustomExercises(prev => [...prev, { ...exercise, docId: createdDoc.id }]);
         setIsCreatingExercise(false);
-        setNewEx({ name: '', muscle: 'PECHO', type: 'MANCUERNA' });
+        setNewEx({ name: '', muscle: 'PECHO', type: 'MANCUERNA', restInputs: {} });
         toast("Ejercicio creado", 'success');
     } catch (err) {
         console.error(err);
@@ -699,6 +743,13 @@ const WorkoutLogger = ({ onBack, editData = null, config = null }) => {
       }
     }
 
+    let routineRest = null;
+    if (isEditingRoutine) {
+      const parsedRest = parseRestInputs(routineRestInputs);
+      if (parsedRest.error) return toast(parsedRest.error, 'warning');
+      routineRest = parsedRest.rest;
+    }
+
     setIsSaving(true);
 
     const finalEndTime = isEditingRoutine ? null : (endTime || nowHHmm());
@@ -763,11 +814,13 @@ const WorkoutLogger = ({ onBack, editData = null, config = null }) => {
     try {
       let result;
       if (isEditingRoutine) {
-          result = await settleOrQueue(updateDoc(doc(db, 'routines', routineData.id), { ...dataToSave, updatedAt: serverTimestamp() }));
+          // La rutina solo guarda sus campos (las reglas rechazan los de una sesión) y su descanso por tipo
+          const { userId, name, exercises: routineExercises } = dataToSave;
+          result = await settleOrQueue(updateDoc(doc(db, 'routines', routineData.id), { userId, name, exercises: routineExercises, rest: routineRest, updatedAt: serverTimestamp() }));
       } else if (actualEditData?.id) {
           result = await settleOrQueue(updateDoc(doc(db, 'workouts', actualEditData.id), { ...dataToSave, updatedAt: serverTimestamp() }));
       } else {
-          const draft = { ...session, ...routineOrigin, exercises, startTime, endTime: finalEndTime, notes, scrollPosition: window.scrollY, lastUpdated: Date.now() };
+          const draft = { ...session, ...routineOrigin, routineRest: activeRoutineRest, exercises, startTime, endTime: finalEndTime, notes, scrollPosition: window.scrollY, lastUpdated: Date.now() };
           localStorage.setItem('zenith_workout_draft', JSON.stringify(draft));
           result = await saveNewWorkout({
               id: session.workoutId,
@@ -832,6 +885,7 @@ const WorkoutLogger = ({ onBack, editData = null, config = null }) => {
     : actualEditData
       ? 'Editando entreno'
       : [routineData?.name && toSentenceCase(routineData.name), startTime, elapsed !== null && `${elapsed} min`].filter(Boolean).join(' · ');
+  const showDraftStatus = !isEditing && (draftStatus.savedAt || draftStatus.failed);
   const saveLabel = isSaving ? 'Guardando…' : (isEditing ? 'Actualizar' : 'Guardar');
   const iconButton = "h-10 w-10 rounded-xl flex items-center justify-center text-ink-2 hover:bg-surface-2 cursor-pointer transition-colors";
 
@@ -854,7 +908,13 @@ const WorkoutLogger = ({ onBack, editData = null, config = null }) => {
             </button>
             <div className="flex-1 min-w-0 text-center">
               <p className="text-[0.9375rem] font-semibold truncate leading-tight">{toSentenceCase(displayDate)}</p>
-              {subtitle && <p className="num text-xs text-ink-2 truncate">{subtitle}</p>}
+              {(subtitle || showDraftStatus) && (
+                <p className="num text-xs text-ink-2 truncate">
+                  {subtitle}
+                  {subtitle && showDraftStatus && ' · '}
+                  {showDraftStatus && <DraftSavedIndicator savedAt={draftStatus.savedAt} unsaved={draftStatus.failed} />}
+                </p>
+              )}
             </div>
             {!isEditingRoutine && exercises.length > 0 && (
               <button type="button" onClick={() => setIsFocusMode(true)} className={`${iconButton} md:hidden`} aria-label="Modo focus" title="Modo focus">
@@ -908,6 +968,25 @@ const WorkoutLogger = ({ onBack, editData = null, config = null }) => {
       />
 
       <div className={`px-3 md:px-0 pt-3 ${restBar ? 'pb-[calc(10rem+var(--safe-bottom))]' : 'pb-[calc(6rem+var(--safe-bottom))]'} md:pb-8`}>
+        {showResume && ownsActiveDraft && !isReordering && exercises.length > 0 && (
+          <ResumeCard
+            exercises={exercises}
+            startedAt={session.startedAt}
+            onContinue={() => setShowResume(false)}
+            onDiscard={() => setShowDiscard(true)}
+          />
+        )}
+
+        {isEditingRoutine && !isReordering && (
+          <div className="mb-3 rounded-2xl bg-surface border border-line p-3">
+            <RestFields
+              title="Descanso de la rutina (s, opcional)"
+              value={routineRestInputs}
+              onChange={setRoutineRestInputs}
+            />
+          </div>
+        )}
+
         {showSession && !isEditingRoutine && !isReordering && (
           <SessionSummary
             startTime={startTime}

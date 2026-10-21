@@ -168,15 +168,26 @@ service cloud.firestore {
 
 
     // Custom exercise schema validation
+    // Descanso por tipo de serie: mapa opcional {W, R, F} con segundos de 15 a 600
+    function isOptRestMap(data) {
+      return !('rest' in data) || data.rest == null
+          || (data.rest is map
+              && data.rest.keys().hasOnly(['W', 'R', 'F'])
+              && (!('W' in data.rest) || isNum(data.rest.W, 15, 600))
+              && (!('R' in data.rest) || isNum(data.rest.R, 15, 600))
+              && (!('F' in data.rest) || isNum(data.rest.F, 15, 600)));
+    }
+
     function isValidCustomExerciseData() {
       let data = request.resource.data;
-      return data.keys().hasOnly(['id', 'userId', 'exerciseId', 'name', 'muscle', 'type', 'createdAt', 'updatedAt'])
+      return data.keys().hasOnly(['id', 'userId', 'exerciseId', 'name', 'muscle', 'type', 'rest', 'createdAt', 'updatedAt'])
           && data.userId == request.auth.uid
           && isOptStr(data, 'id', 1, 100)
           && isOptStr(data, 'exerciseId', 1, 100)
           && isOptStr(data, 'name', 1, 200)
           && isOptStr(data, 'muscle', 1, 100)
           && isOptStr(data, 'type', 1, 100)
+          && isOptRestMap(data)
           && (('createdAt' in data) ? (data.createdAt is timestamp) : true)
           && (('updatedAt' in data) ? (data.updatedAt is timestamp) : true);
     }
@@ -303,12 +314,13 @@ service cloud.firestore {
     // Routine schema validation
     function isValidRoutineData() {
       let data = request.resource.data;
-      return data.keys().hasOnly(['id', 'userId', 'name', 'exercises', 'mcpModified', 'createdAt', 'updatedAt'])
+      return data.keys().hasOnly(['id', 'userId', 'name', 'exercises', 'rest', 'mcpModified', 'createdAt', 'updatedAt'])
           && data.userId == request.auth.uid
           && isOptStr(data, 'id', 1, 100)
           && isOptStr(data, 'name', 1, 200)
           && (!('mcpModified' in data) || data.mcpModified is bool)
           && isOptList(data, 'exercises', 0, 50)
+          && isOptRestMap(data)
           && (('createdAt' in data) ? (data.createdAt is timestamp) : true)
           && (('updatedAt' in data) ? (data.updatedAt is timestamp) : true);
     }

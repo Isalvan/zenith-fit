@@ -407,6 +407,18 @@ describeWithEmulator('firestore.rules strict schema validation', () => {
             await assertSucceeds(setDoc(ref, validRoutine));
             await assertFails(updateDoc(ref, { userId: 'hacker' }));
         });
+
+        it('accepts rest per set type from 15 to 600 s and rejects the rest', async () => {
+            const ref = routineRef();
+            await assertSucceeds(setDoc(ref, { ...validRoutine, rest: { W: 15, R: 120, F: 600 } }));
+            await assertSucceeds(updateDoc(ref, { rest: null }));
+            await assertSucceeds(updateDoc(ref, { rest: { R: 90 } }));
+            await assertFails(updateDoc(ref, { rest: { R: 14 } }));
+            await assertFails(updateDoc(ref, { rest: { F: 601 } }));
+            await assertFails(updateDoc(ref, { rest: { X: 60 } }));
+            await assertFails(updateDoc(ref, { rest: { R: '90' } }));
+            await assertFails(updateDoc(ref, { rest: 90 }));
+        });
     });
 
     describe('Custom Exercises', () => {
@@ -420,6 +432,15 @@ describeWithEmulator('firestore.rules strict schema validation', () => {
             type: 'MANCUERNA',
             createdAt: serverTimestamp()
         };
+
+        it('accepts rest per set type from 15 to 600 s and rejects the rest', async () => {
+            const ref = customRef();
+            await assertSucceeds(setDoc(ref, { ...validCustom, rest: { W: 30, R: 120, F: 180 } }));
+            await assertSucceeds(updateDoc(ref, { rest: { R: 600 } }));
+            await assertFails(updateDoc(ref, { rest: { R: 10 } }));
+            await assertFails(updateDoc(ref, { rest: { Z: 60 } }));
+            await assertFails(updateDoc(ref, { rest: 'x' }));
+        });
 
         it('allows valid custom exercise creation and update', async () => {
             const ref = customRef();
