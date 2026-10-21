@@ -1,17 +1,25 @@
 // @vitest-environment jsdom
 import React from 'react';
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
-import { render, screen, cleanup, fireEvent } from '@testing-library/react';
+import { render, screen, cleanup, fireEvent, waitFor } from '@testing-library/react';
 
 const mocks = vi.hoisted(() => ({
   penalty: { status: null, days: [], weeklyPlan: null, loading: false },
-  workouts: []
+  workouts: [],
+  plan: null,
+  routines: []
 }));
 
 vi.mock('../../firebase', () => ({ auth: { currentUser: { uid: 'u1', displayName: 'Ana Pérez' } }, db: {} }));
 vi.mock('firebase/firestore', () => ({
   doc: (_db, ...path) => ({ path }),
-  getDoc: vi.fn(async () => ({ exists: () => false }))
+  collection: (_db, ...path) => ({ path }),
+  query: (ref) => ref,
+  where: () => null,
+  getDoc: vi.fn(async (ref) => (ref.path[0] === 'weekly_plans' && mocks.plan
+    ? { exists: () => true, data: () => mocks.plan }
+    : { exists: () => false })),
+  getDocs: vi.fn(async () => ({ docs: mocks.routines.map((r) => ({ id: r.id, data: () => r })) }))
 }));
 vi.mock('../../hooks/useStreakProtections', () => ({
   REASON_LABELS: { sick: 'Enfermedad' },
@@ -48,6 +56,8 @@ beforeEach(() => {
   vi.setSystemTime(MONDAY);
   mocks.penalty = { status: null, days: [], weeklyPlan: null, loading: false };
   mocks.workouts = [];
+  mocks.plan = null;
+  mocks.routines = [];
   localStorage.clear();
 });
 
@@ -129,5 +139,76 @@ describe('Dashboard', () => {
     expect(card.textContent).toMatch(/Sin margen: te toca entrenar hoy/);
     expect(card.textContent).toMatch(/Queda 1 día/);
     expect(card.textContent).toMatch(/En juego: 10,00\s€/);
+  });
+
+  it('sugiere la rutina pendiente más antigua y permite cambiar a la de hoy', async () => {
+    vi.setSystemTime(new Date('2026-10-14T08:00:00Z')); // miércoles 14
+    mocks.plan = { 1: 'r1', 2: 'r2', 3: 'r3' };
+    mocks.routines = [
+      { id: 'r1', name: 'Pierna', exercises: [{ name: 'SENTADILLA', sets: [{}, {}, {}] }] },
+      { id: 'r2', name: 'Empuje', exercises: [{ name: 'PRESS DE BANCA', sets: [{}] }] },
+      { id: 'r3', name: 'Tirón', exercises: [{ name: 'DOMINADAS', sets: [{}] }] }
+    ];
+    const onNavigate = vi.fn();
+    render(<Dashboard onNavigate={onNavigate} onViewChange={vi.fn()} />);
+    expect((await screen.findByText('Pendiente del lunes:')).id).toBe('today-pending-label');
+    expect(screen.getByRole('heading', { name: 'Pierna' })).toBeTruthy();
+    expect(screen.getByText('+1 pendiente')).toBeTruthy();
+    expect(document.getElementById('today-duration').textContent).toBe('≈ 8 min');
+
+    fireEvent.click(screen.getByRole('button', { name: 'Empezar' }));
+    expect(onNavigate).toHaveBeenCalledWith({ routine: expect.objectContaining({ id: 'r1' }) });
+
+    fireEvent.click(screen.getByRole('button', { name: 'Cambiar a la de hoy: Tirón' }));
+    expect(screen.getByText('Hoy toca')).toBeTruthy();
+    expect(screen.getByRole('heading', { name: 'Tirón' })).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Volver a la pendiente: Pierna' })).toBeTruthy();
+  });
+
+  it('sin pendientes muestra la rutina de hoy como siempre', async () => {
+    vi.setSystemTime(new Date('2026-10-13T08:00:00Z')); // martes 13
+    mocks.plan = { 1: 'r1', 2: 'r2' };
+    mocks.routines = [{ id: 'r1', name: 'Pierna', exercises: [] }, { id: 'r2', name: 'Empuje', exercises: [] }];
+    mocks.workouts = [{ id: 'w1', createdAt: new Date('2026-10-12T08:00:00Z'), routineId: 'r1', startTime: '10:00', endTime: '11:00' }];
+    render(<Dashboard onNavigate={vi.fn()} onViewChange={vi.fn()} />);
+    expect(await screen.findByText('Hoy toca')).toBeTruthy();
+    expect(screen.getByRole('heading', { name: 'Empuje' })).toBeTruthy();
+    expect(screen.queryByText(/Pendiente del/)).toBeNull();
+    expect(document.getElementById('today-switch-routine')).toBeNull();
+  });
+
+  it('indica la carga de la semana frente a las 4 anteriores', () => {
+    const at = (iso) => ({ id: iso, createdAt: new Date(iso), sessionType: 'strength', exercises: [] });
+    mocks.workouts = [
+      at('2026-09-14T08:00:00Z'), at('2026-09-21T08:00:00Z'), at('2026-09-28T08:00:00Z'), at('2026-10-05T08:00:00Z'),
+      at('2026-10-12T06:00:00Z'), at('2026-10-12T07:00:00Z')
+    ];
+    render(<Dashboard onNavigate={vi.fn()} onViewChange={vi.fn()} />);
+    const load = document.getElementById('training-load');
+    expect(load.textContent).toBe('Carga alta');
+    expect(load.dataset.state).toBe('high');
+  });
+
+  it('del 1 al 7 muestra el Wrapped del mes anterior y lo abre a pantalla completa', async () => {
+    vi.setSystemTime(new Date('2026-11-03T09:00:00Z'));
+    mocks.workouts = [
+      { id: 'w1', createdAt: new Date('2026-10-20T08:00:00Z'), startTime: '10:00', endTime: '11:30', exercises: [{ name: 'Sentadilla', sets: [{ weight: 100, reps: 5 }] }] }
+    ];
+    render(<Dashboard onNavigate={vi.fn()} onViewChange={vi.fn()} />);
+    const card = document.getElementById('wrapped-card');
+    expect(card.textContent).toMatch(/Tu octubre en Zenith/);
+    expect(card.textContent).toMatch(/1 sesión · 1,5 h/);
+    fireEvent.click(card);
+    // Las diapositivas se cargan en diferido: con la suite completa en paralelo pueden tardar
+    const dialog = await screen.findByRole('dialog', { name: 'Tu octubre en Zenith' }, { timeout: 8000 });
+    expect(dialog.textContent).toMatch(/sesión/);
+    fireEvent.click(screen.getByRole('button', { name: 'Cerrar resumen' }));
+    await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Tu octubre en Zenith' })).toBeNull());
+  });
+
+  it('fuera de los 7 primeros días no muestra el Wrapped', () => {
+    mocks.workouts = [{ id: 'w1', createdAt: new Date('2026-09-20T08:00:00Z'), exercises: [] }];
+    render(<Dashboard onNavigate={vi.fn()} onViewChange={vi.fn()} />);
+    expect(document.getElementById('wrapped-card')).toBeNull();
   });
 });

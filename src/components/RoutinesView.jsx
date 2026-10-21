@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useMemo } from 'react';
 import { toSentenceCase } from '../utils/formatText';
 import { collection, query, where, onSnapshot, addDoc, deleteDoc, doc, updateDoc, setDoc, getDocs } from 'firebase/firestore';
 import { db, auth } from '../firebase';
@@ -13,6 +13,8 @@ import { useConfirm } from './ui/ConfirmDialog';
 import { normalizeWeeklyPlan, getCurrentCycleWeek } from '../utils/routineUtils';
 import { resolveExercise, canonicalizeExerciseSnapshot, deduplicateCustomExercises, normalizeExerciseString } from '../utils/exerciseResolution';
 import { validateAndSanitizeRoutinesList, sanitizeString } from '../utils/sanitizer';
+import { useWorkouts } from '../context/WorkoutsContext';
+import { buildRoutineDurations } from '../utils/routineDuration';
 
 const DAYS_OF_WEEK = [
   { id: 1, label: 'Lunes', short: 'L' },
@@ -714,6 +716,9 @@ const RoutinesView = ({ onStartRoutine, onEditRoutine }) => {
   const [isCreating, setIsCreating] = useState(false);
   const [newRoutineName, setNewRoutineName] = useState('');
   const [showJsonModal, setShowJsonModal] = useState(false);
+  const { workouts } = useWorkouts();
+  // Duración estimada y media real de cada rutina
+  const durations = useMemo(() => buildRoutineDurations(routines, workouts), [routines, workouts]);
 
   useEffect(() => {
     if (!auth.currentUser) return;
@@ -996,11 +1001,15 @@ const RoutinesView = ({ onStartRoutine, onEditRoutine }) => {
           const count = routine.exercises?.length || 0;
           const menuOpen = menuRoutineId === routine.id;
           const displayName = toSentenceCase(routine.name);
+          const duration = durations.get(routine.id)?.label;
           return (
             <div key={routine.id} className="reveal bg-surface border border-line rounded-2xl p-3 pl-4 flex items-center gap-2">
               <button type="button" onClick={() => onEditRoutine(routine)} className="flex-1 min-w-0 text-left cursor-pointer" title="Editar rutina">
                 <p className="text-base font-semibold line-clamp-2 leading-snug">{displayName}</p>
-                <p className="text-sm text-ink-2 mt-0.5">{count} {count === 1 ? 'ejercicio' : 'ejercicios'}</p>
+                <p className="text-sm text-ink-2 mt-0.5">
+                  {count} {count === 1 ? 'ejercicio' : 'ejercicios'}
+                  {duration && <span className="routine-duration num"> · {duration}</span>}
+                </p>
               </button>
 
               <button

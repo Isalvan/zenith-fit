@@ -1,6 +1,6 @@
-import React, { useState, useEffect, lazy, Suspense } from 'react';
-import { Flame, Play, Trophy, ChevronRight, Dumbbell, Activity, UploadCloud, ShieldCheck, Check } from 'lucide-react';
-import { doc, getDoc } from 'firebase/firestore';
+import React, { useState, useEffect, useMemo, lazy, Suspense } from 'react';
+import { Flame, Play, Trophy, ChevronRight, Dumbbell, Activity, UploadCloud, ShieldCheck, Check, Clock, ArrowLeftRight, Gauge } from 'lucide-react';
+import { collection, doc, getDoc, getDocs, query, where } from 'firebase/firestore';
 import { db, auth } from '../firebase';
 import { useDashboardMetrics } from '../hooks/useDashboardMetrics';
 import { useStreakProtections } from '../hooks/useStreakProtections';
@@ -10,9 +10,16 @@ import ProtectStreakModal from './streak/ProtectStreakModal';
 import { CountUp } from './ui/CountUp';
 import PenaltyCard from './penalty/PenaltyCard';
 import { useWorkouts } from '../context/WorkoutsContext';
+import { findPendingRoutines } from '../utils/pendingRoutine';
+import { buildRoutineDurations } from '../utils/routineDuration';
+import { getLoadTrend } from '../utils/trainingLoad';
+import { buildMonthlyWrapped, getWrappedMonthForToday } from '../utils/monthlyWrapped';
+import WrappedCard from './wrapped/WrappedCard';
 
 // Las gráficas quedan bajo el pliegue: Recharts se descarga aparte para no frenar el arranque
 const StatsView = lazy(() => import('./StatsView'));
+// Las diapositivas del resumen mensual solo se descargan al abrirlas
+const WrappedStories = lazy(() => import('./wrapped/WrappedStories'));
 
 const formatToday = () => {
     const text = new Date().toLocaleDateString('es-ES', { weekday: 'long', day: 'numeric', month: 'short' });
@@ -56,7 +63,9 @@ const SecondaryAction = ({ icon: Icon, label, onClick }) => (
     </button>
 );
 
-const TodayCard = ({ todaysRoutine, onStartRoutine, onStartFree, onStartCardio, onImport }) => {
+const TodayCard = ({ todaysRoutine, pending = [], durations = null, onStartRoutine, onStartFree, onStartCardio, onImport }) => {
+    // Con rutinas pendientes se sugiere la más antigua; se puede cambiar a la de hoy
+    const [preferToday, setPreferToday] = useState(false);
     let draft = null;
     try {
         const stored = JSON.parse(localStorage.getItem('zenith_workout_draft'));
@@ -65,15 +74,37 @@ const TodayCard = ({ todaysRoutine, onStartRoutine, onStartFree, onStartCardio, 
     const started = draft?.startTime || (draft?.startedAt
         ? new Date(draft.startedAt).toLocaleTimeString('es-ES', { hour: '2-digit', minute: '2-digit' })
         : null);
+    const oldest = pending[0] || null;
+    const suggestion = !preferToday ? oldest : null;
+    const routine = suggestion ? suggestion.routine : todaysRoutine;
+    const extraPending = pending.length - 1;
+    const canSwitch = !!oldest && oldest.routineId !== todaysRoutine?.id;
+    const duration = routine ? durations?.get(routine.id)?.label : null;
+    let label = 'Hoy no hay rutina asignada';
+    if (suggestion) label = `Pendiente del ${suggestion.dayName}:`;
+    else if (todaysRoutine) label = 'Hoy toca';
     return (
     <section className="card-hero rounded-2xl p-4 md:p-6" aria-label="Entreno de hoy">
-        <p className="text-sm text-ink-2">{todaysRoutine ? 'Hoy toca' : 'Hoy no hay rutina asignada'}</p>
+        <div className="flex items-center justify-between gap-2">
+            <p id={suggestion ? 'today-pending-label' : undefined} className={`text-sm ${suggestion ? 'text-streak font-medium' : 'text-ink-2'}`}>{label}</p>
+            {suggestion && extraPending > 0 && (
+                <span id="today-pending-extra" className="text-xs font-semibold px-2 py-0.5 rounded-full bg-streak/10 text-streak shrink-0">
+                    +{extraPending} {extraPending === 1 ? 'pendiente' : 'pendientes'}
+                </span>
+            )}
+        </div>
         <h2 className="text-2xl md:text-3xl font-display font-bold tracking-tight mt-0.5 break-words">
-            {todaysRoutine ? todaysRoutine.name : 'Entreno libre'}
+            {routine ? routine.name : 'Entreno libre'}
         </h2>
         <p className="text-sm text-ink-2 mt-1">
-            {todaysRoutine ? routineMeta(todaysRoutine) : 'Añade ejercicios sobre la marcha'}
+            {routine ? routineMeta(routine) : 'Añade ejercicios sobre la marcha'}
         </p>
+        {duration && (
+            <p id="today-duration" className="text-sm text-ink-2 mt-1 flex items-center gap-1.5">
+                <Clock size={14} className="text-ink-3" />
+                <span className="num">{duration}</span>
+            </p>
+        )}
         {draft && (
             <p className="text-sm text-brand mt-2" role="status">
                 Entreno en curso · {draft.exercises.length} {draft.exercises.length === 1 ? 'ejercicio' : 'ejercicios'}{started ? ` · empezado ${started}` : ''}
@@ -82,15 +113,31 @@ const TodayCard = ({ todaysRoutine, onStartRoutine, onStartFree, onStartCardio, 
 
         <button
             type="button"
-            onClick={draft ? onStartFree : todaysRoutine ? onStartRoutine : onStartFree}
+            onClick={draft || !routine ? onStartFree : () => onStartRoutine(routine)}
             className="btn-hero mt-4 w-full min-h-[52px] rounded-xl bg-accent text-black text-base font-semibold flex items-center justify-center gap-2 cursor-pointer"
         >
             <Play size={18} fill="currentColor" />
             {draft ? 'Continuar' : 'Empezar'}
         </button>
 
-        <div className={`grid gap-2 mt-2 ${todaysRoutine ? 'grid-cols-3' : 'grid-cols-2'}`}>
-            {todaysRoutine && <SecondaryAction icon={Dumbbell} label="Libre" onClick={onStartFree} />}
+        {canSwitch && !draft && (
+            <button
+                id="today-switch-routine"
+                type="button"
+                onClick={() => setPreferToday((value) => !value)}
+                className="mt-2 w-full min-h-11 px-3 rounded-xl border border-line hover:bg-surface-2 text-sm font-medium flex items-center justify-center gap-2 transition-colors cursor-pointer"
+            >
+                <ArrowLeftRight size={16} className="text-ink-2 shrink-0" />
+                <span className="truncate">
+                    {suggestion
+                        ? `Cambiar a la de hoy${todaysRoutine ? `: ${todaysRoutine.name}` : ' (libre)'}`
+                        : `Volver a la pendiente: ${oldest.routine?.name || ''}`}
+                </span>
+            </button>
+        )}
+
+        <div className={`grid gap-2 mt-2 ${routine ? 'grid-cols-3' : 'grid-cols-2'}`}>
+            {routine && <SecondaryAction icon={Dumbbell} label="Libre" onClick={onStartFree} />}
             <SecondaryAction icon={Activity} label="Cardio" onClick={onStartCardio} />
             <SecondaryAction icon={UploadCloud} label="Importar" onClick={onImport} />
         </div>
@@ -127,10 +174,36 @@ const DayDot = ({ day, index }) => {
     );
 };
 
-const WeekCard = ({ metrics, onProtectDay }) => (
+const LOAD_TONES = {
+    high: 'bg-amber-400/10 text-amber-400',
+    low: 'bg-surface-2 text-ink-2',
+    ok: 'bg-accent/10 text-accent'
+};
+
+// Carga de la semana frente a la media de las 4 anteriores
+const LoadIndicator = ({ load }) => {
+    if (!load?.state) return null;
+    const ratio = load.ratio.toLocaleString('es-ES', { maximumFractionDigits: 1 });
+    return (
+        <span
+            id="training-load"
+            data-state={load.state}
+            title={`Carga semanal: ${ratio}× tu media de las 4 semanas anteriores`}
+            className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-xs font-medium whitespace-nowrap ${LOAD_TONES[load.state]}`}
+        >
+            <Gauge size={12} />
+            {load.label}
+        </span>
+    );
+};
+
+const WeekCard = ({ metrics, onProtectDay, load = null }) => (
     <section className="bg-surface border border-line rounded-2xl p-4 md:p-6" aria-label="Esta semana">
-        <div className="flex items-baseline justify-between">
-            <h2 className="text-base font-semibold">Esta semana</h2>
+        <div className="flex items-baseline justify-between gap-2">
+            <div className="flex items-center gap-2 min-w-0">
+                <h2 className="text-base font-semibold">Esta semana</h2>
+                <LoadIndicator load={load} />
+            </div>
             <p className="text-sm text-ink-2">
                 <span className="num text-white font-semibold"><CountUp value={metrics.sessionsWeek} /></span> de {metrics.targetSessions} sesiones
             </p>
@@ -175,6 +248,10 @@ export const DashboardContent = ({
     userName,
     metrics,
     todaysRoutine,
+    pending = [],
+    routineDurations = null,
+    load = null,
+    wrappedCard = null,
     onStartRoutine,
     onStartFree,
     onStartCardio,
@@ -193,12 +270,15 @@ export const DashboardContent = ({
                 <div className="reveal order-1" style={{ '--i': 1 }}>
                     <TodayCard
                         todaysRoutine={todaysRoutine}
+                        pending={pending}
+                        durations={routineDurations}
                         onStartRoutine={onStartRoutine}
                         onStartFree={onStartFree}
                         onStartCardio={onStartCardio}
                         onImport={onImport}
                     />
                 </div>
+                {wrappedCard && <div className="reveal order-1" style={{ '--i': 1 }}>{wrappedCard}</div>}
                 {charts && (
                     <div className="reveal order-5" style={{ '--i': 5 }}>
                         <ChartCard title="Volumen por sesión" hint="kg totales" heightClass="h-[240px] xl:h-[360px]">
@@ -210,7 +290,7 @@ export const DashboardContent = ({
 
             <div className="contents xl:block xl:col-span-5 xl:space-y-5">
                 <div className="reveal order-2" style={{ '--i': 2 }}>
-                    <WeekCard metrics={metrics} onProtectDay={onProtectDay} />
+                    <WeekCard metrics={metrics} onProtectDay={onProtectDay} load={load} />
                 </div>
 
                 {penaltyCard}
@@ -253,36 +333,53 @@ const Dashboard = ({ onNavigate, onViewChange, isActive = true }) => {
     const { protections, protectionsMap, addProtection, updateProtection, deleteProtection } = useStreakProtections();
     const { metrics, loading } = useDashboardMetrics(protections);
     const { workouts } = useWorkouts();
-    const [todaysRoutine, setTodaysRoutine] = useState(null);
+    const [planData, setPlanData] = useState({ plan: null, routines: [] });
     const [protectModalOpen, setProtectModalOpen] = useState(false);
     const [showSingleUseModal, setShowSingleUseModal] = useState(false);
+    const [wrappedOpen, setWrappedOpen] = useState(false);
 
     // La pantalla sigue montada al cambiar de pestaña: se vuelve a consultar cada vez que se muestra
     useEffect(() => {
         if (!isActive) return;
-        const fetchTodaysRoutine = async () => {
-            if (!auth.currentUser) return;
+        let cancelled = false;
+        const fetchPlanAndRoutines = async () => {
+            const uid = auth.currentUser?.uid;
+            if (!uid) return;
             try {
-                const planRef = doc(db, 'weekly_plans', auth.currentUser.uid);
-                const planSnap = await getDoc(planRef);
-                if (planSnap.exists()) {
-                    const planData = planSnap.data();
-                    const routineId = getAssignedRoutineIdForDate(planData, new Date());
-                    if (routineId) {
-                        const routineSnap = await getDoc(doc(db, 'routines', routineId));
-                        if (routineSnap.exists()) {
-                            setTodaysRoutine({ id: routineSnap.id, ...routineSnap.data() });
-                            return;
-                        }
-                    }
-                }
-                setTodaysRoutine(null);
+                const [planSnap, routinesSnap] = await Promise.all([
+                    getDoc(doc(db, 'weekly_plans', uid)),
+                    getDocs(query(collection(db, 'routines'), where('userId', '==', uid)))
+                ]);
+                if (cancelled) return;
+                setPlanData({
+                    plan: planSnap.exists() ? planSnap.data() : null,
+                    routines: (routinesSnap?.docs || []).map((d) => ({ id: d.id, ...d.data() }))
+                });
             } catch (err) {
                 console.error("Error fetching today's routine:", err);
             }
         };
-        fetchTodaysRoutine();
+        fetchPlanAndRoutines();
+        return () => { cancelled = true; };
     }, [isActive]);
+
+    const { plan, routines } = planData;
+    const todaysRoutine = useMemo(() => {
+        const routineId = plan ? getAssignedRoutineIdForDate(plan, new Date()) : null;
+        return routineId ? routines.find((r) => r.id === routineId) || null : null;
+    }, [plan, routines]);
+    // Solo se sugieren pendientes cuya rutina sigue existiendo
+    const pending = useMemo(
+        () => findPendingRoutines({ plan, workouts, routines, now: new Date() }).filter((p) => p.routine),
+        [plan, workouts, routines]
+    );
+    const routineDurations = useMemo(() => buildRoutineDurations(routines, workouts), [routines, workouts]);
+    const load = useMemo(() => getLoadTrend(workouts, new Date()), [workouts]);
+    const wrappedMonth = getWrappedMonthForToday(new Date());
+    const wrappedSummary = useMemo(
+        () => (wrappedMonth ? buildMonthlyWrapped({ workouts, monthId: wrappedMonth }) : null),
+        [workouts, wrappedMonth]
+    );
 
     if (loading && metrics.effectiveSetsWeek === 0) return null;
 
@@ -294,7 +391,18 @@ const Dashboard = ({ onNavigate, onViewChange, isActive = true }) => {
                 userName={userName}
                 metrics={metrics}
                 todaysRoutine={todaysRoutine}
-                onStartRoutine={() => onNavigate({ routine: todaysRoutine })}
+                pending={pending}
+                routineDurations={routineDurations}
+                load={load}
+                wrappedCard={wrappedSummary && !wrappedSummary.isEmpty ? (
+                    <WrappedCard
+                        monthName={wrappedSummary.monthName}
+                        sessions={wrappedSummary.sessions.total}
+                        hours={wrappedSummary.sessions.hours}
+                        onOpen={() => setWrappedOpen(true)}
+                    />
+                ) : null}
+                onStartRoutine={(routine) => onNavigate({ routine })}
                 onStartFree={() => onNavigate()}
                 onStartCardio={() => onViewChange('cardio')}
                 onImport={() => setShowSingleUseModal(true)}
@@ -302,6 +410,12 @@ const Dashboard = ({ onNavigate, onViewChange, isActive = true }) => {
                 onOpenAchievements={() => onViewChange('achievements')}
                 penaltyCard={<PenaltyCard workouts={workouts} protections={protections} className="reveal order-2" style={{ '--i': 2 }} />}
             />
+
+            {wrappedOpen && wrappedMonth && (
+                <Suspense fallback={null}>
+                    <WrappedStories monthId={wrappedMonth} onClose={() => setWrappedOpen(false)} />
+                </Suspense>
+            )}
 
             <SingleUseImportModal
                 isOpen={showSingleUseModal}
@@ -313,11 +427,11 @@ const Dashboard = ({ onNavigate, onViewChange, isActive = true }) => {
                 isOpen={protectModalOpen}
                 onClose={() => setProtectModalOpen(false)}
                 existingProtectionsMap={protectionsMap}
-                onSave={async ({ date, reason, notes, isEditing }) => {
+                onSave={async ({ date, reason, notes, zone, isEditing }) => {
                     if (isEditing) {
-                        await updateProtection({ date, reason, notes });
+                        await updateProtection({ date, reason, notes, zone });
                     } else {
-                        await addProtection({ date, reason, notes });
+                        await addProtection({ date, reason, notes, zone });
                     }
                 }}
                 onDelete={async (date) => {
