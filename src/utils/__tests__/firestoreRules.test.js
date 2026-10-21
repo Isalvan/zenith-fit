@@ -723,6 +723,16 @@ describeWithEmulator('firestore.rules multi-user isolation (workouts and users)'
         await assertFails(updateDoc(foreignUserRef, { displayName: 'Hacker' }));
         await assertFails(deleteDoc(foreignUserRef));
     });
+
+    it('acepta solo el esquema explícito del perfil y los logros', async () => {
+        const userRef = doc(ownerDb(), 'users', ownerId);
+        await assertSucceeds(setDoc(userRef, { uid: ownerId, email: allowedEmail, displayName: 'Owner', createdAt: new Date(), settings: { unit: 'kg', theme: 'dark' } }));
+        await assertFails(setDoc(doc(ownerDb(), 'users', ownerId + '-bad'), { password: 'secreto' }));
+        await assertFails(updateDoc(userRef, { isAdmin: true }));
+        await assertSucceeds(setDoc(doc(ownerDb(), 'users', ownerId, 'stats', 'achievements'), { seen: { nivel_1: true } }));
+        await assertFails(setDoc(doc(ownerDb(), 'users', ownerId, 'stats', 'achievements'), { seen: {}, secrets: ['token'] }));
+        await assertFails(setDoc(doc(otherDb(), 'users', ownerId, 'stats', 'achievements'), { seen: {} }));
+    });
 });
 
 describeWithEmulator('firestore.rules authentication hardening (#21)', () => {
