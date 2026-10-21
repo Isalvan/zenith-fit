@@ -14,6 +14,7 @@ import { OfflineBanner } from './components/ui/OfflineBanner';
 import { LogoutModal } from './components/ui/LogoutModal';
 import { logoutAndClearData, setupLogoutListener } from './utils/logoutUtils';
 import { usePendingWorkoutRecovery } from './hooks/usePendingWorkoutRecovery';
+import AchievementCelebration from './components/achievements/AchievementCelebration';
 
 // Vistas secundarias en diferido; se precargan en segundo plano tras iniciar sesión
 const viewLoaders = {
@@ -283,6 +284,9 @@ function App() {
               </div>
             )}
           </main>
+
+          {/* Celebración de logros nuevos al guardar un entreno */}
+          <AchievementCelebration />
 
           <LogoutModal
             isOpen={logoutModalOpen}
