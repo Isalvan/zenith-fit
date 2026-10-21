@@ -198,3 +198,67 @@ siguientes actualizan fechas desde hoy en Madrid menos `max(lookback_days, 35)`
 y el estado se publica al final para permitir reintentar una carga inicial incompleta.
 Solo se copian los campos del contrato: nunca `flowt_user_id`, `movement_id`,
 `movement_ids`, `source_hucha_id`, `target_hucha_id` ni `reverted_movements`.
+
+## Reglas V2: gracia, escalado y recompensa
+
+Configuración local (claves en minúsculas) o por entorno/GitHub Actions `vars`:
+
+| Entorno | Clave local | Predeterminado |
+| --- | --- | --- |
+| `RULES_V2_FROM` | `rules_v2_from` | `2026-10-26` |
+| `GRACE_DAYS_PER_MONTH` | `grace_days_per_month` | `2` |
+| `ESCALATION_FACTOR` | `escalation_factor` | `1.2` |
+| `ESCALATION_CAP` | `escalation_cap` | `2` |
+| `REWARD_AMOUNT` | `reward_amount` | `20` |
+| `REWARD_WEEKS` | `reward_weeks` | `4` |
+
+La fecha debe ser ISO válida; gracia es un entero no negativo y semanas un entero
+positivo. Factor y tope son finitos y al menos 1. La recompensa y la multa máxima
+escalada deben respetar `MAX_PENALTY_AMOUNT`. Un valor V2 inválido bloquea la
+ejecución, también si viene del entorno.
+
+- Los primeros dos candidatos a multa de cada mes natural de Madrid se registran
+  como `GRACIA`, cronológicamente, sin movimientos. No se acumulan. Las auditorías
+  existentes se conservan, incluidas las multas ya cobradas. Gracia cuenta como
+  día cubierto para la cuota semanal.
+- Solo cuentan semanas completas desde `RULES_V2_FROM`, de lunes a domingo. Si
+  se configura una fecha a mitad de semana, los días desde esa fecha admiten
+  gracia, pero las rachas empiezan el lunes siguiente. Una semana se cierra cuando
+  pasa su domingo. Para declararla limpia se exige además que todos sus días
+  programados tengan auditoría confirmada: el plazo del domingo puede seguir
+  abierto el lunes. Las semanas sin días son neutras y se saltan.
+- Una semana con multa neta positiva incrementa la racha fallida; una limpia
+  la reinicia. Cada multa nueva vale base × `min(1.2^k, 2)`, redondeada por
+  `validate_amount`: con base 10 €, 10 → 12 → 14,40 → 17,28 → 20 €. Los días
+  de una misma semana usan el mismo multiplicador.
+- Cuatro semanas limpias consecutivas transfieren 20 € de ahorro a gasto. El
+  contador se reinicia después de la transferencia. La auditoría se guarda en
+  Flowt, `penalty_reward_logs/{flowt_uid}_reward-{lunes}` con `reward_id`,
+  `week_start`, `qualifying_weeks` e `amount`, además de los datos financieros.
+  Las semanas ya recompensadas no se reutilizan aunque una protección posterior
+  cambie el historial: no se recalculan ni duplican recompensas pagadas.
+
+Las decisiones V2 y sus movimientos se confirman en una única transacción que
+lee todas las auditorías del calendario (también documentos ausentes), las
+recompensas deterministas, los movimientos y los propietarios de ambas huchas
+antes de escribir. Reintentos concurrentes recalculan sobre esas lecturas. No se
+transfiere ante semanas anteriores sin resolver, movimientos huérfanos, importes
+inválidos o más de 400 escrituras pendientes. La evaluación amplía la lectura
+desde la activación V2 para no saltar candidatos por un `--lookback` corto.
+`--dry-run` simula también completados/protecciones/devoluciones pendientes sin
+escribir; `--mirror-only` no aplica gracias, multas, devoluciones ni recompensas.
+
+El espejo añade al estado `cleanWeeksStreak`, `rewardWeeks`, `rewardAmount`,
+`graceDaysLeftThisMonth`, `currentMultiplier`, `nextPenaltyAmount`, `rewardsTotal`
+y `protectedAmountYear`. El último es el número de días auditados del año de Madrid
+cubiertos por entreno, protección o gracia, multiplicado por la multa base. Las
+auditorías son la evidencia de que esos días estuvieron programados, incluso
+después de cambiar el plan. Los contadores se calculan sobre el historial completo.
+
+En `days/{YYYY-MM-DD}` se admite `status: 'GRACIA'`, importe cero. Cada recompensa
+se copia a **la misma subcolección** `days/reward-{lunes}`, con `date: {lunes}`,
+`status: 'RECOMPENSA'`, `amount` y los demás campos públicos del contrato. Así
+puede coexistir con un día normal de la misma fecha y la suscripción existente de
+la app recibe ambos eventos sin una recarga ni permisos nuevos. Las recompensas
+se vuelven a copiar completas para reparar espejos fallidos. La fecha mostrada de
+la recompensa identifica el lunes de la cuarta semana limpia, no el día de pago.

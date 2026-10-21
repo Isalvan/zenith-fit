@@ -7,7 +7,7 @@ if hasattr(sys.stderr, "reconfigure"):
     sys.stderr.reconfigure(encoding="utf-8")
 
 import argparse
-from datetime import datetime, timezone, timedelta, time
+from datetime import date, datetime, timezone, timedelta, time
 from zoneinfo import ZoneInfo
 from pathlib import Path
 from typing import Tuple, Optional, List
@@ -80,6 +80,8 @@ def phase_2_evaluate(
         workouts = zenith_service.get_user_workouts(zenith_user_id, query_start_dt, current_time)
         streak_protections = zenith_service.get_streak_protections(zenith_user_id)
         audited_dates = flowt_service.get_audited_dates(flowt_user_id)
+        if mirror_context is not None:
+            mirror_context.update(weekly_plan=weekly_plan, today=today)
     except Exception as e:
         print(f"❌ Error al leer datos de ZenithFit/Flowt: {e}")
         return None, 1
@@ -251,7 +253,8 @@ def phase_7_execute_penalties(
     target_hucha_id: str,
     penalty_amount: float,
     penalized_days: List[datetime.date],
-    dry_run: bool
+    dry_run: bool,
+    max_penalty_amount: float = 1000.0
 ) -> int:
     """FASE 7: Procesar multas financieramente."""
     if not penalized_days:
@@ -268,7 +271,8 @@ def phase_7_execute_penalties(
                 source_hucha_id=source_hucha_id,
                 target_hucha_id=target_hucha_id,
                 amount=penalty_amount,
-                dry_run=dry_run
+                dry_run=dry_run,
+                max_penalty_amount=max_penalty_amount
             )
             print(f"      -> [{status.value}] Movimiento ID: {mov_id}")
         except Exception as e:
@@ -343,11 +347,26 @@ def _run_worker_phases(context: dict, dry_run: bool, lookback_days: Optional[int
 
     # FASE 7: Multas pendientes
     context["message"] = "Fase 7: falló la aplicación de multas."
-    err7 = phase_7_execute_penalties(flowt_service, flowt_user_id, source_id, target_id, penalty_amount, eval_result.penalized, dry_run)
+    rules_from = date.fromisoformat(config.get("rules_v2_from", "2026-10-26"))
+    legacy_days = [d for d in eval_result.penalized if d < rules_from]
+    err7 = phase_7_execute_penalties(flowt_service, flowt_user_id, source_id, target_id, penalty_amount,
+                                   legacy_days, dry_run, config.get("max_penalty_amount", 1000.0))
     if err7 != 0:
         return 1
-
-
+    if "weekly_plan" in context:
+        context["message"] = "Fase V2: falló el cálculo o la aplicación de gracias, multas y recompensas."
+        simulated = {}
+        if dry_run:
+            for match in eval_result.completed:
+                simulated[match.scheduled_date.isoformat()] = {"status": "COMPLETADO", "penalty_amount": 0}
+            for match in eval_result.protected + eval_result.refunded:
+                simulated[match.scheduled_date.isoformat()] = {"status": "PROTEGIDO", "penalty_amount": 0}
+        try:
+            flowt_service.execute_rules_v2(config, context["weekly_plan"], context["today"],
+                                         eval_result.penalized, dry_run=dry_run, simulated_audits=simulated)
+        except Exception as e:
+            print(f"❌ Error al aplicar reglas V2: {e}")
+            return 1
     return 0
 
 
@@ -369,7 +388,8 @@ def run_worker(dry_run: bool = False, lookback_days: Optional[int] = None, ignor
                         message = message.replace(str(config[key]), "[omitido]")
                 context["zenith_service"].update_penalty_mirror(
                     config, audits, context.get("evaluation"), context["evaluated_at"],
-                    exit_code == 0, None if exit_code == 0 else message[:300], dry_run=dry_run
+                    exit_code == 0, None if exit_code == 0 else message[:300], dry_run=dry_run,
+                    rewards=context["flowt_service"].get_rewards(config["flowt_user_id"])
                 )
             except Exception as e:
                 print(f"❌ No se pudo actualizar el espejo en Zenith: {e}", file=sys.stderr)

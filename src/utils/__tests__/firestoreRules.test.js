@@ -235,6 +235,22 @@ describeWithEmulator('firestore.rules streak protections', () => {
         await assertSucceeds(deleteDoc(ref));
     });
 
+    it('permite lesión con zona opcional y valida sus límites al crear y editar', async () => {
+        const ref = protectionRef();
+        await assertSucceeds(setDoc(ref, validProtection({ reason: 'injury', zone: 'hombro derecho' })));
+        for (const zone of ['', 'a'.repeat(101), 42, null]) {
+            await assertFails(updateDoc(ref, { zone, updatedAt: serverTimestamp() }));
+        }
+        await assertFails(updateDoc(ref, { reason: 'sick', updatedAt: serverTimestamp() }));
+        await assertSucceeds(deleteDoc(ref));
+        for (const zone of ['', 'a'.repeat(101), 42, null]) {
+            await assertFails(setDoc(ref, validProtection({ reason: 'injury', zone })));
+        }
+        await assertFails(setDoc(ref, validProtection({ reason: 'sick', zone: 'hombro' })));
+        await assertSucceeds(setDoc(ref, validProtection({ reason: 'injury' })));
+        await assertSucceeds(updateDoc(ref, { zone: 'a'.repeat(100), updatedAt: serverTimestamp() }));
+    });
+
     it('denies access from another user', async () => {
         const ownerRef = protectionRef();
         await assertSucceeds(setDoc(ownerRef, validProtection()));

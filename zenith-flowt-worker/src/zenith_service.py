@@ -26,7 +26,7 @@ class ZenithService:
     def __init__(self, zenith_db):
         self.db = zenith_db
 
-    def update_penalty_mirror(self, config, audits, evaluation, evaluated_at, ok, message, dry_run=False):
+    def update_penalty_mirror(self, config, audits, evaluation, evaluated_at, ok, message, dry_run=False, rewards=None):
         """Copia únicamente el contrato público; el llamador aísla cualquier fallo."""
         status_ref = self.db.collection("penalty_status").document(config["zenith_user_id"])
         initial_load = not status_ref.get().exists
@@ -36,7 +36,7 @@ class ZenithService:
         # Las auditorías antiguas sin estado reconocible se omiten: no deben bloquear el resto del espejo.
         days = [(date_str, audit) for date_str, audit in sorted(audits.items())
                 if (initial_load or date_str >= cutoff)
-                and audit.get("status") in ("MULTADO", "COMPLETADO", "PROTEGIDO")]
+                and audit.get("status") in ("MULTADO", "COMPLETADO", "PROTEGIDO", "GRACIA")]
         counts = {name: len(getattr(evaluation, name, []))
                   for name in ("completed", "protected", "penalized", "refunded")}
         status = {
@@ -50,6 +50,10 @@ class ZenithService:
             "planEffectiveFrom": config.get("plan_effective_from", "2026-07-27"),
             "lastRun": {"ok": ok, "at": evaluated_at, "message": message, "counts": counts}
         }
+        from src.rules_v2 import calculate
+        _, _, _, summary = calculate(config, self.get_weekly_plan(config["zenith_user_id"]),
+                                      evaluated_at.astimezone(APP_TIMEZONE).date(), audits, rewards, issue_rewards=False)
+        status.update(summary)
         if dry_run:
             print(f"🔎 Espejo en Zenith (simulación): actualizaría penalty_status/"
                   f"{config['zenith_user_id']} y {len(days)} días: {[day for day, _ in days]}")
@@ -57,6 +61,18 @@ class ZenithService:
 
         batch = self.db.batch()
         pending = 0
+        # IDs separados permiten una recompensa y una auditoría en la misma fecha.
+        for reward_id, reward in (rewards or {}).items():
+            batch.set(status_ref.collection("days").document(reward_id), {
+                "date": reward["week_start"], "status": "RECOMPENSA", "amount": float(reward["amount"]),
+                "refundedAmount": None, "reason": None, "workoutId": None,
+                "updatedAt": firestore.SERVER_TIMESTAMP,
+            })
+            pending += 1
+            if pending == 400:
+                batch.commit()
+                batch = self.db.batch()
+                pending = 0
         for date_str, audit in days:
             data = {
                 "date": date_str,

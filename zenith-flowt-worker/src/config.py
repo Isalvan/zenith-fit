@@ -26,6 +26,12 @@ DEFAULT_CONFIG = {
     "lookback_days": 30,
     "plan_effective_from": "2026-07-27",
     "flexible_weekly": True,
+    "rules_v2_from": "2026-10-26",
+    "grace_days_per_month": 2,
+    "escalation_factor": 1.2,
+    "escalation_cap": 2.0,
+    "reward_amount": 20.0,
+    "reward_weeks": 4,
     "flowt_key_path": str(CREDENTIALS_DIR / "flowt_serviceAccountKey.json"),
     "zenith_key_path": str(CREDENTIALS_DIR / "zenithfit_serviceAccountKey.json")
 }
@@ -55,11 +61,19 @@ def load_config() -> dict:
         "FLOWT_KEY_PATH": "flowt_key_path",
         "ZENITH_KEY_PATH": "zenith_key_path",
         "PLAN_EFFECTIVE_FROM": "plan_effective_from",
+        "RULES_V2_FROM": "rules_v2_from",
     }
     for env_var, config_key in env_mappings.items():
         val = os.getenv(env_var)
         if val:
             merged[config_key] = val
+
+    for key in ("grace_days_per_month", "escalation_factor", "escalation_cap", "reward_amount", "reward_weeks"):
+        if os.getenv(key.upper()) is not None:
+            try:
+                merged[key] = float(os.environ[key.upper()])
+            except ValueError:
+                merged[key] = None  # Un entorno inválido bloquea la ejecución.
 
     if os.getenv("PENALTY_AMOUNT"):
         try:
@@ -134,7 +148,7 @@ def validate_config(config_data: dict) -> bool:
         if math.isnan(amount) or math.isinf(amount) or amount <= 0:
             return False
         max_amount = float(config_data.get("max_penalty_amount", 1000.0))
-        if amount > max_amount:
+        if not math.isfinite(max_amount) or max_amount <= 0 or amount > max_amount:
             return False
     except (ValueError, TypeError):
         return False
@@ -154,4 +168,23 @@ def validate_config(config_data: dict) -> bool:
     except ValueError:
         return False
 
+    from src.rules_v2 import DEFAULTS
+    from src.flowt_service import validate_amount
+    cfg = {**DEFAULTS, **config_data}
+    try:
+        rules_from = cfg["rules_v2_from"]
+        if datetime.strptime(rules_from, "%Y-%m-%d").strftime("%Y-%m-%d") != rules_from:
+            return False
+        for key, minimum in (("grace_days_per_month", 0), ("reward_weeks", 1)):
+            val = cfg[key]
+            if isinstance(val, bool) or not isinstance(val, (int, float)) or not math.isfinite(val) or val < minimum or val != int(val):
+                return False
+        for key in ("escalation_factor", "escalation_cap"):
+            val = cfg[key]
+            if isinstance(val, bool) or not isinstance(val, (int, float)) or not math.isfinite(val) or val < 1:
+                return False
+        validate_amount(cfg["reward_amount"], max_amount)
+        validate_amount(amount * cfg["escalation_cap"], max_amount)
+    except (ValueError, TypeError, OverflowError, ValidationError):
+        return False
     return True

@@ -6,9 +6,9 @@ import { Button } from '../ui/Button';
 import { Badge } from '../ui/Badge';
 import { useToast } from '../ui/Toast';
 import { toDateId } from '../../utils/dateUtils';
-import { VALID_REASONS } from '../../hooks/useStreakProtections';
 
 const REASON_OPTIONS = [
+    { key: 'injury', label: 'Lesión' },
     { key: 'sick', label: 'Enfermedad' },
     { key: 'vacation', label: 'Vacaciones' },
     { key: 'personal', label: 'Motivo personal' },
@@ -27,6 +27,7 @@ export const ProtectStreakModal = ({
     const [selectedDate, setSelectedDate] = useState(() => toDateId(new Date()));
     const [reason, setReason] = useState('');
     const [notes, setNotes] = useState('');
+    const [zone, setZone] = useState('');
     const [isSaving, setIsSaving] = useState(false);
     const [isDeleting, setIsDeleting] = useState(false);
     const [showDeleteConfirm, setShowDeleteConfirm] = useState(false);
@@ -48,9 +49,11 @@ export const ProtectStreakModal = ({
         if (existingProtection) {
             setReason(existingProtection.reason || 'personal');
             setNotes(existingProtection.notes || '');
+            setZone(existingProtection.zone || '');
         } else {
             setReason('');
             setNotes('');
+            setZone('');
         }
         setShowDeleteConfirm(false);
     }, [selectedDate, existingProtection]);
@@ -64,12 +67,17 @@ export const ProtectStreakModal = ({
             return;
         }
 
-        if (!VALID_REASONS.includes(reason)) {
+        if (!REASON_OPTIONS.some(option => option.key === reason)) {
             toast('Selecciona un motivo obligatorio', 'warning');
             return;
         }
 
         const trimmedNotes = notes.trim();
+        const trimmedZone = zone.trim();
+        if (reason === 'injury' && zone && (!trimmedZone || trimmedZone.length > 100)) {
+            toast('La zona debe tener entre 1 y 100 caracteres', 'warning');
+            return;
+        }
         if (trimmedNotes.length > 500) {
             toast('Las notas no pueden superar los 500 caracteres', 'warning');
             return;
@@ -81,6 +89,7 @@ export const ProtectStreakModal = ({
                 date: selectedDate,
                 reason,
                 notes: trimmedNotes,
+                ...(reason === 'injury' && trimmedZone ? { zone: trimmedZone } : {}),
                 isEditing
             });
             toast(isEditing ? 'Protección actualizada con éxito' : 'Día protegido guardado', 'success');
@@ -196,6 +205,15 @@ export const ProtectStreakModal = ({
                                 })}
                             </div>
                         </div>
+
+                        {reason === 'injury' && (
+                            <label className="block space-y-2 text-xs font-semibold text-ink-2">
+                                <span>Zona de la lesión (opcional)</span>
+                                <input value={zone} onChange={(e) => setZone(e.target.value)} maxLength={100}
+                                    placeholder="Por ejemplo, hombro derecho"
+                                    className="w-full p-4 rounded-2xl bg-surface border border-line text-white outline-none focus:border-accent" />
+                            </label>
+                        )}
 
                         {/* 3. Campo de notas opcional */}
                         <div className="space-y-2">

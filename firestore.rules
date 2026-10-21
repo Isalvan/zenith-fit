@@ -406,13 +406,14 @@ service cloud.firestore {
           && request.resource.data.id == entryId
           && request.resource.data.date == entryId
           && request.resource.data.date.matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}$')
-          && request.resource.data.reason in ['sick', 'vacation', 'personal', 'other']
+          && request.resource.data.reason in ['sick', 'vacation', 'personal', 'other', 'injury']
+          && (!('zone' in request.resource.data) || (request.resource.data.reason == 'injury' && request.resource.data.zone is string && request.resource.data.zone.size() >= 1 && request.resource.data.zone.size() <= 100))
           && (!('notes' in request.resource.data) || (request.resource.data.notes is string && request.resource.data.notes.size() <= 500))
           && request.resource.data.createdAt is timestamp
           && request.resource.data.updatedAt is timestamp
           && request.resource.data.createdAt == request.time
           && request.resource.data.updatedAt == request.time
-          && request.resource.data.keys().hasOnly(['id', 'userId', 'date', 'reason', 'notes', 'createdAt', 'updatedAt']);
+          && request.resource.data.keys().hasOnly(['id', 'userId', 'date', 'reason', 'notes', 'zone', 'createdAt', 'updatedAt']);
 
         allow update: if isDocOwner(uid)
           && isSafeWrite()
@@ -423,11 +424,12 @@ service cloud.firestore {
           && request.resource.data.date == entryId
           && request.resource.data.date == resource.data.date
           && request.resource.data.createdAt == resource.data.createdAt
-          && request.resource.data.reason in ['sick', 'vacation', 'personal', 'other']
+          && request.resource.data.reason in ['sick', 'vacation', 'personal', 'other', 'injury']
+          && (!('zone' in request.resource.data) || (request.resource.data.reason == 'injury' && request.resource.data.zone is string && request.resource.data.zone.size() >= 1 && request.resource.data.zone.size() <= 100))
           && (!('notes' in request.resource.data) || (request.resource.data.notes is string && request.resource.data.notes.size() <= 500))
           && request.resource.data.updatedAt is timestamp
           && request.resource.data.updatedAt == request.time
-          && request.resource.data.keys().hasOnly(['id', 'userId', 'date', 'reason', 'notes', 'createdAt', 'updatedAt']);
+          && request.resource.data.keys().hasOnly(['id', 'userId', 'date', 'reason', 'notes', 'zone', 'createdAt', 'updatedAt']);
       }
     }
 

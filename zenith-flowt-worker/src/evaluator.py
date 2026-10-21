@@ -384,7 +384,7 @@ def evaluate_workouts(
                         continue
                     if monday_week <= aud_d <= sunday_week:
                         st = aud.get("status")
-                        if st in ["COMPLETADO", "PROTEGIDO"]:
+                        if st in ["COMPLETADO", "PROTEGIDO", "GRACIA"]:
                             previously_resolved_in_week += 1
                         elif st == "MULTADO":
                             # Si fue multado pero se está reembolsando en esta ejecución, no cuenta como penalizado

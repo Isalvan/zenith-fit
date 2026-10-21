@@ -34,31 +34,37 @@ export function createFakeFirestore() {
 
     if (rest === ':commit' && method === 'POST') {
       const { writes } = JSON.parse(init.body);
-      const write = writes[0];
-      const path = write.update.name.split('/documents/')[1];
-      const existing = docs.get(path);
-      const pre = write.currentDocument;
-      if (pre.exists === false && existing) return error(409, 'ALREADY_EXISTS');
-      if (pre.updateTime && existing?.updateTime !== pre.updateTime) return error(400, 'FAILED_PRECONDITION');
-      const fields = { ...(existing?.fields || {}) };
-      for (const key of write.updateMask.fieldPaths) {
-        if (key in write.update.fields) fields[key] = write.update.fields[key];
-        else delete fields[key];
+      for (const write of writes) {
+        const existing = docs.get(write.update.name.split('/documents/')[1]);
+        if (write.currentDocument.exists === false && existing) return error(409, 'ALREADY_EXISTS');
+        if (write.currentDocument.updateTime && existing?.updateTime !== write.currentDocument.updateTime) return error(400, 'FAILED_PRECONDITION');
       }
       const updateTime = nextTime();
-      const transformResults = write.updateTransforms.map(transform => {
-        if (transform.setToServerValue !== 'REQUEST_TIME') throw new Error('Unsupported transform');
-        return (fields[transform.fieldPath] = { timestampValue: updateTime });
+      const writeResults = writes.map(write => {
+        const path = write.update.name.split('/documents/')[1];
+        const existing = docs.get(path);
+        const fields = write.updateMask ? { ...(existing?.fields || {}) } : {};
+        for (const key of (write.updateMask?.fieldPaths || Object.keys(write.update.fields))) {
+          if (key in write.update.fields) fields[key] = write.update.fields[key];
+          else delete fields[key];
+        }
+        const transformResults = write.updateTransforms.map(transform => {
+          if (transform.setToServerValue !== 'REQUEST_TIME') throw new Error('Unsupported transform');
+          return (fields[transform.fieldPath] = { timestampValue: updateTime });
+        });
+        docs.set(path, { fields, updateTime });
+        return { updateTime, transformResults };
       });
-      docs.set(path, { fields, updateTime });
-      return json({ writeResults: [{ updateTime, transformResults }], commitTime: updateTime });
+      return json({ writeResults, commitTime: updateTime });
     }
 
-    if (rest === ':runQuery' && method === 'POST') {
+    if (rest.endsWith(':runQuery') && method === 'POST') {
       const { structuredQuery: q } = JSON.parse(init.body);
       const collection = q.from[0].collectionId;
+      const parent = rest.slice(0, -':runQuery'.length).replace(/^\//, '');
+      const collectionPath = parent ? `${parent}/${collection}` : collection;
       let out = [...docs.entries()]
-        .filter(([p]) => p.startsWith(`${collection}/`) && p.split('/').length === 2)
+        .filter(([p]) => p.startsWith(`${collectionPath}/`) && p.split('/').length === collectionPath.split('/').length + 1)
         .map(([p, d]) => ({ path: p, d, data: documentToNative(toDoc(p, d)) }))
         .filter(x => matches(x.data, q.where));
       if (q.orderBy) {

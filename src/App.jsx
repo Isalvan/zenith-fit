@@ -9,6 +9,7 @@ import { useNotifications } from './hooks/useNotifications';
 import ErrorBoundary from './components/ErrorBoundary';
 import { ToastProvider } from './components/ui/Toast';
 import ConfirmDialog, { ConfirmProvider } from './components/ui/ConfirmDialog';
+import { ServiceWorkerUpdate } from './components/ui/ServiceWorkerUpdate';
 import { OfflineBanner } from './components/ui/OfflineBanner';
 import { LogoutModal } from './components/ui/LogoutModal';
 import { logoutAndClearData, setupLogoutListener } from './utils/logoutUtils';
@@ -251,7 +252,8 @@ function App() {
         <PendingWorkoutRecovery user={user} />
         <div className="min-h-screen bg-background text-white selection:bg-accent/30 font-sans overflow-x-hidden">
           <div className="app-glow" aria-hidden="true" />
-          <OfflineBanner />
+          <OfflineBanner userId={user.uid} />
+          <ServiceWorkerUpdate />
           {!isLoggerView && (
             <>
                 <Navbar onNavigate={goTo} currentView={currentView} onLogout={requestLogout} />

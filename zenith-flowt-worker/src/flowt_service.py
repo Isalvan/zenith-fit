@@ -56,6 +56,99 @@ class FlowtService:
     def __init__(self, flowt_db):
         self.db = flowt_db
 
+    def get_rewards(self, user_id):
+        docs = self.db.collection("penalty_reward_logs").where(
+            filter=FieldFilter("userId", "==", user_id)).stream()
+        return {doc.to_dict()["reward_id"]: doc.to_dict() for doc in docs}
+
+    def execute_rules_v2(self, config, plan, today, pending, dry_run=False, simulated_audits=None):
+        """Lee también ausencias: gracias, rachas y dinero comparten contención."""
+        from datetime import date, timedelta
+        from src.rules_v2 import calendar_days, calculate, monday, DEFAULTS
+
+        uid = config["flowt_user_id"]
+        start = date.fromisoformat(config.get("rules_v2_from", DEFAULTS["rules_v2_from"]))
+        if today < start:
+            return
+        pending = {d.isoformat() for d in pending if d >= start}
+        days = set(calendar_days(config, plan, today)) | set(self.get_audited_dates(uid)) | pending
+        # Leer todo el calendario evita fantasmas si dos ejecuciones ven planes distintos.
+        day = start
+        while day <= monday(today) + timedelta(days=6):
+            days.add(day.isoformat())
+            day += timedelta(days=1)
+        weeks = []
+        week = monday(start)
+        while week <= monday(today):
+            weeks.append(week.isoformat())
+            week += timedelta(days=7)
+        audit_refs = {d: self.db.collection("penalty_audit_logs").document(f"{uid}_{d}") for d in days}
+        reward_refs = {f"reward-{w}": self.db.collection("penalty_reward_logs").document(f"{uid}_reward-{w}") for w in weeks}
+        source, target = config["source_hucha_id"], config["target_hucha_id"]
+        if not uid or not source or not target or source == target:
+            raise ValidationError("Usuario y huchas distintas son obligatorios.")
+        hucha_refs = [self.db.collection("huchas").document(h) for h in (source, target)]
+        transfers = {d: sanitize_doc_id(f"zenith_penalty_{uid}_{d}") for d in pending}
+        transfers.update({r: sanitize_doc_id(f"zenith_reward_{uid}_{r}") for r in reward_refs})
+        movement_refs = {key: [self.db.collection("movimientos").document(f"{tid}_{side}")
+                               for side in ("out", "in")] for key, tid in transfers.items()}
+
+        def execute(tx):
+            audits = {d: ref.get(transaction=tx) for d, ref in audit_refs.items()}
+            rewards = {r: ref.get(transaction=tx) for r, ref in reward_refs.items()}
+            huchas = [ref.get(transaction=tx) for ref in hucha_refs]
+            movements = {key: [ref.get(transaction=tx) for ref in refs] for key, refs in movement_refs.items()}
+            confirmed = {d: s.to_dict() for d, s in audits.items() if s.exists}
+            for data in list(confirmed.values()) + [s.to_dict() for s in rewards.values() if s.exists]:
+                if data.get("userId") != uid:
+                    raise OwnershipError("Una auditoría no pertenece al usuario.")
+            if dry_run:
+                confirmed.update(simulated_audits or {})
+            penalties, grants, payouts, summary = calculate(config, plan, today, confirmed,
+                {r: s.to_dict() for r, s in rewards.items() if s.exists}, pending)
+            if penalties or payouts:
+                for snap in huchas:
+                    data = snap.to_dict() or {}
+                    if not snap.exists or (data.get("id_propietario") or data.get("userId")) != uid:
+                        raise OwnershipError("Una hucha no existe o no pertenece al usuario.")
+                for key in list(penalties) + list(payouts):
+                    if any(s.exists for s in movements[key]):
+                        raise AuditConflictError("Hay movimientos sin auditoría coherente; no se transfiere.")
+            writes = len(grants) + 3 * (len(penalties) + len(payouts))
+            if writes > 400:
+                raise ValidationError("Demasiadas operaciones V2 pendientes; se requiere revisión antes de transferir.")
+            if dry_run:
+                print(f"   [DRY-RUN] V2: {len(grants)} gracias, multas {penalties}, recompensas {list(payouts)}")
+                return summary
+            now = datetime.now(timezone.utc)
+            for d in grants:
+                tx.set(audit_refs[d], {"userId": uid, "date_str": d, "status": "GRACIA",
+                    "penalty_amount": 0.0, "timestamp": firestore.SERVER_TIMESTAMP})
+            for key, amount in list(penalties.items()) + [(r, data["amount"]) for r, data in payouts.items()]:
+                reward = key in payouts
+                src, tgt = (target, source) if reward else (source, target)
+                tid = transfers[key]
+                for index, (kind, hucha, other) in enumerate((("gasto", src, tgt), ("ingreso", tgt, src))):
+                    tx.set(movement_refs[key][index], {
+                        "id_propietario": uid, "concepto": f"{'Recompensa' if reward else 'Multa'} ZenithFit ({key})",
+                        "importe": amount, "moneda": "EUR", "es_interno": True, "transfer_id": tid,
+                        "fecha_operacion": now, "created_at": now, "creado_por": "zenith-flowt-worker",
+                        "penalty_date": key, "tipo": kind, "hucha_id": hucha, "hucha_contraparte_id": other,
+                    })
+                common = {"userId": uid, "movement_id": tid, "movement_ids": [r.id for r in movement_refs[key]],
+                          "source_hucha_id": src, "target_hucha_id": tgt, "timestamp": firestore.SERVER_TIMESTAMP}
+                if reward:
+                    tx.set(reward_refs[key], {**common, **payouts[key], "reward_id": key})
+                else:
+                    tx.set(audit_refs[key], {**common, "date_str": key, "status": "MULTADO",
+                                           "penalty_amount": amount, "matched_workout_id": None})
+            return summary
+
+        if dry_run:
+            return execute(None)
+
+        return firestore.transactional(execute)(self.db.transaction())
+
     def get_user_huchas(self, user_id: str) -> List[Dict[str, Any]]:
         """Obtiene las huchas pertenecientes al usuario sin calcular saldos."""
         if not user_id or not isinstance(user_id, str):

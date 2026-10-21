@@ -88,6 +88,12 @@ jobs:
           TARGET_HUCHA_ID: ${{ secrets.TARGET_HUCHA_ID }}
           TARGET_HUCHA_NAME: ${{ vars.TARGET_HUCHA_NAME || 'Ahorros' }}
           PENALTY_AMOUNT: ${{ vars.PENALTY_AMOUNT || '10.0' }}
+          RULES_V2_FROM: ${{ vars.RULES_V2_FROM || '2026-10-26' }}
+          GRACE_DAYS_PER_MONTH: ${{ vars.GRACE_DAYS_PER_MONTH || '2' }}
+          ESCALATION_FACTOR: ${{ vars.ESCALATION_FACTOR || '1.2' }}
+          ESCALATION_CAP: ${{ vars.ESCALATION_CAP || '2' }}
+          REWARD_AMOUNT: ${{ vars.REWARD_AMOUNT || '20' }}
+          REWARD_WEEKS: ${{ vars.REWARD_WEEKS || '4' }}
           MAX_PENALTY_AMOUNT: ${{ vars.MAX_PENALTY_AMOUNT || '1000.0' }}
           PLAN_EFFECTIVE_FROM: ${{ vars.PLAN_EFFECTIVE_FROM || '2026-07-27' }}
           LOOKBACK_DAYS: ${{ github.event.inputs.lookback || '7' }}

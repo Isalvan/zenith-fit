@@ -15,6 +15,21 @@ const makeView = (state) => {
 };
 
 describe('PenaltyCardView', () => {
+    it('muestra racha, gracias, escalado y protección anual y recibe actualizaciones', () => {
+        const view = derivePenaltyView({ status: {
+            penaltyAmount: 10, cleanWeeksStreak: 2, rewardWeeks: 4, rewardAmount: 20,
+            graceDaysLeftThisMonth: 1, currentMultiplier: 1.44, nextPenaltyAmount: 14.4,
+            protectedAmountYear: 150, rewardsTotal: 20
+        }, weeklyPlan: { 1: 'r' }, now: new Date('2026-10-28T12:00:00Z') });
+        const { rerender } = render(<PenaltyCardView view={view} />);
+        expect(screen.getByText(/Semanas limpias:/).textContent).toMatch(/2\/4 → 20,00/);
+        expect(screen.getByText(/Días de gracia este mes:/).textContent).toContain('1');
+        expect(screen.getByText(/Multiplicador/).textContent).toMatch(/×1,44 · siguiente multa 14,40/);
+        expect(screen.getByText(/Protegido este año:/).textContent).toContain('150,00');
+        rerender(<PenaltyCardView view={{ ...view, rules: { ...view.rules, cleanWeeksStreak: 3, currentMultiplier: 1 } }} />);
+        expect(screen.getByText(/Semanas limpias:/).textContent).toContain('3/4');
+        expect(screen.queryByText(/Multiplicador/)).toBeNull();
+    });
     it.each([
         ['on_track', 'Te faltan 3 sesiones esta semana'],
         ['no_margin', 'Sin margen: te toca entrenar hoy y cada día hasta el domingo'],
@@ -67,6 +82,17 @@ describe('PenaltyCardView', () => {
 });
 
 describe('PenaltyHistoryModal', () => {
+    it('distingue una recompensa y un día de gracia de la misma fecha', () => {
+        const view = derivePenaltyView({ status: { penaltyAmount: 10 }, days: [
+            { date: '2026-10-26', status: 'GRACIA', amount: 0 },
+            { date: '2026-10-26', status: 'RECOMPENSA', amount: 20 }
+        ] });
+        expect(view.totals.graceCount).toBe(1);
+        expect(view.totals.rewardAmount).toBe(20);
+        render(<PenaltyHistoryModal isOpen view={view} onClose={() => {}} />);
+        expect(screen.getByText('Día de gracia')).toBeTruthy();
+        expect(screen.getByText(/Recompensa \+20,00/)).toBeTruthy();
+    });
     it('muestra totales, etiquetas y motivo; cierra con botón, fondo y Escape', () => {
         const view = derivePenaltyView({ status: { penaltyAmount: 10 }, days: [
             { date: '2026-10-05', status: 'MULTADO', amount: 10 },

@@ -2,7 +2,77 @@ import { doc, setDoc, Timestamp, serverTimestamp, waitForPendingWrites, getDocFr
 import { db } from '../firebase';
 
 export const PENDING_PREFIX = 'zenith_workout_pending_';
-const DRAFT_KEY = 'zenith_workout_draft';
+export const DRAFT_KEY = 'zenith_workout_draft';
+export const SCHEMA_VERSION = 1;
+export const MAX_RECOVERY_ATTEMPTS = 5;
+export const UNSYNCABLE_PREFIX = 'zenith_workout_unsyncable_';
+export const PERSISTENCE_EVENT = 'zenith:workout-persistence';
+
+export function notifyWorkoutPersistence() {
+  globalThis.window?.dispatchEvent(new Event(PERSISTENCE_EVENT));
+}
+
+export function saveWorkoutDraft(draft) {
+  localStorage.setItem(DRAFT_KEY, JSON.stringify({ ...draft, schemaVersion: SCHEMA_VERSION }));
+  notifyWorkoutPersistence();
+}
+
+export function clearWorkoutDraft() {
+  localStorage.removeItem(DRAFT_KEY);
+  notifyWorkoutPersistence();
+}
+
+export function getPendingWorkoutIds(userId, storage = localStorage, prefix = PENDING_PREFIX) {
+  const ids = [];
+  for (let i = 0; i < storage.length; i++) {
+    const key = storage.key(i);
+    if (!key?.startsWith(prefix)) continue;
+    try {
+      const backup = JSON.parse(storage.getItem(key));
+      if (backup.userId === userId) ids.push(backup.id);
+    } catch { /* Conservamos las copias ilegibles. */ }
+  }
+  return ids;
+}
+
+export function isPermanentWorkoutError(error) {
+  const code = (error?.code || error?.message || '').replace(/^firestore\//, '');
+  return ['permission-denied', 'invalid-argument', 'unauthenticated', 'not-found', 'unimplemented'].includes(code);
+}
+
+function migrateBackup(backup) {
+  return { ...backup, schemaVersion: backup.schemaVersion ?? SCHEMA_VERSION,
+    attempts: Number.isInteger(backup.attempts) ? backup.attempts : 0,
+    draft: backup.draft ? { ...backup.draft, schemaVersion: backup.draft.schemaVersion ?? SCHEMA_VERSION } : null };
+}
+
+export function migrateWorkoutDraft(storage = localStorage) {
+  try {
+    const draft = JSON.parse(storage.getItem(DRAFT_KEY));
+    if (draft && !draft.schemaVersion) storage.setItem(DRAFT_KEY, JSON.stringify({ ...draft, schemaVersion: SCHEMA_VERSION }));
+  } catch { /* Un borrador ilegible se conserva. */ }
+}
+
+async function requestPersistentStorage(storage) {
+  const marker = 'zenith_storage_persist_requested';
+  try {
+    if (!navigator.storage?.persist || storage.getItem(marker)) return;
+    storage.setItem(marker, '1');
+    if (!await navigator.storage.persisted?.()) await navigator.storage.persist();
+  } catch { /* El guardado no depende de esta mejora del navegador. */ }
+}
+
+function retainFailure(key, backup, error, storage) {
+  const failed = { ...backup, lastError: error?.code || error?.message || 'unknown' };
+  if (isPermanentWorkoutError(error) || backup.attempts >= MAX_RECOVERY_ATTEMPTS) {
+    // Primero se guarda la copia definitiva; solo después se retira de la cola.
+    storage.setItem(UNSYNCABLE_PREFIX + backup.id, JSON.stringify(failed));
+    storage.removeItem(key);
+    return true;
+  }
+  storage.setItem(key, JSON.stringify(failed));
+  return false;
+}
 
 export function newWorkoutId() {
   if (globalThis.crypto?.randomUUID) return globalThis.crypto.randomUUID();
@@ -41,80 +111,109 @@ function workoutData(backup, deps) {
   };
 }
 
+// Evita reenviar una escritura que el SDK todavía está intentando confirmar.
+const activeWrites = new Set();
+
 export async function saveNewWorkout({ id, userId, kind, data, sessionDate, draft = null, timeoutMs, onConfirmed }) {
   const key = PENDING_PREFIX + id;
-  const backup = { id, userId, kind, data, dateMs: sessionDate.getTime(), draft, savedAt: Date.now() };
+  const backup = migrateBackup({ id, userId, kind, data, dateMs: sessionDate.getTime(), draft, savedAt: Date.now() });
   localStorage.setItem(key, JSON.stringify(backup));
-  let queued = false;
+  notifyWorkoutPersistence();
+  void requestPersistentStorage(localStorage);
   try {
     const write = setDoc(doc(db, 'workouts', id), workoutData(backup, { Timestamp, serverTimestamp }));
+    activeWrites.add(key);
     write.then(() => {
+      activeWrites.delete(key);
       localStorage.removeItem(key);
+      localStorage.removeItem(UNSYNCABLE_PREFIX + id);
+      notifyWorkoutPersistence();
       if (onConfirmed) Promise.resolve().then(onConfirmed).catch(error => console.error(error));
-    }, () => {
-      if (!queued) return;
-      if (kind === 'strength' && draft && !localStorage.getItem(DRAFT_KEY)) {
-        localStorage.setItem(DRAFT_KEY, JSON.stringify(draft));
-        localStorage.removeItem(key);
-      }
-      window.dispatchEvent(new CustomEvent('zenith:workout-sync-failed', { detail: { id, kind } }));
+    }, error => {
+      activeWrites.delete(key);
+      const unsyncable = retainFailure(key, backup, error, localStorage);
+      notifyWorkoutPersistence();
+      window.dispatchEvent(new CustomEvent('zenith:workout-sync-failed', { detail: { id, kind, userId, unsyncable } }));
     });
-    const result = await settleOrQueue(write, timeoutMs);
-    queued = result === 'queued';
-    return result;
+    return await settleOrQueue(write, timeoutMs);
   } catch (error) {
-    localStorage.removeItem(key);
+    // También conserva los fallos síncronos de construcción de la escritura.
+    if (localStorage.getItem(key)) retainFailure(key, backup, error, localStorage);
+    notifyWorkoutPersistence();
     throw error;
   }
 }
 
-export async function recoverPendingWorkouts({ userId, deps = {} }) {
-  const api = { db, storage: globalThis.localStorage, doc, setDoc, Timestamp, serverTimestamp, waitForPendingWrites, getDocFromServer, ...deps };
-  const summary = { confirmed: 0, retried: 0, restored: 0, dropped: 0 };
-  const backups = [];
-  for (let i = 0; i < api.storage.length; i++) {
-    const key = api.storage.key(i);
-    if (!key?.startsWith(PENDING_PREFIX)) continue;
-    try {
-      const backup = JSON.parse(api.storage.getItem(key));
-      if (backup?.userId === userId) backups.push({ key, backup });
-    } catch {
-      // Una copia ilegible se conserva para no perder datos.
-    }
-  }
-  if (!backups.length) return summary;
-  try {
-    await api.waitForPendingWrites(api.db);
-  } catch (error) {
-    if (error.code === 'unavailable' || error.code === 'firestore/unavailable') return summary;
-    throw error;
-  }
+const recoveries = new Map();
+export function recoverPendingWorkouts({ userId, deps = {} }) {
+  if (recoveries.has(userId)) return recoveries.get(userId);
+  const recovery = recover({ userId, deps }).finally(() => recoveries.delete(userId));
+  recoveries.set(userId, recovery);
+  return recovery;
+}
+
+async function recover({ userId, deps }) {
+  const api = { db, storage: globalThis.localStorage, doc, setDoc, Timestamp, serverTimestamp, getDocFromServer, ...deps };
+  const summary = { confirmed: 0, retried: 0, unsyncable: 0, pending: 0 };
+  migrateWorkoutDraft(api.storage);
+  const backups = getPendingWorkoutIds(userId, api.storage).map(id => {
+    const key = PENDING_PREFIX + id;
+    const backup = migrateBackup(JSON.parse(api.storage.getItem(key)));
+    api.storage.setItem(key, JSON.stringify(backup));
+    return { key, backup };
+  });
   for (const { key, backup } of backups) {
-    const ref = api.doc(api.db, 'workouts', backup.id);
-    let snapshot;
-    try {
-      snapshot = await api.getDocFromServer(ref);
-    } catch (error) {
-      if (error.code === 'unavailable' || error.code === 'firestore/unavailable') return summary;
-      throw error;
-    }
-    if (snapshot.exists()) {
-      api.storage.removeItem(key);
-      summary.confirmed++;
+    if (activeWrites.has(key)) {
+      summary.pending++;
       continue;
     }
-    try {
-      await api.setDoc(ref, workoutData(backup, api));
-      summary.retried++;
-    } catch {
-      if (backup.kind === 'strength' && backup.draft && !api.storage.getItem(DRAFT_KEY)) {
-        api.storage.setItem(DRAFT_KEY, JSON.stringify(backup.draft));
-        summary.restored++;
-      } else {
-        summary.dropped++;
-      }
+    if (backup.attempts >= MAX_RECOVERY_ATTEMPTS) {
+      retainFailure(key, backup, { code: 'retry-limit' }, api.storage);
+      summary.unsyncable++;
+      continue;
     }
-    api.storage.removeItem(key);
+    backup.attempts++;
+    api.storage.setItem(key, JSON.stringify(backup));
+    try {
+      const ref = api.doc(api.db, 'workouts', backup.id);
+      const snapshot = await api.getDocFromServer(ref);
+      if (snapshot.exists()) {
+        api.storage.removeItem(key);
+        api.storage.removeItem(UNSYNCABLE_PREFIX + backup.id);
+        summary.confirmed++;
+      } else {
+        const write = api.setDoc(ref, workoutData(backup, api));
+        activeWrites.add(key);
+        let queued = false;
+        write.then(() => {
+          activeWrites.delete(key);
+          api.storage.removeItem(key);
+          api.storage.removeItem(UNSYNCABLE_PREFIX + backup.id);
+          notifyWorkoutPersistence();
+        }, error => {
+          activeWrites.delete(key);
+          if (!queued) return;
+          retainFailure(key, backup, error, api.storage);
+          notifyWorkoutPersistence();
+          globalThis.window?.dispatchEvent(new CustomEvent('zenith:workout-sync-failed', {
+            detail: { id: backup.id, userId, unsyncable: isPermanentWorkoutError(error) || backup.attempts >= MAX_RECOVERY_ATTEMPTS }
+          }));
+        });
+        queued = await settleOrQueue(write) === 'queued';
+        if (queued) summary.pending++;
+        else summary.retried++;
+      }
+    } catch (error) {
+      if (api.storage.getItem(UNSYNCABLE_PREFIX + backup.id) || retainFailure(key, backup, error, api.storage)) summary.unsyncable++;
+      else summary.pending++;
+    }
   }
+  notifyWorkoutPersistence();
+  return summary;
+}
+
+export async function synchronizeWorkouts(userId) {
+  const summary = await recoverPendingWorkouts({ userId });
+  await waitForPendingWrites(db);
   return summary;
 }

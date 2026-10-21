@@ -28,6 +28,7 @@ def worker(monkeypatch):
     db = FakeFirestoreDB()
     zenith = ZenithService(db)
     flowt = MagicMock()
+    flowt.get_rewards.return_value = {}
     audits = {}
     flowt.get_audited_dates.side_effect = lambda uid: dict(audits)
     flowt.apply_penalty.return_value = (OperationStatus.CREATED, "movimiento-secreto")
@@ -71,7 +72,9 @@ def test_success_contract_and_final_reread(worker, monkeypatch):
     assert main.run_worker() == 0
     state = status_data(db)
     assert set(state) == {"userId", "evaluatedAt", "updatedAt", "timezone", "penaltyAmount",
-                          "currency", "flexibleWeekly", "planEffectiveFrom", "lastRun"}
+                          "currency", "flexibleWeekly", "planEffectiveFrom", "lastRun",
+                          "cleanWeeksStreak", "rewardWeeks", "rewardAmount", "graceDaysLeftThisMonth",
+                          "currentMultiplier", "nextPenaltyAmount", "rewardsTotal", "protectedAmountYear"}
     assert state["lastRun"] == {
         "ok": True, "at": state["evaluatedAt"], "message": None,
         "counts": {"completed": 1, "protected": 1, "penalized": 1, "refunded": 1},
@@ -271,7 +274,7 @@ def test_financial_phase_failure_mirrored_after_stop(worker, monkeypatch, phase,
     last_run = status_data(db)["lastRun"]
     assert last_run["ok"] is False
     assert last_run["message"].startswith(f"Fase {phase}:")
-    assert flowt.mock_calls[-1][0] == "get_audited_dates"
+    assert flowt.mock_calls[-1][0] == "get_rewards"
     if phase < 7:
         flowt.apply_penalty.assert_not_called()
 

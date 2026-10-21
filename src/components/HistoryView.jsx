@@ -246,7 +246,8 @@ const HistoryView = ({ onEditCardio, onEditWorkout }) => {
             // RENDER PROTECTED DAY ITEM
             if (item.type === 'protection') {
               const protection = item.data;
-              const reasonLabel = REASON_LABELS[protection.reason] || protection.reason || 'Día Protegido';
+              const baseReason = REASON_LABELS[protection.reason] || protection.reason || 'Día Protegido';
+              const reasonLabel = protection.zone ? `${baseReason} (${protection.zone})` : baseReason;
               const todayId = toMadridDateId(new Date());
               const isFuture = protection.date > todayId;
               const hasStrengthWorkout = workouts.some(
@@ -431,11 +432,11 @@ const HistoryView = ({ onEditCardio, onEditWorkout }) => {
         }}
         initialDate={editingProtectionDate}
         existingProtectionsMap={protectionsMap}
-        onSave={async ({ date, reason, notes, isEditing }) => {
+        onSave={async ({ date, reason, notes, zone, isEditing }) => {
           if (isEditing) {
-            await updateProtection({ date, reason, notes });
+            await updateProtection({ date, reason, notes, zone });
           } else {
-            await addProtection({ date, reason, notes });
+            await addProtection({ date, reason, notes, zone });
           }
         }}
         onDelete={async (date) => {

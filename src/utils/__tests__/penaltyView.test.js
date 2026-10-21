@@ -7,6 +7,19 @@ const workout = (date, sessionType) => ({ createdAt: new Date(date), sessionType
 const derive = (overrides = {}) => derivePenaltyView({ status, weeklyPlan: plan(1, 3, 5), now: new Date('2026-10-07T12:00:00Z'), ...overrides });
 
 describe('derivePenaltyView', () => {
+    it('cuenta la gracia como cubierta una vez y usa la multa escalada en riesgo', () => {
+        const view = derive({ status: { ...status, nextPenaltyAmount: 14.4, cleanWeeksStreak: 2,
+            rewardWeeks: 4, rewardAmount: 20, graceDaysLeftThisMonth: 0, currentMultiplier: 1.44,
+            rewardsTotal: 40, protectedAmountYear: 100 },
+        protections: [{ date: '2026-10-05' }], days: [
+            { date: '2026-10-05', status: 'GRACIA', amount: 0 },
+            { date: '2026-10-06', status: 'RECOMPENSA', amount: 20 }
+        ] });
+        expect(view.week).toMatchObject({ protectedCount: 1, needed: 2, atRisk: 28.8 });
+        expect(view.rules).toMatchObject({ cleanWeeksStreak: 2, rewardWeeks: 4, graceDaysLeftThisMonth: 0,
+            currentMultiplier: 1.44, nextPenaltyAmount: 14.4, rewardsTotal: 40, protectedAmountYear: 100 });
+        expect(view.totals).toMatchObject({ graceCount: 1, rewardCount: 1, rewardAmount: 20, finedCount: 0 });
+    });
     it.each([
         ['rest', {}, '2026-10-07T12:00:00Z', []],
         ['done', plan(1), '2026-10-07T12:00:00Z', [workout('2026-10-06T10:00:00Z')]],
@@ -91,7 +104,7 @@ describe('derivePenaltyView', () => {
         ];
         const view = derive({ days, now: new Date('2026-10-11T12:00:00Z') });
         expect(view.history.map((d) => d.kind)).toEqual(['protected', 'completed', 'refunded', 'fined', 'fined']);
-        expect(view.totals).toEqual({ finedCount: 2, finedAmount: 17, refundedCount: 1, refundedAmount: 10, completedCount: 1, protectedCount: 1 });
+        expect(view.totals).toEqual({ finedCount: 2, finedAmount: 17, refundedCount: 1, refundedAmount: 10, completedCount: 1, protectedCount: 1, graceCount: 0, rewardCount: 0, rewardAmount: 0 });
         expect(view.week).toMatchObject({ finedThisWeek: 1, deficit: 2, pendingDeficit: 1 });
     });
 

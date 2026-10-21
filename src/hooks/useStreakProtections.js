@@ -15,10 +15,11 @@ import { db, auth } from '../firebase';
 import { COLLECTIONS } from '../db/models';
 import { toDateId } from '../utils/dateUtils';
 
-export const VALID_REASONS = ['sick', 'vacation', 'personal', 'other'];
+export const VALID_REASONS = ['sick', 'injury', 'vacation', 'personal', 'other'];
 
 export const REASON_LABELS = {
     sick: 'Enfermedad',
+    injury: 'Lesión',
     vacation: 'Vacaciones',
     personal: 'Motivo personal',
     other: 'Otro'
@@ -69,7 +70,7 @@ export const useStreakProtections = () => {
         return map;
     }, [protections]);
 
-    const addProtection = useCallback(async ({ date, reason, notes = '' }) => {
+    const addProtection = useCallback(async ({ date, reason, notes = '', zone = '' }) => {
         if (!auth.currentUser) throw new Error('AUTH_REQUIRED');
         const dateId = toDateId(date);
 
@@ -103,6 +104,11 @@ export const useStreakProtections = () => {
             data.notes = trimmedNotes;
         }
 
+        // La zona solo tiene sentido en una lesión.
+        const trimmedZone = reason === 'injury' && typeof zone === 'string' ? zone.trim() : '';
+        if (trimmedZone.length > 100) throw new Error('ZONE_TOO_LONG');
+        if (trimmedZone.length > 0) data.zone = trimmedZone;
+
         await runTransaction(db, async (transaction) => {
             const existing = await transaction.get(ref);
             if (existing.exists()) throw new Error('PROTECTION_ALREADY_EXISTS');
@@ -111,7 +117,7 @@ export const useStreakProtections = () => {
         return dateId;
     }, []);
 
-    const updateProtection = useCallback(async ({ date, reason, notes = '' }) => {
+    const updateProtection = useCallback(async ({ date, reason, notes = '', zone = '' }) => {
         if (!auth.currentUser) throw new Error('AUTH_REQUIRED');
         const dateId = toDateId(date);
 
@@ -143,6 +149,10 @@ export const useStreakProtections = () => {
             // Delete notes field if emptied
             updates.notes = deleteField();
         }
+
+        const trimmedZone = reason === 'injury' && typeof zone === 'string' ? zone.trim() : '';
+        if (trimmedZone.length > 100) throw new Error('ZONE_TOO_LONG');
+        updates.zone = trimmedZone.length > 0 ? trimmedZone : deleteField();
 
         await updateDoc(ref, updates);
         return dateId;

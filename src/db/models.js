@@ -135,7 +135,8 @@
  * - id: string (YYYY-MM-DD, matches date and doc id)
  * - userId: string (Firebase Auth UID)
  * - date: string (YYYY-MM-DD local date)
- * - reason: 'sick' | 'vacation' | 'personal' | 'other'
+ * - reason: 'sick' | 'vacation' | 'personal' | 'other' | 'injury'
+ * - zone?: string (1..100 caracteres; solo para injury)
  * - notes: string (optional, max 500 chars)
  * - createdAt: timestamp
  * - updatedAt: timestamp

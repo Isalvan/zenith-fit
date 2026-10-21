@@ -6,7 +6,7 @@ import { getExerciseDisplayName } from '../db/exerciseVisuals';
 import { db, auth } from '../firebase';
 import { collection, serverTimestamp, doc, setDoc, updateDoc, onSnapshot, query, where } from 'firebase/firestore';
 import { useWorkouts } from '../context/WorkoutsContext';
-import { newWorkoutId, resolveSessionDate, saveNewWorkout, settleOrQueue } from '../utils/workoutPersistence';
+import { newWorkoutId, resolveSessionDate, saveNewWorkout, settleOrQueue, saveWorkoutDraft, clearWorkoutDraft } from '../utils/workoutPersistence';
 import { checkAchievements } from '../utils/achievementTracker';
 import { normalizeSet, getValOrFallback } from '../utils/setMetrics';
 import { createNewDropset, addDropToSet, removeDropFromSet, hasPartialDrop } from '../utils/dropSet';
@@ -363,14 +363,14 @@ const WorkoutLogger = ({ onBack, editData = null, config = null }) => {
                 lastUpdated: Date.now()
             };
             try {
-                localStorage.setItem('zenith_workout_draft', JSON.stringify(draft));
+                saveWorkoutDraft(draft);
                 setDraftStatus({ savedAt: draft.lastUpdated, failed: false });
             } catch (e) {
                 console.warn('No se pudo guardar el borrador', e);
                 setDraftStatus(prev => ({ ...prev, failed: true }));
             }
         } else {
-            localStorage.removeItem('zenith_workout_draft');
+            clearWorkoutDraft();
             setDraftStatus({ savedAt: null, failed: false });
         }
     };
@@ -395,7 +395,7 @@ const WorkoutLogger = ({ onBack, editData = null, config = null }) => {
                 scrollPosition: window.scrollY,
                 lastUpdated: Date.now()
             };
-            localStorage.setItem('zenith_workout_draft', JSON.stringify(draft));
+            saveWorkoutDraft(draft);
         }
     };
 
@@ -821,7 +821,7 @@ const WorkoutLogger = ({ onBack, editData = null, config = null }) => {
           result = await settleOrQueue(updateDoc(doc(db, 'workouts', actualEditData.id), { ...dataToSave, updatedAt: serverTimestamp() }));
       } else {
           const draft = { ...session, ...routineOrigin, routineRest: activeRoutineRest, exercises, startTime, endTime: finalEndTime, notes, scrollPosition: window.scrollY, lastUpdated: Date.now() };
-          localStorage.setItem('zenith_workout_draft', JSON.stringify(draft));
+          saveWorkoutDraft(draft);
           result = await saveNewWorkout({
               id: session.workoutId,
               userId: dataToSave.userId,
@@ -835,7 +835,7 @@ const WorkoutLogger = ({ onBack, editData = null, config = null }) => {
       if (result === 'queued') toast('Guardado en el dispositivo. Se sincronizará al recuperar la conexión.', 'info');
       if (!isEditingRoutine) void cancelRestAlarm();
       setIsRestored(false);
-      if (ownsActiveDraft) localStorage.removeItem('zenith_workout_draft');
+      if (ownsActiveDraft) clearWorkoutDraft();
       setIsSaving(false);
       setExercises([]);
       if (onBack) onBack();
@@ -959,7 +959,7 @@ const WorkoutLogger = ({ onBack, editData = null, config = null }) => {
         onConfirm={() => {
           discarded.current = true;
           void cancelRestAlarm();
-          if (ownsActiveDraft) localStorage.removeItem('zenith_workout_draft');
+          if (ownsActiveDraft) clearWorkoutDraft();
           setShowDiscard(false);
           setIsRestored(false);
           setExercises([]);

@@ -1,71 +1,86 @@
-import React, { useState, useEffect } from 'react';
-import { motion, AnimatePresence } from 'framer-motion';
-import { WifiOff, CheckCircle2 } from 'lucide-react';
+import { useState, useEffect, useRef } from 'react';
+import { useWorkouts } from '../../context/WorkoutsContext';
+import { getPendingWorkoutIds, PERSISTENCE_EVENT, UNSYNCABLE_PREFIX, synchronizeWorkouts } from '../../utils/workoutPersistence';
+import { useToast } from './Toast';
 
-export function OfflineBanner() {
+export function OfflineBanner({ userId }) {
+  const { hasPendingWrites, pendingWorkoutIds = [], syncReady } = useWorkouts();
+  const toast = useToast();
   const [isOffline, setIsOffline] = useState(!navigator.onLine);
-  const [wasOffline, setWasOffline] = useState(false);
+  const [localIds, setLocalIds] = useState(() => getPendingWorkoutIds(userId));
+  const [unsyncable, setUnsyncable] = useState(() => getPendingWorkoutIds(userId, localStorage, UNSYNCABLE_PREFIX).length);
   const [showRestored, setShowRestored] = useState(false);
+  const [syncing, setSyncing] = useState(false);
+  const wasOffline = useRef(!navigator.onLine);
+  const timer = useRef(null);
+  const pendingCount = new Set([...localIds, ...pendingWorkoutIds]).size;
 
   useEffect(() => {
+    const refresh = () => {
+      setLocalIds(getPendingWorkoutIds(userId));
+      setUnsyncable(getPendingWorkoutIds(userId, localStorage, UNSYNCABLE_PREFIX).length);
+    };
     const onOffline = () => {
+      wasOffline.current = true;
       setIsOffline(true);
-      setWasOffline(true);
+      setShowRestored(false);
+      clearTimeout(timer.current);
     };
-
-    const onOnline = () => {
-      setIsOffline(false);
-      if (wasOffline) {
-        setShowRestored(true);
-        const timer = setTimeout(() => {
-          setShowRestored(false);
-        }, 4000);
-        return () => clearTimeout(timer);
-      }
-    };
-
+    const onOnline = () => { setIsOffline(false); refresh(); };
+     
+    refresh();
     window.addEventListener('offline', onOffline);
     window.addEventListener('online', onOnline);
+    window.addEventListener('storage', refresh);
+    window.addEventListener(PERSISTENCE_EVENT, refresh);
     return () => {
+      clearTimeout(timer.current);
       window.removeEventListener('offline', onOffline);
       window.removeEventListener('online', onOnline);
+      window.removeEventListener('storage', refresh);
+      window.removeEventListener(PERSISTENCE_EVENT, refresh);
     };
-  }, [wasOffline]);
+  }, [userId]);
 
-  if (!isOffline && !showRestored) return null;
+  useEffect(() => {
+    if (isOffline || pendingCount || hasPendingWrites || unsyncable || !syncReady) {
+       
+      setShowRestored(false);
+      return;
+    }
+    if (!wasOffline.current) return;
+    wasOffline.current = false;
+     
+    setShowRestored(true);
+    timer.current = setTimeout(() => setShowRestored(false), 4000);
+    return () => clearTimeout(timer.current);
+  }, [isOffline, pendingCount, hasPendingWrites, unsyncable, syncReady]);
 
+  const sync = async () => {
+    setSyncing(true);
+    try {
+      const result = await synchronizeWorkouts(userId);
+      if (result.unsyncable) toast(`${result.unsyncable} entrenos no sincronizables. Conservamos una copia en este dispositivo.`, 'error');
+    } catch {
+      toast('No se pudo completar la sincronización. Conservamos las copias pendientes.', 'warning');
+    } finally {
+      setLocalIds(getPendingWorkoutIds(userId));
+      setSyncing(false);
+    }
+  };
+
+  if (!isOffline && !pendingCount && !hasPendingWrites && !unsyncable && !showRestored) return null;
   return (
-    <AnimatePresence>
-      {isOffline ? (
-        <motion.div
-          key="offline"
-          initial={{ y: -48 }}
-          animate={{ y: 0 }}
-          exit={{ y: -48 }}
-          transition={{ type: 'spring', stiffness: 300, damping: 30 }}
-          className="fixed top-0 left-0 right-0 z-[9998] flex items-center justify-center gap-2 bg-yellow-500/90 backdrop-blur-sm py-2 px-4 shadow-md"
-        >
-          <WifiOff size={14} className="text-black animate-pulse" />
-          <span className="text-xs font-semibold text-black">
-            Sin conexión · Mostrando datos guardados en caché local
-          </span>
-        </motion.div>
-      ) : showRestored ? (
-        <motion.div
-          key="restored"
-          initial={{ y: -48 }}
-          animate={{ y: 0 }}
-          exit={{ y: -48 }}
-          transition={{ type: 'spring', stiffness: 300, damping: 30 }}
-          className="fixed top-0 left-0 right-0 z-[9998] flex items-center justify-center gap-2 bg-emerald-500/90 backdrop-blur-sm py-2 px-4 shadow-md"
-        >
-          <CheckCircle2 size={14} className="text-black" />
-          <span className="text-xs font-semibold text-black">
-            Conexión restablecida · Datos sincronizados con la nube
-          </span>
-        </motion.div>
-      ) : null}
-    </AnimatePresence>
+    <div role="status" className="sticky top-0 z-[9998] flex flex-wrap items-center justify-center gap-2 bg-zinc-900 px-4 py-2 text-xs text-white shadow-md">
+      {isOffline ? <span>Sin conexión · Datos guardados en este dispositivo</span>
+        : showRestored && !pendingCount && !hasPendingWrites && !unsyncable ? <span>Conexión restablecida · Datos sincronizados con la nube</span>
+          : <span>{unsyncable ? `${unsyncable} entrenos no sincronizables · Copias conservadas en este dispositivo` : 'Conexión disponible · Sincronización pendiente'}</span>}
+      {(pendingCount > 0 || hasPendingWrites) && <>
+        <span>{pendingCount || 1} {pendingCount > 1 ? 'entrenos pendientes' : 'entreno pendiente'}</span>
+        <button type="button" className="underline disabled:opacity-50" disabled={isOffline || syncing} onClick={sync}>
+          {syncing ? 'Sincronizando…' : 'Sincronizar ahora'}
+        </button>
+      </>}
+    </div>
   );
 }
-

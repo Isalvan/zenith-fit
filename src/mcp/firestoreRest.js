@@ -312,6 +312,23 @@ export class FirestoreRestClient {
     return { ...data, ...transformed, id: path.split('/').pop() };
   }
 
+  /** Alta atómica de varios días con timestamps del servidor; ningún alta parcial. */
+  async createDocumentsAtomically(documents) {
+    const timestamps = ['createdAt', 'updatedAt'];
+    const writes = documents.map(({ path, data }) => ({
+      update: { name: this.documentName(path), fields: Object.fromEntries(Object.entries(data)
+        .filter(([key, value]) => value !== undefined && !timestamps.includes(key))
+        .map(([key, value]) => [key, nativeToFirestoreValue(value)])) },
+      currentDocument: { exists: false },
+      updateTransforms: timestamps.map(fieldPath => ({ fieldPath, setToServerValue: 'REQUEST_TIME' }))
+    }));
+    const res = await this.fetch(`${this.baseUrl}:commit`, { method: 'POST', headers: await this._headers(), body: JSON.stringify({ writes }) });
+    if (!res.ok) throw await toRestError(res, 'Firestore COMMIT protecciones');
+    const result = await res.json();
+    return documents.map(({ path, data }, index) => ({ ...data, id: path.split('/').pop(),
+      ...Object.fromEntries(timestamps.map((key, i) => [key, firestoreValueToNative(result.writeResults[index].transformResults[i])])) }));
+  }
+
   /** Borra solo la versión indicada cuando se proporciona preconditions.updateTime. */
   async deleteDocument(path, preconditions = {}) {
     let url = `${this.baseUrl}/${path.replace(/^\//, '')}`;

@@ -33,6 +33,8 @@ export default function PenaltyHistoryModal({ isOpen, view, onClose }) {
         if (entry.kind === 'fined') return entry.amount == null ? 'Multa' : `Multa −${money(entry.amount)}`;
         if (entry.kind === 'refunded') return 'Multa revertida';
         if (entry.kind === 'completed') return 'Cumplido';
+        if (entry.kind === 'grace') return 'Día de gracia';
+        if (entry.kind === 'reward') return `Recompensa +${money(entry.amount || 0)}`;
         return `Protegido${entry.reason ? ` (${REASON_LABELS[entry.reason] || entry.reason})` : ''}`;
     };
     return (
@@ -47,9 +49,11 @@ export default function PenaltyHistoryModal({ isOpen, view, onClose }) {
                     <div><dt className="text-ink-2">Multas revertidas</dt><dd className="num text-accent">{totals.refundedCount} · {money(totals.refundedAmount)}</dd></div>
                     <div><dt className="text-ink-2">Días cumplidos</dt><dd className="num">{totals.completedCount}</dd></div>
                     <div><dt className="text-ink-2">Días protegidos</dt><dd className="num">{totals.protectedCount}</dd></div>
+                    <div><dt className="text-ink-2">Días de gracia</dt><dd className="num">{totals.graceCount}</dd></div>
+                    <div><dt className="text-ink-2">Recompensas</dt><dd className="num text-accent">{totals.rewardCount} · {money(totals.rewardAmount)}</dd></div>
                 </dl>
                 <ul className="divide-y divide-line">
-                    {history.map((entry) => <li key={entry.date} className="py-3 flex items-start justify-between gap-3 text-sm">
+                    {history.map((entry) => <li key={`${entry.date}-${entry.kind}`} className="py-3 flex items-start justify-between gap-3 text-sm">
                         <time dateTime={entry.date} className="num text-ink-2">{entry.date.split('-').reverse().join('/')}</time>
                         <span className={entry.kind === 'fined' ? 'text-red-400 num' : entry.kind === 'refunded' || entry.kind === 'completed' ? 'text-accent' : 'text-streak'}>{label(entry)}</span>
                     </li>)}
