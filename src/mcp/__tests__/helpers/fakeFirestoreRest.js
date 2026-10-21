@@ -20,7 +20,11 @@ export function createFakeFirestore() {
     const f = filter?.fieldFilter;
     if (!f) return true;
     const target = f.value.stringValue ?? f.value.timestampValue ?? f.value.integerValue;
-    return f.op === 'EQUAL' && data[f.field.fieldPath] === target;
+    const value = data[f.field.fieldPath];
+    if (value == null) return false;
+    if (f.op === 'GREATER_THAN_OR_EQUAL') return value >= target;
+    if (f.op === 'LESS_THAN_OR_EQUAL') return value <= target;
+    return f.op === 'EQUAL' && value === target;
   };
 
   async function fetchImpl(input, init = {}) {
@@ -57,6 +61,26 @@ export function createFakeFirestore() {
         .filter(([p]) => p.startsWith(`${collection}/`) && p.split('/').length === 2)
         .map(([p, d]) => ({ path: p, d, data: documentToNative(toDoc(p, d)) }))
         .filter(x => matches(x.data, q.where));
+      if (q.orderBy) {
+        const value = (item, field) => field === '__name__' ? toDoc(item.path, item.d).name : item.data[field];
+        const compare = (a, b) => a < b ? -1 : a > b ? 1 : 0;
+        out = out.filter(item => q.orderBy.every(order => value(item, order.field.fieldPath) != null));
+        out.sort((a, b) => {
+          for (const order of q.orderBy) {
+            const diff = compare(value(a, order.field.fieldPath), value(b, order.field.fieldPath));
+            if (diff) return order.direction === 'DESCENDING' ? -diff : diff;
+          }
+          return 0;
+        });
+        if (q.startAt) out = out.filter(item => {
+          for (const [i, order] of q.orderBy.entries()) {
+            const cursor = q.startAt.values[i];
+            const diff = compare(value(item, order.field.fieldPath), cursor.timestampValue ?? cursor.referenceValue ?? cursor.stringValue);
+            if (diff) return (order.direction === 'DESCENDING' ? -diff : diff) > 0;
+          }
+          return q.startAt.before;
+        });
+      }
       if (q.limit) out = out.slice(0, q.limit);
       return json(out.map(x => ({ document: toDoc(x.path, x.d) })));
     }

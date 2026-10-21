@@ -41,6 +41,19 @@ beforeEach(() => {
 afterEach(() => vi.useRealTimers());
 
 describe('guardado y plazo', () => {
+  it('conserva la rutina en la copia pendiente, el reintento y la restauración', async () => {
+    const origin = { routineId: 'routine-1', routineName: 'Empuje' };
+    setDoc.mockReturnValueOnce(new Promise(() => {}));
+    const saving = saveNewWorkout({ ...options, data: { ...options.data, ...origin }, draft: { ...draft, ...origin } });
+    await vi.advanceTimersByTimeAsync(4000);
+    expect(await saving).toBe('queued');
+    expect(JSON.parse(localStorage.getItem(key))).toMatchObject({ data: origin, draft: origin });
+    setDoc.mockRejectedValueOnce(denied);
+    expect(await recoverPendingWorkouts({ userId: options.userId })).toEqual({ ...emptySummary, restored: 1 });
+    expect(setDoc.mock.calls[1][1]).toMatchObject(origin);
+    expect(JSON.parse(localStorage.getItem(draftKey))).toMatchObject(origin);
+  });
+
   it('sincroniza antes del plazo y limpia la copia', async () => {
     const onConfirmed = vi.fn();
     expect(await saveNewWorkout({ ...options, onConfirmed })).toBe('synced');

@@ -142,7 +142,7 @@ export class OAuthServer {
       clientId,
       clientName: cleanText(body.client_name, 100) || 'Cliente MCP',
       redirectUris: [...new Set(uris)],
-      createdAt: new Date(this.now()).toISOString()
+      createdAt: new Date(this.now())
     };
     await this.db.createDocument('mcp_oauth_clients', client, clientId);
 
@@ -220,8 +220,8 @@ export class OAuthServer {
       codeChallenge: v.codeChallenge,
       scopes: v.scopes,
       resource: v.resource,
-      createdAt: new Date(nowMs).toISOString(),
-      expiresAt: new Date(nowMs + AUTH_REQUEST_TTL_SEC * 1000).toISOString(),
+      createdAt: new Date(nowMs),
+      expiresAt: new Date(nowMs + AUTH_REQUEST_TTL_SEC * 1000),
       decision: null,
       approvedBy: null,
       grantedScopes: null,
@@ -273,8 +273,8 @@ export class OAuthServer {
       codeChallenge: r.codeChallenge,
       scopes: [...new Set(granted)],
       resource: r.resource || null,
-      createdAt: new Date(nowMs).toISOString(),
-      expiresAt: new Date(nowMs + AUTH_CODE_TTL_SEC * 1000).toISOString()
+      createdAt: new Date(nowMs),
+      expiresAt: new Date(nowMs + AUTH_CODE_TTL_SEC * 1000)
     }, await sha256Hex(code));
 
     return { status: 302, location: withParams(r.redirectUri, { code, state: r.state }) };
@@ -329,8 +329,8 @@ export class OAuthServer {
       scopes: c.scopes,
       refreshTokenHash: await sha256Hex(refreshToken),
       previousRefreshTokenHash: null,
-      createdAt: new Date(nowMs).toISOString(),
-      expiresAt: new Date(nowMs + REFRESH_TOKEN_TTL_DAYS * DAY_MS).toISOString(),
+      createdAt: new Date(nowMs),
+      expiresAt: new Date(nowMs + REFRESH_TOKEN_TTL_DAYS * DAY_MS),
       revokedAt: null,
       lastUsedAt: null
     }, grantId);
@@ -356,7 +356,7 @@ export class OAuthServer {
       // Un refresh token ya rotado se ha vuelto a usar: posible robo → se revoca la conexión.
       const reused = await findBy('previousRefreshTokenHash');
       if (reused && !reused.revokedAt) {
-        await this.db.patchDocument(`mcp_oauth_grants/${reused.id}`, { revokedAt: new Date(this.now()).toISOString() }, ['revokedAt'], { mustExist: true }).catch(() => {});
+        await this.db.patchDocument(`mcp_oauth_grants/${reused.id}`, { revokedAt: new Date(this.now()) }, ['revokedAt'], { mustExist: true }).catch(() => {});
       }
       return oauthError(400, 'invalid_grant', 'Invalid refresh token.');
     }
@@ -382,8 +382,8 @@ export class OAuthServer {
       await this.db.patchDocument(path, {
         refreshTokenHash: await sha256Hex(newRefresh),
         previousRefreshTokenHash: hash,
-        lastUsedAt: new Date(this.now()).toISOString(),
-        expiresAt: new Date(this.now() + REFRESH_TOKEN_TTL_DAYS * DAY_MS).toISOString()
+        lastUsedAt: new Date(this.now()),
+        expiresAt: new Date(this.now() + REFRESH_TOKEN_TTL_DAYS * DAY_MS)
       }, ['refreshTokenHash', 'previousRefreshTokenHash', 'lastUsedAt', 'expiresAt'], { updateTime: snap.updateTime });
     } catch {
       return oauthError(400, 'invalid_grant', 'Refresh token already used.');
@@ -406,8 +406,8 @@ export class OAuthServer {
       kind: 'oauth',
       grantId,
       clientId,
-      createdAt: new Date(nowMs).toISOString(),
-      expiresAt: new Date(nowMs + ACCESS_TOKEN_TTL_SEC * 1000).toISOString(),
+      createdAt: new Date(nowMs),
+      expiresAt: new Date(nowMs + ACCESS_TOKEN_TTL_SEC * 1000),
       revokedAt: null,
       lastUsedAt: null
     }, tokenHash);

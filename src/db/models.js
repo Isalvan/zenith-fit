@@ -60,10 +60,13 @@
  * - 6: string | null (routineId for Saturday)
  *
  * Workouts Collection:
+ * Máximo 50 ejercicios y 30 series por ejercicio en las reglas.
  * - id: string
  * - userId: string
  * - date: timestamp (hora real de la sesión, la pone el cliente; fecha efectiva = date ?? createdAt)
  * - title: string (e.g., "Push Day" or "Cardio: Running")
+ * - routineId?: string (rutina de origen, 1 a 200 caracteres)
+ * - routineName?: string (nombre de la rutina al iniciar, 1 a 200 caracteres)
  * - sessionType: 'strength' | 'cardio' (default 'strength')
  * - startTime: string (HH:mm, training entry time)
  * - endTime: string (HH:mm, training exit time)
@@ -100,13 +103,6 @@
  *     heartRate: number,
  *     steps: number
  *   } (optional, only cardio)
- *
- * PersonalBests Collection (Subcollection or separate):
- * - userId: string
- * - exerciseName: string
- * - maxWeight: number
- * - maxVolume: number
- * - date: timestamp
  *
  * Weight Logs Collection (subcollection per user):
  * Path: weight_logs/{uid}/entries/{YYYY-MM-DD}
@@ -146,7 +142,6 @@ export const COLLECTIONS = {
   WEEKLY_PLANS: 'weekly_plans',
   WEEKLY_TEMPLATES: 'weekly_templates',
   WORKOUTS: 'workouts',
-  PBS: 'personalBests',
   WEIGHT_LOGS: 'weight_logs',
   STREAK_PROTECTIONS: 'streak_protections',
   PENALTY_STATUS: 'penalty_status',

@@ -5,6 +5,21 @@ prevención de escrituras antes del commit, soporte de versionado y barreras con
 
 from typing import Dict, Any, Optional
 import copy
+import threading
+
+from google.api_core.exceptions import Aborted
+
+
+class VersionedStore(dict):
+    """Versiones por documento y exclusión mutua para commits atómicos."""
+    def __init__(self):
+        super().__init__()
+        self.lock = threading.RLock()
+        self.versions = {}
+
+    def changed(self, collection, doc_id):
+        key = (collection, doc_id)
+        self.versions[key] = self.versions.get(key, 0) + 1
 
 
 class FakeSnap:
@@ -29,33 +44,38 @@ class FakeDocRef:
     def get(self, transaction=None) -> FakeSnap:
         if transaction is not None:
             return transaction.get(self)
-        col = self.db_store.get(self.collection_name, {})
-        if self.id in col:
-            return FakeSnap(True, col[self.id], self.id)
-        return FakeSnap(False, None, self.id)
+        with self.db_store.lock:
+            col = self.db_store.get(self.collection_name, {})
+            return FakeSnap(self.id in col, col.get(self.id), self.id)
 
     def set(self, data: dict, transaction=None):
         if transaction is not None:
             transaction.set(self, data)
         else:
-            col = self.db_store.setdefault(self.collection_name, {})
-            col[self.id] = copy.deepcopy(data)
+            with self.db_store.lock:
+                col = self.db_store.setdefault(self.collection_name, {})
+                col[self.id] = copy.deepcopy(data)
+                self.db_store.changed(self.collection_name, self.id)
 
     def update(self, data: dict, transaction=None):
         if transaction is not None:
             transaction.update(self, data)
         else:
-            col = self.db_store.setdefault(self.collection_name, {})
-            if self.id not in col:
-                raise KeyError(f"Document {self.id} does not exist for update")
-            col[self.id].update(copy.deepcopy(data))
+            with self.db_store.lock:
+                col = self.db_store.setdefault(self.collection_name, {})
+                if self.id not in col:
+                    raise KeyError(f"Document {self.id} does not exist for update")
+                col[self.id].update(copy.deepcopy(data))
+                self.db_store.changed(self.collection_name, self.id)
 
     def delete(self, transaction=None):
         if transaction is not None:
             transaction.delete(self)
         else:
-            col = self.db_store.get(self.collection_name, {})
-            col.pop(self.id, None)
+            with self.db_store.lock:
+                col = self.db_store.get(self.collection_name, {})
+                col.pop(self.id, None)
+                self.db_store.changed(self.collection_name, self.id)
 
 
 
@@ -74,11 +94,9 @@ class FakeCollection:
         return FakeQuery(self.name, self.db_store, filter)
 
     def stream(self):
-        docs = []
-        col = self.db_store.get(self.name, {})
-        for doc_id, data in col.items():
-            docs.append(FakeSnap(True, data, doc_id))
-        return docs
+        with self.db_store.lock:
+            return [FakeSnap(True, data, doc_id)
+                    for doc_id, data in self.db_store.get(self.name, {}).items()]
 
 
 class FakeQuery:
@@ -96,7 +114,8 @@ class FakeQuery:
         return self
 
     def stream(self):
-        col = self.db_store.get(self.collection_name, {})
+        with self.db_store.lock:
+            col = copy.deepcopy(self.db_store.get(self.collection_name, {}))
         results = []
         for doc_id, data in col.items():
             if self.filter_obj is not None:
@@ -114,8 +133,13 @@ class StagedTransaction:
     Transacción de prueba que acumula las operaciones en un staging buffer.
     No aplica escrituras al db_store principal hasta que se llama a _commit().
     """
-    def __init__(self, db_store: dict):
+    def __init__(self, db_store: dict, before_commit=None):
         self.db_store = db_store
+        self.before_commit = before_commit
+        self._read_versions = {}
+        self._snapshots = {}
+        self.attempts_count = 0
+        self.conflicts_count = 0
         self._staged_writes = []
         self._read_only = False
         self.id = f"fake_tx_{id(self)}"
@@ -130,16 +154,16 @@ class StagedTransaction:
             snapshots = ref.stream()
             self.reads_count += len(snapshots)
             return snapshots
+        if self._staged_writes:
+            raise RuntimeError("Las lecturas deben preceder a las escrituras")
         self.reads_count += 1
-        for op, col_name, doc_id, data in reversed(self._staged_writes):
-            if col_name == ref.collection_name and doc_id == ref.id:
-                if op == 'delete':
-                    return FakeSnap(False, None, ref.id)
-                return FakeSnap(True, data, doc_id)
-        col = self.db_store.get(ref.collection_name, {})
-        if ref.id in col:
-            return FakeSnap(True, col[ref.id], ref.id)
-        return FakeSnap(False, None, ref.id)
+        key = (ref.collection_name, ref.id)
+        with self.db_store.lock:
+            if key not in self._snapshots:
+                self._read_versions[key] = self.db_store.versions.get(key, 0)
+                col = self.db_store.get(ref.collection_name, {})
+                self._snapshots[key] = FakeSnap(ref.id in col, col.get(ref.id), ref.id)
+            return self._snapshots[key]
 
 
     def set(self, ref: FakeDocRef, data: dict):
@@ -164,23 +188,34 @@ class StagedTransaction:
         self._staged_writes.append(('delete', ref.collection_name, ref.id, None))
 
     def _clean_up(self):
-        pass
+        self._staged_writes.clear()
+        self._read_versions.clear()
+        self._snapshots.clear()
 
     def _begin(self, retry_id=None):
-        pass
+        self.attempts_count += 1
 
     def _rollback(self):
-        self._staged_writes.clear()
+        self._clean_up()
 
     def _commit(self):
-        for op, col_name, doc_id, data in self._staged_writes:
-            col = self.db_store.setdefault(col_name, {})
-            if op == 'delete':
-                col.pop(doc_id, None)
-            else:
-                col[doc_id] = copy.deepcopy(data)
-        self.commits_count += 1
-        self._staged_writes.clear()
+        # La barrera va fuera del lock para permitir el commit concurrente.
+        if self.before_commit is not None:
+            self.before_commit(self)
+        with self.db_store.lock:
+            for key, version in self._read_versions.items():
+                if self.db_store.versions.get(key, 0) != version:
+                    self.conflicts_count += 1
+                    raise Aborted("Documento leído modificado antes del commit")
+            for op, col_name, doc_id, data in self._staged_writes:
+                col = self.db_store.setdefault(col_name, {})
+                if op == 'delete':
+                    col.pop(doc_id, None)
+                else:
+                    col[doc_id] = copy.deepcopy(data)
+                self.db_store.changed(col_name, doc_id)
+            self.commits_count += 1
+            self._staged_writes.clear()
 
 
 
@@ -207,7 +242,9 @@ class FakeBatch:
 
 class FakeFirestoreDB:
     def __init__(self):
-        self.store = {}
+        self.store = VersionedStore()
+        self.before_commit = None
+        self.transactions = []
         self.writes_count = 0
         self.batch_sizes = []
         self.fail_writes = False
@@ -219,4 +256,6 @@ class FakeFirestoreDB:
         return FakeCollection(name, self.store)
 
     def transaction(self) -> StagedTransaction:
-        return StagedTransaction(self.store)
+        transaction = StagedTransaction(self.store, self.before_commit)
+        self.transactions.append(transaction)
+        return transaction

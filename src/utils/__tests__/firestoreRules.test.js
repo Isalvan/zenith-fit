@@ -334,6 +334,37 @@ describeWithEmulator('firestore.rules strict schema validation', () => {
             await assertSucceeds(updateDoc(ref, { title: 'Push Day Updated', updatedAt: serverTimestamp() }));
         });
 
+        it('valida date y los campos opcionales de rutina al crear y actualizar', async () => {
+            const ref = workoutRef();
+            await assertSucceeds(setDoc(ref, { ...validWorkout, date: serverTimestamp(), routineId: 'r1', routineName: 'Empuje' }));
+            await assertSucceeds(updateDoc(ref, { routineId: 'x'.repeat(200), routineName: 'x'.repeat(200) }));
+            for (const field of ['routineId', 'routineName']) {
+                for (const value of ['', 'x'.repeat(201), 12, null]) {
+                    await assertFails(setDoc(ref, { ...validWorkout, [field]: value }));
+                    await assertFails(updateDoc(ref, { [field]: value }));
+                }
+            }
+            for (const date of ['2026-10-21', 123, null, {}]) {
+                await assertFails(setDoc(ref, { ...validWorkout, date }));
+                await assertFails(updateDoc(ref, { date }));
+            }
+        });
+
+        it('acota las listas de ejercicios y las series en cualquier posición', async () => {
+            const ref = workoutRef();
+            const exercises = Array.from({ length: 50 }, () => ({ name: 'Press', sets: Array.from({ length: 30 }, () => ({ weight: 60, reps: 8 })) }));
+            await assertSucceeds(setDoc(ref, { ...validWorkout, exercises }));
+            await assertFails(updateDoc(ref, { exercises: [...exercises, exercises[0]] }));
+            for (const index of [0, 24, 49]) {
+                for (const invalid of [null, 12, {}, { sets: null }, { sets: 'series' }, { sets: Array(31).fill({}) }]) {
+                    const malformed = exercises.map((exercise, i) => i === index ? invalid : exercise);
+                    await assertFails(setDoc(ref, { ...validWorkout, exercises: malformed }));
+                    await assertFails(updateDoc(ref, { exercises: malformed }));
+                }
+            }
+            await assertFails(updateDoc(ref, { exercises: null }));
+        });
+
         it('rejects workout with unknown fields or invalid types', async () => {
             const ref = workoutRef();
             await assertFails(setDoc(ref, { ...validWorkout, maliciousField: 'hacked' }));
@@ -404,30 +435,6 @@ describeWithEmulator('firestore.rules strict schema validation', () => {
         });
     });
 
-    describe('Personal Bests', () => {
-        const pbRef = (database = ownerDb(), id = 'pb1') => doc(database, 'personalBests', id);
-        const validPb = {
-            id: 'pb1',
-            userId: ownerId,
-            exerciseName: 'Bench Press',
-            maxWeight: 100,
-            maxVolume: 2000,
-            createdAt: serverTimestamp()
-        };
-
-        it('allows valid personal best creation and update', async () => {
-            const ref = pbRef();
-            await assertSucceeds(setDoc(ref, validPb));
-            await assertSucceeds(updateDoc(ref, { maxWeight: 105 }));
-        });
-
-        it('rejects personal best with negative weight or unexpected fields', async () => {
-            const ref = pbRef();
-            await assertFails(setDoc(ref, { ...validPb, maxWeight: -10 }));
-            await assertFails(setDoc(ref, { ...validPb, injectAdmin: true }));
-        });
-    });
-
     describe('User Settings', () => {
         const settingsRef = (database = ownerDb()) => doc(database, 'user_settings', ownerId);
         const validSettings = {
@@ -472,6 +479,15 @@ describeWithEmulator('firestore.rules strict schema validation', () => {
             const ref = entryRef();
             await assertFails(setDoc(ref, { ...validWeightEntry, weight: -5 }));
             await assertFails(setDoc(ref, { ...validWeightEntry, rogueProp: 'bad' }));
+        });
+
+        it('acepta 20 kg y rechaza pesos inferiores también al actualizar', async () => {
+            const ref = entryRef();
+            await assertSucceeds(setDoc(ref, { ...validWeightEntry, weight: 20 }));
+            for (const weight of [0, 19.9, '20']) {
+                await assertFails(setDoc(ref, { ...validWeightEntry, weight }));
+                await assertFails(updateDoc(ref, { weight }));
+            }
         });
     });
 

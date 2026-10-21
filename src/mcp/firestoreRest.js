@@ -18,10 +18,6 @@ export function nativeToFirestoreValue(val) {
     return { doubleValue: val };
   }
   if (typeof val === 'string') {
-    // Si coincide con ISO 8601 timestamp exacto
-    if (/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(\.\d+)?(Z|[+-]\d{2}:\d{2})$/.test(val)) {
-      return { timestampValue: val };
-    }
     return { stringValue: val };
   }
   if (val instanceof Date) {
@@ -76,7 +72,9 @@ export function documentToNative(doc) {
     data[k] = firestoreValueToNative(v);
   }
   const id = doc.name ? doc.name.split('/').pop() : null;
-  return { id, ...data };
+  // Los ejercicios antiguos guardaban la identidad del catálogo en `id`.
+  if (doc.name?.includes('/documents/custom_exercises/') && !data.exerciseId && data.id) data.exerciseId = data.id;
+  return { ...data, id };
 }
 
 /** Error de Firestore REST con c�digo tipado (NOT_FOUND, ALREADY_EXISTS, PRECONDITION_FAILED...). */
@@ -311,7 +309,7 @@ export class FirestoreRestClient {
     const result = await res.json();
     const transformed = Object.fromEntries(serverTimestampFields.map((key, i) =>
       [key, firestoreValueToNative(result.writeResults[0].transformResults[i])]));
-    return { id: path.split('/').pop(), ...data, ...transformed };
+    return { ...data, ...transformed, id: path.split('/').pop() };
   }
 
   /** Borra solo la versión indicada cuando se proporciona preconditions.updateTime. */

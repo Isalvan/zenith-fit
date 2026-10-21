@@ -3,7 +3,8 @@ import { db, auth } from '../firebase';
 import { onSnapshot, doc } from 'firebase/firestore';
 import { useWorkouts } from '../context/WorkoutsContext';
 import { calculateCanonicalStreak } from '../utils/streakCalculator';
-import { toDateId } from '../utils/dateUtils';
+import { toMadridDateId, startOfWeekMondayId, addDaysToDateId, nextMadridMidnight } from '../utils/dateUtils';
+import { getWorkoutDate } from '../utils/workoutDate';
 
 const WEEK_LABELS = ['L', 'M', 'X', 'J', 'V', 'S', 'D'];
 const EMPTY_PROTECTIONS = [];
@@ -39,11 +40,11 @@ export const useDashboardMetrics = (protections = EMPTY_PROTECTIONS) => {
         let midnightTimer;
         const scheduleMidnightRecalculation = () => {
             const now = new Date();
-            const nextMidnight = new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1, 0, 0, 1);
+            const nextMidnight = nextMadridMidnight(now);
             midnightTimer = window.setTimeout(() => {
                 setDay((previous) => previous + 1);
                 scheduleMidnightRecalculation();
-            }, nextMidnight.getTime() - now.getTime());
+            }, nextMidnight.getTime() - now.getTime() + 1000);
         };
         scheduleMidnightRecalculation();
         return () => window.clearTimeout(midnightTimer);
@@ -51,12 +52,13 @@ export const useDashboardMetrics = (protections = EMPTY_PROTECTIONS) => {
 
     const metrics = useMemo(() => {
         const now = new Date();
-        const dayOfWeek = now.getDay();
-        const diffToMonday = now.getDate() - dayOfWeek + (dayOfWeek === 0 ? -6 : 1);
-        const firstDayOfWeek = new Date(now.getFullYear(), now.getMonth(), diffToMonday);
-        firstDayOfWeek.setHours(0, 0, 0, 0);
-
-        const weekWorkouts = workouts.filter(w => w.createdAt >= firstDayOfWeek && w.sessionType !== 'cardio');
+        const firstDayOfWeek = startOfWeekMondayId(now);
+        const lastDayOfWeek = addDaysToDateId(firstDayOfWeek, 6);
+        const inWeek = (w) => {
+            const id = toMadridDateId(getWorkoutDate(w));
+            return id >= firstDayOfWeek && id <= lastDayOfWeek;
+        };
+        const weekWorkouts = workouts.filter(w => inWeek(w) && w.sessionType !== 'cardio');
         const effectiveSets = weekWorkouts.reduce((acc, w) => {
             return acc + (w.exercises?.reduce((eAcc, ex) => {
                 return eAcc + (ex.sets?.filter(s =>
@@ -67,14 +69,13 @@ export const useDashboardMetrics = (protections = EMPTY_PROTECTIONS) => {
         const consistency = Math.min((weekWorkouts.length / target) * 100, 100);
 
         // Estado de cada día de la semana en curso (lunes a domingo)
-        const todayId = toDateId(now);
+        const todayId = toMadridDateId(now);
         const trainedIds = new Set(
-            workouts.filter(w => w.createdAt >= firstDayOfWeek).map(w => toDateId(w.createdAt))
+            workouts.filter(inWeek).map(w => toMadridDateId(getWorkoutDate(w)))
         );
         const protectedIds = new Set((protections || []).map(p => p.date));
         const weekDays = WEEK_LABELS.map((label, i) => {
-            const date = new Date(firstDayOfWeek.getFullYear(), firstDayOfWeek.getMonth(), firstDayOfWeek.getDate() + i);
-            const id = toDateId(date);
+            const id = addDaysToDateId(firstDayOfWeek, i);
             return {
                 id,
                 label,

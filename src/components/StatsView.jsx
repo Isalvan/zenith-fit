@@ -16,10 +16,12 @@ import CustomTooltip from './stats/CustomTooltip';
 import MuscleHeatmap from './stats/MuscleHeatmap';
 import { getExerciseVolume, getSetVolume, getSetReps, getEligiblePREntries, calculate1RM } from '../utils/setMetrics';
 import { getExerciseGroupingKey, resolveExercise } from '../utils/exerciseResolution';
+import { toMadridDateId, startOfWeekMondayId, addDaysToDateId } from '../utils/dateUtils';
+import { getWorkoutDate } from '../utils/workoutDate';
 
 const StatsView = ({ embed = false, type = "volume" }) => {
   const { workouts: sharedWorkouts, loading } = useWorkouts();
-  const workouts = useMemo(() => [...sharedWorkouts].sort((a, b) => a.createdAt - b.createdAt), [sharedWorkouts]);
+  const workouts = useMemo(() => [...sharedWorkouts].sort((a, b) => getWorkoutDate(a) - getWorkoutDate(b)), [sharedWorkouts]);
   const [selectedExercise, setSelectedExercise] = useState(null);
   const [searchTerm, setSearchTerm] = useState('');
   const [isMounted, setIsMounted] = useState(false);
@@ -78,7 +80,7 @@ const StatsView = ({ embed = false, type = "volume" }) => {
 
         stats[groupingKey].totalVolume += sessionVolume;
         stats[groupingKey].history.push({
-          date: w.createdAt.toLocaleDateString('es-ES', { day: '2-digit', month: '2-digit' }),
+          date: getWorkoutDate(w).toLocaleDateString('es-ES', { timeZone: 'Europe/Madrid', day: '2-digit', month: '2-digit' }),
           weight: sessionMax,
           theoretical1RM: Math.round(sessionMax1RM * 10) / 10,
           volume: sessionVolume
@@ -104,8 +106,8 @@ const StatsView = ({ embed = false, type = "volume" }) => {
         calories: Number(w.cardioStats.calories) || 0,
         heartRate: Number(w.cardioStats.heartRate) || 0,
         steps: Number(w.cardioStats.steps) || 0,
-        date: w.createdAt.toLocaleDateString('es-ES', { day: '2-digit', month: '2-digit' }),
-        fullDate: w.createdAt.toLocaleDateString('es-ES', { day: '2-digit', month: '2-digit', year: 'numeric' }),
+        date: getWorkoutDate(w).toLocaleDateString('es-ES', { timeZone: 'Europe/Madrid', day: '2-digit', month: '2-digit' }),
+        fullDate: getWorkoutDate(w).toLocaleDateString('es-ES', { timeZone: 'Europe/Madrid', day: '2-digit', month: '2-digit', year: 'numeric' }),
         type: w.cardioStats.type || 'General'
       }));
   }, [workouts]);
@@ -175,15 +177,12 @@ const StatsView = ({ embed = false, type = "volume" }) => {
   if (embed) {
     if (type === "frequency") {
         const now = new Date();
-        const days = ['DOM', 'LUN', 'MAR', 'MIÉ', 'JUE', 'VIE', 'SÁB'];
-        const startOfWeek = new Date();
-        startOfWeek.setDate(now.getDate() - now.getDay());
-        startOfWeek.setHours(0,0,0,0);
+        const days = ['LUN', 'MAR', 'MIÉ', 'JUE', 'VIE', 'SÁB', 'DOM'];
+        const startOfWeek = startOfWeekMondayId(now);
 
         const freqData = days.map((day, i) => {
-            const dateAtDay = new Date(startOfWeek.getTime());
-            dateAtDay.setDate(startOfWeek.getDate() + i);
-            const sessions = workouts.filter(w => w.createdAt.toDateString() === dateAtDay.toDateString()).length;
+            const dateAtDay = addDaysToDateId(startOfWeek, i);
+            const sessions = workouts.filter(w => toMadridDateId(getWorkoutDate(w)) === dateAtDay).length;
             return { name: day, sesiones: sessions };
         });
 
@@ -209,10 +208,9 @@ const StatsView = ({ embed = false, type = "volume" }) => {
             exerciseToMuscle[ex.name.toUpperCase()] = ex.muscle;
         });
 
-        const thirtyDaysAgo = new Date();
-        thirtyDaysAgo.setDate(thirtyDaysAgo.getDate() - 30);
+        const thirtyDaysAgo = addDaysToDateId(toMadridDateId(new Date()), -30);
 
-        workouts.filter(w => w.createdAt >= thirtyDaysAgo).forEach(w => {
+        workouts.filter(w => toMadridDateId(getWorkoutDate(w)) >= thirtyDaysAgo).forEach(w => {
             w.exercises?.forEach(ex => {
                 // Si el ejercicio no está en el catálogo base (propios, variantes), vale el músculo guardado con él
                 const muscle = exerciseToMuscle[(ex.name || '').toUpperCase()] || (ex.muscle || '').toUpperCase() || 'OTROS';
@@ -234,7 +232,7 @@ const StatsView = ({ embed = false, type = "volume" }) => {
         const volume = w.exercises?.reduce((acc, ex) => {
             return acc + getExerciseVolume(ex);
         }, 0) || 0;
-        return { name: w.createdAt.toLocaleDateString('es-ES', { day: '2-digit', month: '2-digit' }), volumen: volume };
+        return { name: getWorkoutDate(w).toLocaleDateString('es-ES', { timeZone: 'Europe/Madrid', day: '2-digit', month: '2-digit' }), volumen: volume };
     });
 
     return (

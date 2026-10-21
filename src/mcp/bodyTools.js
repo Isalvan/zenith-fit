@@ -39,8 +39,6 @@ function dateId(value) {
 function text(value, max, key) {
   if (typeof value !== 'string' || value.trim().length > max) throw fail(`${key} debe ser texto de hasta ${max} caracteres.`);
   const clean = sanitizeString(value.trim(), max);
-  // El adaptador REST convierte un ISO completo a timestamp; las reglas exigen string aquí.
-  if (/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(\.\d+)?(Z|[+-]\d{2}:\d{2})$/.test(clean)) throw fail(`${key} no puede ser únicamente un timestamp ISO; añade contexto de texto.`);
   return clean;
 }
 function weightValue(value) {
@@ -93,7 +91,7 @@ export async function callBodyTool(db, name, args, userId) {
   const date = profile ? null : dateId(args.date ?? (name === 'log_weight' ? today() : undefined));
   if (!profile && !protection && !deleting && date > today()) throw fail('No se admiten pesajes futuros.');
   const path = profile ? `user_settings/${userId}` : `${protection ? 'streak_protections' : 'weight_logs'}/${userId}/entries/${date}`;
-  const now = new Date().toISOString();
+  const now = new Date();
   let changes = {};
   if (!deleting) {
     if (profile) changes = profileChanges(args);

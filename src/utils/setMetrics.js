@@ -202,7 +202,7 @@ export function getEligiblePREntries(set) {
 }
 
 /**
- * Calcula el 1RM estimado (fórmula Epley)
+ * Calcula el 1RM estimado (fórmula Brzycki, con un decimal)
  */
 export function calculate1RM(weight, reps) {
   const w = Number(weight) || 0;
@@ -210,7 +210,7 @@ export function calculate1RM(weight, reps) {
   if (w <= 0 || r <= 0) return 0;
   if (r === 1) return w;
   const effectiveReps = Math.min(r, 30);
-  return Math.round(w * (36 / (37 - effectiveReps)));
+  return Math.round(w * (36 / (37 - effectiveReps)) * 10) / 10;
 }
 
 /**

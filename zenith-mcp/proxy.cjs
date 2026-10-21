@@ -9,6 +9,31 @@
  */
 
 const DEFAULT_TIMEOUT_MS = 30000;
+const MAX_RESPONSE_BYTES = 2 * 1024 * 1024;
+
+async function readLimitedBody(res, signal, maxBytes) {
+  const reader = res.body?.getReader();
+  if (!reader) return '';
+  const cancel = () => { reader.cancel().catch(() => {}); };
+  signal.addEventListener('abort', cancel, { once: true });
+  const decoder = new TextDecoder();
+  let text = '', size = 0;
+  try {
+    while (true) {
+      const { done, value } = await reader.read();
+      if (done) return text + decoder.decode();
+      size += value.byteLength;
+      if (size > maxBytes) {
+        cancel();
+        throw new Error('Respuesta demasiado grande.');
+      }
+      text += decoder.decode(value, { stream: true });
+    }
+  } finally {
+    signal.removeEventListener('abort', cancel);
+    reader.releaseLock();
+  }
+}
 
 function validateEndpoint(rawUrl) {
   let url;
@@ -51,10 +76,10 @@ function parseSse(text) {
 }
 
 /**
- * @param {{ url: string, token: string, fetchImpl?: Function, timeoutMs?: number }} options
+ * @param {{ url: string, token: string, fetchImpl?: Function, timeoutMs?: number, maxResponseBytes?: number }} options
  * @returns {(message: object) => Promise<object|object[]|null>}
  */
-function createProxy({ url, token, fetchImpl = globalThis.fetch, timeoutMs = DEFAULT_TIMEOUT_MS }) {
+function createProxy({ url, token, fetchImpl = globalThis.fetch, timeoutMs = DEFAULT_TIMEOUT_MS, maxResponseBytes = MAX_RESPONSE_BYTES }) {
   if (typeof token !== 'string' || !token.trim()) {
     throw new Error('Falta ZENITH_MCP_TOKEN (genéralo en ZenithFit > Ajustes > Zenith AI Sync).');
   }
@@ -68,12 +93,18 @@ function createProxy({ url, token, fetchImpl = globalThis.fetch, timeoutMs = DEF
     const id = Array.isArray(message) ? null : message?.id;
     const isNotification = !Array.isArray(message) && (id === undefined || id === null);
 
-    const controller = typeof AbortController === 'function' ? new AbortController() : null;
-    const timer = controller ? setTimeout(() => controller.abort(), timeoutMs) : null;
+    const controller = new AbortController();
+    let timer;
+    const deadline = new Promise((_, reject) => {
+      timer = setTimeout(() => {
+        reject(Object.assign(new Error('Tiempo agotado.'), { name: 'AbortError' }));
+        controller.abort();
+      }, timeoutMs);
+    });
 
-    let res;
+    let res, text;
     try {
-      res = await fetchImpl(endpoint, {
+      res = await Promise.race([fetchImpl(endpoint, {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
@@ -82,7 +113,12 @@ function createProxy({ url, token, fetchImpl = globalThis.fetch, timeoutMs = DEF
         },
         body: JSON.stringify(message),
         signal: controller?.signal
-      });
+      }), deadline]);
+      if (res.status === 202 || res.status === 204) {
+        res.body?.cancel().catch(() => {});
+        return null;
+      }
+      text = await Promise.race([readLimitedBody(res, controller.signal, maxResponseBytes), deadline]);
     } catch (err) {
       if (isNotification) return null;
       const reason = err?.name === 'AbortError' ? 'tiempo de espera agotado' : 'error de red';
@@ -91,9 +127,6 @@ function createProxy({ url, token, fetchImpl = globalThis.fetch, timeoutMs = DEF
       if (timer) clearTimeout(timer);
     }
 
-    if (res.status === 202 || res.status === 204) return null;
-
-    const text = await res.text();
     const contentType = res.headers?.get?.('content-type') || '';
     let payload = null;
     if (contentType.includes('text/event-stream')) {

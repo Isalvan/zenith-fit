@@ -60,7 +60,7 @@ async function validatePlan(db, value, userId, validateReferences = true) {
   return { weeksCount: count, weeks, startDate: value.startDate, manualActiveWeek: value.manualActiveWeek };
 }
 async function writePlan(db, userId, snap, data, replace = false) {
-  const changes = { ...data, updatedAt: new Date().toISOString() };
+  const changes = { ...data, updatedAt: new Date() };
   const mask = [...new Set([...Object.keys(changes), ...(replace ? Object.keys(snap?.data || {}) : [])])];
   if (snap?.data) await conditional(() => db.patchDocument(`weekly_plans/${userId}`, changes, mask, { updateTime: snap.updateTime }));
   else await conditional(() => db.createDocument('weekly_plans', changes, userId));
@@ -118,7 +118,7 @@ export async function callPlanTool(db, name, args, userId) {
   if (name === 'save_weekly_template') {
     const templateName = text(args.name, 200);
     const plan = await validatePlan(db, current, userId, false);
-    const now = new Date().toISOString();
+    const now = new Date();
     const data = { userId, name: templateName, weeksCount: plan.weeksCount, weeks: plan.weeks, createdAt: now, updatedAt: now };
     let created;
     try { created = await db.createDocument('weekly_templates', data, documentId); }

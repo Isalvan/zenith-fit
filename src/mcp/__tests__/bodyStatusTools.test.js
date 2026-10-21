@@ -97,7 +97,7 @@ describe('peso, perfil, protecciones y estado MCP', () => {
     else {
       const data = await db.getDocument(path);
       expect(data.updatedAt).not.toBe(old);
-      expect(result.content[0].text).toContain(data.updatedAt);
+      expect(result.content[0].text).toContain(new Date(data.updatedAt).toISOString());
       expect(db.writes[0].mask).toEqual(Object.keys(db.writes[0].data));
       if (name === 'update_user_profile') {
         expect(db.writes[0].mask.sort()).toEqual(['height', 'updatedAt']);
@@ -144,7 +144,7 @@ describe('peso, perfil, protecciones y estado MCP', () => {
     const result = await call('add_streak_protection', { date, reason: 'vacation', notes: '  Viaje  ' });
     expect(result.structured.document).toMatchObject({ id: date, date, userId: 'u1', notes: 'Viaje' });
     expect(Object.keys(db.writes[0].data).sort()).toEqual(['createdAt', 'date', 'id', 'notes', 'reason', 'updatedAt', 'userId']);
-    expect(nativeToFirestoreValue(db.writes[0].data.createdAt)).toHaveProperty('timestampValue');
+    expect(db.writes[0].data.createdAt).toEqual(expect.any(String)); // Resultado del timestamp del servidor.
     expect(nativeToFirestoreValue(date)).toEqual({ stringValue: date });
     await expect(call('add_streak_protection', { date, reason: 'sick' })).rejects.toMatchObject({ statusCode: 409 });
     await call('update_streak_protection', { date, reason: 'personal', notes: '  ' });

@@ -5,7 +5,8 @@ import { ShieldCheck, Flame } from 'lucide-react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { Card } from '../ui/Card';
 import { Badge } from '../ui/Badge';
-import { toDateId } from '../../utils/dateUtils';
+import { toMadridDateId, startOfWeekMondayId, addDaysToDateId, madridDayOfWeek } from '../../utils/dateUtils';
+import { getWorkoutDate } from '../../utils/workoutDate';
 import { getExerciseVolume } from '../../utils/setMetrics';
 import { REASON_LABELS } from '../../hooks/useStreakProtections';
 
@@ -27,7 +28,7 @@ export const WorkoutHeatmap = ({
 
         // Workouts
         workouts.forEach((w) => {
-            const dateStr = toDateId(w.createdAt);
+            const dateStr = toMadridDateId(getWorkoutDate(w));
             if (!map.has(dateStr)) {
                 map.set(dateStr, { workouts: [], protection: null });
             }
@@ -48,20 +49,9 @@ export const WorkoutHeatmap = ({
 
     // Construir la cuadrícula de 53 semanas (371 días) alineada de Lunes a Domingo
     const { weeks, monthLabels, statsSummary } = useMemo(() => {
-        const today = new Date();
-        today.setHours(0, 0, 0, 0);
-
-        // El último día es el domingo de la semana en curso (o hoy)
-        // Para consistencia con GitHub, la última columna termina en el domingo de la semana actual
-        const currentDayOfWeek = today.getDay(); // 0 = Domingo, 1 = Lunes, ...
-        const daysToSunday = currentDayOfWeek === 0 ? 0 : 7 - currentDayOfWeek;
-        const endGridDate = new Date(today);
-        endGridDate.setDate(today.getDate() + daysToSunday);
-
-        // 53 semanas para cubrir 1 año completo (53 * 7 = 371 días)
+        const today = toMadridDateId(new Date());
         const totalDays = 53 * 7;
-        const startGridDate = new Date(endGridDate);
-        startGridDate.setDate(endGridDate.getDate() - totalDays + 1);
+        const startGridDate = addDaysToDateId(startOfWeekMondayId(today), -52 * 7);
 
         const generatedWeeks = [];
         let currentWeek = [];
@@ -72,12 +62,11 @@ export const WorkoutHeatmap = ({
         let totalProtectedDays = 0;
         let totalTonnage = 0;
 
-        const iterDate = new Date(startGridDate);
         for (let i = 0; i < totalDays; i++) {
-            const dateStr = toDateId(iterDate);
-            const isFuture = iterDate > today;
-            const isToday = iterDate.toDateString() === today.toDateString();
-            const dayOfWeek = (iterDate.getDay() + 6) % 7; // 0 = Lunes, ..., 6 = Domingo
+            const dateStr = addDaysToDateId(startGridDate, i);
+            const isFuture = dateStr > today;
+            const isToday = dateStr === today;
+            const dayOfWeek = (madridDayOfWeek(dateStr) + 6) % 7; // 0 = Lunes, ..., 6 = Domingo
 
             const entry = activityMap.get(dateStr) || { workouts: [], protection: null };
             const count = entry.workouts.length;
@@ -106,7 +95,7 @@ export const WorkoutHeatmap = ({
             }
 
             const dayInfo = {
-                date: new Date(iterDate),
+                date: new Date(`${dateStr}T12:00:00Z`),
                 dateStr,
                 dayOfWeek,
                 isFuture,
@@ -124,7 +113,7 @@ export const WorkoutHeatmap = ({
             if (currentWeek.length === 7) {
                 generatedWeeks.push(currentWeek);
                 // Si la semana cambia de mes o es inicio
-                const firstDayOfWeekMonth = currentWeek[0].date.getMonth();
+                const firstDayOfWeekMonth = Number(currentWeek[0].dateStr.slice(5, 7)) - 1;
                 if (firstDayOfWeekMonth !== lastMonth) {
                     months.push({
                         name: MONTH_NAMES[firstDayOfWeekMonth],
@@ -134,8 +123,6 @@ export const WorkoutHeatmap = ({
                 }
                 currentWeek = [];
             }
-
-            iterDate.setDate(iterDate.getDate() + 1);
         }
 
         return {
@@ -329,7 +316,7 @@ export const WorkoutHeatmap = ({
                             className="bg-black/95 border border-accent/30 rounded-xl px-3 py-2 shadow-[0_10px_25px_rgba(0,0,0,0.8)] backdrop-blur-xl text-left min-w-[160px]"
                         >
                             <p className="text-xs font-semibold text-ink-2 mb-1">
-                                {hoveredDay.date.toLocaleDateString('es-ES', {
+                                {hoveredDay.date.toLocaleDateString('es-ES', { timeZone: 'Europe/Madrid',
                                     weekday: 'short',
                                     day: 'numeric',
                                     month: 'short',
@@ -384,7 +371,7 @@ export const WorkoutHeatmap = ({
                                         {selectedDayData.isToday ? 'Hoy' : 'Actividad'}
                                     </Badge>
                                     <h4 className="text-xl md:text-2xl font-display font-semibold text-white mt-1">
-                                        {selectedDayData.date.toLocaleDateString('es-ES', {
+                                        {selectedDayData.date.toLocaleDateString('es-ES', { timeZone: 'Europe/Madrid',
                                             weekday: 'long',
                                             day: 'numeric',
                                             month: 'long',

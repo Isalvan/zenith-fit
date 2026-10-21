@@ -125,10 +125,37 @@ python main.py
 
 Al terminar las fases (también si fallan), el worker intenta actualizar el Firestore
 de Zenith, siempre que la fase 1 haya cargado configuración y ambos clientes.
-Es de **mejor esfuerzo**: un fallo muestra `⚠️ No se pudo actualizar el espejo en Zenith: ...`,
-sin cambiar el código de salida ni propagar excepciones del espejo. Se ejecuta
-después de las operaciones financieras y no modifica las reglas de multas.
+Un fallo se registra en stderr con `❌ No se pudo actualizar el espejo en Zenith: ...`
+y termina con código distinto de cero. El éxito se anuncia solo después del espejo.
+Se ejecuta después de las operaciones financieras: un fallo del espejo no deshace
+ni reintenta transferencias, reservas ni devoluciones ya realizadas.
 En `--dry-run` solo imprime qué actualizaría y realiza **cero escrituras**.
+
+Para reparar el espejo sin mover dinero:
+
+```bash
+py -3.14 main.py --mirror-only
+```
+
+`--mirror-only` carga la configuración y recalcula la evaluación, pero omite todas
+las fases de escritura de Flowt (backfills, devoluciones, protecciones, completados
+y multas). Copia las auditorías actuales de Flowt; no aplica las operaciones
+pendientes de la evaluación. Los contadores de `lastRun` describen esa evaluación,
+no operaciones ejecutadas por este modo. Admite `--dry-run`, `--lookback`,
+`--ignore-min-date` y `--verbose`. Si la evaluación falla, intenta reflejar el error
+y conserva el código 1.
+
+Códigos de salida:
+
+| Código | Significado |
+| --- | --- |
+| `0` | Fases y espejo completados (o simulación sin errores). |
+| `1` | Fallo de configuración, conexión, lectura, evaluación u operación de Flowt; tiene prioridad aunque también falle el espejo. |
+| `2` | Fases completadas, pero falló la lectura final de auditorías o la escritura del espejo. Reintentar con `--mirror-only`. |
+
+Las excepciones inesperadas de las fases se propagan y terminan con error; el
+intento de espejo no las oculta. Un error de argumentos de la CLI también usa `2`
+por convención de argparse; se distingue por el mensaje de uso.
 
 Contrato de `penalty_status/{zenith_user_id}`:
 

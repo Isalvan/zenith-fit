@@ -283,7 +283,7 @@ phase_5_execute_penalties = phase_7_execute_penalties
 
 
 
-def _run_worker_phases(context: dict, dry_run: bool, lookback_days: Optional[int], ignore_min_date: bool, verbose: bool) -> int:
+def _run_worker_phases(context: dict, dry_run: bool, lookback_days: Optional[int], ignore_min_date: bool, verbose: bool, mirror_only: bool = False) -> int:
     print("=" * 60)
     print(" 🚀  ZENITH-FLOWT WORKER - EJECUCIÓN DE EVALUACIÓN  🚀")
     if dry_run:
@@ -307,6 +307,10 @@ def _run_worker_phases(context: dict, dry_run: bool, lookback_days: Optional[int
     if err2 != 0:
         return 1
     context["evaluation"] = eval_result
+
+    # Recalcular y copiar el estado sin ejecutar escrituras en Flowt.
+    if mirror_only:
+        return 0
 
     flowt_user_id = config["flowt_user_id"]
     source_id = config["source_hucha_id"]
@@ -344,19 +348,15 @@ def _run_worker_phases(context: dict, dry_run: bool, lookback_days: Optional[int
         return 1
 
 
-    print("\n" + "=" * 60)
-    print(" ✨  PROCESO COMPLETADO EXITOSAMENTE  ✨")
-    print("=" * 60 + "\n")
     return 0
 
 
-def run_worker(dry_run: bool = False, lookback_days: Optional[int] = None, ignore_min_date: bool = False, verbose: bool = False) -> int:
-    """Ejecuta las fases y después intenta el espejo sin alterar su resultado."""
+def run_worker(dry_run: bool = False, lookback_days: Optional[int] = None, ignore_min_date: bool = False, verbose: bool = False, mirror_only: bool = False) -> int:
+    """Ejecuta las fases y el espejo: 0 éxito, 1 fallo de fases, 2 fallo del espejo."""
     context = {"evaluated_at": datetime.now(timezone.utc)}
     exit_code = 1
     try:
-        exit_code = _run_worker_phases(context, dry_run, lookback_days, ignore_min_date, verbose)
-        return exit_code
+        exit_code = _run_worker_phases(context, dry_run, lookback_days, ignore_min_date, verbose, mirror_only)
     finally:
         if all(context.get(key) is not None for key in ("config", "flowt_service", "zenith_service")):
             try:
@@ -372,7 +372,14 @@ def run_worker(dry_run: bool = False, lookback_days: Optional[int] = None, ignor
                     exit_code == 0, None if exit_code == 0 else message[:300], dry_run=dry_run
                 )
             except Exception as e:
-                print(f"⚠️ No se pudo actualizar el espejo en Zenith: {e}")
+                print(f"❌ No se pudo actualizar el espejo en Zenith: {e}", file=sys.stderr)
+                print("Reintenta con --mirror-only; las operaciones de Flowt ya realizadas se conservan.", file=sys.stderr)
+                if exit_code == 0:
+                    exit_code = 2
+
+    if exit_code == 0:
+        print("\n✨ PROCESO COMPLETADO EXITOSAMENTE (espejo incluido)\n")
+    return exit_code
 
 
 if __name__ == "__main__":
@@ -381,7 +388,8 @@ if __name__ == "__main__":
     parser.add_argument("--lookback", type=int, default=None, help="Días pasados a analizar (default: según config/entorno o 30)")
     parser.add_argument("--ignore-min-date", action="store_true", help="Ignorar la fecha de corte")
     parser.add_argument("--verbose", action="store_true", help="Mostrar el plan, fechas y decisiones de la evaluación")
+    parser.add_argument("--mirror-only", action="store_true", help="Recalcular y actualizar solo el espejo, sin escrituras en Flowt")
     args = parser.parse_args()
 
-    exit_code = run_worker(dry_run=args.dry_run, lookback_days=args.lookback, ignore_min_date=args.ignore_min_date, verbose=args.verbose)
+    exit_code = run_worker(dry_run=args.dry_run, lookback_days=args.lookback, ignore_min_date=args.ignore_min_date, verbose=args.verbose, mirror_only=args.mirror_only)
     sys.exit(exit_code)

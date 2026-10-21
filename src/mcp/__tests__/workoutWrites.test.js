@@ -130,7 +130,7 @@ describe('escrituras de entrenos MCP', () => {
 
   it('escritura de cabecera ignora campos inmutables y no escribe claves extra', async () => {
     const result = await call('update_workout', { workoutId: 'w1', name: 'Nuevo', userId: 'u2', id: 'bad', createdAt: 'bad', mcpModified: true, totalVolume: 44 });
-    expect(result.structured.workout).toEqual({ ...workout(), id: 'w1', name: 'Nuevo', updatedAt: expect.any(String) });
+    expect(result.structured.workout).toEqual({ ...workout(), id: 'w1', name: 'Nuevo', updatedAt: expect.any(Date) });
     expect(nativeToFirestoreValue(result.structured.workout.updatedAt)).toHaveProperty('timestampValue');
   });
 

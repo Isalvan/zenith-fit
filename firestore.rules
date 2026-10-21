@@ -81,21 +81,86 @@ service cloud.firestore {
       return !(key in data) || data[key] == null || isMap(data[key]);
     }
 
+    // Sin bucles: se acotan todas las listas de series a 30 entradas.
+    // No se recorre cada serie para respetar el presupuesto de expresiones.
+    function hasBoundedSets(exercises, index) {
+      return exercises.size() <= index || (exercises[index] is map
+          && (!('sets' in exercises[index]) || isList(exercises[index].sets, 0, 30)));
+    }
+
+    function hasBoundedExercises(data) {
+      return !('exercises' in data) || (isList(data.exercises, 0, 50)
+          && hasBoundedSets(data.exercises, 0)
+          && hasBoundedSets(data.exercises, 1)
+          && hasBoundedSets(data.exercises, 2)
+          && hasBoundedSets(data.exercises, 3)
+          && hasBoundedSets(data.exercises, 4)
+          && hasBoundedSets(data.exercises, 5)
+          && hasBoundedSets(data.exercises, 6)
+          && hasBoundedSets(data.exercises, 7)
+          && hasBoundedSets(data.exercises, 8)
+          && hasBoundedSets(data.exercises, 9)
+          && hasBoundedSets(data.exercises, 10)
+          && hasBoundedSets(data.exercises, 11)
+          && hasBoundedSets(data.exercises, 12)
+          && hasBoundedSets(data.exercises, 13)
+          && hasBoundedSets(data.exercises, 14)
+          && hasBoundedSets(data.exercises, 15)
+          && hasBoundedSets(data.exercises, 16)
+          && hasBoundedSets(data.exercises, 17)
+          && hasBoundedSets(data.exercises, 18)
+          && hasBoundedSets(data.exercises, 19)
+          && hasBoundedSets(data.exercises, 20)
+          && hasBoundedSets(data.exercises, 21)
+          && hasBoundedSets(data.exercises, 22)
+          && hasBoundedSets(data.exercises, 23)
+          && hasBoundedSets(data.exercises, 24)
+          && hasBoundedSets(data.exercises, 25)
+          && hasBoundedSets(data.exercises, 26)
+          && hasBoundedSets(data.exercises, 27)
+          && hasBoundedSets(data.exercises, 28)
+          && hasBoundedSets(data.exercises, 29)
+          && hasBoundedSets(data.exercises, 30)
+          && hasBoundedSets(data.exercises, 31)
+          && hasBoundedSets(data.exercises, 32)
+          && hasBoundedSets(data.exercises, 33)
+          && hasBoundedSets(data.exercises, 34)
+          && hasBoundedSets(data.exercises, 35)
+          && hasBoundedSets(data.exercises, 36)
+          && hasBoundedSets(data.exercises, 37)
+          && hasBoundedSets(data.exercises, 38)
+          && hasBoundedSets(data.exercises, 39)
+          && hasBoundedSets(data.exercises, 40)
+          && hasBoundedSets(data.exercises, 41)
+          && hasBoundedSets(data.exercises, 42)
+          && hasBoundedSets(data.exercises, 43)
+          && hasBoundedSets(data.exercises, 44)
+          && hasBoundedSets(data.exercises, 45)
+          && hasBoundedSets(data.exercises, 46)
+          && hasBoundedSets(data.exercises, 47)
+          && hasBoundedSets(data.exercises, 48)
+          && hasBoundedSets(data.exercises, 49)
+      );
+    }
+
     // Workout schema validation
     function isValidWorkoutData() {
       let data = request.resource.data;
-      return data.keys().hasOnly(['id', 'userId', 'name', 'title', 'date', 'sessionType', 'startTime', 'endTime', 'notes', 'effortScale', 'totalVolume', 'exercises', 'cardioStats', 'createdAt', 'updatedAt'])
+      return data.keys().hasOnly(['id', 'userId', 'name', 'title', 'date', 'sessionType', 'startTime', 'endTime', 'notes', 'effortScale', 'totalVolume', 'exercises', 'cardioStats', 'routineId', 'routineName', 'createdAt', 'updatedAt'])
           && data.userId == request.auth.uid
           && isOptStr(data, 'id', 1, 100)
           && isOptStr(data, 'name', 1, 200)
           && isOptStr(data, 'title', 1, 200)
+          && (!('routineId' in data) || isStr(data.routineId, 1, 200))
+          && (!('routineName' in data) || isStr(data.routineName, 1, 200))
+          && (!('date' in data) || data.date is timestamp)
           && isOptStr(data, 'notes', 0, 5000)
           && isOptStr(data, 'effortScale', 0, 50)
           && isOptStr(data, 'sessionType', 1, 50)
           && isOptStr(data, 'startTime', 0, 20)
           && isOptStr(data, 'endTime', 0, 20)
           && isOptNum(data, 'totalVolume', 0, 1000000)
-          && isOptList(data, 'exercises', 0, 50)
+          && hasBoundedExercises(data)
           && isOptMap(data, 'cardioStats')
           && (('createdAt' in data) ? (data.createdAt is timestamp) : true)
           && (('updatedAt' in data) ? (data.updatedAt is timestamp) : true);
@@ -112,20 +177,6 @@ service cloud.firestore {
           && isOptStr(data, 'name', 1, 200)
           && isOptStr(data, 'muscle', 1, 100)
           && isOptStr(data, 'type', 1, 100)
-          && (('createdAt' in data) ? (data.createdAt is timestamp) : true)
-          && (('updatedAt' in data) ? (data.updatedAt is timestamp) : true);
-    }
-
-    // Personal best schema validation
-    function isValidPersonalBestData() {
-      let data = request.resource.data;
-      return data.keys().hasOnly(['id', 'userId', 'exerciseName', 'exerciseId', 'maxWeight', 'maxVolume', 'date', 'createdAt', 'updatedAt'])
-          && data.userId == request.auth.uid
-          && isOptStr(data, 'id', 1, 100)
-          && isOptStr(data, 'exerciseId', 1, 100)
-          && isOptStr(data, 'exerciseName', 1, 200)
-          && isOptNum(data, 'maxWeight', 0, 100000)
-          && isOptNum(data, 'maxVolume', 0, 1000000)
           && (('createdAt' in data) ? (data.createdAt is timestamp) : true)
           && (('updatedAt' in data) ? (data.updatedAt is timestamp) : true);
     }
@@ -214,7 +265,7 @@ service cloud.firestore {
           && isOptStr(data, 'time', 0, 20)
           && isOptStr(data, 'id', 0, 50)
           && isOptStr(data, 'date', 0, 50)
-          && isOptNum(data, 'weight', 0, 1000)
+          && isOptNum(data, 'weight', 20, 1000)
           && isOptStr(data, 'note', 0, 1000);
     }
 
@@ -302,7 +353,7 @@ service cloud.firestore {
       }
     }
 
-    // Workouts, Routines, Custom Exercises, and Personal Bests (Keyed by ID, contain userId)
+    // Workouts, Routines, Custom Exercises (Keyed by ID, contain userId)
     match /workouts/{workoutId} {
       allow read, delete: if isDataOwner();
       allow create: if willBeDataOwner() && isSafeWrite() && isValidWorkoutData();
@@ -319,12 +370,6 @@ service cloud.firestore {
       allow read, delete: if isDataOwner();
       allow create: if willBeDataOwner() && isSafeWrite() && isValidCustomExerciseData();
       allow update: if isDataOwner() && willBeDataOwner() && request.resource.data.userId == resource.data.userId && isSafeWrite() && isValidCustomExerciseData();
-    }
-
-    match /personalBests/{pbId} {
-      allow read, delete: if isDataOwner();
-      allow create: if willBeDataOwner() && isSafeWrite() && isValidPersonalBestData();
-      allow update: if isDataOwner() && willBeDataOwner() && request.resource.data.userId == resource.data.userId && isSafeWrite() && isValidPersonalBestData();
     }
 
     // Weight log entries (subcollection keyed by UID → entries → YYYY-MM-DD)

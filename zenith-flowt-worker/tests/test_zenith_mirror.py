@@ -2,12 +2,16 @@
 
 from datetime import date, datetime, timedelta, timezone
 from unittest.mock import MagicMock
+import copy
+import subprocess
+import sys
 
 import pytest
 from firebase_admin import firestore
 
 import main
 from src.evaluator import APP_TIMEZONE
+from src.flowt_service import FlowtService
 from src.types import CompletedMatch, EvaluationResult, OperationStatus, ProtectedMatch
 from src.zenith_service import ZenithService
 from tests.fake_firestore import FakeFirestoreDB
@@ -119,14 +123,68 @@ def test_dry_run_zero_writes(worker, monkeypatch, capsys):
 
 
 @pytest.mark.parametrize("phase_error", [0, 1])
-def test_mirror_failure_preserves_exit_code(worker, monkeypatch, capsys, phase_error):
+def test_mirror_failure_returns_nonzero(worker, monkeypatch, capsys, phase_error):
     _, db, zenith, _, _ = worker
     monkeypatch.setattr(main, "phase_2_evaluate", lambda *args, **kwargs: (EvaluationResult(), phase_error))
     db.fail_writes = True
-    assert main.run_worker() == phase_error
-    assert "⚠️ No se pudo actualizar el espejo en Zenith:" in capsys.readouterr().out
+    assert main.run_worker() == (2 if phase_error == 0 else 1)
+    output = capsys.readouterr()
+    assert "No se pudo actualizar el espejo en Zenith:" in output.err
+    assert "--mirror-only" in output.err
+    assert "PROCESO COMPLETADO EXITOSAMENTE" not in output.out
     monkeypatch.setattr(zenith, "update_penalty_mirror", lambda *args, **kwargs: None)
     assert main.run_worker() == phase_error
+
+
+def test_failed_mirror_then_mirror_only_preserves_real_transfer(worker, monkeypatch):
+    config, mirror_db, zenith, _, _ = worker
+    flowt_db = FakeFirestoreDB()
+    flowt_db.store["huchas"] = {
+        config[key]: {"id_propietario": config["flowt_user_id"]}
+        for key in ("source_hucha_id", "target_hucha_id")
+    }
+    flowt = FlowtService(flowt_db)
+    monkeypatch.setattr(main, "phase_1_load_and_validate", lambda *args: (config, flowt, zenith, 0))
+    day = date(2026, 8, 3)
+    # Incluso con una evaluación obsoleta, mirror-only no vuelve a ejecutar la multa.
+    monkeypatch.setattr(main, "phase_2_evaluate", lambda *args, **kwargs: (EvaluationResult(penalized=[day]), 0))
+    mirror_db.fail_writes = True
+    assert main.run_worker() == 2
+    assert len(flowt_db.store["movimientos"]) == 2
+    before = copy.deepcopy(dict(flowt_db.store))
+    transactions = len(flowt_db.transactions)
+    mirror_db.fail_writes = False
+    assert main.run_worker(mirror_only=True) == 0
+    assert dict(flowt_db.store) == before
+    assert len(flowt_db.transactions) == transactions
+    assert status_data(mirror_db)["lastRun"]["ok"] is True
+    assert mirror_db.store["penalty_status/zenith-uid/days"][day.isoformat()]["status"] == "MULTADO"
+
+
+@pytest.mark.parametrize("dry_run", [False, True])
+def test_mirror_only_skips_all_flowt_writes(worker, monkeypatch, dry_run):
+    _, db, _, flowt, _ = worker
+    day = date(2026, 8, 3)
+    result = EvaluationResult(
+        legacy_backfills=[CompletedMatch(day, "legacy")],
+        refunded=[ProtectedMatch(day, "vacaciones")],
+        protected=[ProtectedMatch(day, "enfermedad")],
+        completed=[CompletedMatch(day, "workout")], penalized=[day],
+    )
+    evaluate = MagicMock(return_value=(result, 0))
+    monkeypatch.setattr(main, "phase_2_evaluate", evaluate)
+    assert main.run_worker(mirror_only=True, dry_run=dry_run) == 0
+    evaluate.assert_called_once()
+    for method in ("apply_penalty", "refund_penalty", "record_completed_audit",
+                   "record_protected_audit", "backfill_legacy_audit"):
+        getattr(flowt, method).assert_not_called()
+    assert (db.writes_count == 0) is dry_run
+
+
+def test_cli_documents_mirror_only():
+    result = subprocess.run([sys.executable, main.__file__, "--help"], capture_output=True, text=True)
+    assert result.returncode == 0
+    assert "--mirror-only" in result.stdout
 
 
 def test_evaluation_error_mirrored_without_penalties(worker, monkeypatch):
@@ -181,14 +239,17 @@ def test_no_mirror_when_phase_1_fails(monkeypatch):
     assert main.run_worker() == 1
 
 
-def test_unexpected_phase_exception_preserved(worker, monkeypatch):
+@pytest.mark.parametrize("mirror_fails", [False, True])
+def test_unexpected_phase_exception_preserved(worker, monkeypatch, mirror_fails):
     _, db, _, _, _ = worker
+    db.fail_writes = mirror_fails
     def fail(*args, **kwargs):
         raise RuntimeError("Error inesperado")
     monkeypatch.setattr(main, "phase_2_evaluate", fail)
     with pytest.raises(RuntimeError, match="Error inesperado"):
         main.run_worker()
-    assert status_data(db)["lastRun"]["ok"] is False
+    if not mirror_fails:
+        assert status_data(db)["lastRun"]["ok"] is False
 
 
 @pytest.mark.parametrize("phase, method", [
@@ -215,13 +276,13 @@ def test_financial_phase_failure_mirrored_after_stop(worker, monkeypatch, phase,
         flowt.apply_penalty.assert_not_called()
 
 
-def test_final_audit_read_failure_is_best_effort(worker, monkeypatch, capsys):
+def test_final_audit_read_failure_returns_nonzero(worker, monkeypatch, capsys):
     _, db, _, flowt, _ = worker
     monkeypatch.setattr(main, "phase_2_evaluate", lambda *args, **kwargs: (EvaluationResult(), 0))
     flowt.get_audited_dates.side_effect = RuntimeError("Lectura rechazada")
-    assert main.run_worker() == 0
+    assert main.run_worker() == 2
     assert db.writes_count == 0
-    assert "⚠️ No se pudo actualizar el espejo en Zenith: Lectura rechazada" in capsys.readouterr().out
+    assert "No se pudo actualizar el espejo en Zenith: Lectura rechazada" in capsys.readouterr().err
 
 
 def test_incomplete_legacy_audits_do_not_block_mirror(worker):
