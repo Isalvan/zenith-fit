@@ -82,7 +82,9 @@ export function getCurrentCycleWeek(planData, date = new Date()) {
   const startMonday = getMonday(startDate);
   const targetMonday = getMonday(date);
 
-  const diffMs = targetMonday.getTime() - startMonday.getTime();
+  // Comparar días de calendario evita perder una hora al cambiar al horario de verano.
+  const calendarDay = (d) => Date.UTC(d.getFullYear(), d.getMonth(), d.getDate());
+  const diffMs = calendarDay(targetMonday) - calendarDay(startMonday);
   const diffWeeks = Math.floor(diffMs / (7 * 24 * 60 * 60 * 1000));
 
   if (diffWeeks < 0) {

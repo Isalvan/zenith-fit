@@ -84,73 +84,10 @@ class ZenithService:
         Retorna el documento de planificación. Admite el esquema plano antiguo
         y el esquema multisemana actual (startDate + weeks).
         "0" = Domingo, "1" = Lunes, ..., "6" = Sábado.
-        Si weekly_plans está vacío, busca en la plantilla más reciente de weekly_templates.
+        Las plantillas guardadas no activan días ni compromisos de entrenamiento.
         """
-        doc_ref = self.db.collection("weekly_plans").document(user_id)
-        doc = doc_ref.get()
-        
-        plan: Dict[str, Any] = {}
-        if doc.exists:
-            data = doc.to_dict() or {}
-            if isinstance(data.get("weeks"), dict) and data["weeks"]:
-                # Conservar metadatos y todas las semanas para que el evaluador
-                # seleccione la correcta para cada fecha histórica.
-                plan = data
-            else:
-                for day in range(7):
-                    day_str = str(day)
-                    plan[day_str] = data.get(day_str)
-
-        # Si el plan actual no tiene ningún día activo, buscar en weekly_templates como fallback
-        weeks = plan.get("weeks") if isinstance(plan, dict) else None
-        has_active_days = (
-            any(
-                bool(routine)
-                for week in weeks.values()
-                if isinstance(week, dict)
-                for routine in week.values()
-            )
-            if isinstance(weeks, dict)
-            else any(bool(plan.get(str(day))) for day in range(7))
-        )
-        if not has_active_days:
-            templates_ref = self.db.collection("weekly_templates")
-            query = templates_ref.where(filter=FieldFilter("userId", "==", user_id)).limit(10)
-            docs = list(query.stream())
-            if docs:
-                # Ordenar por campo temporal de forma descendente si existe (updatedAt, createdAt, timestamp)
-                def extract_timestamp(d):
-                    data = d.to_dict() or {}
-                    ts = data.get("updatedAt") or data.get("createdAt") or data.get("updated_at") or data.get("created_at") or data.get("timestamp")
-                    if hasattr(ts, "timestamp"):
-                        return ts.timestamp()
-                    if isinstance(ts, (int, float)):
-                        return float(ts)
-                    if isinstance(ts, str):
-                        try:
-                            return datetime.fromisoformat(ts).timestamp()
-                        except Exception:
-                            pass
-                    return 0.0
-
-                has_timestamps = any(extract_timestamp(d) > 0 for d in docs)
-                if has_timestamps:
-                    docs.sort(key=extract_timestamp, reverse=True)
-                else:
-                    # Criterio determinista por ID de documento
-                    docs.sort(key=lambda d: d.id, reverse=True)
-                    print("⚠️ Advertencia: No se encontró campo temporal explícito en weekly_templates; se usará ordenación determinista por ID.")
-
-                tpl_data = docs[0].to_dict() or {}
-                tpl_plan = tpl_data.get("plan", {})
-                if isinstance(tpl_plan, dict) and isinstance(tpl_plan.get("weeks"), dict):
-                    plan = tpl_plan
-                else:
-                    for day in range(7):
-                        day_str = str(day)
-                        plan[day_str] = tpl_plan.get(day_str)
-
-        return plan
+        doc = self.db.collection("weekly_plans").document(user_id).get()
+        return (doc.to_dict() or {}) if doc.exists else {}
 
     def get_user_workouts(self, user_id: str, start_date: datetime, end_date: datetime) -> List[Dict[str, Any]]:
         """

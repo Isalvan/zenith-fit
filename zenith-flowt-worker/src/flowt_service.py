@@ -1,6 +1,6 @@
 import re
 import hashlib
-import math
+from decimal import Decimal, InvalidOperation, ROUND_HALF_UP
 from datetime import datetime, timezone
 from typing import List, Dict, Any, Tuple
 from firebase_admin import firestore
@@ -34,19 +34,22 @@ def validate_date_str(date_str: str) -> None:
 
 
 def validate_amount(amount: float, max_amount: float = 1000.0) -> float:
-    """Valida que el importe sea numérico, finito, positivo y no supere el máximo."""
+    """Redondea a céntimos y valida el importe que se va a transferir."""
     try:
-        val = float(amount)
-    except (ValueError, TypeError):
+        val = Decimal(str(amount))
+        if not val.is_finite():
+            raise ValidationError(f"El importe debe ser un número positivo finito (recibido: {amount}).")
+        val = val.quantize(Decimal("0.01"), rounding=ROUND_HALF_UP)
+    except (InvalidOperation, ValueError, TypeError):
         raise ValidationError("El importe debe ser numérico.")
 
-    if math.isnan(val) or math.isinf(val) or val <= 0:
-        raise ValidationError(f"El importe debe ser un número positivo finito (recibido: {amount}).")
+    if val < Decimal("0.01"):
+        raise ValidationError("El importe debe ser un número positivo finito de al menos 0,01€ tras redondear.")
 
-    if val > max_amount:
+    if val > Decimal(str(max_amount)):
         raise ValidationError(f"El importe ({val:.2f}€) supera el límite máximo permitido ({max_amount:.2f}€).")
 
-    return round(val, 2)
+    return float(val)
 
 
 class FlowtService:

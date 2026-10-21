@@ -6,8 +6,29 @@ from src.exceptions import (
     OwnershipError, InsufficientBalanceError
 )
 from src.types import OperationStatus
-from src.flowt_service import FlowtService
+from src.flowt_service import FlowtService, validate_amount
 from src.config import validate_config
+
+
+@pytest.mark.parametrize("amount, expected", [
+    (0.005, 0.01),
+    (10.005, 10.01),
+    (1000.004, 1000.0),
+    (0.01, 0.01),
+])
+def test_validate_amount_redondea_antes_de_validar(amount, expected):
+    result = validate_amount(amount, max_amount=1000)
+    assert result == expected
+    assert isinstance(result, float)
+
+
+@pytest.mark.parametrize("amount", [
+    0.001, 0.004, 1000.005, float("nan"), float("inf"),
+    float("-inf"), -1, -0.005, 0, "texto", None,
+])
+def test_validate_amount_rechaza_importes_invalidos(amount):
+    with pytest.raises(ValidationError):
+        validate_amount(amount, max_amount=1000)
 
 
 def test_authentic_multithreaded_concurrency():

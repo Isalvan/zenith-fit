@@ -50,7 +50,7 @@ zenith-flowt-worker/
 │   ├── firebase_client.py   # Conexión dual con las bases de datos Firestore
 │   ├── flowt_service.py     # Transacciones e idempotencia en colecciones de Flowt
 │   ├── types.py             # Tipos y Enums explícitos (OperationStatus, WorkoutValidity)
-│   └── zenith_service.py    # Lectura y ordenación de plantillas/entrenamientos en ZenithFit
+│   └── zenith_service.py    # Lectura del plan semanal activo y de los entrenamientos en ZenithFit
 └── tests/                   # Suite completa de pruebas automatizadas
     ├── fake_firestore.py    # Fake de Firestore con transacciones staged reales
     ├── test_evaluator.py

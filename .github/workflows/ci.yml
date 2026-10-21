@@ -2,8 +2,8 @@ name: CI
 
 on:
   pull_request:
-  push:
-    branches: [main]
+  # En main lo invoca el workflow de despliegue, que solo publica si pasa.
+  workflow_call:
 
 permissions:
   contents: read

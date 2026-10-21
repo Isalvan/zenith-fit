@@ -4,6 +4,7 @@ from zoneinfo import ZoneInfo
 from src.evaluator import (
     evaluate_workouts,
     is_day_scheduled,
+    get_scheduled_routine,
     get_deadline_for_scheduled_day,
     classify_workout_validity,
     APP_TIMEZONE
@@ -34,7 +35,7 @@ def test_is_day_scheduled_multweek_rotates_from_start_date():
     """El esquema actual de ZenithFit selecciona la semana histórica correcta."""
     weekly_plan = {
         "startDate": "2026-07-27",
-        "weeksCount": 1,
+        "weeksCount": 2,
         "manualActiveWeek": None,
         "weeks": {
             "0": {"1": "week0_monday", "3": "week0_wednesday", "6": "week0_saturday"},
@@ -47,6 +48,68 @@ def test_is_day_scheduled_multweek_rotates_from_start_date():
     assert is_day_scheduled(date(2026, 8, 4), weekly_plan) is True    # semana 1, martes
     assert is_day_scheduled(date(2026, 8, 10), weekly_plan) is True   # rota a semana 0
     assert is_day_scheduled(date(2026, 8, 11), weekly_plan) is False
+
+
+@pytest.mark.parametrize("key_type", [str, int])
+def test_ciclo_cambia_el_lunes_aunque_empiece_en_miercoles(key_type):
+    plan = {
+        "startDate": "2026-03-18", "weeksCount": 2,
+        "weeks": {
+            key_type(0): {"1": "lunes0", "3": "miercoles0", "0": "domingo0"},
+            key_type(1): {"1": "lunes1", "3": "miercoles1"},
+        },
+    }
+    assert get_scheduled_routine(date(2026, 3, 16), plan) is None
+    assert get_scheduled_routine(date(2026, 3, 18), plan) == "miercoles0"
+    assert get_scheduled_routine(date(2026, 3, 22), plan) == "domingo0"
+    assert get_scheduled_routine(date(2026, 3, 23), plan) == "lunes1"
+    assert get_scheduled_routine(date(2026, 3, 25), plan) == "miercoles1"
+    assert get_scheduled_routine(date(2026, 3, 30), plan) == "lunes0"
+
+
+@pytest.mark.parametrize("manual_week", [0, 3, 3.0])
+def test_semana_manual_se_aplica_a_cualquier_fecha_del_plan(manual_week):
+    plan = {
+        "startDate": "2026-03-16", "weeksCount": 2,
+        "manualActiveWeek": manual_week,
+        "weeks": {"0": {"1": "rutina0"}, "1": {"1": "rutina1"}},
+    }
+    expected = "rutina0" if manual_week == 0 else "rutina1"
+    assert get_scheduled_routine(date(2026, 3, 9), plan) is None
+    for day in (16, 23, 30):
+        assert get_scheduled_routine(date(2026, 3, day), plan) == expected
+
+
+def test_semanas_ausentes_cuentan_como_vacias():
+    plan = {
+        "startDate": "2026-03-16", "weeksCount": 3,
+        "weeks": {"0": {"1": "rutina0"}, "2": {"1": "rutina2"}},
+    }
+    assert get_scheduled_routine(date(2026, 3, 16), plan) == "rutina0"
+    assert get_scheduled_routine(date(2026, 3, 23), plan) is None
+    assert get_scheduled_routine(date(2026, 3, 30), plan) == "rutina2"
+    assert get_scheduled_routine(date(2026, 4, 6), plan) == "rutina0"
+    plan["manualActiveWeek"] = 1
+    assert get_scheduled_routine(date(2026, 3, 16), plan) is None
+
+
+@pytest.mark.parametrize("weeks_count", [None, 1, 2])
+def test_ciclo_cruza_cambio_de_hora_por_dias_de_calendario(weeks_count):
+    plan = {
+        "startDate": "2026-03-16",
+        "weeks": {"0": {"1": "rutina0"}, "1": {"1": "rutina1"}},
+    }
+    if weeks_count is not None:
+        plan["weeksCount"] = weeks_count
+    assert get_scheduled_routine(date(2026, 3, 23), plan) == (
+        "rutina0" if weeks_count == 1 else "rutina1"
+    )
+    assert get_scheduled_routine(date(2026, 3, 30), plan) == "rutina0"
+
+
+def test_semanas_vacias_no_usan_dias_en_la_raiz():
+    plan = {"startDate": "2026-03-16", "weeks": {}, "1": "rutina_antigua"}
+    assert get_scheduled_routine(date(2026, 3, 16), plan) is None
 
 
 def test_multweek_missing_workout_is_penalized():

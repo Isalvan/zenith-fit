@@ -21,9 +21,9 @@ def get_scheduled_routine(day_date: date, weekly_plan: Dict[str, Any]) -> Option
 
         {"startDate": "YYYY-MM-DD", "weeks": {"0": {...}, "1": {...}}}
 
-    En planes multisemana la semana se calcula desde ``startDate`` y rota entre
-    las semanas realmente presentes. Esto es importante al evaluar fechas
-    históricas: no se puede usar la semana activa de hoy para todo el lookback.
+    En planes multisemana el ciclo se alinea al lunes de ``startDate`` y rota
+    según ``weeksCount``, contando las semanas ausentes como vacías.
+    ``manualActiveWeek`` fija la semana para cualquier fecha desde el inicio.
 
     Python weekday(): Lun=0, Mar=1, Mié=2, Jue=3, Vie=4, Sáb=5, Dom=6.
     En ZenithFit: Dom="0", Lun="1", Mar="2", Mié="3", Jue="4", Vie="5", Sáb="6".
@@ -40,14 +40,7 @@ def get_scheduled_routine(day_date: date, weekly_plan: Dict[str, Any]) -> Option
     zenith_day_str = zenith_day_map[day_date.weekday()]
 
     weeks = weekly_plan.get("weeks")
-    if isinstance(weeks, dict) and weeks:
-        week_keys = sorted(
-            (key for key, value in weeks.items() if isinstance(value, dict)),
-            key=lambda key: (0, int(key)) if str(key).isdigit() else (1, str(key))
-        )
-        if not week_keys:
-            return None
-
+    if isinstance(weeks, dict):
         start_date_raw = weekly_plan.get("startDate") or weekly_plan.get("start_date")
         try:
             plan_start = datetime.strptime(str(start_date_raw), "%Y-%m-%d").date()
@@ -57,9 +50,23 @@ def get_scheduled_routine(day_date: date, weekly_plan: Dict[str, Any]) -> Option
         if day_date < plan_start:
             return None
 
-        elapsed_weeks = (day_date - plan_start).days // 7
-        selected_week_key = week_keys[elapsed_weeks % len(week_keys)]
-        return weeks[selected_week_key].get(zenith_day_str)
+        weeks_count = max(1, weekly_plan.get("weeksCount") or len(weeks) or 1)
+        manual_week = weekly_plan.get("manualActiveWeek")
+        if isinstance(manual_week, (int, float)) and not isinstance(manual_week, bool) and manual_week >= 0:
+            selected_week = manual_week % weeks_count
+        else:
+            start_monday = plan_start - timedelta(days=plan_start.weekday())
+            target_monday = day_date - timedelta(days=day_date.weekday())
+            elapsed_weeks = (target_monday - start_monday).days // 7
+            selected_week = elapsed_weeks % weeks_count
+
+        if selected_week % 1 != 0:
+            return None
+        selected_week = int(selected_week)
+        week = weeks.get(str(selected_week), weeks.get(selected_week, {}))
+        if not isinstance(week, dict):
+            return None
+        return week.get(zenith_day_str, week.get(int(zenith_day_str)))
 
     return weekly_plan.get(zenith_day_str)
 
