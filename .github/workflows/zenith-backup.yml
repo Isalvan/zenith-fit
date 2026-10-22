@@ -1,0 +1,41 @@
+name: ZenithFit weekly backup
+
+on:
+  schedule:
+    - cron: '0 3 * * 0'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  backup:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: zenith-flowt-worker
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+          cache: 'pip'
+          cache-dependency-path: 'zenith-flowt-worker/requirements.txt'
+      - name: Install dependencies
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r requirements.txt
+      - name: Export backup
+        env:
+          ZENITH_SERVICE_ACCOUNT_JSON: ${{ secrets.ZENITH_SERVICE_ACCOUNT_JSON }}
+          ZENITH_USER_ID: ${{ secrets.ZENITH_USER_ID }}
+        run: python backup_export.py
+      - name: Upload private repository artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: zenith-backup-${{ github.run_id }}
+          path: zenith-flowt-worker/zenith-backup-*.json
+          if-no-files-found: error
+          retention-days: 90

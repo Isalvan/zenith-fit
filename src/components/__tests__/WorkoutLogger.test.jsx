@@ -9,12 +9,12 @@ vi.mock('../ui/Toast', () => ({ useToast: () => vi.fn() }));
 vi.mock('../../utils/achievementTracker', () => ({ checkAchievements: vi.fn() }));
 vi.mock('../../utils/workoutPersistence', () => ({
   saveWorkoutDraft: draft => localStorage.setItem('zenith_workout_draft', JSON.stringify({ ...draft, schemaVersion: 1 })), clearWorkoutDraft: () => localStorage.removeItem('zenith_workout_draft'),
-  newWorkoutId: () => 'workout-1', resolveSessionDate: vi.fn(), saveNewWorkout: vi.fn(), settleOrQueue: vi.fn()
+  newWorkoutId: () => 'workout-1', resolveSessionDate: vi.fn(), saveNewWorkout: vi.fn(), saveWorkoutEdit: vi.fn(), settleOrQueue: vi.fn()
 }));
 
 import WorkoutLogger from '../WorkoutLogger';
 import { auth } from '../../firebase';
-import { saveNewWorkout, settleOrQueue } from '../../utils/workoutPersistence';
+import { saveNewWorkout, saveWorkoutEdit, settleOrQueue } from '../../utils/workoutPersistence';
 import { updateDoc } from 'firebase/firestore';
 
 vi.mock('firebase/firestore', async importOriginal => ({
@@ -34,6 +34,7 @@ beforeEach(() => {
   auth.currentUser = null;
   vi.clearAllMocks();
   saveNewWorkout.mockResolvedValue('synced');
+  saveWorkoutEdit.mockResolvedValue('synced');
   settleOrQueue.mockResolvedValue('synced');
   localStorage.setItem('zenith_workout_draft', JSON.stringify(draft));
   vi.spyOn(window, 'scrollTo').mockImplementation(() => {});
@@ -63,10 +64,11 @@ describe('borrador del registro', () => {
     });
     expect(onBack).toHaveBeenCalledOnce();
     expect(localStorage.getItem('zenith_workout_draft')).toBe(activeDraft);
-    if (action === 'guardar') expect(updateDoc).toHaveBeenCalledWith(
-      { collection: 'workouts', id: 'past-1' },
-      expect.objectContaining({ routineId: 'old-routine', routineName: 'Rutina anterior' })
-    );
+    if (action === 'guardar') expect(saveWorkoutEdit).toHaveBeenCalledWith(expect.objectContaining({
+      id: 'past-1',
+      data: expect.objectContaining({ routineId: 'old-routine', routineName: 'Rutina anterior' }),
+      base: expect.objectContaining({ exercises: [expect.objectContaining({ sets: [{ weight: 40, reps: 8 }] })] }),
+    }));
   });
 
   it('guarda el origen de la rutina en el borrador y el entreno tras restaurarlo', async () => {

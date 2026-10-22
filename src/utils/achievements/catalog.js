@@ -47,12 +47,11 @@ export const ACHIEVEMENTS = [
     description: 'Racha de días consecutivos registrando tu peso corporal en ZenithFit.',
     thresholds: [7, 30, 90, 180], unit: 'días',
   },
-  // Pendiente: necesita las semanas de descarga (`isDeload`), que aún no existen en los datos.
-  // {
-  //   id: 'maestro_de_la_descarga', family: 'constancia', icon: 'BatteryCharging', name: 'Maestro de la Descarga',
-  //   description: 'Completar con éxito semanas de descarga programadas para consolidar la supercompensación y prevenir lesiones.',
-  //   thresholds: [1, 3, 6, 12], unit: 'semanas',
-  // },
+  {
+    id: 'maestro_de_la_descarga', family: 'constancia', icon: 'BatteryCharging', name: 'Maestro de la Descarga',
+    description: 'Semanas de descarga auditadas cumpliendo la cuota reducida sin penalizaciones.',
+    thresholds: [1, 3, 6, 12], unit: 'semanas',
+  },
 
   // Familia 2: Fuerza por Ejercicio
   {
@@ -247,9 +246,7 @@ export const ACHIEVEMENTS = [
 export const ACHIEVEMENTS_BY_ID = Object.fromEntries(ACHIEVEMENTS.map((a) => [a.id, a]));
 
 // Logros del documento que aún no se pueden calcular, con el dato que les falta
-export const PENDING_ACHIEVEMENTS = [
-  { id: 'maestro_de_la_descarga', missing: 'semanas de descarga (isDeload)' },
-];
+export const PENDING_ACHIEVEMENTS = [];
 
 // Básicos de fuerza («Fuerza Básicos» en la matriz del documento)
 const STRENGTH_BASICS = ['trono_de_banca', 'pilar_de_la_tierra', 'levantamiento_ancestral', 'boveda_celeste', 'gravedad_cero'];

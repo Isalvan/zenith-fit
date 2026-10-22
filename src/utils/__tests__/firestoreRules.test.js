@@ -43,6 +43,43 @@ const validProtection = (overrides = {}) => ({
     ...overrides
 });
 
+describeWithEmulator('planes congelados y descarga', () => {
+    let env;
+    const plan = { weeksCount: 1, startDate: '2026-10-19', manualActiveWeek: null,
+        weeks: { 0: { 1: null, deload: true } } };
+    beforeAll(async () => {
+        env = await rulesTesting.initializeTestEnvironment({ projectId: 'zenithfit-plan-rules-test',
+            firestore: { rules: await readFile('firestore.rules', 'utf8') } });
+    });
+    beforeEach(async () => env.clearFirestore());
+    afterAll(async () => env?.cleanup());
+    const as = (uid = ownerId) => env.authenticatedContext(uid, googleClaims).firestore();
+    const ref = (db, date = '2026-10-19') => doc(db, 'weekly_plans', ownerId, 'versions', date);
+    it('permite el plan vigente, pendientes y versiones completas al dueño', async () => {
+        const db = as();
+        await assertSucceeds(setDoc(doc(db, 'weekly_plans', ownerId), { ...plan,
+            pendingPlan: { plan, effectiveFrom: '2026-10-26' } }));
+        await assertSucceeds(setDoc(ref(db), { ...plan, createdAt: serverTimestamp() }));
+        await assertSucceeds(getDoc(ref(db)));
+        await assertSucceeds(deleteDoc(ref(db)));
+    });
+    it('rechaza campos extra, descarga no booleana, ids inválidos y copias incompletas', async () => {
+        const db = as();
+        await assertFails(setDoc(ref(db, 'lunes'), { ...plan, createdAt: serverTimestamp() }));
+        await assertFails(setDoc(ref(db), { ...plan, extra: true, createdAt: serverTimestamp() }));
+        await assertFails(setDoc(ref(db), { ...plan, weeks: { 0: { deload: 'true' } }, createdAt: serverTimestamp() }));
+        await assertFails(setDoc(ref(db), { weeks: {}, createdAt: serverTimestamp() }));
+        await assertFails(setDoc(doc(db, 'weekly_plans', ownerId), { ...plan, pendingPlan: { plan: {}, effectiveFrom: '2026-10-26' } }));
+        await assertFails(setDoc(doc(db, 'weekly_plans', ownerId), { ...plan, weeks: { 0: { extra: true } } }));
+    });
+    it('impide lecturas y escrituras de versiones ajenas', async () => {
+        await assertSucceeds(setDoc(ref(as()), { ...plan, createdAt: serverTimestamp() }));
+        await assertFails(getDoc(ref(as('other'))));
+        await assertFails(setDoc(ref(as('other')), { ...plan, createdAt: serverTimestamp() }));
+        await assertFails(deleteDoc(ref(as('other'))));
+    });
+});
+
 describeWithEmulator('firestore.rules Web Push', () => {
     let testEnv;
     beforeAll(async () => {

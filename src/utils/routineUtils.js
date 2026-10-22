@@ -58,6 +58,7 @@ export function normalizeWeeklyPlan(planData) {
  * Calculates the active week index (0 to weeksCount - 1) for a given date.
  */
 export function getCurrentCycleWeek(planData, date = new Date()) {
+  if (planData?.pendingPlan?.effectiveFrom <= toMadridDateId(date)) planData = planData.pendingPlan.plan;
   const normalized = normalizeWeeklyPlan(planData);
   const weeksCount = normalized.weeksCount;
 
@@ -87,6 +88,7 @@ export function getCurrentCycleWeek(planData, date = new Date()) {
  * Gets the assigned routine ID for a given date.
  */
 export function getAssignedRoutineIdForDate(planData, date = new Date()) {
+  if (planData?.pendingPlan?.effectiveFrom <= toMadridDateId(date)) planData = planData.pendingPlan.plan;
   const normalized = normalizeWeeklyPlan(planData);
   const activeWeekIndex = getCurrentCycleWeek(normalized, date);
   const dayOfWeek = madridDayOfWeek(date); // 0 = domingo, 1 = lunes.

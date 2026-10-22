@@ -1,5 +1,7 @@
-import { doc, setDoc, Timestamp, serverTimestamp, waitForPendingWrites, getDocFromServer } from 'firebase/firestore';
+import { doc, setDoc, Timestamp, serverTimestamp, waitForPendingWrites, getDocFromServer, runTransaction } from 'firebase/firestore';
 import { db } from '../firebase';
+import { mergeWorkout3, sameWorkoutVersion } from './workoutMerge3';
+import { getExerciseVolume } from './setMetrics';
 
 export const PENDING_PREFIX = 'zenith_workout_pending_';
 export const DRAFT_KEY = 'zenith_workout_draft';
@@ -114,6 +116,61 @@ function workoutData(backup, deps) {
 // Evita reenviar una escritura que el SDK todavía está intentando confirmar.
 const activeWrites = new Set();
 
+export function commitWorkoutEdit(backup, deps = {}) {
+  const api = { db, doc, runTransaction, serverTimestamp, ...deps };
+  const ref = api.doc(api.db, 'workouts', backup.id);
+  return api.runTransaction(api.db, async transaction => {
+    const snapshot = await transaction.get(ref);
+    if (!snapshot.exists()) throw Object.assign(new Error('Entreno eliminado'), { code: 'not-found' });
+    const current = snapshot.data();
+    const result = sameWorkoutVersion(backup.base.updatedAt, current.updatedAt)
+      ? { data: { ...backup.data }, conflicts: 0 }
+      : mergeWorkout3(backup.base, backup.data, current);
+    if ('totalVolume' in current || 'totalVolume' in result.data) {
+      result.data.totalVolume = (result.data.exercises || []).reduce((sum, ex) => sum + getExerciseVolume(ex), 0);
+    }
+    transaction.update(ref, { ...result.data, updatedAt: api.serverTimestamp() });
+    return result.conflicts;
+  });
+}
+
+function startEditWrite(key, backup, api, onConflicts) {
+  activeWrites.add(key);
+  const write = Promise.resolve().then(() => commitWorkoutEdit(backup, api));
+  write.then(conflicts => {
+    activeWrites.delete(key);
+    api.storage.removeItem(key);
+    api.storage.removeItem(UNSYNCABLE_PREFIX + backup.id);
+    notifyWorkoutPersistence();
+    if (conflicts) {
+      if (onConflicts) onConflicts(conflicts);
+      else globalThis.window?.dispatchEvent(new CustomEvent('zenith:workout-merge', { detail: { userId: backup.userId, conflicts } }));
+    }
+  }, error => {
+    activeWrites.delete(key);
+    const unsyncable = retainFailure(key, backup, error, api.storage);
+    notifyWorkoutPersistence();
+    globalThis.window?.dispatchEvent(new CustomEvent('zenith:workout-sync-failed', {
+      detail: { id: backup.id, userId: backup.userId, unsyncable }
+    }));
+  });
+  return write;
+}
+
+export async function saveWorkoutEdit({ id, userId, data, base, timeoutMs, onConflicts }) {
+  const key = PENDING_PREFIX + id;
+  const backup = migrateBackup({ id, userId, operation: 'edit', data, base, savedAt: Date.now() });
+  localStorage.setItem(key, JSON.stringify(backup));
+  notifyWorkoutPersistence();
+  if (globalThis.navigator?.onLine === false) return 'queued';
+  try {
+    return await settleOrQueue(startEditWrite(key, backup, { storage: localStorage }, onConflicts), timeoutMs);
+  } catch (error) {
+    if (isPermanentWorkoutError(error)) throw error;
+    return 'queued';
+  }
+}
+
 export async function saveNewWorkout({ id, userId, kind, data, sessionDate, draft = null, timeoutMs, onConfirmed }) {
   const key = PENDING_PREFIX + id;
   const backup = migrateBackup({ id, userId, kind, data, dateMs: sessionDate.getTime(), draft, savedAt: Date.now() });
@@ -175,6 +232,12 @@ async function recover({ userId, deps }) {
     backup.attempts++;
     api.storage.setItem(key, JSON.stringify(backup));
     try {
+      if (backup.operation === 'edit') {
+        const result = await settleOrQueue(startEditWrite(key, backup, api));
+        if (result === 'queued') summary.pending++;
+        else summary.retried++;
+        continue;
+      }
       const ref = api.doc(api.db, 'workouts', backup.id);
       const snapshot = await api.getDocFromServer(ref);
       if (snapshot.exists()) {

@@ -9,7 +9,7 @@ import { Activity, TrendingUp, Trophy, Target, Search, Dumbbell, ChevronRight, H
 import { motion, AnimatePresence } from 'framer-motion';
 import { Card } from './ui/Card';
 import { Badge } from './ui/Badge';
-import { EXERCISES } from '../db/exercises';
+import { getExerciseMuscleGroup } from '../utils/muscleFreshness';
 
 // Modular Components
 import CustomTooltip from './stats/CustomTooltip';
@@ -220,17 +220,11 @@ const StatsView = ({ embed = false, type = "volume" }) => {
 
     if (type === "muscle") {
         const muscleVolume = {};
-        const exerciseToMuscle = {};
-        Object.values(EXERCISES).flat().forEach(ex => {
-            exerciseToMuscle[ex.name.toUpperCase()] = ex.muscle;
-        });
-
         const thirtyDaysAgo = addDaysToDateId(toMadridDateId(new Date()), -30);
 
         workouts.filter(w => toMadridDateId(getWorkoutDate(w)) >= thirtyDaysAgo).forEach(w => {
             w.exercises?.forEach(ex => {
-                // Si el ejercicio no está en el catálogo base (propios, variantes), vale el músculo guardado con él
-                const muscle = exerciseToMuscle[(ex.name || '').toUpperCase()] || (ex.muscle || '').toUpperCase() || 'OTROS';
+                const muscle = getExerciseMuscleGroup(ex);
                 const volume = getExerciseVolume(ex);
                 muscleVolume[muscle] = (muscleVolume[muscle] || 0) + volume;
             });
@@ -240,7 +234,7 @@ const StatsView = ({ embed = false, type = "volume" }) => {
 
         return (
             <div className="w-full">
-              <MuscleHeatmap data={muscleVolume} maxVolume={maxVolume} />
+              <MuscleHeatmap data={muscleVolume} maxVolume={maxVolume} workouts={workouts} />
             </div>
         );
     }
@@ -423,7 +417,7 @@ const StatsView = ({ embed = false, type = "volume" }) => {
                                     <div key={range.id} className="rep-range-pr rounded-xl bg-surface-2 p-3 md:p-4 text-left min-w-0" data-range={range.id}>
                                         <p className="text-[11px] md:text-xs font-semibold text-ink-2">{range.label}</p>
                                         {range.best ? (
-                                            <>
+                                             <>
                                                 <p className="num text-xl md:text-3xl font-display font-semibold leading-none mt-2">
                                                     {range.best.weight}<span className="text-xs md:text-sm text-ink-3 ml-1 font-sans font-bold">KG</span>
                                                 </p>

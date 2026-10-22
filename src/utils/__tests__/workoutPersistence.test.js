@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 import { beforeEach, afterEach, describe, expect, it, vi } from 'vitest';
-import { setDoc, Timestamp, getDocFromServer, waitForPendingWrites } from 'firebase/firestore';
+import { setDoc, Timestamp, getDocFromServer, waitForPendingWrites, runTransaction } from 'firebase/firestore';
+import { saveWorkoutEdit } from '../workoutPersistence';
 import { newWorkoutId, UNSYNCABLE_PREFIX, MAX_RECOVERY_ATTEMPTS, SCHEMA_VERSION, PENDING_PREFIX, resolveSessionDate, saveNewWorkout, settleOrQueue, recoverPendingWorkouts, synchronizeWorkouts } from '../workoutPersistence';
 
 vi.mock('../../firebase', () => ({ db: {} }));
@@ -11,6 +12,7 @@ vi.mock('firebase/firestore', () => ({
   Timestamp: { fromDate: vi.fn(date => ({ dateMs: date.getTime() })) },
   waitForPendingWrites: vi.fn(),
   getDocFromServer: vi.fn(),
+  runTransaction: vi.fn(),
 }));
 
 const draftKey = 'zenith_workout_draft';
@@ -37,6 +39,85 @@ beforeEach(() => {
   setDoc.mockResolvedValue(undefined);
   waitForPendingWrites.mockResolvedValue(undefined);
   getDocFromServer.mockResolvedValue({ exists: () => false });
+});
+
+describe('edición transaccional', () => {
+  const base = { exercises: [{ name: 'Press', sets: [{ weight: 10, reps: 10 }, { weight: 20, reps: 10 }] }], updatedAt: { seconds: 1, nanoseconds: 0 } };
+  const mine = { ...base, exercises: [{ name: 'Press', sets: [{ weight: 15, reps: 10 }, { weight: 20, reps: 10 }] }] };
+  const edit = { id: 'stable-id', userId: 'user-1', data: { exercises: mine.exercises }, base };
+  function transaction(current) {
+    const tx = { get: vi.fn().mockResolvedValue({ exists: () => true, data: () => current }), update: vi.fn() };
+    runTransaction.mockImplementation(async (db, callback) => callback(tx));
+    return tx;
+  }
+  it('guarda con la misma versión sin enviar la base al documento', async () => {
+    const tx = transaction({ ...base, totalVolume: 0 });
+    expect(await saveWorkoutEdit(edit)).toBe('synced');
+    expect(tx.get).toHaveBeenCalledOnce();
+    expect(tx.update).toHaveBeenCalledWith(expect.anything(), { exercises: mine.exercises, totalVolume: 350, updatedAt: 'server-sentinel' });
+    expect(localStorage.getItem(key)).toBeNull();
+  });
+  it('fusiona el documento leído en la transacción y avisa solo tras confirmar', async () => {
+    const tx = transaction({ ...base, updatedAt: { seconds: 2 }, exercises: [{ name: 'Press', sets: [{ weight: 25, reps: 10 }, { weight: 30, reps: 10 }] }] });
+    const onConflicts = vi.fn();
+    await saveWorkoutEdit({ ...edit, onConflicts });
+    expect(tx.update.mock.calls[0][1].exercises[0].sets.map(s => s.weight)).toEqual([15, 30]);
+    expect(onConflicts).toHaveBeenCalledWith(1);
+  });
+  it('recalcula los conflictos si Firestore reintenta la transacción', async () => {
+    const tx = transaction(base);
+    runTransaction.mockImplementation(async (db, callback) => {
+      tx.get.mockResolvedValueOnce({ exists: () => true, data: () => ({ ...mine, updatedAt: { seconds: 2 }, exercises: [{ name: 'Press', sets: [{ weight: 99, reps: 10 }] }] }) });
+      await callback(tx);
+      return callback(tx);
+    });
+    const onConflicts = vi.fn();
+    await saveWorkoutEdit({ ...edit, onConflicts });
+    expect(onConflicts).not.toHaveBeenCalled();
+  });
+  it('encola sin conexión y al recuperar fusiona aunque el documento ya exista', async () => {
+    vi.spyOn(navigator, 'onLine', 'get').mockReturnValue(false);
+    expect(await saveWorkoutEdit(edit)).toBe('queued');
+    expect(JSON.parse(localStorage.getItem(key))).toMatchObject({ operation: 'edit', base });
+    expect(runTransaction).not.toHaveBeenCalled();
+    const tx = transaction({ ...base, updatedAt: { seconds: 2 }, exercises: [{ name: 'Press', sets: [{ weight: 10, reps: 10 }, { weight: 30, reps: 10 }, { weight: 40, reps: 10 }] }] });
+    expect(await recoverPendingWorkouts({ userId: 'user-1' })).toMatchObject({ retried: 1 });
+    expect(tx.update.mock.calls[0][1].exercises[0].sets.map(s => s.weight)).toEqual([15, 30, 40]);
+    expect(getDocFromServer).not.toHaveBeenCalled();
+    expect(localStorage.getItem(key)).toBeNull();
+    vi.restoreAllMocks();
+  });
+  it('mantiene la base tras fallar la transacción y notifica conflictos al recuperar', async () => {
+    runTransaction.mockRejectedValueOnce({ code: 'unavailable' });
+    expect(await saveWorkoutEdit(edit)).toBe('queued');
+    expect(JSON.parse(localStorage.getItem(key)).base).toEqual(base);
+    transaction({ ...base, updatedAt: { seconds: 2 }, exercises: [{ name: 'Press', sets: [{ weight: 25, reps: 10 }, { weight: 20, reps: 10 }] }] });
+    const onMerge = vi.fn();
+    window.addEventListener('zenith:workout-merge', onMerge);
+    await recoverPendingWorkouts({ userId: 'user-1' });
+    expect(onMerge.mock.calls[0][0].detail).toEqual({ userId: 'user-1', conflicts: 1 });
+    window.removeEventListener('zenith:workout-merge', onMerge);
+  });
+  it('no recrea un entreno eliminado y conserva su copia local', async () => {
+    runTransaction.mockImplementation(async (db, callback) => callback({ get: async () => ({ exists: () => false }) }));
+    await expect(saveWorkoutEdit(edit)).rejects.toMatchObject({ code: 'not-found' });
+    expect(localStorage.getItem(UNSYNCABLE_PREFIX + edit.id)).not.toBeNull();
+  });
+  it('no duplica una transacción pendiente y conserva su base si falla tarde', async () => {
+    const pending = deferred();
+    runTransaction.mockReturnValueOnce(pending.promise);
+    const saving = saveWorkoutEdit(edit);
+    await vi.advanceTimersByTimeAsync(4000);
+    expect(await saving).toBe('queued');
+    expect(await recoverPendingWorkouts({ userId: 'user-1' })).toMatchObject({ pending: 1 });
+    expect(runTransaction).toHaveBeenCalledOnce();
+    pending.reject({ code: 'unavailable' });
+    await vi.advanceTimersByTimeAsync(0);
+    expect(JSON.parse(localStorage.getItem(key)).base).toEqual(base);
+    transaction(base);
+    expect(await recoverPendingWorkouts({ userId: 'user-1' })).toMatchObject({ retried: 1 });
+    expect(localStorage.getItem(key)).toBeNull();
+  });
 });
 afterEach(() => vi.useRealTimers());
 

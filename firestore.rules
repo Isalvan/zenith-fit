@@ -240,13 +240,47 @@ service cloud.firestore {
     }
 
     // Weekly Plan schema validation
+    function isValidPlanWeek(week) {
+      return week is map && week.keys().hasOnly(['0', '1', '2', '3', '4', '5', '6', 'deload'])
+          && (!('deload' in week) || week.deload is bool)
+          && isOptStr(week, '0', 0, 200) && isOptStr(week, '1', 0, 200)
+          && isOptStr(week, '2', 0, 200) && isOptStr(week, '3', 0, 200)
+          && isOptStr(week, '4', 0, 200) && isOptStr(week, '5', 0, 200)
+          && isOptStr(week, '6', 0, 200);
+    }
+    function isValidPlanWeekAt(weeks, key) {
+      return !(key in weeks) || isValidPlanWeek(weeks[key]);
+    }
+    function isValidPlanWeeks(weeks) {
+      return weeks is map && weeks.keys().hasOnly(['0', '1', '2', '3', '4', '5', '6', '7', '8', '9', '10', '11'])
+          && isValidPlanWeekAt(weeks, '0') && isValidPlanWeekAt(weeks, '1')
+          && isValidPlanWeekAt(weeks, '2') && isValidPlanWeekAt(weeks, '3')
+          && isValidPlanWeekAt(weeks, '4') && isValidPlanWeekAt(weeks, '5')
+          && isValidPlanWeekAt(weeks, '6') && isValidPlanWeekAt(weeks, '7')
+          && isValidPlanWeekAt(weeks, '8') && isValidPlanWeekAt(weeks, '9')
+          && isValidPlanWeekAt(weeks, '10') && isValidPlanWeekAt(weeks, '11');
+    }
+    function isValidPlanCopy(data) {
+      return data is map && data.keys().hasAll(['weeks', 'weeksCount', 'startDate', 'manualActiveWeek'])
+          && isValidPlanWeeks(data.weeks)
+          && data.weeksCount is int && data.weeksCount >= 1 && data.weeksCount <= 12
+          && data.startDate is string && data.startDate.matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}$')
+          && (data.manualActiveWeek == null || (data.manualActiveWeek is int
+              && data.manualActiveWeek >= 0 && data.manualActiveWeek < data.weeksCount));
+    }
     function isValidWeeklyPlanData() {
       let data = request.resource.data;
-      return data.keys().hasOnly(['0', '1', '2', '3', '4', '5', '6', 'id', 'userId', 'updatedAt', 'createdAt', 'weeksCount', 'startDate', 'manualActiveWeek', 'weeks'])
+      return data.keys().hasOnly(['0', '1', '2', '3', '4', '5', '6', 'id', 'userId', 'updatedAt', 'createdAt', 'weeksCount', 'startDate', 'manualActiveWeek', 'weeks', 'pendingPlan'])
+          && (!('pendingPlan' in data) || (data.pendingPlan is map
+              && data.pendingPlan.keys().hasOnly(['plan', 'effectiveFrom'])
+              && data.pendingPlan.plan.keys().hasOnly(['weeks', 'weeksCount', 'startDate', 'manualActiveWeek'])
+              && isValidPlanCopy(data.pendingPlan.plan)
+              && data.pendingPlan.effectiveFrom.matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}$')))
           && isOptNum(data, 'weeksCount', 1, 52)
           && isOptStr(data, 'startDate', 0, 20)
           && isOptNum(data, 'manualActiveWeek', 0, 51)
           && isOptMap(data, 'weeks')
+          && (!('weeks' in data) || isValidPlanWeeks(data.weeks))
           && isOptStr(data, '0', 0, 200)
           && isOptStr(data, '1', 0, 200)
           && isOptStr(data, '2', 0, 200)
@@ -345,6 +379,14 @@ service cloud.firestore {
     }
 
     match /weekly_plans/{uid} {
+      match /versions/{effectiveFrom} {
+        allow read, delete: if isDocOwner(uid);
+        allow create, update: if isDocOwner(uid) && isSafeWrite()
+            && effectiveFrom.matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}$')
+            && request.resource.data.keys().hasOnly(['weeks', 'weeksCount', 'startDate', 'manualActiveWeek', 'createdAt'])
+            && request.resource.data.createdAt is timestamp
+            && isValidPlanCopy(request.resource.data);
+      }
       allow read, delete: if isDocOwner(uid);
       allow create, update: if isDocOwner(uid) && isSafeWrite() && isValidWeeklyPlanData();
     }

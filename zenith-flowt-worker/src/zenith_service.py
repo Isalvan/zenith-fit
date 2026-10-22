@@ -2,7 +2,7 @@ from typing import List, Dict, Any, Optional
 from datetime import datetime, timezone, timedelta
 from firebase_admin import firestore
 from google.cloud.firestore_v1.base_query import FieldFilter
-from src.evaluator import APP_TIMEZONE, classify_workout_validity, WorkoutValidity
+from src.evaluator import APP_TIMEZONE, classify_workout_validity, WorkoutValidity, is_deload_week, weekly_quota
 
 
 
@@ -73,6 +73,7 @@ class ZenithService:
                 batch.commit()
                 batch = self.db.batch()
                 pending = 0
+        plan = self.get_weekly_plan(config["zenith_user_id"])
         for date_str, audit in days:
             data = {
                 "date": date_str,
@@ -84,6 +85,9 @@ class ZenithService:
                 "workoutId": audit.get("matched_workout_id"),
                 "updatedAt": firestore.SERVER_TIMESTAMP
             }
+            day = datetime.strptime(date_str, "%Y-%m-%d").date()
+            if is_deload_week(day, plan):
+                data.update(deload=True, weeklyTarget=weekly_quota(day, plan))
             batch.set(status_ref.collection("days").document(date_str), data)
             pending += 1
             if pending == 400:
@@ -102,8 +106,23 @@ class ZenithService:
         "0" = Domingo, "1" = Lunes, ..., "6" = Sábado.
         Las plantillas guardadas no activan días ni compromisos de entrenamiento.
         """
-        doc = self.db.collection("weekly_plans").document(user_id).get()
-        return (doc.to_dict() or {}) if doc.exists else {}
+        ref = self.db.collection("weekly_plans").document(user_id)
+        doc = ref.get()
+        plan = (doc.to_dict() or {}) if doc.exists else {}
+        versions = {}
+        has_versions = False
+        for version in ref.collection("versions").stream():
+            has_versions = True
+            try:
+                effective = datetime.strptime(version.id, "%Y-%m-%d").date()
+                if effective.weekday() != 0 or effective.isoformat() != version.id:
+                    continue
+            except ValueError:
+                continue
+            versions[version.id] = version.to_dict() or {}
+        if has_versions:
+            plan["_versions"] = versions
+        return plan
 
     def get_user_workouts(self, user_id: str, start_date: datetime, end_date: datetime) -> List[Dict[str, Any]]:
         """

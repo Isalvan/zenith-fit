@@ -25,14 +25,23 @@ const evaluate = (input) => evaluateAchievements({ now: NOW, ...input });
 const levelOf = (result, id) => result.achievements[id].level;
 
 describe('evaluateAchievements', () => {
-  it('incluye 36 logros del catálogo y deja fuera la descarga pendiente', () => {
+  it('incluye 37 logros del catálogo', () => {
     const result = evaluate({});
-    expect(result.list).toHaveLength(36);
-    expect(result.summary).toMatchObject({ unlocked: 0, total: 36 });
-    expect(ACHIEVEMENTS.some((a) => a.id === 'maestro_de_la_descarga')).toBe(false);
+    expect(result.list).toHaveLength(37);
+    expect(result.summary).toMatchObject({ unlocked: 0, total: 37 });
+    expect(ACHIEVEMENTS.some((a) => a.id === 'maestro_de_la_descarga')).toBe(true);
   });
 
   describe('Constancia', () => {
+    it('cuenta descargas auditadas con la cuota reducida y sin multas', () => {
+      const descarga = ['2026-10-05', '2026-10-06', '2026-10-07', '2026-10-08']
+        .map((date, i) => day(date, i < 2 ? 'COMPLETADO' : 'PROTEGIDO', { deload: true, weeklyTarget: 2 }));
+      expect(evaluate({ penaltyDays: descarga }).achievements.maestro_de_la_descarga.value).toBe(1);
+      expect(evaluate({ penaltyDays: descarga.slice(0, 1).concat(descarga.slice(2)) }).achievements.maestro_de_la_descarga.value).toBe(0);
+      expect(evaluate({ penaltyDays: descarga.slice(0, 1) }).achievements.maestro_de_la_descarga.value).toBe(0);
+      expect(evaluate({ penaltyDays: [...descarga, day('2026-10-09', 'MULTADO')] }).achievements.maestro_de_la_descarga.value).toBe(0);
+      expect(evaluate({ penaltyDays: descarga, now: new Date('2026-10-09') }).achievements.maestro_de_la_descarga.value).toBe(0);
+    });
     it('cuenta sesiones de fuerza y cardio con la fecha del nivel', () => {
       const workouts = Array.from({ length: 25 }, (_, i) => {
         const iso = new Date(Date.parse('2026-08-01T09:00:00Z') + i * 86400000).toISOString();

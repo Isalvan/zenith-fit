@@ -1,6 +1,7 @@
 import { useEffect } from 'react';
 import { useToast } from '../components/ui/Toast';
 import { recoverPendingWorkouts } from '../utils/workoutPersistence';
+import { workoutConflictMessage } from '../utils/workoutMerge3';
 
 export function usePendingWorkoutRecovery(user) {
   const toast = useToast();
@@ -20,15 +21,20 @@ export function usePendingWorkoutRecovery(user) {
         ? '1 entreno no sincronizable. Conservamos una copia en este dispositivo.'
         : 'Un entreno sigue pendiente. Conservamos la copia y volveremos a intentarlo.', 'warning');
     };
+    const onMerge = ({ detail }) => {
+      if (detail.userId === userId) toast(workoutConflictMessage(detail.conflicts), 'warning');
+    };
     recover();
     const timer = window.setInterval(recover, 60000);
     window.addEventListener('online', recover);
     window.addEventListener('zenith:workout-sync-failed', onFailed);
+    window.addEventListener('zenith:workout-merge', onMerge);
     return () => {
       active = false;
       clearInterval(timer);
       window.removeEventListener('online', recover);
       window.removeEventListener('zenith:workout-sync-failed', onFailed);
+      window.removeEventListener('zenith:workout-merge', onMerge);
     };
   }, [userId, toast]);
 }

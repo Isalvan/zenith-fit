@@ -1,5 +1,22 @@
 # Zenith-Flowt Worker 🤖💸
 
+## Copia semanal de ZenithFit
+
+El workflow `.github/workflows/zenith-backup.yml` crea cada domingo a las 03:00 UTC
+un artefacto privado del repositorio con el JSON compatible con **Ajustes →
+Importar copia JSON**. También se puede ejecutar manualmente desde **Actions →
+ZenithFit weekly backup → Run workflow**. El artefacto se conserva durante 90 días.
+
+Para recuperar los datos, abre la ejecución en GitHub Actions, descarga el
+artefacto `zenith-backup-…` y, en ZenithFit, ve a **Ajustes → Importar copia
+JSON** y selecciona el fichero descargado. La importación usa el UID de la
+sesión actual.
+
+La copia sigue el formato y las siete colecciones que define
+`src/utils/backupJson.js`; los timestamps se guardan como cadenas ISO 8601 UTC.
+Ese contrato de la app no incluye el espejo `penalty_status` ni historial de
+versiones del plan, por lo que no se incluyen en esta copia importable.
+
 Servicio en Python para la auditoría automatizada e integración estricta entre **ZenithFit** (seguimiento deportivo) y **Flowt** (gestión financiera).
 
 ## 🎯 Propósito

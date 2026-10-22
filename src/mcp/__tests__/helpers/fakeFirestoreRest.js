@@ -35,12 +35,16 @@ export function createFakeFirestore() {
     if (rest === ':commit' && method === 'POST') {
       const { writes } = JSON.parse(init.body);
       for (const write of writes) {
-        const existing = docs.get(write.update.name.split('/documents/')[1]);
-        if (write.currentDocument.exists === false && existing) return error(409, 'ALREADY_EXISTS');
-        if (write.currentDocument.updateTime && existing?.updateTime !== write.currentDocument.updateTime) return error(400, 'FAILED_PRECONDITION');
+        const existing = docs.get((write.delete || write.update.name).split('/documents/')[1]);
+        if (write.currentDocument?.exists === false && existing) return error(409, 'ALREADY_EXISTS');
+        if (write.currentDocument?.updateTime && existing?.updateTime !== write.currentDocument.updateTime) return error(400, 'FAILED_PRECONDITION');
       }
       const updateTime = nextTime();
       const writeResults = writes.map(write => {
+        if (write.delete) {
+          docs.delete(write.delete.split('/documents/')[1]);
+          return { updateTime };
+        }
         const path = write.update.name.split('/documents/')[1];
         const existing = docs.get(path);
         const fields = write.updateMask ? { ...(existing?.fields || {}) } : {};
@@ -48,7 +52,7 @@ export function createFakeFirestore() {
           if (key in write.update.fields) fields[key] = write.update.fields[key];
           else delete fields[key];
         }
-        const transformResults = write.updateTransforms.map(transform => {
+        const transformResults = (write.updateTransforms || []).map(transform => {
           if (transform.setToServerValue !== 'REQUEST_TIME') throw new Error('Unsupported transform');
           return (fields[transform.fieldPath] = { timestampValue: updateTime });
         });

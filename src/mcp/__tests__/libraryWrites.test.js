@@ -9,7 +9,7 @@ const now = '2026-01-02T10:00:00.000Z';
 const typed = code => Object.assign(new Error(code), { code });
 const allowed = {
   custom_exercises: ['id', 'userId', 'exerciseId', 'name', 'muscle', 'type', 'createdAt', 'updatedAt'],
-  weekly_plans: ['0', '1', '2', '3', '4', '5', '6', 'id', 'userId', 'updatedAt', 'createdAt', 'weeksCount', 'startDate', 'manualActiveWeek', 'weeks'],
+  weekly_plans: ['0', '1', '2', '3', '4', '5', '6', 'id', 'userId', 'updatedAt', 'createdAt', 'weeksCount', 'startDate', 'manualActiveWeek', 'weeks', 'pendingPlan'],
   weekly_templates: ['id', 'userId', 'name', 'days', 'plan', 'weeksCount', 'weeks', 'createdAt', 'updatedAt'],
   workouts: ['id', 'userId', 'name', 'title', 'date', 'sessionType', 'startTime', 'endTime', 'notes', 'effortScale', 'totalVolume', 'exercises', 'cardioStats', 'createdAt', 'updatedAt']
 };
@@ -28,8 +28,9 @@ class Db {
     hook?.(path);
     return snap;
   }
-  async runQuery({ collectionId, where }) {
-    return [...this.docs].filter(([path, snap]) => path.startsWith(`${collectionId}/`) && snap.data.userId === where.fieldFilter.value.stringValue)
+  async runQuery({ collectionId, where, parent }) {
+    const prefix = parent ? `${parent}/${collectionId}/` : `${collectionId}/`;
+    return [...this.docs].filter(([path, snap]) => path.startsWith(prefix) && (!where || snap.data.userId === where.fieldFilter.value.stringValue))
       .map(([path, snap]) => ({ ...this.native(path, snap).data, ...(collectionId === 'custom_exercises' ? { exerciseDocId: path.split('/').at(-1) } : {}) }));
   }
   validate(path, data) {
@@ -67,6 +68,18 @@ class Db {
     this.check(path, pre);
     this.writes.push({ path, deleted: true, pre });
     this.docs.delete(path);
+  }
+  async commitPlanWrites(operations) {
+    for (const { path, preconditions: pre } of operations) {
+      if (pre?.updateTime) this.check(path, pre);
+      if (pre?.exists === false && this.docs.has(path)) throw typed('ALREADY_EXISTS');
+    }
+    for (const { path, data, preconditions: pre } of operations) {
+      if (path.split('/').length === 2 && data) this.validate(path, data);
+      this.writes.push({ path, data: structuredClone(data), pre });
+      if (data === null) this.docs.delete(path);
+      else this.put(path, data);
+    }
   }
 }
 const custom = { userId: 'u1', id: 'custom-123', exerciseId: 'custom-123', name: 'MI PRESS', muscle: 'PECHO', type: 'BARRA', updatedAt: now };
@@ -160,10 +173,10 @@ describe('biblioteca, planificación y fusión MCP', () => {
     const saved = await call('save_weekly_template', { name: 'Mi ciclo', requestId: 'template_123' });
     expect(saved.structured.template.weeksCount).toBe(2);
     await call('save_weekly_template', { name: 'Mi ciclo', requestId: 'template_123' });
-    expect(db.writes).toHaveLength(2);
+    expect(db.writes).toHaveLength(4);
     db.docs.delete('weekly_plans/u1');
     const created = await call('update_weekly_plan', { weeks });
-    expect(created.structured.plan.weeks[0][1]).toBe('r1');
+    expect(created.structured.plan.pendingPlan.plan.weeks[0][1]).toBe('r1');
   });
   it('aplica plantilla y legado, reinicia ciclo y conserva copia del plan reemplazado', async () => {
     const result = await call('apply_weekly_template', { templateId: 't1', expectedUpdatedAt: now, expectedTemplateUpdatedAt: now });

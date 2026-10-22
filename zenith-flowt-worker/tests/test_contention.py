@@ -1,7 +1,7 @@
 """Contención forzada antes del commit, con reintentos del SDK real."""
 
 from concurrent.futures import ThreadPoolExecutor
-from datetime import date
+from datetime import date, datetime
 import threading
 from unittest.mock import MagicMock
 
@@ -13,6 +13,7 @@ from src.exceptions import AuditConflictError, WorkoutAlreadyClaimedError
 from src.flowt_service import FlowtService
 from src.types import CompletedMatch, EvaluationResult, OperationStatus
 from tests.fake_firestore import FakeFirestoreDB
+from src.evaluator import evaluate_workouts, APP_TIMEZONE
 
 
 def contend(db, first, second, ordered=False):
@@ -96,6 +97,44 @@ def test_competing_dates_cannot_claim_same_workout(funds):
     assert sum(isinstance(result, WorkoutAlreadyClaimedError) for result in results) == 1
     assert len(db.store["penalty_workout_claims"]) == 1
     assert len(db.store["penalty_audit_logs"]) == 1
+
+
+def test_two_workers_frozen_deload_never_duplicate_claims_or_money(funds, monkeypatch):
+    db, service = funds
+    old = {"weeksCount": 1, "startDate": "2026-07-27", "weeks": {
+        "0": {"1": "r", "2": "r", "3": "r", "4": "r", "deload": True}}}
+    new = {**old, "weeks": {"0": {**old["weeks"]["0"], "5": "r", "deload": False}}}
+    frozen = {**new, "_versions": {"1970-01-05": old, "2026-08-10": new}}
+    workouts = [{"id": f"w{i}", "date": f"2026-08-0{3+i}T12:00:00+02:00", "status": "completed"}
+                for i in range(2)]
+    result = evaluate_workouts(frozen, workouts, {}, datetime(2026, 8, 9, 12, tzinfo=APP_TIMEZONE),
+                               start_date=date(2026, 8, 3), flexible_weekly=True)
+    assert len(result.completed) == 2 and len(result.protected) == 2 and not result.penalized
+    config = {"flowt_user_id": "u", "source_hucha_id": "source", "target_hucha_id": "target", "penalty_amount": 10}
+    monkeypatch.setattr(main, "phase_1_load_and_validate", lambda *args: (config, service, MagicMock(), 0))
+    monkeypatch.setattr(main, "phase_2_evaluate", lambda *args, **kwargs: (result, 0))
+    assert contend(db, main.run_worker, main.run_worker) == [0, 0]
+    assert len(db.store["penalty_audit_logs"]) == 4
+    assert len(db.store["penalty_workout_claims"]) == 2
+    assert not db.store.get("movimientos")
+
+
+def test_two_workers_reward_frozen_deload_only_once(funds):
+    db, service = funds
+    old = {"weeksCount": 1, "startDate": "2026-07-27", "weeks": {
+        "0": {"1": "r", "2": "r", "3": "r", "4": "r", "deload": True}}}
+    new = {**old, "weeks": {"0": {**old["weeks"]["0"], "5": "r", "deload": False}}}
+    frozen = {**new, "_versions": {"1970-01-05": old, "2026-08-10": new}}
+    for d in ("2026-08-03", "2026-08-04"):
+        service.record_completed_audit("u", d, f"w-{d}")
+    db.transactions.clear()
+    config = {"flowt_user_id": "u", "source_hucha_id": "source", "target_hucha_id": "target",
+              "penalty_amount": 10, "rules_v2_from": "2026-08-03", "reward_weeks": 1}
+    execute = lambda: service.execute_rules_v2(config, frozen, date(2026, 8, 11), [])
+    contend(db, execute, execute)
+    assert len(db.store["penalty_reward_logs"]) == 1
+    assert len(db.store["movimientos"]) == 2
+    assert all(version == 1 for (collection, _), version in db.store.versions.items() if collection == "movimientos")
 
 
 @pytest.mark.parametrize("already_charged", [False, True])

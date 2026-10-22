@@ -3,7 +3,7 @@ from datetime import date, timedelta
 from decimal import Decimal
 import math
 
-from src.evaluator import is_day_scheduled
+from src.evaluator import is_day_scheduled, is_deload_week, weekly_quota
 from src.exceptions import ValidationError
 from src.flowt_service import validate_amount
 
@@ -67,6 +67,10 @@ def calculate(config, plan, today, audits, rewards=None, pending=(), issue_rewar
             for _ in range(failed):
                 multiplier = min(float(cfg["escalation_cap"]), multiplier * float(cfg["escalation_factor"]))
         ids = sorted(d for d in scheduled if week.isoformat() <= d <= (week + timedelta(days=6)).isoformat())
+        if is_deload_week(week, plan) and sum(state.get(d, {}).get("status") == "COMPLETADO" for d in ids) >= weekly_quota(week, plan):
+            # La cuota cumplida cubre el resto, incluso si faltan auditorías exentas.
+            for d in ids:
+                state.setdefault(d, {"status": "PROTEGIDO", "penalty_amount": 0.0})
         for d in ids:
             if d not in pending or d in state:
                 continue

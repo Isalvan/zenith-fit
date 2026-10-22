@@ -35,9 +35,9 @@ describe('catálogo frente a docs/LOGROS.md', () => {
     expect(new Set(implemented).size).toBe(implemented.length);
   });
 
-  it('tiene 36 implementados y solo la descarga pendiente', () => {
-    expect(implemented).toHaveLength(36);
-    expect(pending).toEqual(['maestro_de_la_descarga']);
+  it('tiene 37 implementados sin pendientes', () => {
+    expect(implemented).toHaveLength(37);
+    expect(pending).toEqual([]);
   });
 
   it.skipIf(!existsSync(DOC_PATH))('la lista coincide con la matriz del documento', () => {

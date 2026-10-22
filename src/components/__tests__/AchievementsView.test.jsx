@@ -50,7 +50,7 @@ describe('AchievementsView', () => {
     expect(screen.getByRole('heading', { name: 'Fuerza por Ejercicio' })).toBeTruthy();
     expect(screen.queryByRole('article', { name: 'Guardia Nocturna' })).toBeNull();
     expect(screen.getAllByRole('article', { name: 'Logro secreto' })).toHaveLength(3);
-    expect(screen.getByText('Conseguidos').parentElement.textContent).toContain('1 / 36');
+    expect(screen.getByText('Conseguidos').parentElement.textContent).toContain('1 / 37');
   });
 
   it('enseña el árbol con nodos bloqueados y recompensas como texto', async () => {

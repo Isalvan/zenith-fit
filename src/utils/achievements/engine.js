@@ -551,6 +551,10 @@ export function evaluateAchievements({ workouts = [], weightLogs = [], penaltySt
     disciplina_de_acero: timelineFromCumulative(events.sessions),
     fuego_semanal: withFloor(weekStreakMetric(weeks, (w) => !w.fined), penaltyStatus?.cleanWeeksStreak),
     arquitecto_del_habito: habitMetric(weeks, prepared),
+    maestro_de_la_descarga: timelineFromCumulative(weeks.filter(w => !w.fined
+      && w.days.some(d => d.deload === true && num(d.weeklyTarget) > 0)
+      && w.days.filter(d => d.status === 'COMPLETADO').length >= Math.max(...w.days.map(d => num(d.weeklyTarget))))
+      .map(w => ({ date: w.sunday, amount: 1 }))),
     madrugon_espartano: timelineFromCumulative(events.morning),
     bascula_implacable: weightStreakMetric(weightLogs),
     trono_de_banca: timelineFromMax(events.bench),

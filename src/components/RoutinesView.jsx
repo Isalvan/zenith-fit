@@ -1,6 +1,6 @@
 import React, { useState, useEffect, useMemo } from 'react';
 import { toSentenceCase } from '../utils/formatText';
-import { collection, query, where, onSnapshot, addDoc, deleteDoc, doc, updateDoc, setDoc, getDocs } from 'firebase/firestore';
+import { collection, query, where, limit, onSnapshot, addDoc, deleteDoc, doc, updateDoc, getDocs, runTransaction, serverTimestamp } from 'firebase/firestore';
 import { db, auth } from '../firebase';
 import { Card } from './ui/Card';
 import { Button } from './ui/Button';
@@ -11,6 +11,8 @@ import { EXERCISES as STATIC_EXERCISES } from '../db/exercises';
 import { useToast } from './ui/Toast';
 import { useConfirm } from './ui/ConfirmDialog';
 import { normalizeWeeklyPlan, getCurrentCycleWeek } from '../utils/routineUtils';
+import { BASELINE_MONDAY, baselineWeeklyPlan, currentWeeklyPlan, decideWeeklyPlanChange, pendingPlanNotice } from '../utils/weeklyPlanVersions';
+import { toMadridDateId } from '../utils/dateUtils';
 import { resolveExercise, canonicalizeExerciseSnapshot, deduplicateCustomExercises, normalizeExerciseString } from '../utils/exerciseResolution';
 import { validateAndSanitizeRoutinesList, sanitizeString } from '../utils/sanitizer';
 import { useWorkouts } from '../context/WorkoutsContext';
@@ -240,10 +242,12 @@ const JsonImportExportModal = ({ isOpen, onClose, routines, onImport, onReplaceE
   );
 };
 
-const WeeklyPlanner = ({ routines }) => {
+export const WeeklyPlanner = ({ routines }) => {
   const toast = useToast();
   const confirm = useConfirm();
   const [planData, setPlanData] = useState(normalizeWeeklyPlan(null));
+  const [activePlan, setActivePlan] = useState(normalizeWeeklyPlan(null));
+  const [pendingPlan, setPendingPlan] = useState(null);
   const [selectedWeekTab, setSelectedWeekTab] = useState(0);
   const [editingDay, setEditingDay] = useState(null);
   const [templates, setTemplates] = useState([]);
@@ -258,8 +262,20 @@ const WeeklyPlanner = ({ routines }) => {
     // Fetch active plan
     const unsubPlan = onSnapshot(doc(db, 'weekly_plans', auth.currentUser.uid), (snapshot) => {
       if (snapshot.exists()) {
-        const normalized = normalizeWeeklyPlan(snapshot.data());
-        setPlanData(normalized);
+        const data = snapshot.data();
+        const due = data.pendingPlan?.effectiveFrom <= toMadridDateId(new Date());
+        setActivePlan(currentWeeklyPlan(data));
+        setPendingPlan(due ? null : data.pendingPlan || null);
+        setPlanData(due ? currentWeeklyPlan(data) : normalizeWeeklyPlan(data.pendingPlan?.plan || data));
+        if (due) {
+          runTransaction(db, async transaction => {
+            const fresh = await transaction.get(snapshot.ref);
+            const value = fresh.data();
+            if (value?.pendingPlan?.effectiveFrom <= toMadridDateId(new Date())) {
+              transaction.set(snapshot.ref, { ...currentWeeklyPlan(value), updatedAt: serverTimestamp() });
+            }
+          }).catch(() => toast('Error al activar los cambios pendientes', 'error'));
+        }
       }
     });
 
@@ -270,15 +286,29 @@ const WeeklyPlanner = ({ routines }) => {
     });
 
     return () => { unsubPlan(); unsubTemplates(); };
-  }, []);
+  }, [toast]);
 
-  const activeWeekIndex = getCurrentCycleWeek(planData, new Date());
+  const activeWeekIndex = getCurrentCycleWeek(activePlan, new Date());
 
   const savePlanToFirestore = async (newPlan) => {
     if (!auth.currentUser) return false;
     const planRef = doc(db, 'weekly_plans', auth.currentUser.uid);
     try {
-      await setDoc(planRef, newPlan, { merge: true });
+      await runTransaction(db, async transaction => {
+        const snapshot = await transaction.get(planRef);
+        const baselineRef = doc(planRef, 'versions', BASELINE_MONDAY);
+        const baseline = await transaction.get(baselineRef);
+        const history = baseline.exists() ? null : await getDocs(query(collection(planRef, 'versions'), limit(1)));
+        const data = snapshot.data();
+        const decision = decideWeeklyPlanChange(data, newPlan);
+        if (!baseline.exists() && history.empty) transaction.set(baselineRef, { ...baselineWeeklyPlan(data), createdAt: serverTimestamp() });
+        const oldPending = data?.pendingPlan;
+        if (oldPending && oldPending.effectiveFrom > toMadridDateId(new Date()) && oldPending.effectiveFrom !== decision.effectiveFrom) {
+          transaction.delete(doc(planRef, 'versions', oldPending.effectiveFrom));
+        }
+        transaction.set(planRef, { ...decision.document, updatedAt: serverTimestamp() });
+        transaction.set(doc(planRef, 'versions', decision.effectiveFrom), { ...decision.plan, createdAt: serverTimestamp() });
+      });
       return true;
     } catch (err) {
       console.error("Error saving weekly plan:", err);
@@ -342,7 +372,7 @@ const WeeklyPlanner = ({ routines }) => {
     const updatedPlan = {
       ...planData,
       manualActiveWeek: null,
-      startDate: today.toISOString().split('T')[0]
+      startDate: toMadridDateId(today)
     };
     if (!(await commitPlan(updatedPlan, planData))) return;
     toast("Ciclo automático reiniciado desde hoy", "success");
@@ -381,7 +411,7 @@ const WeeklyPlanner = ({ routines }) => {
           newPlan = {
             weeksCount: template.weeksCount || Object.keys(template.weeks).length || 1,
             weeks: template.weeks,
-            startDate: new Date().toISOString().split('T')[0],
+            startDate: toMadridDateId(new Date()),
             manualActiveWeek: null
           };
         } else if (template.plan) {
@@ -389,7 +419,9 @@ const WeeklyPlanner = ({ routines }) => {
           newPlan = normalizedLegacy;
         }
 
-        await setDoc(doc(db, 'weekly_plans', auth.currentUser.uid), newPlan);
+        newPlan = { ...normalizeWeeklyPlan(newPlan), startDate: toMadridDateId(new Date()), manualActiveWeek: null };
+
+        if (!(await commitPlan(newPlan, planData))) return;
         setSelectedWeekTab(0);
         toast("Plantilla activada correctamente", "success");
       } catch (e) {
@@ -411,10 +443,29 @@ const WeeklyPlanner = ({ routines }) => {
     }
   };
 
+  const discardPendingPlan = async () => {
+    try {
+      const ref = doc(db, 'weekly_plans', auth.currentUser.uid);
+      await runTransaction(db, async transaction => {
+        const snapshot = await transaction.get(ref);
+        const data = snapshot.data();
+        if (!data?.pendingPlan || data.pendingPlan.effectiveFrom <= toMadridDateId(new Date())) return;
+        transaction.delete(doc(ref, 'versions', data.pendingPlan.effectiveFrom));
+        transaction.set(ref, { ...normalizeWeeklyPlan(data), updatedAt: serverTimestamp() });
+      });
+    } catch {
+      toast('Error al descartar los cambios', 'error');
+    }
+  };
+
   const activeWeekSchedule = planData.weeks[selectedWeekTab] || { 0: null, 1: null, 2: null, 3: null, 4: null, 5: null, 6: null };
 
   return (
     <div className="mb-12 md:mb-16">
+      {pendingPlan && <div role="status" className="mb-4 p-3 rounded-xl bg-accent/10 text-sm">
+        <p>{pendingPlanNotice(pendingPlan)}</p>
+        <button type="button" onClick={discardPendingPlan} className="mt-2 underline">Descartar cambios</button>
+      </div>}
       {/* Templates Section */}
       <div className="flex items-center gap-3 mb-4">
         <div className="p-2 bg-accent/10 rounded-xl">
@@ -432,7 +483,7 @@ const WeeklyPlanner = ({ routines }) => {
               if (tpl.weeks) {
                 tplWeeksCount = tplWeeksCount || Object.keys(tpl.weeks).length;
                 Object.values(tpl.weeks).forEach(w => {
-                  activeDays += Object.values(w || {}).filter(Boolean).length;
+                  activeDays += Array.from({ length: 7 }, (_, day) => w?.[day]).filter(Boolean).length;
                 });
               } else if (tpl.plan) {
                 tplWeeksCount = 1;
@@ -652,6 +703,12 @@ const WeeklyPlanner = ({ routines }) => {
         </div>
       )}
 
+      <label className="flex items-center gap-2 mb-4 text-sm">
+        <input type="checkbox" role="switch" checked={activeWeekSchedule.deload === true}
+          onChange={event => commitPlan({ ...planData, weeks: { ...planData.weeks,
+            [selectedWeekTab]: { ...activeWeekSchedule, deload: event.target.checked } } }, planData)} />
+        Semana de descarga
+      </label>
       {/* Days Grid for selectedWeekTab */}
       <div className="grid grid-cols-2 md:grid-cols-7 gap-2 md:gap-4">
         {DAYS_OF_WEEK.map((day) => {

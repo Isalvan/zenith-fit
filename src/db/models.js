@@ -55,6 +55,10 @@
  *   }>
  *
  * Weekly Plans Collection:
+ * - weeks: mapa de semanas 0..11; días 0..6 = routineId|null, deload?: boolean
+ * - weeksCount: 1..12, startDate: YYYY-MM-DD, manualActiveWeek: number|null
+ * - pendingPlan?: { plan: { weeks, weeksCount, startDate, manualActiveWeek }, effectiveFrom: lunes YYYY-MM-DD }
+ * - versions/{effectiveFrom}: copia completa de los cuatro campos del plan + createdAt
  * - id: string (Firebase Auth UID)
  * - 0: string | null (routineId for Sunday)
  * - 1: string | null (routineId for Monday)

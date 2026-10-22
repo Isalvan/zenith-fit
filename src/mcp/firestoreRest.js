@@ -312,6 +312,19 @@ export class FirestoreRestClient {
     return { ...data, ...transformed, id: path.split('/').pop() };
   }
 
+  /** Plan y versiones se publican juntos, con control de concurrencia. */
+  async commitPlanWrites(operations) {
+    const writes = operations.map(({ path, data, preconditions }) => data === null
+      ? { delete: this.documentName(path), ...(preconditions ? { currentDocument: preconditions } : {}) }
+      : { update: { name: this.documentName(path), fields: Object.fromEntries(Object.entries(data)
+        .filter(([, value]) => value !== undefined).map(([key, value]) => [key, nativeToFirestoreValue(value)])) },
+        ...(preconditions ? { currentDocument: preconditions } : {}) });
+    const res = await this.fetch(`${this.baseUrl}:commit`, {
+      method: 'POST', headers: await this._headers(), body: JSON.stringify({ writes })
+    });
+    if (!res.ok) throw await toRestError(res, 'Firestore COMMIT plan');
+  }
+
   /** Alta atómica de varios días con timestamps del servidor; ningún alta parcial. */
   async createDocumentsAtomically(documents) {
     const timestamps = ['createdAt', 'updatedAt'];

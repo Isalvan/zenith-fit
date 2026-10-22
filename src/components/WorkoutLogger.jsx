@@ -6,7 +6,8 @@ import { getExerciseDisplayName } from '../db/exerciseVisuals';
 import { db, auth } from '../firebase';
 import { collection, serverTimestamp, doc, setDoc, updateDoc, onSnapshot, query, where } from 'firebase/firestore';
 import { useWorkouts } from '../context/WorkoutsContext';
-import { newWorkoutId, resolveSessionDate, saveNewWorkout, settleOrQueue, saveWorkoutDraft, clearWorkoutDraft } from '../utils/workoutPersistence';
+import { newWorkoutId, resolveSessionDate, saveNewWorkout, saveWorkoutEdit, settleOrQueue, saveWorkoutDraft, clearWorkoutDraft } from '../utils/workoutPersistence';
+import { captureWorkoutBase, workoutConflictMessage } from '../utils/workoutMerge3';
 import { checkAchievements } from '../utils/achievementTracker';
 import { normalizeSet, getValOrFallback } from '../utils/setMetrics';
 import { createNewDropset, addDropToSet, removeDropFromSet, hasPartialDrop } from '../utils/dropSet';
@@ -140,6 +141,7 @@ const WorkoutLogger = ({ onBack, editData = null, config = null }) => {
     }, () => console.warn('No se pudo leer el ajuste de descanso.'));
   }, [isEditingRoutine]);
   const actualEditData = editData || config?.editData || (isEditingRoutine ? routineData : null);
+  const editBase = useRef(null);
   // Solo el entreno en curso es dueño del borrador compartido.
   const ownsActiveDraft = !actualEditData && !isEditingRoutine;
   const [routineOrigin, setRoutineOrigin] = useState({});
@@ -200,6 +202,7 @@ const WorkoutLogger = ({ onBack, editData = null, config = null }) => {
 
   useEffect(() => {
     if (actualEditData) {
+        editBase.current = captureWorkoutBase(actualEditData);
         // eslint-disable-next-line react-hooks/set-state-in-effect -- hidratar el origen junto al formulario
         setRoutineOrigin({
             ...(actualEditData.routineId ? { routineId: actualEditData.routineId } : {}),
@@ -818,7 +821,11 @@ const WorkoutLogger = ({ onBack, editData = null, config = null }) => {
           const { userId, name, exercises: routineExercises } = dataToSave;
           result = await settleOrQueue(updateDoc(doc(db, 'routines', routineData.id), { userId, name, exercises: routineExercises, rest: routineRest, updatedAt: serverTimestamp() }));
       } else if (actualEditData?.id) {
-          result = await settleOrQueue(updateDoc(doc(db, 'workouts', actualEditData.id), { ...dataToSave, updatedAt: serverTimestamp() }));
+          result = await saveWorkoutEdit({
+              id: actualEditData.id, userId: dataToSave.userId, data: dataToSave,
+              base: editBase.current,
+              onConflicts: count => toast(workoutConflictMessage(count), 'warning'),
+          });
       } else {
           const draft = { ...session, ...routineOrigin, routineRest: activeRoutineRest, exercises, startTime, endTime: finalEndTime, notes, scrollPosition: window.scrollY, lastUpdated: Date.now() };
           saveWorkoutDraft(draft);

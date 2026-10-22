@@ -12,6 +12,43 @@ except ZoneInfoNotFoundError as e:
 
 
 
+def plan_for_date(day_date: date, weekly_plan: Dict[str, Any]) -> Dict[str, Any]:
+    if "_versions" not in weekly_plan:
+        return weekly_plan
+    versions = weekly_plan["_versions"]
+    monday = (day_date - timedelta(days=day_date.weekday())).isoformat()
+    candidates = [key for key in versions if key <= monday]
+    # Un hueco histórico no autoriza multas con el plan actual.
+    return versions[max(candidates)] if candidates else {}
+
+
+def cycle_week(day_date: date, weekly_plan: Dict[str, Any]) -> Dict[str, Any]:
+    weekly_plan = plan_for_date(day_date, weekly_plan)
+    weeks = weekly_plan.get("weeks")
+    if not isinstance(weeks, dict):
+        return weekly_plan
+    try:
+        start = date.fromisoformat(weekly_plan.get("startDate") or weekly_plan.get("start_date"))
+        count = max(1, weekly_plan.get("weeksCount") or len(weeks) or 1)
+        manual = weekly_plan.get("manualActiveWeek")
+        index = (manual if isinstance(manual, (int, float)) and not isinstance(manual, bool) and manual >= 0
+                 else ((day_date - timedelta(days=day_date.weekday())) - (start - timedelta(days=start.weekday()))).days // 7) % count
+        week = weeks.get(str(int(index)), weeks.get(int(index), {})) if index % 1 == 0 else {}
+        return week if isinstance(week, dict) else {}
+    except (TypeError, ValueError):
+        return {}
+
+
+def is_deload_week(day_date, weekly_plan):
+    return cycle_week(day_date, weekly_plan).get("deload") is True
+
+
+def weekly_quota(day_date, weekly_plan):
+    monday = day_date - timedelta(days=day_date.weekday())
+    count = sum(is_day_scheduled(monday + timedelta(days=i), weekly_plan) for i in range(7))
+    return (count + 1) // 2 if is_deload_week(day_date, weekly_plan) else count
+
+
 def get_scheduled_routine(day_date: date, weekly_plan: Dict[str, Any]) -> Optional[str]:
     """
     Devuelve la rutina asignada a una fecha concreta.
@@ -28,6 +65,7 @@ def get_scheduled_routine(day_date: date, weekly_plan: Dict[str, Any]) -> Option
     Python weekday(): Lun=0, Mar=1, Mié=2, Jue=3, Vie=4, Sáb=5, Dom=6.
     En ZenithFit: Dom="0", Lun="1", Mar="2", Mié="3", Jue="4", Vie="5", Sáb="6".
     """
+    weekly_plan = plan_for_date(day_date, weekly_plan)
     zenith_day_map = {
         0: "1", # Lunes
         1: "2", # Martes
@@ -314,6 +352,20 @@ def evaluate_workouts(
         week_start_dt = datetime.combine(monday_week, time(0, 0, 0), tzinfo=APP_TIMEZONE)
         week_end_dt = datetime.combine(sunday_week, time(23, 59, 59, 999999), tzinfo=APP_TIMEZONE)
 
+        deload = is_deload_week(s_date, weekly_plan)
+        week_flexible = flexible_weekly or deload
+        if deload:
+            scheduled = [monday_week + timedelta(days=i) for i in range(7)
+                         if is_day_scheduled(monday_week + timedelta(days=i), weekly_plan)]
+            exempted = sum(1 for d, audit in audited_dates.items()
+                           if monday_week.isoformat() <= d <= sunday_week.isoformat()
+                           and audit.get("status") == "PROTEGIDO" and audit.get("protection_reason") == "deload")
+            remaining = [d for d in scheduled if d.isoformat() not in audited_dates]
+            exempt_count = max(0, len(scheduled) - weekly_quota(s_date, weekly_plan) - exempted)
+            if s_date in sorted(remaining, reverse=True)[:exempt_count]:
+                result.protected.append(ProtectedMatch(scheduled_date=s_date, reason="deload"))
+                continue
+
         # 6.1 Protección de racha directa: si el día programado tiene protección explícita,
         # se respeta sin consumir entrenamientos realizados.
         if date_str in streak_protections and date_str not in used_streak_protections:
@@ -325,13 +377,13 @@ def evaluate_workouts(
         # 6.2 Intento de coincidencia directa de entreno en ventana (s_date -> s_date+1)
         matched_w = None
         for w in available_workouts:
-            if not w["used"] and window_start <= w["date"] <= window_end:
+            if not w["used"] and window_start <= w["date"] <= window_end and (not deload or w["date"] <= week_end_dt):
                 matched_w = w
                 break
 
         # 6.3 Si flexible_weekly está activo y no hay entreno en la ventana directa,
         # buscar cualquier entreno libre de la misma semana (Lun 00:00 -> Dom 23:59)
-        if matched_w is None and flexible_weekly:
+        if matched_w is None and week_flexible:
             for w in available_workouts:
                 if not w["used"] and week_start_dt <= w["date"] <= week_end_dt:
                     matched_w = w
@@ -343,7 +395,7 @@ def evaluate_workouts(
             continue
 
         # 6.4 En modo flexible, comprobar si hay alguna protección de racha no consumida en la misma semana
-        if flexible_weekly:
+        if week_flexible:
             matched_prot_date = None
             for p_str in streak_protections:
                 if p_str not in used_streak_protections:
@@ -361,7 +413,7 @@ def evaluate_workouts(
                 continue
 
         # 6.5 Si no se ha resuelto con entreno ni protección:
-        if not flexible_weekly:
+        if not week_flexible:
             result.penalized.append(s_date)
         else:
             # 6.6 Evaluación de Imposibilidad Matemática de Cumplir la Cuota Semanal:
@@ -426,6 +478,10 @@ def evaluate_workouts(
 
                 # Máximo total de entrenamientos o justificaciones alcanzables esta semana
                 max_achievable = resolved_count + future_available_days + unused_workouts_in_week + unused_protections_in_week
+                if deload:
+                    covered = exempted + sum(1 for p in result.protected
+                        if monday_week <= p.scheduled_date <= sunday_week and p.reason == "deload")
+                    max_achievable += max(0, total_scheduled_in_week - weekly_quota(s_date, weekly_plan) - covered)
 
                 # Cuántas multas ya existen en la semana (previas + asignadas en esta ejecución antes de s_date)
                 already_penalized_in_week = (
