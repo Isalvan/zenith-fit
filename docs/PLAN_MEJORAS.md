@@ -5,6 +5,20 @@ Este documento recoge las decisiones tomadas sobre el listado de [IDEAS_MEJORAS.
 - **Ya hechos:** #3 a #7.
 - **Descartados:** #41, 42, 44 (ya existe), 49, 51, 54, 55, 56, 59, 61, 64, 66, 68, 71, 72, 74, 76, 78, 81, 82, 83, 85, 88, 89, 90, 91, 93, 97, 98 y 99.
 
+## Estado (2026-10-22)
+
+Hecho: 69 de los 70 puntos aprobados, en la rama `feat/mcp-entrenos`.
+
+- **Pendiente de tu decisión:** #52, modo una mano. La maqueta está en `docs/maquetas/modo-una-mano.html`.
+- **Corrección de numeración:** en este documento, «#62» aparecía como fuerza relativa, que en realidad es el #63. El #62 aprobado era «músculos olvidados». Los dos están hechos.
+- **Decisiones tomadas sin respuesta explícita:**
+  - #37: copia semanal con un workflow de GitHub, como artefacto de 90 días.
+  - #35: bloqueo por dispositivo, desactivado por defecto.
+- **Sin verificar:**
+  - los tests de reglas de Firestore, que necesitan Java 21 (los pasa el CI);
+  - el uso real con sesión iniciada;
+  - la biometría en un móvil.
+
 ## Definiciones
 
 ### Registro del entreno
