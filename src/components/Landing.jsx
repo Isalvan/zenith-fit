@@ -8,7 +8,7 @@ const SEATS = ALLOWED_EMAILS.length;
 
 const NAV = [
   { href: '#cuaderno', label: 'El cuaderno' },
-  { href: '#consecuencias', label: 'Las consecuencias' },
+  { href: '#semana', label: 'Tu semana' },
   { href: '#numeros', label: 'Los números' },
   { href: '#trofeos', label: 'Los trofeos' },
 ];
@@ -87,17 +87,17 @@ const Hero = () => (
     <div className="lp-ruled" aria-hidden="true" />
     <div className={`${WRAP} relative pt-12 md:pt-20 pb-20 md:pb-28 grid lg:grid-cols-12 gap-x-8 gap-y-14 items-start`}>
       <div className="lg:col-span-7">
-        <div className="reveal"><Eyebrow>Cuaderno de entreno con consecuencias</Eyebrow></div>
+        <div className="reveal"><Eyebrow>Cuaderno de entreno</Eyebrow></div>
         <h1 className="reveal lp-h1 mt-5">
-          Si faltas,<br />pagas<span className="text-accent">.</span>
+          Si lo apuntas,<br />cuenta<span className="text-accent">.</span>
         </h1>
         <p className="reveal mt-7 max-w-[34rem] text-lg md:text-xl text-ink-2 leading-relaxed">
-          Zenith Fit apunta cada serie, vigila tu semana y, si te saltas un entreno, saca dinero de tu hucha y lo mete en otra. Sin sermones y con justificante.
+          Zenith Fit apunta cada serie, vigila tu semana y te pone delante lo que hiciste la última vez. Sin sermones y con justificante.
         </p>
         <div className="reveal mt-8 flex flex-wrap items-center gap-3">
           <EnterLink />
-          <a href="#consecuencias" className="inline-flex items-center min-h-[52px] px-6 rounded-xl bg-surface-2 hover:bg-surface-3 text-base font-medium transition-colors">
-            Ver cómo cobra
+          <a href="#semana" className="inline-flex items-center min-h-[52px] px-6 rounded-xl bg-surface-2 hover:bg-surface-3 text-base font-medium transition-colors">
+            Ver tu semana
           </a>
         </div>
         <p className="reveal mt-5 text-sm text-ink-3">
@@ -202,7 +202,7 @@ const Logbook = () => (
   </section>
 );
 
-/* ─── Las consecuencias ───────────────────────────────────────────────── */
+/* ─── Tu semana ───────────────────────────────────────────────────────── */
 const TIMELINE = [
   {
     when: 'Lunes',
@@ -210,26 +210,25 @@ const TIMELINE = [
     text: 'Tu semana tiene rutinas con día asignado. La de hoy te espera al abrir la app, encima de un botón que pone «Empezar».',
   },
   {
-    when: 'Martes, 23:59',
-    title: 'Se acaba el plazo',
-    text: 'Tienes hasta el final del día siguiente para registrar el entreno. Hora de Madrid, con su cambio de hora y todo.',
+    when: 'Entre semana',
+    title: 'Cada sesión suma',
+    text: 'Fuerza o cardio, lo que registras cuenta para tu meta semanal. La tarjeta «Esta semana» te enseña cuánto llevas.',
   },
   {
-    when: 'Miércoles',
-    title: 'Llega el cargo',
-    text: 'Diez euros salen de tu hucha de diario y entran en la de castigo, en Flowt. Una vez: aunque el cobrador pase tres veces, cobra una.',
-    fine: true,
+    when: 'Domingo',
+    title: 'Cierre de semana',
+    text: 'Ves cuántas sesiones hiciste de las que tocaban y tu consistencia. Lo que faltó no se esconde: queda apuntado.',
   },
 ];
 
 const CLAUSES = [
   {
     name: 'Semana flexible',
-    text: 'Un entreno en día de descanso salda uno pendiente de la misma semana. Mientras las cuentas todavía puedan salir, nadie cobra.',
+    text: 'Cuenta cuántas sesiones haces en la semana, no el día exacto. Un entreno en día de descanso vale igual.',
   },
   {
     name: 'Proteger un día',
-    text: 'Enfermedad, vacaciones o un motivo personal. Marcas el día y deja de contar. Si ya te habían multado, el dinero vuelve.',
+    text: 'Enfermedad, vacaciones o un motivo personal. Marcas el día y deja de contar.',
   },
   {
     name: 'La racha',
@@ -237,14 +236,14 @@ const CLAUSES = [
   },
 ];
 
-const Consequences = () => (
-  <section id="consecuencias" className={SECTION}>
+const WeekPlan = () => (
+  <section id="semana" className={SECTION}>
     <div className={WRAP}>
       <Rise className="max-w-[46rem]">
-        <Eyebrow>Las consecuencias</Eyebrow>
+        <Eyebrow>Tu semana</Eyebrow>
         <h2 className="lp-h2 mt-4">Tu plan tiene letra pequeña.</h2>
         <p className="mt-5 text-lg text-ink-2 leading-relaxed">
-          Así pasa un entreno de «ya iré mañana» a un movimiento en tu cuenta. Tres momentos, ninguna sorpresa.
+          Así se ve una semana en Zenith Fit, del plan al cierre. Tres momentos, ninguna sorpresa.
         </p>
       </Rise>
 
@@ -253,10 +252,10 @@ const Consequences = () => (
           <li key={step.when}>
             <Rise delay={index * 110}>
               <div className="flex items-center gap-3">
-                <span className={`w-3 h-3 rounded-full flex-shrink-0 ${step.fine ? 'bg-red-400' : 'bg-accent'}`} aria-hidden="true" />
+                <span className="w-3 h-3 rounded-full flex-shrink-0 bg-accent" aria-hidden="true" />
                 <span className="h-px flex-1 bg-line" aria-hidden="true" />
               </div>
-              <p className={`lp-mono mt-4 text-xs uppercase tracking-[0.14em] ${step.fine ? 'text-red-400' : 'text-ink-2'}`}>{step.when}</p>
+              <p className="lp-mono mt-4 text-xs uppercase tracking-[0.14em] text-ink-2">{step.when}</p>
               <h3 className="mt-2 text-2xl font-display font-bold tracking-tight">{step.title}</h3>
               <p className="mt-2 text-ink-2 leading-relaxed">{step.text}</p>
             </Rise>
@@ -497,7 +496,7 @@ const Landing = () => (
     <main>
       <Hero />
       <Logbook />
-      <Consequences />
+      <WeekPlan />
       <Numbers />
       <Trophies />
       <Assistant />
