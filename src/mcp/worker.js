@@ -38,8 +38,9 @@ export function createMcpServer(service, fixedAuthContext = null) {
       throw new Error("No autenticado: Se requiere token de acceso válido");
     }
 
-    const res = await service.callTool(name, args, authContext);
-    return res;
+    // El protocolo MCP solo transmite los datos estructurados en `structuredContent`.
+    const { structured, ...res } = await service.callTool(name, args, authContext);
+    return structured ? { ...res, structuredContent: structured } : res;
   });
 
   return server;

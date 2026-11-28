@@ -109,6 +109,12 @@ export function formatProfileToMarkdown(profile, latestWeightEntry = null) {
  * Formatea historial de entrenamientos (fuerza y cardio) con calculo de PRs sobre la muestra
  * y advertencia explicita de muestra parcial.
  */
+/** Referencias que necesitan update_workout y delete_workout (workoutId, expectedUpdatedAt). */
+function workoutRefLine(w) {
+  const updatedAt = toValidDate(w.updatedAt);
+  return `- **workoutId:** \`${sanitizeString(String(w.id ?? ''), 128)}\`${updatedAt ? ` · **updatedAt:** ${updatedAt.toISOString()}` : ''}\n`;
+}
+
 export function formatWorkoutsToMarkdown(workouts = []) {
   if (!workouts || workouts.length === 0) {
     return "No hay entrenamientos registrados para este periodo.";
@@ -142,6 +148,7 @@ export function formatWorkoutsToMarkdown(workouts = []) {
       const hr = stats.heartRate ? ` | ${stats.heartRate} bpm` : '';
 
       md += `\n### 🏃 ${dateStr} - Cardio: ${wrapUntrustedData(w.title || stats.type || 'Sesión aeróbica')}\n`;
+      md += workoutRefLine(w);
       md += `- **Detalles:** ${duration} min${distance}${cals}${hr}\n`;
       if (w.notes) md += `> ${wrapUntrustedData(w.notes)}\n`;
       return;
@@ -151,15 +158,16 @@ export function formatWorkoutsToMarkdown(workouts = []) {
     let sessionVolume = 0;
     const timeInfo = (w.startTime && w.endTime) ? ` (${w.startTime} - ${w.endTime})` : (w.duration ? ` (${w.duration}m)` : '');
     md += `\n### 🗓️ ${dateStr} - ${wrapUntrustedData(w.title || 'Fuerza')}${timeInfo}\n`;
+    md += workoutRefLine(w);
     if (w.notes) md += `> ${wrapUntrustedData(w.notes)}\n`;
 
     if (Array.isArray(w.exercises)) {
-      w.exercises.forEach(ex => {
+      w.exercises.forEach((ex, exIdx) => {
         const canonicalName = getCanonicalDisplayName(ex);
         const groupingKey = getExerciseGroupingKey(ex);
         const resolved = resolveExercise(ex);
 
-        md += `- **${wrapUntrustedData(canonicalName)}** (${sanitizeString(resolved.muscle, 50)} | ${sanitizeString(resolved.type, 50)}):\n`;
+        md += `- [exerciseIndex ${exIdx}] **${wrapUntrustedData(canonicalName)}** (${sanitizeString(resolved.muscle, 50)} | ${sanitizeString(resolved.type, 50)}):\n`;
 
         const sets = Array.isArray(ex.sets) ? ex.sets : [];
         sets.forEach((rawSet, setIdx) => {
@@ -200,14 +208,14 @@ export function formatWorkoutsToMarkdown(workouts = []) {
           const tsStr = normSet.timestamp ? ` [${normSet.timestamp}]` : '';
           const typeTag = normSet.setType === 'W' ? ' [Calentamiento]' : normSet.setType === 'F' ? ' [Fallo]' : '';
 
-          md += `  - Serie ${setIdx + 1}${typeTag}: ${mainEntry.weight}kg x ${mainEntry.reps}${rpeStr}${tsStr}\n`;
+          md += `  - Serie ${setIdx + 1} [setIndex ${setIdx}]${typeTag}: ${mainEntry.weight}kg x ${mainEntry.reps}${rpeStr}${tsStr}\n`;
 
           // Formateo de drops
           if (normSet.setKind === 'dropset' && entries.length > 1) {
             for (let i = 1; i < entries.length; i++) {
               const d = entries[i];
               const dRpeStr = (d.rpe !== null && d.rpe !== undefined) ? ` @RPE${d.rpe}` : '';
-              md += `    ↳ D${d.dropIndex + 1}: ${d.weight}kg x ${d.reps}${dRpeStr}\n`;
+              md += `    ↳ D${d.dropIndex + 1} [dropIndex ${d.dropIndex}]: ${d.weight}kg x ${d.reps}${dRpeStr}\n`;
             }
           }
         });
