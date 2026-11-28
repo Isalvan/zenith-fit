@@ -19,7 +19,7 @@ ZenithFit allows users to log workouts, track personal bests (PBs), and visualiz
 
 ### Frontend
 - **Views:** Managed in `src/App.jsx` using conditional rendering (`hidden` attribute for visited tabs, lazy loading, and CSS enter transitions; no router).
-  - `dashboard`: Main entry point with quick stats, targets, and penalty status.
+  - `dashboard`: Main entry point with quick stats, weekly targets, and streak.
   - `logger`: Interactive strength workout logging interface (`WorkoutLogger.jsx`).
   - `cardio`: Interactive cardio session logging interface (`CardioLogger.jsx`).
   - `routines`: Routine management and weekly planning (`RoutinesView.jsx`).
@@ -47,7 +47,6 @@ ZenithFit allows users to log workouts, track personal bests (PBs), and visualiz
   - `weight_logs`: Daily body weight records (`weight_logs/{uid}/entries/{YYYY-MM-DD}`).
   - `streak_protections`: Logged rest and streak exceptions (`streak_protections/{uid}/entries/{YYYY-MM-DD}`).
   - `mcp_tokens`: SHA-256 hashed API tokens for MCP clients.
-  - `penalty_status`: Penalty summaries and daily audit history (`penalty_status/{uid}` and `days` subcollection) synced by the penalty worker.
 
 ---
 
@@ -97,7 +96,6 @@ This project contains a sophisticated `.agent/` directory that expands the capab
 - `src/db/models.js`: Source of truth for database schema.
 - `src/context/WorkoutsContext.jsx`: Single source of truth for workouts subscription.
 - `src/shared/allowedUsers.js`: Authorized email whitelist for application access.
-- `zenith-flowt-worker/`: Daily penalty worker integrating ZenithFit with Flowt.
 - `zenith-mcp/`: Local stdio MCP adapter; `src/mcp/` Cloudflare Worker MCP server.
 - `.agent/ARCHITECTURE.md`: Detailed documentation for the AI Agent system.
 

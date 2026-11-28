@@ -1,9 +1,6 @@
 import React, { useState } from 'react';
 import { Check, ShieldCheck, X } from 'lucide-react';
 
-// Importe por defecto del cobrador (penalty_amount en zenith-flowt-worker)
-const PENALTY = 10;
-
 const WEEK = [
   { id: 'lun', letter: 'L', tag: 'LUN', name: 'Lunes', routine: 'Empuje', initial: 'done' },
   { id: 'mar', letter: 'M', tag: 'MAR', name: 'Martes', routine: 'Pierna', initial: 'done' },
@@ -25,15 +22,13 @@ const STATE = {
   protected: { word: 'protegido', dot: 'bg-streak/15 text-streak', Icon: ShieldCheck },
 };
 
-const euros = (amount) => amount.toLocaleString('es-ES', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
-
-const closingLine = (fines) => {
-  if (fines === 0) return 'NADA QUE COBRAR. ASÍ, SÍ.';
-  if (fines === PLANNED.length) return 'ESTO YA ES UNA SUSCRIPCIÓN.';
-  return 'GRACIAS POR NO VENIR.';
+const closingLine = (missed) => {
+  if (missed === 0) return 'SEMANA REDONDA.';
+  if (missed === PLANNED.length) return 'LA SEMANA QUE VIENE, MÁS.';
+  return 'CASI. LA PRÓXIMA, ENTERA.';
 };
 
-/* Semana de ejemplo con la que se puede jugar: cada día cambia de estado y el justificante se reimprime. */
+/* Semana de ejemplo con la que se puede jugar: cada día cambia de estado y el resumen se reimprime. */
 const WeekTicket = () => {
   const [states, setStates] = useState(() => Object.fromEntries(PLANNED.map((day) => [day.id, day.initial])));
   const [lastChanged, setLastChanged] = useState(null);
@@ -44,8 +39,8 @@ const WeekTicket = () => {
   };
 
   const done = PLANNED.filter((day) => states[day.id] === 'done').length;
-  const fines = PLANNED.filter((day) => states[day.id] === 'missed').length;
-  const total = fines * PENALTY;
+  const missed = PLANNED.filter((day) => states[day.id] === 'missed').length;
+  const counted = PLANNED.length - missed;
 
   return (
     <div className="reveal w-full max-w-[25rem] mx-auto lg:mr-0" style={{ '--i': 3 }}>
@@ -93,7 +88,7 @@ const WeekTicket = () => {
       </section>
 
       <p className="sr-only" aria-live="polite">
-        {fines === 0 ? 'Sin multas esta semana.' : `${fines} ${fines === 1 ? 'multa' : 'multas'}: ${euros(total)} euros.`}
+        {missed === 0 ? 'Semana cumplida.' : `${missed} ${missed === 1 ? 'sesión sin hacer' : 'sesiones sin hacer'} de ${PLANNED.length}.`}
       </p>
 
       <div className="lp-ticket-wrap relative -mt-3 mx-auto w-[88%]">
@@ -116,7 +111,7 @@ const WeekTicket = () => {
                     <span className="lp-ticket-lead" aria-hidden="true" />
                     {day.routine ? (
                       <span key={state} className={fresh ? 'lp-ink' : ''}>
-                        {state === 'missed' ? `FALTA ${euros(PENALTY)}` : STATE[state].word.toUpperCase()}
+                        {STATE[state].word.toUpperCase()}
                       </span>
                     ) : (
                       <span>—</span>
@@ -129,15 +124,15 @@ const WeekTicket = () => {
             <div className="lp-ticket-rule" />
 
             <div className="flex items-end justify-between gap-3">
-              <span>MULTAS × {fines}</span>
-              <span key={total} className={`text-2xl leading-none font-bold ${lastChanged ? 'lp-ink' : ''}`}>{euros(total)} €</span>
+              <span>CUMPLIDO</span>
+              <span key={counted} className={`text-2xl leading-none font-bold ${lastChanged ? 'lp-ink' : ''}`}>{counted}/{PLANNED.length}</span>
             </div>
-            <p className="mt-1 opacity-60">{fines === 0 ? 'Tu hucha ni se entera.' : 'Hucha de diario → hucha de castigo'}</p>
+            <p className="mt-1 opacity-60">Un día protegido no rompe la semana.</p>
 
             <div className="lp-ticket-rule" />
 
-            <p className="opacity-60">Plazo: 23:59 del día siguiente.</p>
-            <p className="mt-2 text-center font-bold">{closingLine(fines)}</p>
+            <p className="opacity-60">De lunes a domingo.</p>
+            <p className="mt-2 text-center font-bold">{closingLine(missed)}</p>
           </div>
         </div>
       </div>
