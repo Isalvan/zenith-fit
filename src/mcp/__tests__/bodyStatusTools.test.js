@@ -202,16 +202,8 @@ describe('peso, perfil, protecciones y estado MCP', () => {
     expect(result.structured.unlockedIds).toEqual(['ton_club']);
     expect(db.writes).toHaveLength(0);
   });
-  it('penalización devuelve la vista compartida, consulta días y no escribe', async () => {
-    db.put('penalty_status/u1', { penaltyAmount: 5, flexibleWeekly: true });
-    db.put('penalty_status/u1/days/2026-01-01', { date, status: 'MULTADO', amount: 5 });
-    const result = await call('get_penalty_status', { limit: 5 });
-    expect(result.structured.view).toMatchObject({ configured: true, amount: 5, totals: { finedCount: 1, finedAmount: 5 } });
-    expect(db.writes).toHaveLength(0);
-    await expect(call('get_penalty_status', { limit: 181 })).rejects.toMatchObject({ statusCode: 400 });
-  });
   it('anotaciones de lectura y borrado', () => {
-    for (const name of ['get_penalty_status', 'get_personal_records', 'get_achievements']) expect(ZENITH_MCP_TOOLS.find(t => t.name === name).annotations.readOnlyHint).toBe(true);
+    for (const name of ['get_personal_records', 'get_achievements']) expect(ZENITH_MCP_TOOLS.find(t => t.name === name).annotations.readOnlyHint).toBe(true);
     for (const name of ['delete_weight_entry', 'delete_streak_protection']) expect(ZENITH_MCP_TOOLS.find(t => t.name === name).annotations.destructiveHint).toBe(true);
   });
   it('adaptador REST elimina notes mediante máscara y omisión de fields', async () => {

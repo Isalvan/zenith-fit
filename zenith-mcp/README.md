@@ -71,7 +71,6 @@ El servidor MCP ofrece 31 herramientas organizadas en 7 grupos funcionales. Las 
 | `add_streak_protection` | Escritura | Crea una protección de racha para un día específico (conviene confirmación previa del usuario ya que altera la racha y posibles penalizaciones). | `date` (obligatorio, YYYY-MM-DD), `reason` (obligatorio: `sick`, `vacation`, `personal`, `other`), `notes` (opcional, hasta 500 caracteres). |
 | `update_streak_protection` | Escritura | Edita el motivo o notas de una protección de racha existente (conviene confirmación previa del usuario; omitir `notes` o enviarlo vacío las elimina). | `date` (obligatorio, YYYY-MM-DD), `reason` (obligatorio: `sick`, `vacation`, `personal`, `other`), `notes` (opcional), `expectedUpdatedAt` (opcional). |
 | `delete_streak_protection` | Escritura | Borra una protección de racha y devuelve su copia completa previa confirmación del usuario (altera la racha y las penalizaciones). | `date` (obligatorio, YYYY-MM-DD), `expectedUpdatedAt` (opcional). |
-| `get_penalty_status` | Lectura | Consulta el estado de penalizaciones, el balance semanal y los últimos días evaluados por el worker (solo lectura; nunca escribe penalizaciones). | `limit` (opcional, 1..180, default 180). |
 
 ### Récords y logros
 

@@ -418,7 +418,6 @@ export class ZenithMcpService {
       case 'update_streak_protection':
       case 'delete_streak_protection':
         return callBodyTool(this.db, name, args, userId);
-      case 'get_penalty_status':
       case 'get_personal_records':
       case 'get_achievements':
         return callStatusTool(this.db, name, args, userId);
