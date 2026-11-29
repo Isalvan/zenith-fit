@@ -65,16 +65,14 @@ El servidor MCP ofrece herramientas organizadas en 7 grupos funcionales y el pro
 | `get_user_profile` | Lectura | Obtiene el perfil físico del usuario (edad calculada, peso báscula vs peso ajustes, altura, disponibilidad, lesiones y objetivos). | Ninguno. |
 | `update_user_profile` | Escritura | Edita datos físicos y de entrenamiento del perfil (al enviar `availableDays` se debe enviar también `weeklyTarget` igual a su longitud). | `expectedUpdatedAt` (opcional), `height`, `weight`, `targetWeight`, `birthDate`, `goal` (`''`, `Hipertrofia`, `Fuerza`, `Perdida de Grasa`, `Mantenimiento`, `Rendimiento`), `availableDays` (array de enteros 0..6), `weeklyTarget` (0..7), `injuries`, `description`, `effortScale` (`RPE`, `RIR`), `unit`. |
 
-### Racha y penalización
+### Racha
 
 | Herramienta | Tipo | Para qué sirve | Parámetros principales |
 |---|---|---|---|
 | `get_streak_protections` | Lectura | Obtiene el estado de la racha canónica actual y los días protegidos activos justificados (enfermedad, viajes, descanso). | Ninguno. |
-| `add_streak_protection` | Escritura | Crea una entrada por día en un rango inclusivo de hasta 31 días, atómicamente y con timestamps del servidor; si alguna existe devuelve 409 sin altas parciales. Conviene confirmar porque afecta a racha y multas. Ante lesión, propone adaptar las rutinas y confirma antes de cambiarlas. | `date` (inicio obligatorio, YYYY-MM-DD), `endDate` (opcional; default `date`), `reason` (`sick`, `vacation`, `personal`, `other`, `injury`), `zone` (opcional, solo lesión, 1..100 caracteres), `notes` (opcional, hasta 500 caracteres). |
+| `add_streak_protection` | Escritura | Crea una entrada por día en un rango inclusivo de hasta 31 días, atómicamente y con timestamps del servidor; si alguna existe devuelve 409 sin altas parciales. Conviene confirmar porque afecta a la racha. Ante lesión, propone adaptar las rutinas y confirma antes de cambiarlas. | `date` (inicio obligatorio, YYYY-MM-DD), `endDate` (opcional; default `date`), `reason` (`sick`, `vacation`, `personal`, `other`, `injury`), `zone` (opcional, solo lesión, 1..100 caracteres), `notes` (opcional, hasta 500 caracteres). |
 | `update_streak_protection` | Escritura | Edita el motivo, notas o zona; omitir `notes` o `zone` los elimina. Ante lesión, propone adaptar las rutinas afectadas y confirma antes de cambiarlas. | `date` y `reason` obligatorios, `zone` (opcional, solo `injury`, 1..100 caracteres), `notes` (opcional), `expectedUpdatedAt` (opcional). |
-| `delete_streak_protection` | Escritura | Borra una protección de racha y devuelve su copia completa previa confirmación del usuario (altera la racha y las penalizaciones). | `date` (obligatorio, YYYY-MM-DD), `expectedUpdatedAt` (opcional). |
-| `get_penalty_status` | Lectura | Consulta el estado de penalizaciones, el balance semanal y los últimos días evaluados por el worker (solo lectura; nunca escribe penalizaciones). | `limit` (opcional, 1..180, default 180). |
-| `get_penalty_forecast` | Lectura | Previsión de la semana actual: fechas programadas, cubiertas por entreno/protección, pendientes, días restantes, déficit inevitable e importe en juego. Respeta `startDate` alineada al lunes, `weeksCount` y `manualActiveWeek`. Usa `nextPenaltyAmount` si existe; si falta, multa base × `currentMultiplier` disponible (o base sola). Expone gracia y semanas limpias si el worker las publica, o `null` si se desconocen. | Ninguno. |
+| `delete_streak_protection` | Escritura | Borra una protección de racha y devuelve su copia completa previa confirmación del usuario (altera la racha). | `date` (obligatorio, YYYY-MM-DD), `expectedUpdatedAt` (opcional). |
 
 ### Récords y logros
 
@@ -85,9 +83,7 @@ El servidor MCP ofrece herramientas organizadas en 7 grupos funcionales y el pro
 
 ## Calendario, resultados y prompts
 
-Las consultas nuevas usan `date ?? createdAt` como fecha efectiva, Europe/Madrid y semanas de lunes a domingo, incluidos los cambios de hora. Recorren el historial propio completo sin restringir por `createdAt`; `get_muscle_volume` devuelve también semanas vacías. Las respuestas MCP contienen `structuredContent` y las tres consultas están anotadas con `readOnlyHint: true`.
-
-En la previsión, `scheduledDays` y `pendingDays` describen asignaciones por fecha; `pendingCount` es el saldo de cuota flexible calculado como la app (sesiones de fuerza y protecciones de la semana), por lo que no tiene por qué coincidir con la longitud de `pendingDays`. El cardio no cubre cuota. `amountAtRisk` es saldo pendiente × importe unitario; los días de gracia se informan por separado, sin inventar reglas si el worker no los publica. Se expone `strict` cuando el worker usa el modo estricto, con sus plazos. La previsión no ejecuta ni altera multas.
+Las consultas nuevas usan `date ?? createdAt` como fecha efectiva, Europe/Madrid y semanas de lunes a domingo, incluidos los cambios de hora. Recorren el historial propio completo sin restringir por `createdAt`; `get_muscle_volume` devuelve también semanas vacías. Las respuestas MCP contienen `structuredContent` y las dos consultas están anotadas con `readOnlyHint: true`.
 
 `prompts/list` anuncia `disenar_mesociclo` y `prompts/get` lo recupera sin argumentos. Guía la lectura de volumen, duración/frecuencia reales, perfil, protecciones y plan; propone un bloque de 4 a 6 semanas con progresión y descarga final. Exige confirmación del usuario antes de usar las herramientas existentes de rutinas y plan para guardarlo.
 

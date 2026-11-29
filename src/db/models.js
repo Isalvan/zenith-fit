@@ -121,19 +121,6 @@
  * - createdAt: timestamp
  * - updatedAt: timestamp
  *
- * Penalty Status Collection (espejo del worker, solo lectura del cliente):
- * Path: penalty_status/{uid}
- * - userId: string, evaluatedAt: timestamp, updatedAt: timestamp
- * - timezone: string, penaltyAmount: number, currency: 'EUR', flexibleWeekly: boolean
- * - planEffectiveFrom: string (YYYY-MM-DD)
- * - lastRun: { ok: boolean, at: timestamp, message: string|null,
- *     counts: { completed: number, protected: number, penalized: number, refunded: number } }
- * Path: penalty_status/{uid}/days/{YYYY-MM-DD}
- * - date: string, status: 'MULTADO' | 'COMPLETADO' | 'PROTEGIDO'
- * - amount: number, refundedAmount: number|null, reason: string|null
- * - workoutId: string|null, updatedAt: timestamp
- * - PROTEGIDO con refundedAmount > 0 indica una multa revertida.
- *
  * Streak Protections Collection (subcollection per user):
  * Path: streak_protections/{uid}/entries/{YYYY-MM-DD}
  * - id: string (YYYY-MM-DD, matches date and doc id)
@@ -154,6 +141,5 @@ export const COLLECTIONS = {
   WORKOUTS: 'workouts',
   WEIGHT_LOGS: 'weight_logs',
   STREAK_PROTECTIONS: 'streak_protections',
-  PENALTY_STATUS: 'penalty_status',
   MCP_TOKENS: 'mcp_tokens'
 };

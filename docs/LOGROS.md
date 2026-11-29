@@ -2,7 +2,7 @@
 
 > **Estado:** Propuesta de diseño para revisión del usuario antes de implementación.  
 > **Ámbito:** Uso personal exclusivo (un único atleta, sin rankings sociales ni comparativas).  
-> **Cálculo:** 100% determinista, calculado directamente desde el historial de datos persistidos en Firestore (`workouts`, `weight_logs`, `penalty_status`, `streak_protections`, `weekly_plans`).  
+> **Cálculo:** 100% determinista, calculado directamente desde el historial de datos persistidos en Firestore (`workouts`, `weight_logs`, `streak_protections`, `weekly_plans`).  
 > **Filosofía:** Récords inmutables y trazables; ningún contador se reinicia arbitrariamente en caché ni se apoya en datos simulados.
 
 ---
@@ -20,24 +20,23 @@
 
 ---
 
-## 2. Catálogo de Logros (37 Logros por Familias)
+## 2. Catálogo de Logros (33 Logros por Familias)
 
 ```mermaid
 graph TD
     subgraph Familias de Logros
-        F1[1. Constancia y Hábitos - 6]
+        F1[1. Constancia y Hábitos - 7]
         F2[2. Fuerza por Ejercicio - 7]
         F3[3. Volumen y Carga - 5]
         F4[4. Cardio y Resistencia - 5]
-        F5[5. Multas y Finanzas - 5]
-        F6[6. Récords PRs - 4]
-        F7[7. Curiosos y Secretos - 5]
+        F5[5. Récords PRs - 4]
+        F6[6. Curiosos y Secretos - 5]
     end
 ```
 
 ---
 
-### Familia 1: Constancia y Hábitos (6 logros)
+### Familia 1: Constancia y Hábitos (7 logros)
 
 #### 1. `disciplina_de_acero`
 - **Nombre:** Disciplina de Acero
@@ -54,17 +53,16 @@ graph TD
 
 #### 2. `fuego_semanal`
 - **Nombre:** Fuego Semanal
-- **Descripción:** Racha histórica de semanas consecutivas cumpliendo el plan de entrenamiento sin incurrir en ninguna multa.
+- **Descripción:** Racha histórica de semanas consecutivas cumpliendo el plan de entrenamiento.
 - **Niveles:**
   - **I (Bronce):** 4 semanas consecutivas (1 mes invicto)
   - **II (Plata):** 12 semanas consecutivas (1 trimestre invicto)
   - **III (Oro):** 26 semanas consecutivas (medio año invicto)
   - **IV (Zenith):** 52 semanas consecutivas (1 año completo invicto)
 - **Cómo se calcula:**
-  - Se analizan las semanas naturales (lunes a domingo en `Europe/Madrid`) desde `penalty_status.planEffectiveFrom`.
-  - Para cada semana, se consulta `penalty_status/{uid}/days/{YYYY-MM-DD}`. Una semana es limpia si ningún día tiene `status === 'MULTADO'` (los días protegidos por enfermedad, vacaciones o días de gracia tienen `status === 'PROTEGIDO'` y computan como válidos).
-  - Se calcula la mayor secuencia consecutiva de semanas limpias.
-  - **Campos de `models.js`:** `penalty_status.planEffectiveFrom`, `penalty_status/{uid}/days/{YYYY-MM-DD}.status`.
+  - Semanas cerradas (lunes a domingo, `Europe/Madrid`) desde el primer entreno y el inicio del plan, con la versión del plan vigente cada lunes (sin versiones, el plan actual).
+  - Se cumple si las sesiones de fuerza más los días protegidos sin entreno alcanzan los días del plan (en descarga, la mitad redondeando hacia arriba). El cardio no cubre cuota; las semanas sin días de plan no cortan ni suman.
+  - **Datos:** `workouts`, `weekly_plans/{uid}`, `weekly_plans/{uid}/versions` y `streak_protections/{uid}/entries`.
 - **Estado de datos:** Datos existentes.
 
 #### 3. `arquitecto_del_habito`
@@ -76,10 +74,8 @@ graph TD
   - **III (Oro):** 50 semanas cumplidas
   - **IV (Zenith):** 100 semanas cumplidas
 - **Cómo se calcula:**
-  - Para cada semana del historial, se calcula el objetivo contando los días con rutina asignada en `weekly_plans` (claves `0` a `6` distintas de `null`).
-  - Se cuentan las sesiones únicas de `workouts` en esa semana según fecha efectiva (`date ?? createdAt`).
-  - Si `sesiones_realizadas >= sesiones_planeadas`, suma +1 semana al total acumulado.
-  - **Campos de `models.js`:** `weekly_plans` (`0`..`6`), `workouts.date`, `workouts.createdAt`.
+  - Semanas cerradas en las que las sesiones (fuerza o cardio) igualan o superan los días del plan vigente esa semana.
+  - **Datos:** `workouts`, `weekly_plans/{uid}`, `weekly_plans/{uid}/versions` y `streak_protections/{uid}/entries`.
 - **Estado de datos:** Datos existentes.
 
 #### 4. `madrugon_espartano`
@@ -118,9 +114,18 @@ graph TD
   - **III (Oro):** 6 semanas de descarga completadas
   - **IV (Zenith):** 12 semanas de descarga completadas
 - **Cómo se calcula:**
-  - Se cuentan las semanas auditadas donde la semana estaba formalmente catalogada como semana de descarga y el atleta cumplió el umbral reducido sin incurrir en penalizaciones.
-  - **Campos de `models.js`:** `penalty_status/{uid}/days/{YYYY-MM-DD}.status`.
+  - Semanas cerradas marcadas con `deload` en el plan vigente en las que las sesiones de fuerza alcanzan la cuota reducida (la mitad, redondeando hacia arriba). Las protecciones no sustituyen sesiones.
+  - **Datos:** `workouts`, `weekly_plans/{uid}`, `weekly_plans/{uid}/versions` y `streak_protections/{uid}/entries`.
 - **Estado de datos:** **Requiere dato nuevo:** Campo `isDeload: boolean` en la semana activa de `weekly_plans` o en un snapshot semanal de auditoría (contemplado en el punto #70 de `docs/PLAN_MEJORAS.md`).
+
+#### 7. `escudo_tactico`
+- **Nombre:** Escudo Táctico
+- **Descripción:** Días del plan cubiertos con una protección justificada (enfermedad, vacaciones, lesión…).
+- **Niveles:** 2 / 6 / 12 / 24 días.
+- **Cómo se calcula:**
+  - En cada semana cerrada, días protegidos sin entreno de fuerza que hicieron falta para llegar a la cuota del plan.
+  - **Datos:** `workouts`, `weekly_plans/{uid}`, `weekly_plans/{uid}/versions` y `streak_protections/{uid}/entries`.
+- **Estado de datos:** Datos existentes.
 
 ---
 
@@ -128,7 +133,7 @@ graph TD
 
 > **Regla de oro de fuerza:** Solo computan repeticiones completas (`reps >= 1`) ejecutadas en series de trabajo regulares o al fallo (`sets[].setType in ['R', 'F']`). Se excluyen series de calentamiento/aproximación (`'W'`).
 
-#### 7. `trono_de_banca`
+#### 8. `trono_de_banca`
 - **Nombre:** Trono de Banca
 - **Descripción:** Carga máxima levantada en Press de Banca plano con barra en serie efectiva.
 - **Niveles:**
@@ -142,7 +147,7 @@ graph TD
   - **Campos de `models.js`:** `workouts.exercises[].exerciseId`, `workouts.exercises[].name`, `workouts.exercises[].sets[].weight`, `workouts.exercises[].sets[].reps`, `workouts.exercises[].sets[].setType`.
 - **Estado de datos:** Datos existentes.
 
-#### 8. `pilar_de_la_tierra`
+#### 9. `pilar_de_la_tierra`
 - **Nombre:** Pilar de la Tierra (Sentadilla)
 - **Descripción:** Carga máxima levantada en Sentadilla trasera o delantera con barra en serie efectiva.
 - **Niveles:**
@@ -156,7 +161,7 @@ graph TD
   - **Campos de `models.js`:** `workouts.exercises[].name`, `workouts.exercises[].sets[].weight`, `workouts.exercises[].sets[].reps`, `workouts.exercises[].sets[].setType`.
 - **Estado de datos:** Datos existentes.
 
-#### 9. `levantamiento_ancestral`
+#### 10. `levantamiento_ancestral`
 - **Nombre:** Levantamiento Ancestral (Peso Muerto)
 - **Descripción:** Carga máxima levantada en Peso Muerto (convencional, sumo o rumano) en serie efectiva.
 - **Niveles:**
@@ -170,7 +175,7 @@ graph TD
   - **Campos de `models.js`:** `workouts.exercises[].name`, `workouts.exercises[].sets[].weight`, `workouts.exercises[].sets[].reps`, `workouts.exercises[].sets[].setType`.
 - **Estado de datos:** Datos existentes.
 
-#### 10. `boveda_celeste`
+#### 11. `boveda_celeste`
 - **Nombre:** Bóveda Celeste (Press Militar)
 - **Descripción:** Carga máxima en Press Militar de pie con barra (Overhead Press).
 - **Niveles:**
@@ -184,7 +189,7 @@ graph TD
   - **Campos de `models.js`:** `workouts.exercises[].name`, `workouts.exercises[].sets[].weight`, `workouts.exercises[].sets[].reps`, `workouts.exercises[].sets[].setType`.
 - **Estado de datos:** Datos existentes.
 
-#### 11. `gravedad_cero`
+#### 12. `gravedad_cero`
 - **Nombre:** Gravedad Cero (Dominadas)
 - **Descripción:** Rendimiento en dominadas en una sola serie (repeticiones con peso corporal o lastre máximo añadido).
 - **Niveles:**
@@ -201,7 +206,7 @@ graph TD
   - **Campos de `models.js`:** `workouts.exercises[].name`, `workouts.exercises[].sets[].weight`, `workouts.exercises[].sets[].reps`, `workouts.exercises[].sets[].setType`.
 - **Estado de datos:** Datos existentes.
 
-#### 12. `traccion_pesada`
+#### 13. `traccion_pesada`
 - **Nombre:** Tracción Pesada (Remo con Barra)
 - **Descripción:** Carga máxima levantada en Remo con Barra (Pendlay o 45°) en serie efectiva (`reps >= 3`).
 - **Niveles:**
@@ -215,7 +220,7 @@ graph TD
   - **Campos de `models.js`:** `workouts.exercises[].name`, `workouts.exercises[].sets[].weight`, `workouts.exercises[].sets[].reps`, `workouts.exercises[].sets[].setType`.
 - **Estado de datos:** Datos existentes.
 
-#### 13. `bastion_de_fondos`
+#### 14. `bastion_de_fondos`
 - **Nombre:** Bastión de Fondos (Dips)
 - **Descripción:** Fondos en paralelas en una sola serie efectiva (repeticiones corporales o lastre añadido).
 - **Niveles:**
@@ -233,7 +238,7 @@ graph TD
 
 ### Familia 3: Volumen y Carga de Trabajo (5 logros)
 
-#### 14. `leviatan_del_volumen`
+#### 15. `leviatan_del_volumen`
 - **Nombre:** Leviatán del Volumen
 - **Descripción:** Volumen total (tonelaje) movido en una sola sesión de fuerza.
 - **Niveles:**
@@ -247,7 +252,7 @@ graph TD
   - **Campos de `models.js`:** `workouts.totalVolume`, `workouts.exercises[].sets[].weight`, `workouts.exercises[].sets[].reps`, `workouts.exercises[].sets[].drops`.
 - **Estado de datos:** Datos existentes.
 
-#### 15. `forja_milenaria`
+#### 16. `forja_milenaria`
 - **Nombre:** Forja Milenaria
 - **Descripción:** Total de series completadas a lo largo de toda tu historia de entrenamiento en ZenithFit.
 - **Niveles:**
@@ -260,7 +265,7 @@ graph TD
   - **Campos de `models.js`:** `workouts.exercises[].sets`.
 - **Estado de datos:** Datos existentes.
 
-#### 16. `tonelaje_titanico`
+#### 17. `tonelaje_titanico`
 - **Nombre:** Tonelaje Titánico
 - **Descripción:** Volumen total acumulado de por vida en ZenithFit (en toneladas métricas).
 - **Niveles:**
@@ -273,7 +278,7 @@ graph TD
   - **Campos de `models.js`:** `workouts.totalVolume` o cálculo por serie con `sets[].weight` y `sets[].reps`.
 - **Estado de datos:** Datos existentes.
 
-#### 17. `semana_de_acero`
+#### 18. `semana_de_acero`
 - **Nombre:** Semana de Acero
 - **Descripción:** Volumen total acumulado movido en una sola semana natural (lunes a domingo).
 - **Niveles:**
@@ -287,7 +292,7 @@ graph TD
   - **Campos de `models.js`:** `workouts.date`, `workouts.createdAt`, `workouts.exercises[].sets`.
 - **Estado de datos:** Datos existentes.
 
-#### 18. `densidad_implacable`
+#### 19. `densidad_implacable`
 - **Nombre:** Densidad Implacable
 - **Descripción:** Completar una sesión de fuerza de alto volumen con un gran número de series completadas en el mismo entrenamiento.
 - **Niveles:**
@@ -305,7 +310,7 @@ graph TD
 
 ### Familia 4: Cardio y Resistencia (5 logros)
 
-#### 19. `devorador_de_asfalto`
+#### 20. `devorador_de_asfalto`
 - **Nombre:** Devorador de Asfalto
 - **Descripción:** Distancia máxima recorrida en una sola sesión de cardio.
 - **Niveles:**
@@ -319,7 +324,7 @@ graph TD
   - **Campos de `models.js`:** `workouts.sessionType`, `workouts.cardioStats.distance`.
 - **Estado de datos:** Datos existentes.
 
-#### 20. `resistencia_zenith`
+#### 21. `resistencia_zenith`
 - **Nombre:** Resistencia Zenith
 - **Descripción:** Tiempo total acumulado en sesiones de cardio en tu historial.
 - **Niveles:**
@@ -332,7 +337,7 @@ graph TD
   - **Campos de `models.js`:** `workouts.sessionType`, `workouts.cardioStats.duration`.
 - **Estado de datos:** Datos existentes.
 
-#### 21. `combustion_activa`
+#### 22. `combustion_activa`
 - **Nombre:** Combustión Activa
 - **Descripción:** Calorías quemadas en una sola sesión de cardio.
 - **Niveles:**
@@ -345,7 +350,7 @@ graph TD
   - **Campos de `models.js`:** `workouts.sessionType`, `workouts.cardioStats.calories`.
 - **Estado de datos:** Datos existentes.
 
-#### 22. `cadencia_infinita`
+#### 23. `cadencia_infinita`
 - **Nombre:** Cadencia Infinita
 - **Descripción:** Pasos totales acumulados en sesiones de cardio registradas.
 - **Niveles:**
@@ -358,7 +363,7 @@ graph TD
   - **Campos de `models.js`:** `workouts.sessionType`, `workouts.cardioStats.steps`.
 - **Estado de datos:** Datos existentes.
 
-#### 23. `zona_aerobica_prolongada`
+#### 24. `zona_aerobica_prolongada`
 - **Nombre:** Zona Aeróbica Prolongada
 - **Descripción:** Sesión de cardio sostenida de larga duración con monitorización cardíaca real.
 - **Niveles:**
@@ -373,84 +378,11 @@ graph TD
 
 ---
 
-### Familia 5: Multas y Disciplina Financiera (5 logros)
-
-> **Contexto del plan:** ZenithFit penaliza cada día de entreno incumplido con multas reales en euros auditadas por el worker diario (`penalty_status`). Además, rigen multas escalonadas (×1,2 tras semanas fallidas), recompensas de 20 € tras 4 semanas limpias y 2 días de gracia mensuales sin justificar.
-
-#### 24. `billetera_blindada`
-- **Nombre:** Billetera Blindada
-- **Descripción:** Semanas consecutivas sin generar ni un solo euro en multas.
-- **Niveles:**
-  - **I (Bronce):** 4 semanas consecutivas limpias
-  - **II (Plata):** 12 semanas consecutivas limpias
-  - **III (Oro):** 24 semanas consecutivas limpias
-  - **IV (Zenith):** 52 semanas consecutivas limpias (1 año sin multas)
-- **Cómo se calcula:**
-  - Se analizan las semanas naturales de `penalty_status/{uid}/days/{YYYY-MM-DD}`.
-  - Una semana cuenta como limpia si la suma neta de penalizaciones (`amount - (refundedAmount || 0)`) es exactamente `0 €`.
-  - Se cuenta la racha máxima de semanas consecutivas a 0 €.
-  - **Campos de `models.js`:** `penalty_status/{uid}/days/{YYYY-MM-DD}.amount`, `refundedAmount`, `status`.
-- **Estado de datos:** Datos existentes.
-
-#### 25. `capital_salvado`
-- **Nombre:** Capital Salvado
-- **Descripción:** Dinero total protegido al cumplir con los entrenamientos planificados frente a la multa fijada.
-- **Niveles:**
-  - **I (Bronce):** 100 € protegidos (10 sesiones salvadas a 10 € base)
-  - **II (Plata):** 300 € protegidos (30 sesiones salvadas)
-  - **III (Oro):** 600 € protegidos (60 sesiones salvadas)
-  - **IV (Zenith):** 1.200 € protegidos (120 sesiones salvadas)
-- **Cómo se calcula:**
-  - En `penalty_status/{uid}/days/{YYYY-MM-DD}`, se cuentan todos los días con `status === 'COMPLETADO'` o `status === 'PROTEGIDO'`.
-  - Se multiplica el conteo por el valor de la multa base del usuario (`penalty_status.penaltyAmount`, por defecto 10 €).
-  - **Campos de `models.js`:** `penalty_status.penaltyAmount`, `penalty_status/{uid}/days/{YYYY-MM-DD}.status`.
-- **Estado de datos:** Datos existentes.
-
-#### 26. `recompensa_suprema`
-- **Nombre:** Recompensa Suprema
-- **Descripción:** Recompensas de 20 € desbloqueadas por bloques de 4 semanas limpias (regla #79 de `PLAN_MEJORAS.md`).
-- **Niveles:**
-  - **I (Bronce):** 1 recompensa (20 € ganados / 4 semanas limpias)
-  - **II (Plata):** 3 recompensas (60 € ganados / 12 semanas limpias)
-  - **III (Oro):** 6 recompensas (120 € ganados / 24 semanas limpias)
-  - **IV (Zenith):** 12 recompensas (240 € ganados / 48 semanas limpias)
-- **Cómo se calcula:**
-  - Se cuentan los ciclos completados de 4 semanas consecutivas limpias según el historial de `penalty_status/{uid}/days`.
-  - **Campos de `models.js`:** `penalty_status/{uid}/days/{YYYY-MM-DD}.status`.
-- **Estado de datos:** Datos existentes derivados del historial de auditoría. *(Opcionalmente se registrará en un futuro subdocumento o array `rewards` al implementar #79).*
-
-#### 27. `escudo_tactico`
-- **Nombre:** Escudo Táctico
-- **Descripción:** Salvar días de entreno en situaciones justificadas (enfermedad, vacaciones, días de gracia) sin incurrir en penalizaciones.
-- **Niveles:**
-  - **I (Bronce):** 2 días protegidos
-  - **II (Plata):** 6 días protegidos
-  - **III (Oro):** 12 días protegidos
-  - **IV (Zenith):** 24 días protegidos
-- **Cómo se calcula:**
-  - Total de entradas en `streak_protections/{uid}/entries/{YYYY-MM-DD}` (`reason in ['sick', 'vacation', 'personal', 'other']`) que corresponden a un día del plan marcado con `status === 'PROTEGIDO'` en `penalty_status/{uid}/days`.
-  - **Campos de `models.js`:** `streak_protections/{uid}/entries/{YYYY-MM-DD}.reason`, `penalty_status/{uid}/days/{YYYY-MM-DD}.status`.
-- **Estado de datos:** Datos existentes.
-
-#### 28. `redencion_de_hierro`
-- **Nombre:** Redención de Hierro
-- **Descripción:** Cortar una racha de penalización escalonada logrando una semana limpia completa de reinicio.
-- **Niveles:**
-  - **I (Bronce):** 1 redención completada
-  - **II (Plata):** 3 redenciones completadas
-  - **III (Oro):** 5 redenciones completadas
-- **Cómo se calcula:**
-  - Se identifica en `penalty_status/{uid}/days` una semana que finalizó con `status === 'MULTADO'`, seguida inmediatamente por una semana donde todas las sesiones planificadas fueron cumplidas (`COMPLETADO` o `PROTEGIDO`) con 0 € de multa, devolviendo la multa escalonada a su base según la regla #77 de `PLAN_MEJORAS.md`.
-  - **Campos de `models.js`:** `penalty_status/{uid}/days/{YYYY-MM-DD}.status`, `date`.
-- **Estado de datos:** Datos existentes.
-
----
-
-### Familia 6: Récords Personales (PRs) y Superación (4 logros)
+### Familia 5: Récords Personales (PRs) y Superación (4 logros)
 
 > **Cálculo de PRs:** Tras descartar la colección estática `personalBests` (decisión #27 de `PLAN_MEJORAS.md`), los PRs se determinan procesando cronológicamente el historial completo de entrenamientos.
 
-#### 29. `cazador_de_records`
+#### 25. `cazador_de_records`
 - **Nombre:** Cazador de Récords
 - **Descripción:** Total de récords personales superados a lo largo de tu trayectoria en cualquier ejercicio.
 - **Niveles:**
@@ -465,7 +397,7 @@ graph TD
   - **Campos de `models.js`:** `workouts.date`, `workouts.createdAt`, `workouts.exercises[].exerciseId`, `workouts.exercises[].name`, `workouts.exercises[].sets[].weight`, `workouts.exercises[].sets[].reps`, `workouts.exercises[].sets[].setType`.
 - **Estado de datos:** Datos existentes.
 
-#### 30. `tormenta_de_prs`
+#### 26. `tormenta_de_prs`
 - **Nombre:** Tormenta de PRs
 - **Descripción:** Batir múltiples marcas personales en una única sesión de entrenamiento.
 - **Niveles:**
@@ -479,7 +411,7 @@ graph TD
   - **Campos de `models.js`:** `workouts.id`, `workouts.exercises[].sets`.
 - **Estado de datos:** Datos existentes.
 
-#### 31. `progresion_exponencial`
+#### 27. `progresion_exponencial`
 - **Nombre:** Progresión Exponencial
 - **Descripción:** Incrementar tu 1RM estimado en un ejercicio básico en al menos un porcentaje notable respecto a tu primera sesión registrada.
 - **Niveles:**
@@ -495,7 +427,7 @@ graph TD
   - **Campos de `models.js`:** `workouts.date`, `workouts.exercises[].name`, `workouts.exercises[].sets[].weight`, `workouts.exercises[].sets[].reps`, `workouts.exercises[].sets[].setType`.
 - **Estado de datos:** Datos existentes.
 
-#### 32. `fuerza_relativa_titan`
+#### 28. `fuerza_relativa_titan`
 - **Nombre:** Fuerza Relativa Titán
 - **Descripción:** Carga levantada en un ejercicio básico en proporción directa a tu peso corporal (Peso levantado ÷ Peso corporal).
 - **Niveles:**
@@ -511,9 +443,9 @@ graph TD
 
 ---
 
-### Familia 7: Curiosos y Secretos (5 logros)
+### Familia 6: Curiosos y Secretos (5 logros)
 
-#### 33. `guardia_nocturna`
+#### 29. `guardia_nocturna`
 - **Nombre:** Guardia Nocturna
 - **Descripción:** Entrenamientos de fuerza o cardio iniciados y registrados a altas horas de la noche (a partir de las 21:00).
 - **Niveles:**
@@ -527,7 +459,7 @@ graph TD
   - **Campos de `models.js`:** `workouts.startTime`, `workouts.date`.
 - **Estado de datos:** Datos existentes.
 
-#### 34. `guerrero_del_fin_de_semana`
+#### 30. `guerrero_del_fin_de_semana`
 - **Nombre:** Guerrero del Fin de Semana
 - **Descripción:** Entrenamientos completados durante el fin de semana (sábado o domingo).
 - **Niveles:**
@@ -541,7 +473,7 @@ graph TD
   - **Campos de `models.js`:** `workouts.date`, `workouts.createdAt`.
 - **Estado de datos:** Datos existentes.
 
-#### 35. `vacio_muscular`
+#### 31. `vacio_muscular`
 - **Nombre:** Vacío Muscular (Dropset Extremo)
 - **Descripción:** Serie llevada al límite absoluto mediante dropsets profundos con múltiples bajadas de carga consecutivas.
 - **Niveles:**
@@ -556,7 +488,7 @@ graph TD
   - **Campos de `models.js`:** `workouts.exercises[].sets[].setKind`, `workouts.exercises[].sets[].drops`.
 - **Estado de datos:** Datos existentes.
 
-#### 36. `al_limite_del_fallo`
+#### 32. `al_limite_del_fallo`
 - **Nombre:** Al Límite del Fallo
 - **Descripción:** Series efectivas llevadas al fallo muscular absoluto registradas formalmente como tipo `'F'` o RPE 10.
 - **Niveles:**
@@ -569,7 +501,7 @@ graph TD
   - **Campos de `models.js`:** `workouts.exercises[].sets[].setType`, `workouts.exercises[].sets[].rpe`.
 - **Estado de datos:** Datos existentes.
 
-#### 37. `sesion_relampago`
+#### 33. `sesion_relampago`
 - **Nombre:** Sesión Relámpago
 - **Descripción:** Completar una sesión de fuerza de alta intensidad con al menos 12 series efectivas en menos de 45 minutos de tiempo total.
 - **Niveles:**
@@ -594,7 +526,8 @@ graph TD
 | `arquitecto_del_habito` | Arquitecto del Hábito | Constancia | 10 / 25 / 50 / 100 semanas | Existente |
 | `madrugon_espartano` | Madrugón Espartano | Constancia | 5 / 20 / 50 / 100 sesiones | Existente |
 | `bascula_implacable` | Báscula Implacable | Constancia | 7 / 30 / 90 / 180 días | Existente |
-| `maestro_de_la_descarga` | Maestro de la Descarga | Constancia | 1 / 3 / 6 / 12 semanas | **Requiere dato nuevo (`isDeload`)** |
+| `maestro_de_la_descarga` | Maestro de la Descarga | Constancia | 1 / 3 / 6 / 12 semanas | Existente |
+| `escudo_tactico` | Escudo Táctico | Constancia | 2 / 6 / 12 / 24 días | Existente |
 | `trono_de_banca` | Trono de Banca | Fuerza Básicos | 70 / 90 / 110 / 130 kg | Existente |
 | `pilar_de_la_tierra` | Pilar de la Tierra | Fuerza Básicos | 90 / 120 / 150 / 180 kg | Existente |
 | `levantamiento_ancestral` | Levantamiento Ancestral | Fuerza Básicos | 110 / 140 / 180 / 220 kg | Existente |
@@ -612,11 +545,6 @@ graph TD
 | `combustion_activa` | Combustión Activa | Cardio | 300 / 600 / 1.000 / 1.500 kcal | Existente |
 | `cadencia_infinita` | Cadencia Infinita | Cardio | 50k / 200k / 500k / 1M pasos | Existente |
 | `zona_aerobica_prolongada` | Zona Aeróbica Prolongada | Cardio | 45 / 75 / 105 / 150 min (bpm >= 110) | Existente |
-| `billetera_blindada` | Billetera Blindada | Finanzas/Multas | 4 / 12 / 24 / 52 semanas | Existente |
-| `capital_salvado` | Capital Salvado | Finanzas/Multas | 100 / 300 / 600 / 1.200 € | Existente |
-| `recompensa_suprema` | Recompensa Suprema | Finanzas/Multas | 1 / 3 / 6 / 12 recompensas (20-240 €) | Existente |
-| `escudo_tactico` | Escudo Táctico | Finanzas/Multas | 2 / 6 / 12 / 24 días | Existente |
-| `redencion_de_hierro` | Redención de Hierro | Finanzas/Multas | 1 / 3 / 5 redenciones | Existente |
 | `cazador_de_records` | Cazador de Récords | PRs | 5 / 25 / 75 / 150 PRs | Existente |
 | `tormenta_de_prs` | Tormenta de PRs | PRs | 2 / 3 / 4 / 5 PRs/sesión | Existente |
 | `progresion_exponencial` | Progresión Exponencial | PRs | +15% / +30% / +50% / +75% 1RM | Existente |
@@ -641,7 +569,7 @@ graph TD
     classDef apex fill:#0a0a0f,stroke:#f59e0b,stroke-width:3px,color:#fff;
 
     T1["Rama Titán: Iniciado del Hierro"]:::titan --> T2["Rama Titán: Forjador"]:::titan --> T3["Rama Titán: Coloso Zenith"]:::titan
-    G1["Rama Centinela: Guardián de Racha"]:::guardian --> G2["Rama Centinela: Inflexible"]:::guardian --> G3["Rama Centinela: Billetera de Titanio (+1 Gracia)"]:::guardian
+    G1["Rama Centinela: Guardián de Racha"]:::guardian --> G2["Rama Centinela: Inflexible"]:::guardian --> G3["Rama Centinela: Constancia de Titanio"]:::guardian
     M1["Rama Motor: Ritmo Constante"]:::motor --> M2["Rama Motor: Híbrido"]:::motor --> M3["Rama Motor: Espartano"]:::motor
 
     T3 --> APEX["Cúspide: Maestro Zenith Prime"]:::apex
@@ -664,20 +592,18 @@ Especializada en la maestría con la barra y la acumulación de tonelaje.
 
 ---
 
-### 4.2. Rama Centinela (Constancia, Finanzas y Disciplina)
-Especializada en el cumplimiento riguroso del plan semanal y la protección del dinero frente a las multas.
+### 4.2. Rama Centinela (Constancia y Disciplina)
+Especializada en el cumplimiento riguroso del plan semanal.
 
 - **Nodo G1: Guardián de la Racha**
-  - **Requisito de desbloqueo:** `fuego_semanal` (Nivel I) + `billetera_blindada` (Nivel I).
+  - **Requisito de desbloqueo:** `fuego_semanal` (Nivel I).
   - **Recompensa:** Título **«Guardián de la Racha»** + Indicador visual de llama activa en el dock inferior de navegación.
 - **Nodo G2: El Inflexible**
-  - **Requisito de desbloqueo:** `arquitecto_del_habito` (Nivel II) + `capital_salvado` (Nivel II) + `bascula_implacable` (Nivel II).
+  - **Requisito de desbloqueo:** `arquitecto_del_habito` (Nivel II) + `bascula_implacable` (Nivel II).
   - **Recompensa:** Título **«El Inflexible»** + Tema visual **«Monocromo Táctico»** (escala de grises grafito de alto contraste OLED).
-- **Nodo G3: Billetera de Titanio (Ventaja Funcional)**
-  - **Requisito de desbloqueo:** `recompensa_suprema` (Nivel II) + `billetera_blindada` (Nivel III) + `fuego_semanal` (Nivel III).
-  - **Recompensa:** 
-    1. **+1 Día de Gracia extra al mes como máximo** (pasando de los 2 días base de la regla #84 a un tope estricto de 3 días mensuales no acumulables).
-    2. Título supremo de disciplina: **«Billetera de Titanio»**.
+- **Nodo G3: Constancia de Titanio**
+  - **Requisito de desbloqueo:** nodo G2 + `fuego_semanal` (Nivel III).
+  - **Recompensa:** Título **«Constancia de Titanio»**.
 
 ---
 

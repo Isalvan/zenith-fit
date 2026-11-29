@@ -5,11 +5,10 @@ import { ACHIEVEMENTS, PENDING_ACHIEVEMENTS } from '../catalog';
 
 // Ids de la matriz resumen de docs/LOGROS.md (sección 3)
 const DOC_IDS = [
-  'disciplina_de_acero', 'fuego_semanal', 'arquitecto_del_habito', 'madrugon_espartano', 'bascula_implacable', 'maestro_de_la_descarga',
+  'disciplina_de_acero', 'fuego_semanal', 'arquitecto_del_habito', 'madrugon_espartano', 'bascula_implacable', 'maestro_de_la_descarga', 'escudo_tactico',
   'trono_de_banca', 'pilar_de_la_tierra', 'levantamiento_ancestral', 'boveda_celeste', 'gravedad_cero', 'traccion_pesada', 'bastion_de_fondos',
   'leviatan_del_volumen', 'forja_milenaria', 'tonelaje_titanico', 'semana_de_acero', 'densidad_implacable',
   'devorador_de_asfalto', 'resistencia_zenith', 'combustion_activa', 'cadencia_infinita', 'zona_aerobica_prolongada',
-  'billetera_blindada', 'capital_salvado', 'recompensa_suprema', 'escudo_tactico', 'redencion_de_hierro',
   'cazador_de_records', 'tormenta_de_prs', 'progresion_exponencial', 'fuerza_relativa_titan',
   'guardia_nocturna', 'guerrero_del_fin_de_semana', 'vacio_muscular', 'al_limite_del_fallo', 'sesion_relampago',
 ];
@@ -29,14 +28,14 @@ const pending = PENDING_ACHIEVEMENTS.map((a) => a.id);
 
 describe('catálogo frente a docs/LOGROS.md', () => {
   it('cada id del documento está implementado o marcado como pendiente, sin solaparse', () => {
-    expect(DOC_IDS).toHaveLength(37);
+    expect(DOC_IDS).toHaveLength(33);
     DOC_IDS.forEach((id) => expect(implemented.includes(id) !== pending.includes(id), id).toBe(true));
     expect([...implemented, ...pending].sort()).toEqual([...DOC_IDS].sort());
     expect(new Set(implemented).size).toBe(implemented.length);
   });
 
-  it('tiene 37 implementados sin pendientes', () => {
-    expect(implemented).toHaveLength(37);
+  it('tiene 33 implementados sin pendientes', () => {
+    expect(implemented).toHaveLength(33);
     expect(pending).toEqual([]);
   });
 

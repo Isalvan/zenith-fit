@@ -23,31 +23,6 @@ describe('Fase 2-B', () => {
   });
   afterEach(() => vi.useRealTimers());
 
-  it('previsión: ciclo alineado al lunes, cambio de hora y fecha efectiva', async () => {
-    fake.set('weekly_plans/u1', { weeksCount: 2, startDate: '2026-10-14', weeks: { 0: { 2: 'r' }, 1: { 1: 'r', 3: 'r', 5: 'r', 0: 'r' } } });
-    fake.set('penalty_status/u1', { penaltyAmount: 10, currentMultiplier: 2, nextPenaltyAmount: 25, graceDaysLeftThisMonth: 1, cleanWeeksStreak: 3 });
-    fake.set('streak_protections/u1/entries/2026-10-21', { date: '2026-10-21', reason: 'injury' });
-    putWorkout('late', { date: '2026-10-19T10:00:00Z' });
-    putWorkout('old', { date: '2026-10-11T10:00:00Z', createdAt: '2026-10-25T10:00:00Z' });
-    putWorkout('cardio', { sessionType: 'cardio' });
-    const result = (await call('get_penalty_forecast')).structured;
-    expect(result).toMatchObject({ weekStart: '2026-10-19', weekEnd: '2026-10-25', activeCycleWeek: 1,
-      scheduledCount: 4, workoutsCount: 1, protectionsCount: 1, pendingCount: 2, daysLeft: 1,
-      deficit: 1, inevitableDeficit: true, amountAtRisk: 50, graceDaysLeftThisMonth: 1, cleanWeeksStreak: 3 });
-    expect(result.scheduledDays).toEqual(['2026-10-19', '2026-10-21', '2026-10-23', '2026-10-25']);
-    expect(result.pendingDays).toEqual(['2026-10-23', '2026-10-25']);
-    expect(fake.paths().filter(p => p.startsWith('penalty_status'))).toHaveLength(1);
-  });
-
-  it('previsión: estado antiguo, sin estado y selección manual de semana', async () => {
-    expect((await call('get_penalty_forecast')).structured).toMatchObject({ configured: false, amountAtRisk: null, graceDaysLeftThisMonth: null });
-    fake.set('penalty_status/u1', { penaltyAmount: 7 });
-    fake.set('weekly_plans/u1', { weeksCount: 2, startDate: '2026-10-14', manualActiveWeek: 0, weeks: { 0: { 1: 'r', 2: 'r', 3: 'r' }, 1: {} } });
-    expect((await call('get_penalty_forecast')).structured).toMatchObject({ scheduledCount: 3, amountAtRisk: 21, currentMultiplier: null, cleanWeeksStreak: null });
-    fake.set('penalty_status/u1', { penaltyAmount: 7, currentMultiplier: 2 });
-    expect((await call('get_penalty_forecast')).structured.amountAtRisk).toBe(42);
-  });
-
   it('volumen: excluye W, cuenta dropset una vez y resuelve músculos', async () => {
     fake.set('custom_exercises/custom', { userId: 'u1', exerciseId: 'custom-id', name: 'Remo único', muscle: 'ESPALDA' });
     putWorkout('late', { date: '2026-10-25T23:30:00+01:00', exercises: [
@@ -142,7 +117,8 @@ describe('Fase 2-B', () => {
       const prompt = await client.getPrompt({ name: 'disenar_mesociclo' });
       for (const expected of ['get_muscle_volume', 'get_fitness_history', 'get_weekly_plan', 'descarga', 'confirma', 'update_weekly_plan']) expect(prompt.messages[0].content.text).toContain(expected);
       await expect(client.getPrompt({ name: 'missing' })).rejects.toThrow();
-      for (const name of ['get_penalty_forecast', 'get_muscle_volume', 'find_sets']) {
+      expect(ZENITH_MCP_TOOLS.some(t => t.name.includes('penalty'))).toBe(false);
+      for (const name of ['get_muscle_volume', 'find_sets']) {
         expect(ZENITH_MCP_TOOLS.find(t => t.name === name).annotations.readOnlyHint).toBe(true);
         const result = await client.callTool({ name, arguments: name === 'find_sets' ? { exercise: 'press' } : {} });
         expect(result.structuredContent).toBeDefined();

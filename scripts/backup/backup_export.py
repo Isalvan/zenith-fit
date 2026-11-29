@@ -8,9 +8,6 @@ from pathlib import Path
 import firebase_admin
 from firebase_admin import credentials, firestore
 
-from src.config import load_config
-from src.firebase_client import _get_credential
-
 BACKUP_COLLECTIONS = (
     "workouts", "routines", "weekly_plans", "weekly_templates",
     "custom_exercises", "weight_logs", "streak_protections",
@@ -69,15 +66,19 @@ def build_backup(db, user_id, exported_at=None):
 
 
 def create_zenith_client():
-    """Inicializa solo el cliente Zenith, sin exigir credenciales de Flowt."""
-    config = load_config()
-    credential = _get_credential(config.get("zenith_key_path"), "ZENITH_SERVICE_ACCOUNT_JSON")
-    if not credential:
-        raise RuntimeError("Falta configurar la credencial de ZenithFit.")
+    """Cliente de Firestore con la credencial de ZENITH_SERVICE_ACCOUNT_JSON."""
+    raw = os.getenv("ZENITH_SERVICE_ACCOUNT_JSON", "").strip()
+    if not raw:
+        raise RuntimeError("Falta configurar ZENITH_SERVICE_ACCOUNT_JSON.")
+    try:
+        info = json.loads(raw)
+    except json.JSONDecodeError:
+        # Sin encadenar el error: incluiría el contenido del secreto
+        raise RuntimeError("ZENITH_SERVICE_ACCOUNT_JSON no contiene un JSON válido.") from None
     try:
         app = firebase_admin.get_app("zenithfit")
     except ValueError:
-        app = firebase_admin.initialize_app(credential, name="zenithfit")
+        app = firebase_admin.initialize_app(credentials.Certificate(info), name="zenithfit")
     return firestore.client(app=app)
 
 

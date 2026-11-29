@@ -1,12 +1,10 @@
 import { sanitizeString, wrapUntrustedData } from '../utils/sanitizer.js';
 import { getEligiblePREntries, calculate1RM, getSetVolume, getSetReps } from '../utils/setMetrics.js';
 import { getExerciseGroupingKey, resolveExercise } from '../utils/exerciseResolution.js';
-import { derivePenaltyView } from '../utils/penaltyView.js';
 
 const fail = (message, statusCode = 400) => Object.assign(new Error(message), { statusCode });
 export function statusTools(securityNotice) {
   return [
-    ['get_penalty_status', 'Consulta la penalización, el estado semanal y los últimos días evaluados. Nunca escribe penalizaciones.', { limit: { type: 'integer', minimum: 1, maximum: 180, default: 180 } }],
     ['get_personal_records', 'Récords por ejercicio como Estadísticas: peso y 1RM, excluyendo calentamientos e incluyendo drops. Recorre todo el historial hasta 1000 entrenos y avisa si está incompleto.', { exercise: { type: 'string', description: 'ID canónico o parte del nombre.' }, muscle: { type: 'string' } }],
     ['get_achievements', 'Consulta logros desbloqueados y progreso con los mismos umbrales de la app. Lee las estadísticas persistidas que usa la pantalla; pueden estar pendientes de sincronización.', {}]
   ].map(([name, description, properties]) => ({ name, description: description + securityNotice,
@@ -102,19 +100,6 @@ export async function callStatusTool(db, name, args, userId) {
     const records = personalRecords(workouts).filter(r => (!args.exercise || r.exerciseId === args.exercise || r.name.toLowerCase().includes(args.exercise.toLowerCase()))
       && (!args.muscle || r.muscle.toLowerCase() === args.muscle.toLowerCase()));
     return response(truncated ? 'Récords parciales: alcanzado el límite de 1000 entrenos.' : 'Récords de todo el historial.', { records, workoutsScanned: workouts.length, truncated });
-  }
-  if (name === 'get_penalty_status') {
-    if (args.limit !== undefined && (!Number.isInteger(args.limit) || args.limit < 1 || args.limit > 180)) throw fail('limit debe ser un entero entre 1 y 180.');
-    const [status, days, weeklyPlan, protections, loaded] = await Promise.all([
-      db.getDocument(`penalty_status/${userId}`),
-      db.runQuery({ parent: `penalty_status/${userId}`, collectionId: 'days', orderBy: [{ field: { fieldPath: 'date' }, direction: 'DESCENDING' }], limit: args.limit ?? 180 }),
-      db.getDocument(`weekly_plans/${userId}`),
-      db.runQuery({ parent: `streak_protections/${userId}`, collectionId: 'entries', orderBy: [{ field: { fieldPath: 'date' }, direction: 'DESCENDING' }], limit: 1000 }),
-      history(db, userId)
-    ]);
-    const normalizedDays = days.map(day => ({ ...day, date: day.date || day.id }));
-    const view = derivePenaltyView({ status, days: normalizedDays, weeklyPlan, protections, workouts: loaded.workouts });
-    return response('Estado de penalización (solo lectura).', { status, days: normalizedDays, view, historyLimit: args.limit ?? 180, workoutsTruncated: loaded.truncated });
   }
   throw fail('Herramienta desconocida.');
 }

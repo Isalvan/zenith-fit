@@ -2,7 +2,6 @@ import { describe, expect, it } from 'vitest';
 import { toMadridDateId, madridDayOfWeek, startOfWeekMondayId, addDaysToDateId, daysBetweenDateIds, nextMadridMidnight } from '../dateUtils';
 import { calculateCanonicalStreak } from '../streakCalculator';
 import { calculate1RM } from '../setMetrics';
-import { derivePenaltyView } from '../penaltyView';
 import { getCurrentCycleWeek, getAssignedRoutineIdForDate } from '../routineUtils';
 
 describe('calendario y métricas en Madrid', () => {
@@ -51,15 +50,6 @@ describe('calendario y métricas en Madrid', () => {
             workouts: [{ date: '2026-07-06' }], weeklyTarget: 1,
             referenceDate: new Date('2026-07-06T12:00:00Z')
         })).toBe(1);
-    });
-
-    it('el panel de penalización cuenta la fecha efectiva en Madrid', () => {
-        const view = derivePenaltyView({
-            now: new Date('2026-07-06T12:00:00Z'),
-            workouts: [{ date: '2026-07-05T23:30:00Z', createdAt: new Date('2026-07-01T12:00:00Z') }]
-        });
-        expect(view.week.startId).toBe('2026-07-06');
-        expect(view.week.done).toBe(1);
     });
 
     it('conserva un decimal en el 1RM y el peso exacto con una repetición', () => {

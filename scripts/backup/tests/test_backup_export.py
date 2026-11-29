@@ -1,8 +1,10 @@
 import json
 from datetime import datetime, timezone
 
-from backup_export import BACKUP_COLLECTIONS, build_backup
-from tests.fake_firestore import FakeFirestoreDB
+import pytest
+
+from backup_export import BACKUP_COLLECTIONS, build_backup, create_zenith_client
+from fake_firestore import FakeFirestoreDB
 
 
 def test_backup_matches_app_format_and_scopes_records_to_user():
@@ -30,3 +32,12 @@ def test_backup_matches_app_format_and_scopes_records_to_user():
     assert encoded["collections"]["weight_logs"][0]["id"] == "2026-10-18"
     assert len(encoded["collections"]["streak_protections"]) == 1
     assert all(not docs for name, docs in encoded["collections"].items() if name not in {"workouts", "weekly_plans", "weight_logs", "streak_protections"})
+
+
+@pytest.mark.parametrize("value", ["", "{no-es-json"])
+def test_client_requires_valid_credential_without_leaking_it(monkeypatch, value):
+    monkeypatch.setenv("ZENITH_SERVICE_ACCOUNT_JSON", value)
+    with pytest.raises(RuntimeError) as error:
+        create_zenith_client()
+    assert "no-es-json" not in str(error.value)
+    assert error.value.__suppress_context__ or error.value.__context__ is None

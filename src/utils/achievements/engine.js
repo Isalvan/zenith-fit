@@ -2,12 +2,12 @@
 // No guarda contadores: con los mismos datos y el mismo `now` devuelve siempre lo mismo.
 import { calculate1RM, getSetVolume } from '../setMetrics';
 import { normalizeExerciseString } from '../exerciseResolution';
+import { getAssignedRoutineIdForDate, getCurrentCycleWeek, normalizeWeeklyPlan } from '../routineUtils';
+import { BASELINE_MONDAY } from '../weeklyPlanVersions';
 import { ACHIEVEMENTS, ACHIEVEMENTS_BY_ID, LEVELS, TREE_NODES } from './catalog';
 
 const TIME_ZONE = 'Europe/Madrid';
 const DAY_MS = 86400000;
-const DEFAULT_PENALTY = 10;
-const REWARD_AMOUNT = 20;
 
 // --- Calendario (Europe/Madrid, semanas de lunes a domingo) ---
 const madridFormatter = new Intl.DateTimeFormat('en-CA', {
@@ -371,37 +371,61 @@ const weightStreakMetric = (weightLogs) => {
   return { value, timeline };
 };
 
-// --- Multas: semanas cerradas a partir de penalty_status/{uid}/days ---
-const PROTECTED_STATUSES = ['PROTEGIDO', 'GRACIA'];
-const KNOWN_STATUSES = ['MULTADO', 'COMPLETADO', ...PROTECTED_STATUSES];
-
-const prepareWeeks = (penaltyDays, penaltyAmount, todayId) => {
-  const byWeek = new Map();
-  (Array.isArray(penaltyDays) ? penaltyDays : []).forEach((day) => {
-    const id = isDayId(day?.date) ? day.date : isDayId(day?.id) ? day.id : null;
-    if (!id || !KNOWN_STATUSES.includes(day.status)) return;
-    const weekId = mondayOf(id);
-    if (!byWeek.has(weekId)) byWeek.set(weekId, []);
-    byWeek.get(weekId).push({ ...day, date: id });
-  });
-  // Una semana está cerrada cuando el worker ya pudo auditar su domingo (plazo: lunes a medianoche)
-  return [...byWeek.entries()]
-    .filter(([weekId]) => shiftDayId(weekId, 8) <= todayId)
-    .sort(([a], [b]) => a.localeCompare(b))
-    .map(([weekId, days]) => {
-      const net = days.reduce((sum, d) => {
-        if (d.status !== 'MULTADO') return sum;
-        const amount = d.amount == null ? penaltyAmount : num(d.amount);
-        return sum + Math.max(0, amount - num(d.refundedAmount));
-      }, 0);
-      return {
-        id: weekId, sunday: shiftDayId(weekId, 6), days,
-        fined: days.some((d) => d.status === 'MULTADO'), net,
-      };
-    });
+// --- Plan: semanas cerradas según la versión del plan vigente en cada una ---
+// Sin versiones guardadas se usa el plan actual; si hay versiones, manda la última anterior o igual al lunes.
+const planResolver = (weeklyPlan, planVersions) => {
+  const withStart = (plan) => ({ ...plan, startDate: plan.startDate || BASELINE_MONDAY });
+  const versions = (Array.isArray(planVersions) ? planVersions : [])
+    .filter((v) => isDayId(v?.id) && v.weeks)
+    .map((v) => ({ id: v.id, plan: withStart(v) }))
+    .sort((a, b) => a.id.localeCompare(b.id));
+  if (versions.length > 0) return (monday) => versions.findLast((v) => v.id <= monday)?.plan ?? null;
+  return () => (weeklyPlan ? withStart(weeklyPlan) : null);
 };
 
-// Racha máxima de semanas que cumplen `isClean`; las semanas sin días del plan no cortan ni suman
+const preparePlanWeeks = ({ weeklyPlan, planVersions, protections, workouts, todayId }) => {
+  const sessions = workouts.filter((w) => w.type !== 'other');
+  if (sessions.length === 0) return [];
+  const planFor = planResolver(weeklyPlan, planVersions);
+  const strengthDays = new Set();
+  const byWeek = new Map();
+  sessions.forEach((w) => {
+    if (!byWeek.has(w.weekId)) byWeek.set(w.weekId, { total: 0, strength: 0 });
+    const count = byWeek.get(w.weekId);
+    count.total += 1;
+    // Como en la racha, el cardio no cubre la cuota del plan
+    if (w.type === 'cardio') return;
+    count.strength += 1;
+    strengthDays.add(w.dayId);
+  });
+  const protectedDays = new Set((Array.isArray(protections) ? protections : [])
+    .map((p) => (isDayId(p?.date) ? p.date : isDayId(p?.id) ? p.id : null))
+    .filter((id) => id && !strengthDays.has(id)));
+
+  const weeks = [];
+  // El historial empieza en el primer entreno; solo cuentan semanas terminadas y con días de plan
+  for (let id = [...byWeek.keys()].sort()[0]; shiftDayId(id, 7) <= todayId; id = shiftDayId(id, 7)) {
+    const plan = planFor(id);
+    const days = Array.from({ length: 7 }, (_, i) => shiftDayId(id, i));
+    // Antes de la fecha de inicio no había plan que cumplir
+    if (!plan || shiftDayId(id, 6) < plan.startDate) continue;
+    const scheduled = days.filter((day) => getAssignedRoutineIdForDate(plan, day)).length;
+    if (scheduled === 0) continue;
+    const active = plan.pendingPlan?.effectiveFrom <= id ? plan.pendingPlan.plan : plan;
+    const deload = normalizeWeeklyPlan(active).weeks[getCurrentCycleWeek(plan, id)]?.deload === true;
+    const target = deload ? Math.ceil(scheduled / 2) : scheduled;
+    const done = byWeek.get(id) || { total: 0, strength: 0 };
+    const shielded = Math.min(days.filter((day) => protectedDays.has(day)).length, Math.max(0, target - done.strength));
+    weeks.push({
+      id, sunday: days[6], scheduled, target, deload, shielded,
+      sessions: done.total, strength: done.strength,
+      completed: done.strength + shielded >= target,
+    });
+  }
+  return weeks;
+};
+
+// Racha máxima de semanas que cumplen `isClean`; las semanas sin días de plan no cortan ni suman
 const weekStreakMetric = (weeks, isClean) => {
   let run = 0;
   let value = 0;
@@ -414,57 +438,6 @@ const weekStreakMetric = (weeks, isClean) => {
     }
   });
   return { value, timeline };
-};
-
-const rewardsMetric = (weeks) => {
-  let run = 0;
-  const events = [];
-  weeks.forEach((week) => {
-    if (week.fined) {
-      run = 0;
-      return;
-    }
-    run += 1;
-    if (run === 4) {
-      events.push({ date: week.sunday, amount: 1 });
-      run = 0;
-    }
-  });
-  return timelineFromCumulative(events);
-};
-
-const redemptionMetric = (weeks) => {
-  const events = [];
-  weeks.forEach((week, index) => {
-    const next = weeks[index + 1];
-    if (!week.fined || !next || next.id !== shiftDayId(week.id, 7)) return;
-    if (next.days.every((d) => d.status !== 'MULTADO') && next.net === 0) events.push({ date: next.sunday, amount: 1 });
-  });
-  return timelineFromCumulative(events);
-};
-
-// Semanas cumplidas: entrenos de la semana ≥ días del plan auditados esa semana
-const habitMetric = (weeks, workouts) => {
-  const sessionsByWeek = new Map();
-  workouts.forEach((w) => {
-    if (w.type === 'other') return;
-    sessionsByWeek.set(w.weekId, (sessionsByWeek.get(w.weekId) || 0) + 1);
-  });
-  return timelineFromCumulative(weeks.map((week) => ({
-    date: week.sunday,
-    amount: (sessionsByWeek.get(week.id) || 0) >= week.days.length ? 1 : 0,
-  })));
-};
-
-const sortedDays = (penaltyDays, statuses) => (Array.isArray(penaltyDays) ? penaltyDays : [])
-  .map((d) => ({ ...d, date: isDayId(d?.date) ? d.date : isDayId(d?.id) ? d.id : null }))
-  .filter((d) => d.date && statuses.includes(d.status))
-  .sort((a, b) => a.date.localeCompare(b.date));
-
-// Un valor guardado por el worker solo puede subir el resultado (su fecha no se conoce)
-const withFloor = (metric, floor) => {
-  const extra = num(floor);
-  return extra > metric.value ? { ...metric, value: extra } : metric;
 };
 
 // --- Ensamblado ---
@@ -531,9 +504,7 @@ const evaluateTree = (results) => {
  * Evalúa todos los logros desde el historial completo.
  * @returns {{ achievements: Object<string, object>, list: object[], tree: object, summary: object }}
  */
-// `protections` se acepta por contrato, pero no hace falta: el día PROTEGIDO ya refleja la protección
-// aplicada (en modo flexible puede caer en otro día de la semana que la protección).
-export function evaluateAchievements({ workouts = [], weightLogs = [], penaltyStatus = null, penaltyDays = [], now } = {}) {
+export function evaluateAchievements({ workouts = [], weightLogs = [], protections = [], weeklyPlan = null, planVersions = [], now } = {}) {
   const nowDate = toDate(now) || new Date(0);
   const todayId = toMadridDateId(nowDate);
   const prepared = prepareWorkouts(workouts).filter((w) => w.dayId <= todayId);
@@ -541,20 +512,16 @@ export function evaluateAchievements({ workouts = [], weightLogs = [], penaltySt
   const cardio = prepared.filter((w) => w.type === 'cardio');
   const cardioEvents = (pick) => cardio.map((w) => ({ date: w.dayId, amount: num(pick(w.cardio)) }));
 
-  const penaltyAmount = num(penaltyStatus?.penaltyAmount) > 0 ? num(penaltyStatus.penaltyAmount) : DEFAULT_PENALTY;
-  const weeks = prepareWeeks(penaltyDays, penaltyAmount, todayId);
-  const savedDays = sortedDays(penaltyDays, ['COMPLETADO', ...PROTECTED_STATUSES]).filter((d) => d.date <= todayId);
-  const shieldDays = sortedDays(penaltyDays, PROTECTED_STATUSES).filter((d) => d.date <= todayId);
-  const rewardsFloor = Math.floor(num(penaltyStatus?.rewardsTotal) / REWARD_AMOUNT);
+  const weeks = preparePlanWeeks({ weeklyPlan, planVersions, protections, workouts: prepared, todayId });
 
   const metrics = {
     disciplina_de_acero: timelineFromCumulative(events.sessions),
-    fuego_semanal: withFloor(weekStreakMetric(weeks, (w) => !w.fined), penaltyStatus?.cleanWeeksStreak),
-    arquitecto_del_habito: habitMetric(weeks, prepared),
-    maestro_de_la_descarga: timelineFromCumulative(weeks.filter(w => !w.fined
-      && w.days.some(d => d.deload === true && num(d.weeklyTarget) > 0)
-      && w.days.filter(d => d.status === 'COMPLETADO').length >= Math.max(...w.days.map(d => num(d.weeklyTarget))))
-      .map(w => ({ date: w.sunday, amount: 1 }))),
+    fuego_semanal: weekStreakMetric(weeks, (w) => w.completed),
+    arquitecto_del_habito: timelineFromCumulative(weeks.map((w) => ({ date: w.sunday, amount: w.sessions >= w.scheduled ? 1 : 0 }))),
+    maestro_de_la_descarga: timelineFromCumulative(weeks
+      .filter((w) => w.deload && w.strength >= w.target)
+      .map((w) => ({ date: w.sunday, amount: 1 }))),
+    escudo_tactico: timelineFromCumulative(weeks.map((w) => ({ date: w.sunday, amount: w.shielded }))),
     madrugon_espartano: timelineFromCumulative(events.morning),
     bascula_implacable: weightStreakMetric(weightLogs),
     trono_de_banca: timelineFromMax(events.bench),
@@ -574,14 +541,6 @@ export function evaluateAchievements({ workouts = [], weightLogs = [], penaltySt
     combustion_activa: timelineFromMax(cardioEvents((c) => c.calories)),
     cadencia_infinita: timelineFromCumulative(cardioEvents((c) => c.steps)),
     zona_aerobica_prolongada: timelineFromMax(cardioEvents((c) => (num(c.heartRate) >= 110 ? c.duration : 0))),
-    billetera_blindada: weekStreakMetric(weeks, (w) => w.net === 0),
-    capital_salvado: withFloor(
-      timelineFromCumulative(savedDays.map((d) => ({ date: d.date, amount: penaltyAmount }))),
-      penaltyStatus?.protectedAmountYear,
-    ),
-    recompensa_suprema: withFloor(rewardsMetric(weeks), rewardsFloor),
-    escudo_tactico: timelineFromCumulative(shieldDays.map((d) => ({ date: d.date, amount: 1 }))),
-    redencion_de_hierro: redemptionMetric(weeks),
     cazador_de_records: timelineFromCumulative(events.prTotal),
     tormenta_de_prs: timelineFromMax(events.prSession),
     progresion_exponencial: timelineFromMax(events.progression),

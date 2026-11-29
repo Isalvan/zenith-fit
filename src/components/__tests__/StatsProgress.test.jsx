@@ -9,7 +9,6 @@ vi.mock('../../context/WorkoutsContext', () => ({
     useWorkouts: () => ({ workouts: mocks.workouts, loading: false })
 }));
 vi.mock('../../hooks/useWeightLog', () => ({ useWeightLog: () => ({ entries: mocks.weights, loading: false }) }));
-vi.mock('../../hooks/usePenaltyStatus', () => ({ usePenaltyStatus: () => ({ status: null, days: [], weeklyPlan: null, loading: false }) }));
 vi.mock('../../hooks/useStreakProtections', () => ({ useStreakProtections: () => ({ protections: [] }) }));
 vi.mock('../../hooks/useDashboardMetrics', () => ({ useDashboardMetrics: () => ({ metrics: { targetSessions: 3 } }) }));
 vi.mock('recharts', () => ({

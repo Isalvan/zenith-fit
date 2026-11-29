@@ -19,11 +19,6 @@ const WORKOUTS = [
     { createdAt: at('2026-09-24'), exercises: [] },
     { createdAt: at('2026-10-02'), exercises: [] }
 ];
-const PENALTY_DAYS = [
-    { date: '2026-09-09', status: 'MULTADO', amount: 10, refundedAmount: null },
-    { date: '2026-09-16', status: 'PROTEGIDO', amount: 10, refundedAmount: 10 },
-    { date: '2026-10-01', status: 'MULTADO', amount: 10 }
-];
 
 describe('meses del Wrapped', () => {
     it('solo del día 1 al 7 (Madrid) propone el mes anterior', () => {
@@ -53,9 +48,7 @@ describe('buildMonthlyWrapped', () => {
         workouts: WORKOUTS,
         monthId: '2026-09',
         now: at('2026-10-03'),
-        weeklyTarget: 1,
-        penaltyStatus: { rewardsTotal: 25 },
-        penaltyDays: PENALTY_DAYS
+        weeklyTarget: 1
     });
 
     it('cuenta sesiones, horas y tonelaje del mes (como el resto de la app, con calentamientos)', () => {
@@ -72,17 +65,15 @@ describe('buildMonthlyWrapped', () => {
         expect(wrapped.prs[0]).toMatchObject({ weight: 110, previous: 100, gain: 10, dateId: '2026-09-01' });
     });
 
-    it('calcula racha y semanas limpias (cumplidas y sin multa)', () => {
+    it('calcula racha y semanas limpias (cumplidas)', () => {
         expect(wrapped.streak.weeks.map((w) => `${w.mondayId}:${w.clean}`)).toEqual([
             '2026-08-31:true', '2026-09-07:false', '2026-09-14:false', '2026-09-21:true'
         ]);
         expect(wrapped.streak).toMatchObject({ cleanWeeks: 2, days: 1 });
     });
 
-    it('resume el dinero del mes y los acumulados si existen', () => {
-        expect(wrapped.money).toEqual({
-            configured: true, lost: 10, finedDays: 1, refunded: 10, rewardsTotal: 25, protectedAmountYear: null
-        });
+    it('ya no incluye datos de dinero', () => {
+        expect(wrapped).not.toHaveProperty('money');
     });
 
     it('compara con el mes anterior', () => {

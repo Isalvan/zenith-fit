@@ -16,19 +16,19 @@ const readList = async (ref, label) => {
   }
 };
 
-// Datos de logros que no son entrenos: pesajes, protecciones y estado de multas
+// Datos de logros que no son entrenos: pesajes, protecciones y plan semanal con sus versiones
 export async function loadAchievementExtras(uid) {
-  const statusRef = doc(db, 'penalty_status', uid);
-  const [weightLogs, protections, penaltyDays, penaltyStatus] = await Promise.all([
+  const planRef = doc(db, 'weekly_plans', uid);
+  const [weightLogs, protections, planVersions, weeklyPlan] = await Promise.all([
     readList(collection(db, 'weight_logs', uid, 'entries'), 'weight_logs'),
     readList(collection(db, 'streak_protections', uid, 'entries'), 'streak_protections'),
-    readList(collection(statusRef, 'days'), 'penalty_status/days'),
-    getDoc(statusRef).then((snap) => (snap.exists() ? snap.data() : null)).catch((err) => {
-      console.warn('Logros: no se pudo leer penalty_status', err);
+    readList(collection(planRef, 'versions'), 'weekly_plans/versions'),
+    getDoc(planRef).then((snap) => (snap.exists() ? snap.data() : null)).catch((err) => {
+      console.warn('Logros: no se pudo leer weekly_plans', err);
       return null;
     }),
   ]);
-  return { weightLogs, protections, penaltyDays, penaltyStatus };
+  return { weightLogs, protections, weeklyPlan, planVersions };
 }
 
 // Lee el mapa de vistos; `initialized` es false si aún no existe (documento antiguo o vacío)

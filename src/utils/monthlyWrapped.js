@@ -86,7 +86,6 @@ const isStrength = (w) => w?.sessionType !== 'cardio';
 const workoutVolume = (w) => (w?.exercises || []).reduce((acc, ex) => acc + getExerciseVolume(ex), 0);
 const workoutMinutes = (w) => knownSessionMinutes(w) ?? DEFAULT_SESSION_MINUTES;
 const pctChange = (current, previous) => previous > 0 ? Math.round(((current - previous) / previous) * 100) : null;
-const numeric = (value) => typeof value === 'number' && Number.isFinite(value) ? value : null;
 
 function monthTotals(workouts, monthId) {
     const { first, last } = monthBounds(monthId);
@@ -160,9 +159,7 @@ export function buildMonthlyWrapped({
     monthId,
     now = new Date(),
     protections = [],
-    weeklyTarget = 4,
-    penaltyStatus = null,
-    penaltyDays = []
+    weeklyTarget = 4
 } = {}) {
     if (!isValidMonthId(monthId)) return null;
     const list = Array.isArray(workouts) ? workouts : [];
@@ -173,28 +170,20 @@ export function buildMonthlyWrapped({
     const previousId = shiftMonthId(monthId, -1);
     const previous = monthTotals(list, previousId);
 
-    // Racha al cierre del mes y semanas limpias (cumplidas y sin multas) que caen en el mes.
+    // Racha al cierre del mes y semanas limpias (cumplidas) que caen en el mes.
     const target = Math.max(1, Number(weeklyTarget) || 4);
     const pastWorkouts = list.filter((w) => (dateIdOf(w) || '') <= referenceId);
     const streak = calculateCanonicalStreak({ workouts: pastWorkouts, protections, weeklyTarget: target, referenceDate: referenceId });
     const trainingDates = new Set(pastWorkouts.filter(isStrength).map(dateIdOf));
     const protectedDates = new Set((protections || []).map((p) => p?.date).filter((d) => d && !trainingDates.has(d)));
-    const days = Array.isArray(penaltyDays) ? penaltyDays : [];
-    const finedIds = new Set(days.filter((d) => d?.status === 'MULTADO').map((d) => d.date));
     const weeks = [];
     for (let monday = startOfWeekMondayId(first); monday <= last; monday = addDaysToDateId(monday, 7)) {
         const thursday = addDaysToDateId(monday, 3);
         const sunday = addDaysToDateId(monday, 6);
         if (thursday < first || thursday > last || sunday > referenceId) continue;
         const evaluation = evaluateWeek(monday, trainingDates, protectedDates, target, sunday);
-        const fined = [0, 1, 2, 3, 4, 5, 6].some((i) => finedIds.has(addDaysToDateId(monday, i)));
-        weeks.push({ mondayId: monday, clean: evaluation.isCompleted && !fined, sessions: evaluation.trainingDaysCount });
+        weeks.push({ mondayId: monday, clean: evaluation.isCompleted, sessions: evaluation.trainingDaysCount });
     }
-
-    // Dinero del mes y acumulados del estado de multas.
-    const monthDays = days.filter((d) => d?.date >= first && d?.date <= last);
-    const lost = monthDays.filter((d) => d.status === 'MULTADO').reduce((acc, d) => acc + (numeric(d.amount) || 0), 0);
-    const refunded = monthDays.reduce((acc, d) => acc + (numeric(d.refundedAmount) > 0 ? d.refundedAmount : 0), 0);
 
     return {
         monthId,
@@ -214,14 +203,6 @@ export function buildMonthlyWrapped({
         star: starExercise(totals.workouts),
         prs: monthPRs(list, monthId),
         streak: { days: streak, weeks, cleanWeeks: weeks.filter((w) => w.clean).length, target },
-        money: {
-            configured: !!penaltyStatus,
-            lost: Math.round(lost * 100) / 100,
-            finedDays: monthDays.filter((d) => d.status === 'MULTADO').length,
-            refunded: Math.round(refunded * 100) / 100,
-            rewardsTotal: numeric(penaltyStatus?.rewardsTotal),
-            protectedAmountYear: numeric(penaltyStatus?.protectedAmountYear)
-        },
         comparison: {
             previousMonthName: monthName(previousId),
             hasPrevious: previous.sessions > 0,

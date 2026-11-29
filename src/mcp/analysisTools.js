@@ -1,7 +1,5 @@
 import { toValidDate } from './formatter.js';
 import { toMadridDateId, startOfWeekMondayId, addDaysToDateId, isValidDateId, startOfZonedDate } from '../utils/dateUtils.js';
-import { getAssignedRoutineIdForDate, getCurrentCycleWeek } from '../utils/routineUtils.js';
-import { derivePenaltyView, countsTowardQuota } from '../utils/penaltyView.js';
 import { normalizeExerciseString, resolveExercise } from '../utils/exerciseResolution.js';
 import { getSetEntries, getSetVolume, isValidCompletedReps } from '../utils/setMetrics.js';
 import { fail, id, object, queryCustomExercises, response, toolDefinition, userText, whereUser } from './librarySupport.js';
@@ -9,7 +7,6 @@ import { fail, id, object, queryCustomExercises, response, toolDefinition, userT
 const dateSchema = { type: 'string', description: 'YYYY-MM-DD (calendario Europe/Madrid) o instante ISO con zona.' };
 export function analysisTools(notice) {
   return [
-    toolDefinition('get_penalty_forecast', 'Previsión de la semana actual en Europe/Madrid: plan, cobertura, pendientes, margen, déficit e importe. Solo consulta; no ejecuta multas. Los campos nuevos del worker pueden no estar disponibles.', {}, [], notice, true),
     toolDefinition('get_muscle_volume', 'Series efectivas y volumen kg × reps por músculo y semana de lunes a domingo. Incluye la semana actual parcial; excluye W. Un dropset cuenta como una serie y suma el volumen de sus drops.', { weeks: { type: 'integer', minimum: 1, maximum: 26, default: 4 } }, [], notice, true),
     toolDefinition('find_sets', 'Busca por nombre parcial o ID de ejercicio, sin tildes ni mayúsculas. Ordena por fecha efectiva descendente con paginación estable. Incluye entradas de drops identificadas por dropIndex.', {
       exercise: { type: 'string', minLength: 1, maxLength: 100 }, minWeight: { type: 'number', minimum: 0 }, minReps: { type: 'number', minimum: 0 },
@@ -26,7 +23,6 @@ async function workoutsFor(db, userId) {
   return workouts.filter(w => toValidDate(w.date ?? w.createdAt));
 }
 const workoutDay = w => toMadridDateId(w.date ?? w.createdAt);
-const amount = value => typeof value === 'number' && Number.isFinite(value) && value >= 0 ? value : null;
 function result(title, data) {
   const lines = Object.entries(data).flatMap(([key, value]) => Array.isArray(value)
     ? value.map(item => `${key}: ${userText(JSON.stringify(item))}`)
@@ -45,34 +41,6 @@ export async function callAnalysisTool(db, name, args, userId) {
   id(userId);
   const definition = analysisTools('').find(t => t.name === name);
   if (!definition || !object(args) || Object.keys(args).some(k => !(k in definition.inputSchema.properties))) throw fail('Argumentos no permitidos.');
-  if (name === 'get_penalty_forecast') {
-    const [status, plan, protections, workouts] = await Promise.all([
-      db.getDocument(`penalty_status/${userId}`), db.getDocument(`weekly_plans/${userId}`),
-      db.runQuery({ parent: `streak_protections/${userId}`, collectionId: 'entries' }), workoutsFor(db, userId)
-    ]);
-    const view = derivePenaltyView({ status: status ? { ...status, timezone: 'Europe/Madrid' } : null, weeklyPlan: plan, protections, workouts });
-    const today = toMadridDateId(new Date());
-    const week = view.week;
-    const days = Array.from({ length: 7 }, (_, i) => addDaysToDateId(week.startId, i));
-    const trained = new Set(workouts.filter(countsTowardQuota).map(workoutDay));
-    const protectedDays = new Set(protections.map(p => p.date));
-    const scheduledDays = days.filter(d => getAssignedRoutineIdForDate(plan, d));
-    const coveredDays = days.filter(d => trained.has(d) || protectedDays.has(d)).map(date => ({ date, workout: trained.has(date), protection: protectedDays.has(date) }));
-    const multiplier = amount(status?.currentMultiplier);
-    const baseAmount = amount(status?.penaltyAmount);
-    const nextPenaltyAmount = amount(status?.nextPenaltyAmount) ?? (baseAmount === null ? null : baseAmount * (multiplier ?? 1));
-    return result('Previsión semanal de penalización (solo lectura).', {
-      configured: view.configured, active: view.active, today, timeZone: 'Europe/Madrid', flexibleWeekly: view.flexibleWeekly,
-      weekStart: week.startId, weekEnd: week.endId, activeCycleWeek: getCurrentCycleWeek(plan), scheduledDays, coveredDays,
-      pendingDays: scheduledDays.filter(d => !trained.has(d) && !protectedDays.has(d)),
-      remainingDates: days.filter(d => d >= today), scheduledCount: week.quota, workoutsCount: week.done,
-      protectionsCount: week.protectedCount, pendingCount: week.needed, daysLeft: week.remainingDays,
-      inevitableDeficit: week.deficit > 0, deficit: week.deficit, baseAmount, currentMultiplier: multiplier,
-      nextPenaltyAmount, amountAtRisk: nextPenaltyAmount === null ? null : nextPenaltyAmount * week.needed, currency: 'EUR',
-      graceDaysLeftThisMonth: amount(status?.graceDaysLeftThisMonth), cleanWeeksStreak: amount(status?.cleanWeeksStreak),
-      ...(view.strict ? { strict: view.strict } : {})
-    });
-  }
   if (name === 'get_muscle_volume') {
     const count = args.weeks ?? 4;
     if (!Number.isInteger(count) || count < 1 || count > 26) throw fail('weeks debe estar entre 1 y 26.');

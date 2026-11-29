@@ -8,7 +8,6 @@ import { getAssignedRoutineIdForDate } from '../utils/routineUtils';
 import SingleUseImportModal from './workout-logger/SingleUseImportModal';
 import ProtectStreakModal from './streak/ProtectStreakModal';
 import { CountUp } from './ui/CountUp';
-import PenaltyCard from './penalty/PenaltyCard';
 import { useWorkouts } from '../context/WorkoutsContext';
 import { findPendingRoutines } from '../utils/pendingRoutine';
 import { buildRoutineDurations } from '../utils/routineDuration';
@@ -258,7 +257,6 @@ export const DashboardContent = ({
     onImport,
     onProtectDay,
     onOpenAchievements,
-    penaltyCard = null,
     charts = true
 }) => (
     <div className="max-w-[1400px] mx-auto px-4 md:px-8 pt-5 md:pt-10 pb-6 md:pb-16">
@@ -292,8 +290,6 @@ export const DashboardContent = ({
                 <div className="reveal order-2" style={{ '--i': 2 }}>
                     <WeekCard metrics={metrics} onProtectDay={onProtectDay} load={load} />
                 </div>
-
-                {penaltyCard}
 
                 <div className="reveal order-3 grid grid-cols-2 gap-3 md:gap-5" style={{ '--i': 3 }}>
                     <Stat label="Series efectivas" value={metrics.effectiveSetsWeek} hint="Con esfuerzo 8+" />
@@ -408,7 +404,6 @@ const Dashboard = ({ onNavigate, onViewChange, isActive = true }) => {
                 onImport={() => setShowSingleUseModal(true)}
                 onProtectDay={() => setProtectModalOpen(true)}
                 onOpenAchievements={() => onViewChange('achievements')}
-                penaltyCard={<PenaltyCard workouts={workouts} protections={protections} className="reveal order-2" style={{ '--i': 2 }} />}
             />
 
             {wrappedOpen && wrappedMonth && (

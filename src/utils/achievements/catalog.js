@@ -13,7 +13,6 @@ export const FAMILIES = [
   { id: 'fuerza', name: 'Fuerza por Ejercicio' },
   { id: 'volumen', name: 'Volumen y Carga de Trabajo' },
   { id: 'cardio', name: 'Cardio y Resistencia' },
-  { id: 'finanzas', name: 'Multas y Disciplina Financiera' },
   { id: 'records', name: 'Récords Personales y Superación' },
   { id: 'curiosos', name: 'Curiosos y Secretos' },
 ];
@@ -29,7 +28,7 @@ export const ACHIEVEMENTS = [
   },
   {
     id: 'fuego_semanal', family: 'constancia', icon: 'Flame', name: 'Fuego Semanal',
-    description: 'Racha histórica de semanas consecutivas cumpliendo el plan de entrenamiento sin incurrir en ninguna multa.',
+    description: 'Racha histórica de semanas consecutivas cumpliendo el plan de entrenamiento.',
     thresholds: [4, 12, 26, 52], unit: 'semanas',
   },
   {
@@ -49,8 +48,13 @@ export const ACHIEVEMENTS = [
   },
   {
     id: 'maestro_de_la_descarga', family: 'constancia', icon: 'BatteryCharging', name: 'Maestro de la Descarga',
-    description: 'Semanas de descarga auditadas cumpliendo la cuota reducida sin penalizaciones.',
+    description: 'Semanas de descarga del plan cumpliendo la cuota reducida.',
     thresholds: [1, 3, 6, 12], unit: 'semanas',
+  },
+  {
+    id: 'escudo_tactico', family: 'constancia', icon: 'ShieldCheck', name: 'Escudo Táctico',
+    description: 'Días del plan cubiertos con una protección justificada (enfermedad, vacaciones, lesión…).',
+    thresholds: [2, 6, 12, 24], unit: 'días',
   },
 
   // Familia 2: Fuerza por Ejercicio
@@ -154,34 +158,7 @@ export const ACHIEVEMENTS = [
     thresholds: [45, 75, 105, 150], unit: 'min',
   },
 
-  // Familia 5: Multas y Disciplina Financiera
-  {
-    id: 'billetera_blindada', family: 'finanzas', icon: 'Wallet', name: 'Billetera Blindada',
-    description: 'Semanas consecutivas sin generar ni un solo euro en multas.',
-    thresholds: [4, 12, 24, 52], unit: 'semanas',
-  },
-  {
-    id: 'capital_salvado', family: 'finanzas', icon: 'PiggyBank', name: 'Capital Salvado',
-    description: 'Dinero total protegido al cumplir con los entrenamientos planificados frente a la multa fijada.',
-    thresholds: [100, 300, 600, 1200], unit: '€',
-  },
-  {
-    id: 'recompensa_suprema', family: 'finanzas', icon: 'Gift', name: 'Recompensa Suprema',
-    description: 'Recompensas de 20 € desbloqueadas por bloques de 4 semanas limpias.',
-    thresholds: [1, 3, 6, 12], unit: 'recompensas',
-  },
-  {
-    id: 'escudo_tactico', family: 'finanzas', icon: 'ShieldCheck', name: 'Escudo Táctico',
-    description: 'Salvar días de entreno en situaciones justificadas (enfermedad, vacaciones, días de gracia) sin incurrir en penalizaciones.',
-    thresholds: [2, 6, 12, 24], unit: 'días',
-  },
-  {
-    id: 'redencion_de_hierro', family: 'finanzas', icon: 'RefreshCcw', name: 'Redención de Hierro',
-    description: 'Cortar una racha de penalización escalonada logrando una semana limpia completa de reinicio.',
-    thresholds: [1, 3, 5], unit: 'redenciones',
-  },
-
-  // Familia 6: Récords Personales y Superación
+  // Familia 5: Récords Personales y Superación
   {
     id: 'cazador_de_records', family: 'records', icon: 'Target', name: 'Cazador de Récords',
     description: 'Total de récords personales superados a lo largo de tu trayectoria en cualquier ejercicio.',
@@ -214,7 +191,7 @@ export const ACHIEVEMENTS = [
     ],
   },
 
-  // Familia 7: Curiosos y Secretos (los `secret` no se enseñan hasta conseguirlos)
+  // Familia 6: Curiosos y Secretos (los `secret` no se enseñan hasta conseguirlos)
   {
     id: 'guardia_nocturna', family: 'curiosos', icon: 'Moon', name: 'Guardia Nocturna', secret: true,
     description: 'Entrenamientos de fuerza o cardio iniciados a altas horas de la noche (a partir de las 21:00).',
@@ -253,7 +230,7 @@ const STRENGTH_BASICS = ['trono_de_banca', 'pilar_de_la_tierra', 'levantamiento_
 
 export const TREE_BRANCHES = [
   { id: 'titan', name: 'Rama Titán', focus: 'Fuerza y volumen', icon: 'Dumbbell' },
-  { id: 'centinela', name: 'Rama Centinela', focus: 'Constancia, finanzas y disciplina', icon: 'ShieldHalf' },
+  { id: 'centinela', name: 'Rama Centinela', focus: 'Constancia y disciplina', icon: 'ShieldHalf' },
   { id: 'motor', name: 'Rama Motor', focus: 'Cardio y resistencia', icon: 'HeartPulse' },
 ];
 
@@ -277,18 +254,18 @@ export const TREE_NODES = [
   },
   {
     id: 'G1', branch: 'centinela', name: 'Guardián de la Racha',
-    requires: { all: [['fuego_semanal', 1], ['billetera_blindada', 1]] },
+    requires: { all: [['fuego_semanal', 1]] },
     reward: { title: 'Guardián de la Racha', perks: ['Llama activa en la barra de navegación'] },
   },
   {
     id: 'G2', branch: 'centinela', name: 'El Inflexible',
-    requires: { after: 'G1', all: [['arquitecto_del_habito', 2], ['capital_salvado', 2], ['bascula_implacable', 2]] },
+    requires: { after: 'G1', all: [['arquitecto_del_habito', 2], ['bascula_implacable', 2]] },
     reward: { title: 'El Inflexible', perks: ['Tema visual «Monocromo Táctico»'] },
   },
   {
-    id: 'G3', branch: 'centinela', name: 'Billetera de Titanio',
-    requires: { after: 'G2', all: [['recompensa_suprema', 2], ['billetera_blindada', 3], ['fuego_semanal', 3]] },
-    reward: { title: 'Billetera de Titanio', perks: ['+1 día de gracia al mes (máximo 3, no acumulables)'] },
+    id: 'G3', branch: 'centinela', name: 'Constancia de Titanio',
+    requires: { after: 'G2', all: [['fuego_semanal', 3]] },
+    reward: { title: 'Constancia de Titanio', perks: [] },
   },
   {
     id: 'M1', branch: 'motor', name: 'Ritmo Constante',

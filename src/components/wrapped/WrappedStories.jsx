@@ -3,10 +3,9 @@ import { createPortal } from 'react-dom';
 import { motion, AnimatePresence, MotionConfig, useReducedMotion } from 'framer-motion';
 import {
     X, Dumbbell, Clock, CalendarCheck, Car, Bus, Plane, PawPrint, Fish, Cat, Star, Trophy,
-    Flame, PiggyBank, ShieldCheck, ArrowUpRight, ArrowDownRight, Minus, Sparkles, RotateCcw
+    Flame, ShieldCheck, ArrowUpRight, ArrowDownRight, Minus, Sparkles, RotateCcw
 } from 'lucide-react';
 import { useWorkouts } from '../../context/WorkoutsContext';
-import { usePenaltyStatus } from '../../hooks/usePenaltyStatus';
 import { useStreakProtections } from '../../hooks/useStreakProtections';
 import { useDashboardMetrics } from '../../hooks/useDashboardMetrics';
 import { buildMonthlyWrapped } from '../../utils/monthlyWrapped';
@@ -17,7 +16,6 @@ const SLIDE_MS = 6500;
 const COMPARISON_ICONS = { car: Car, bus: Bus, plane: Plane, paw: PawPrint, whale: Fish, cat: Cat };
 const MAX_ICONS = 12;
 
-const euros = (value) => new Intl.NumberFormat('es-ES', { style: 'currency', currency: 'EUR' }).format(value || 0);
 const decimal = (value, digits = 1) => new Intl.NumberFormat('es-ES', { maximumFractionDigits: digits }).format(value || 0);
 const capitalize = (text = '') => text.charAt(0).toUpperCase() + text.slice(1);
 const shortDate = (dateId) => dateId ? `${Number(dateId.slice(8, 10))}/${Number(dateId.slice(5, 7))}` : '';
@@ -29,7 +27,6 @@ const GLOWS = {
     star: ['#FACC15', '#00EEFF'],
     prs: ['#00EEFF', '#A855F7'],
     streak: ['#FB923C', '#F43F5E'],
-    money: ['#22C55E', '#00EEFF'],
     compare: ['#A855F7', '#0088FF'],
     outro: ['#00EEFF', '#FB923C'],
     empty: ['#0088FF', '#00EEFF']
@@ -123,7 +120,7 @@ function buildSlides(data) {
         }];
     }
 
-    const { sessions, tonnage, star, prs, streak, money, comparison } = data;
+    const { sessions, tonnage, star, prs, streak, comparison } = data;
     const ComparisonIcon = COMPARISON_ICONS[tonnage.comparison?.icon] || Dumbbell;
     const iconCount = Math.min(tonnage.comparison?.count || 0, MAX_ICONS);
 
@@ -272,53 +269,6 @@ function buildSlides(data) {
             )
         },
         {
-            id: 'money', glow: GLOWS.money, render: () => (
-                <>
-                    <Eyebrow color="text-emerald-400">Dinero</Eyebrow>
-                    {money.configured ? (
-                        <>
-                            <Item className="text-lg text-ink-2 mt-6">{money.lost > 0 ? 'Perdido en multas' : 'Multas este mes'}</Item>
-                            <Item className={`num text-6xl sm:text-7xl font-display font-bold mt-1 ${money.lost > 0 ? 'text-streak' : 'text-emerald-400'}`}>
-                                {money.lost > 0 ? `−${euros(money.lost)}` : euros(0)}
-                            </Item>
-                            <Item className="text-sm text-ink-2 mt-2">
-                                {money.lost > 0 ? `${money.finedDays} ${money.finedDays === 1 ? 'día multado' : 'días multados'}` : 'Impecable: ni un euro perdido.'}
-                                {money.refunded > 0 && ` · ${euros(money.refunded)} devueltos`}
-                            </Item>
-                            {(money.rewardsTotal != null || money.protectedAmountYear != null) && (
-                                <div className="grid grid-cols-1 gap-3 mt-10">
-                                    {money.rewardsTotal != null && (
-                                        <Item className="flex items-center gap-3 rounded-2xl bg-emerald-400/10 border border-emerald-400/20 p-4">
-                                            <PiggyBank size={24} className="text-emerald-400 shrink-0" />
-                                            <div>
-                                                <p className="num text-2xl font-bold">{euros(money.rewardsTotal)}</p>
-                                                <p className="text-sm text-ink-2">te has ahorrado en total</p>
-                                            </div>
-                                        </Item>
-                                    )}
-                                    {money.protectedAmountYear != null && (
-                                        <Item className="flex items-center gap-3 rounded-2xl bg-white/5 border border-white/10 p-4">
-                                            <ShieldCheck size={24} className="text-accent shrink-0" />
-                                            <div>
-                                                <p className="num text-2xl font-bold">{euros(money.protectedAmountYear)}</p>
-                                                <p className="text-sm text-ink-2">protegidos este año</p>
-                                            </div>
-                                        </Item>
-                                    )}
-                                </div>
-                            )}
-                        </>
-                    ) : (
-                        <>
-                            <Item className="mt-8 w-20 h-20 rounded-3xl bg-emerald-400/10 text-emerald-400 flex items-center justify-center"><PiggyBank size={40} /></Item>
-                            <Item className="text-3xl font-display font-bold mt-6">Sin multas en juego</Item>
-                            <Item className="text-lg text-ink-2 mt-3">Este mes entrenaste porque quisiste. Eso vale más que cualquier euro.</Item>
-                        </>
-                    )}
-                </>
-            )
-        },
-        {
             id: 'compare', glow: GLOWS.compare, render: () => (
                 <>
                     <Eyebrow color="text-purple-300">Frente a {comparison.previousMonthName}</Eyebrow>
@@ -398,7 +348,6 @@ function buildSlides(data) {
 /* ─── Visor a pantalla completa ────────────────────────────────────────── */
 const WrappedStories = ({ monthId, onClose, now }) => {
     const { workouts } = useWorkouts();
-    const penalty = usePenaltyStatus();
     const { protections } = useStreakProtections();
     const { metrics } = useDashboardMetrics(protections);
     const reduced = useReducedMotion();
@@ -412,10 +361,8 @@ const WrappedStories = ({ monthId, onClose, now }) => {
         monthId,
         now: referenceNow,
         protections,
-        weeklyTarget: metrics?.targetSessions,
-        penaltyStatus: penalty.status,
-        penaltyDays: penalty.days
-    }), [workouts, monthId, referenceNow, protections, metrics?.targetSessions, penalty.status, penalty.days]);
+        weeklyTarget: metrics?.targetSessions
+    }), [workouts, monthId, referenceNow, protections, metrics?.targetSessions]);
     const slides = useMemo(() => buildSlides(data), [data]);
     const current = Math.min(index, slides.length - 1);
     const isLast = current === slides.length - 1;

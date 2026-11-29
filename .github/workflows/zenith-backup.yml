@@ -13,7 +13,7 @@ jobs:
     runs-on: ubuntu-latest
     defaults:
       run:
-        working-directory: zenith-flowt-worker
+        working-directory: scripts/backup
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
@@ -22,7 +22,7 @@ jobs:
         with:
           python-version: '3.11'
           cache: 'pip'
-          cache-dependency-path: 'zenith-flowt-worker/requirements.txt'
+          cache-dependency-path: 'scripts/backup/requirements.txt'
       - name: Install dependencies
         run: |
           python -m pip install --upgrade pip
@@ -36,6 +36,6 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: zenith-backup-${{ github.run_id }}
-          path: zenith-flowt-worker/zenith-backup-*.json
+          path: scripts/backup/zenith-backup-*.json
           if-no-files-found: error
           retention-days: 90

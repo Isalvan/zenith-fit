@@ -179,7 +179,7 @@ describeWithEmulator('firestore.rules Web Push', () => {
     });
 });
 
-describeWithEmulator('firestore.rules penalty mirror', () => {
+describeWithEmulator('firestore.rules antiguo espejo de multas', () => {
     let testEnv;
     beforeAll(async () => {
         testEnv = await rulesTesting.initializeTestEnvironment({
@@ -200,28 +200,14 @@ describeWithEmulator('firestore.rules penalty mirror', () => {
         doc(database, 'penalty_status', ownerId, 'days', entryId)
     ];
 
-    it('permite al dueño leer el estado y sus días', async () => {
-        const database = testEnv.authenticatedContext(ownerId, googleClaims).firestore();
-        for (const ref of refs(database)) {
-            await assertSucceeds(getDoc(ref));
-        }
-        await assertSucceeds(getDocs(query(collection(database, 'penalty_status', ownerId, 'days'), orderBy('date', 'desc'), limit(180))));
-    });
-    it('impide lecturas de otro usuario autorizado y anónimas', async () => {
-        for (const database of [testEnv.authenticatedContext('other-user', googleClaims).firestore(), testEnv.unauthenticatedContext().firestore()]) {
-            for (const ref of refs(database)) await assertFails(getDoc(ref));
-            await assertFails(getDocs(query(collection(database, 'penalty_status', ownerId, 'days'), orderBy('date', 'desc'), limit(180))));
-        }
-    });
-    it('nadie puede crear, actualizar ni borrar el espejo desde el cliente', async () => {
+    it('queda cerrado al cliente, también para el dueño', async () => {
         for (const database of [testEnv.authenticatedContext(ownerId, googleClaims).firestore(), testEnv.authenticatedContext('other-user', googleClaims).firestore(), testEnv.unauthenticatedContext().firestore()]) {
             for (const ref of refs(database)) {
+                await assertFails(getDoc(ref));
                 await assertFails(setDoc(ref, { penaltyAmount: 0 }));
-                await assertFails(updateDoc(ref, { amount: 0 }));
                 await assertFails(deleteDoc(ref));
             }
-            await assertFails(setDoc(doc(database, 'penalty_status', 'new-user'), { userId: 'new-user' }));
-            await assertFails(setDoc(doc(database, 'penalty_status', ownerId, 'days', '2026-09-04'), { date: '2026-09-04' }));
+            await assertFails(getDocs(query(collection(database, 'penalty_status', ownerId, 'days'), orderBy('date', 'desc'), limit(180))));
         }
     });
 });

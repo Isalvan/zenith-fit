@@ -12,12 +12,14 @@ const strength = (iso, exercises, extra = {}) => ({
 const cardio = (iso, cardioStats, extra = {}) => ({
   id: `c-${iso}`, sessionType: 'cardio', date: new Date(iso), createdAt: new Date(iso), cardioStats, ...extra,
 });
-const day = (date, status, extra = {}) => ({ id: date, date, status, amount: status === 'MULTADO' ? 10 : 0, refundedAmount: null, ...extra });
-// Días de plan lunes, miércoles y viernes de la semana que empieza en `monday`
-const planWeek = (monday, status = 'COMPLETADO') => [0, 2, 4].map((offset) => {
-  const date = new Date(Date.parse(`${monday}T00:00:00Z`) + offset * 86400000).toISOString().slice(0, 10);
-  return day(date, status);
+const addDays = (id, days) => new Date(Date.parse(`${id}T00:00:00Z`) + days * 86400000).toISOString().slice(0, 10);
+// Plan de lunes, miércoles y viernes (o los días indicados: 0 = domingo)
+const plan = (days = [1, 3, 5], extra = {}) => ({
+  weeksCount: 1, startDate: '2026-08-03', manualActiveWeek: null,
+  weeks: { 0: { ...Object.fromEntries(days.map((d) => [d, 'r'])), ...extra } },
 });
+// Entrenos de fuerza en los primeros `count` días alternos de la semana que empieza en `monday`
+const trainWeek = (monday, count = 3) => Array.from({ length: count }, (_, i) => strength(`${addDays(monday, i * 2)}T08:00:00Z`, []));
 // Sesión con `kg` de volumen exacto en series efectivas de 100 kg × 10
 const volumeSession = (iso, kg) => strength(iso, [exercise('Press de banca', Array.from({ length: kg / 1000 }, () => set(100, 10)))]);
 
@@ -25,22 +27,23 @@ const evaluate = (input) => evaluateAchievements({ now: NOW, ...input });
 const levelOf = (result, id) => result.achievements[id].level;
 
 describe('evaluateAchievements', () => {
-  it('incluye 37 logros del catálogo', () => {
+  it('incluye 33 logros del catálogo', () => {
     const result = evaluate({});
-    expect(result.list).toHaveLength(37);
-    expect(result.summary).toMatchObject({ unlocked: 0, total: 37 });
+    expect(result.list).toHaveLength(33);
+    expect(result.summary).toMatchObject({ unlocked: 0, total: 33 });
     expect(ACHIEVEMENTS.some((a) => a.id === 'maestro_de_la_descarga')).toBe(true);
   });
 
   describe('Constancia', () => {
-    it('cuenta descargas auditadas con la cuota reducida y sin multas', () => {
-      const descarga = ['2026-10-05', '2026-10-06', '2026-10-07', '2026-10-08']
-        .map((date, i) => day(date, i < 2 ? 'COMPLETADO' : 'PROTEGIDO', { deload: true, weeklyTarget: 2 }));
-      expect(evaluate({ penaltyDays: descarga }).achievements.maestro_de_la_descarga.value).toBe(1);
-      expect(evaluate({ penaltyDays: descarga.slice(0, 1).concat(descarga.slice(2)) }).achievements.maestro_de_la_descarga.value).toBe(0);
-      expect(evaluate({ penaltyDays: descarga.slice(0, 1) }).achievements.maestro_de_la_descarga.value).toBe(0);
-      expect(evaluate({ penaltyDays: [...descarga, day('2026-10-09', 'MULTADO')] }).achievements.maestro_de_la_descarga.value).toBe(0);
-      expect(evaluate({ penaltyDays: descarga, now: new Date('2026-10-09') }).achievements.maestro_de_la_descarga.value).toBe(0);
+    it('cuenta semanas de descarga cerradas con la cuota reducida (la mitad, redondeando hacia arriba)', () => {
+      const value = (input) => evaluate(input).achievements.maestro_de_la_descarga.value;
+      const deload = plan([1, 2, 3, 4, 5], { deload: true });
+      expect(value({ weeklyPlan: deload, workouts: trainWeek('2026-10-05', 3) })).toBe(1);
+      expect(value({ weeklyPlan: deload, workouts: trainWeek('2026-10-05', 2) })).toBe(0);
+      expect(value({ weeklyPlan: plan([1, 2, 3, 4, 5]), workouts: trainWeek('2026-10-05', 3) })).toBe(0);
+      // Las protecciones salvan la semana, pero no sustituyen las sesiones de descarga
+      expect(value({ weeklyPlan: deload, workouts: trainWeek('2026-10-05', 2), protections: [{ date: '2026-10-10' }] })).toBe(0);
+      expect(value({ weeklyPlan: deload, workouts: trainWeek('2026-10-05', 3), now: new Date('2026-10-11T10:00:00Z') })).toBe(0);
     });
     it('cuenta sesiones de fuerza y cardio con la fecha del nivel', () => {
       const workouts = Array.from({ length: 25 }, (_, i) => {
@@ -51,10 +54,39 @@ describe('evaluateAchievements', () => {
       expect(result.achievements.disciplina_de_acero).toMatchObject({ level: 1, value: 25, target: 75, levelDates: ['2026-08-25'] });
     });
 
-    it('calcula la racha de semanas limpias desde los días auditados', () => {
-      const penaltyDays = ['2026-09-07', '2026-09-14', '2026-09-21', '2026-09-28'].flatMap((w) => planWeek(w));
-      const result = evaluate({ penaltyDays });
-      expect(result.achievements.fuego_semanal).toMatchObject({ level: 1, value: 4, levelDates: ['2026-10-04'] });
+    it('calcula la racha de semanas que cumplen el plan, sin contar la semana en curso', () => {
+      const weeks = ['2026-09-07', '2026-09-14', '2026-09-21', '2026-09-28'];
+      const workouts = weeks.flatMap((w) => trainWeek(w));
+      const fire = (input) => evaluate({ weeklyPlan: plan(), ...input }).achievements.fuego_semanal;
+      expect(fire({ workouts })).toMatchObject({ level: 1, value: 4, levelDates: ['2026-10-04'] });
+      expect(fire({ workouts: [...workouts, ...trainWeek('2026-10-05', 1)] }).value).toBe(4);
+      expect(fire({ workouts: [...trainWeek(weeks[0]), ...trainWeek(weeks[1], 2), ...trainWeek(weeks[2]), ...trainWeek(weeks[3])] }).value).toBe(2);
+      expect(fire({ workouts: trainWeek('2026-10-19') }).value).toBe(0);
+      expect(evaluate({ workouts }).achievements.fuego_semanal.value).toBe(0);
+    });
+
+    it('el cardio no cubre la cuota y las protecciones sí, salvo el día que ya se entrenó', () => {
+      const workouts = trainWeek('2026-10-12', 2);
+      const result = (extra) => evaluate({ weeklyPlan: plan(), workouts, ...extra }).achievements;
+      expect(result({ workouts: [...workouts, cardio('2026-10-16T08:00:00Z', { duration: 30 })] }).fuego_semanal.value).toBe(0);
+      expect(result({ protections: [{ date: '2026-10-12' }] }).fuego_semanal.value).toBe(0);
+      const shielded = result({ protections: [{ date: '2026-10-15' }, { date: '2026-10-16' }] });
+      expect(shielded.fuego_semanal.value).toBe(1);
+      // Solo cuentan los días que hacían falta para llegar a la cuota
+      expect(shielded.escudo_tactico.value).toBe(1);
+    });
+
+    it('usa la versión del plan vigente en cada semana', () => {
+      const workouts = [...trainWeek('2026-09-28', 2), ...trainWeek('2026-10-05', 2), ...trainWeek('2026-10-12', 3)];
+      const planVersions = [
+        { id: '2026-10-12', ...plan([1, 3, 5]) },
+        { id: '1970-01-05', ...plan([1, 3]) },
+      ];
+      const value = (input) => evaluate({ workouts, ...input }).achievements.fuego_semanal.value;
+      expect(value({ weeklyPlan: plan([1, 3, 5]), planVersions })).toBe(3);
+      expect(value({ weeklyPlan: plan([1, 3, 5]) })).toBe(1);
+      // Antes de que empiece el plan no hay semanas que cumplir
+      expect(value({ weeklyPlan: { ...plan([1, 3]), startDate: '2026-10-12' } })).toBe(1);
     });
 
     it('mide la mayor racha de pesajes consecutivos', () => {
@@ -65,10 +97,9 @@ describe('evaluateAchievements', () => {
     });
 
     it('cuenta las semanas en que se igualan los días del plan', () => {
-      const penaltyDays = planWeek('2026-09-07');
-      const workouts = ['2026-09-07T08:00:00Z', '2026-09-09T08:00:00Z', '2026-09-12T08:00:00Z'].map((iso) => strength(iso, []));
-      expect(evaluate({ workouts, penaltyDays }).achievements.arquitecto_del_habito.value).toBe(1);
-      expect(evaluate({ workouts: workouts.slice(0, 2), penaltyDays }).achievements.arquitecto_del_habito.value).toBe(0);
+      const habit = (workouts) => evaluate({ workouts, weeklyPlan: plan() }).achievements.arquitecto_del_habito.value;
+      expect(habit(trainWeek('2026-09-07'))).toBe(1);
+      expect(habit(trainWeek('2026-09-07', 2))).toBe(0);
     });
   });
 
@@ -126,54 +157,6 @@ describe('evaluateAchievements', () => {
       const result = evaluate({ workouts });
       expect(result.achievements.devorador_de_asfalto).toMatchObject({ level: 3, value: 21.1 });
       expect(result.achievements.zona_aerobica_prolongada).toMatchObject({ level: 2, value: 80 });
-    });
-  });
-
-  describe('Multas', () => {
-    const penaltyStatus = { penaltyAmount: 10 };
-    const penaltyDays = [
-      ...['2026-08-31', '2026-09-07', '2026-09-14', '2026-09-21'].flatMap((w) => planWeek(w)),
-      ...planWeek('2026-09-28', 'MULTADO'),
-      ...planWeek('2026-10-05'),
-      // Multa devuelta por protección: cuenta como día protegido y a 0 €
-      day('2026-10-12', 'PROTEGIDO', { amount: 10, refundedAmount: 10 }), day('2026-10-14', 'GRACIA'), day('2026-10-16', 'COMPLETADO'),
-    ];
-
-    it('calcula redenciones, recompensas, escudos y dinero salvado', () => {
-      const result = evaluate({ penaltyStatus, penaltyDays });
-      expect(result.achievements.redencion_de_hierro).toMatchObject({ level: 1, value: 1, levelDates: ['2026-10-11'] });
-      expect(result.achievements.recompensa_suprema).toMatchObject({ level: 1, value: 1, levelDates: ['2026-09-27'] });
-      expect(result.achievements.billetera_blindada.value).toBe(4);
-      expect(result.achievements.escudo_tactico).toMatchObject({ level: 1, value: 2 });
-      // 18 días cumplidos o protegidos × 10 €
-      expect(result.achievements.capital_salvado).toMatchObject({ level: 1, value: 180 });
-    });
-
-    it('redención: semana fallida seguida inmediatamente de una semana cerrada limpia', () => {
-      const redemption = (days) => evaluate({ penaltyStatus, penaltyDays: days }).achievements.redencion_de_hierro;
-      // Tres redenciones: nivel II con la fecha del domingo de la semana limpia
-      const three = [
-        ...planWeek('2026-08-03', 'MULTADO'), ...planWeek('2026-08-10'),
-        ...planWeek('2026-08-17', 'MULTADO'), ...planWeek('2026-08-24'),
-        ...planWeek('2026-08-31', 'MULTADO'), ...planWeek('2026-09-07'),
-      ];
-      expect(redemption(three)).toMatchObject({ level: 2, value: 3, levelDates: ['2026-08-16', '2026-09-13'], target: 5 });
-      // Una semana neutra (sin días auditados) en medio rompe el «inmediatamente»
-      expect(redemption([...planWeek('2026-09-07', 'MULTADO'), ...planWeek('2026-09-21')]).value).toBe(0);
-      // Dos semanas fallidas seguidas no redimen; la limpia posterior sí
-      expect(redemption([...planWeek('2026-09-07', 'MULTADO'), ...planWeek('2026-09-14', 'MULTADO'), ...planWeek('2026-09-21')]).value).toBe(1);
-      // Un solo día multado basta para que la semana siguiente no sea limpia
-      const dirty = [...planWeek('2026-09-07', 'MULTADO'), day('2026-09-14', 'COMPLETADO'), day('2026-09-16', 'MULTADO')];
-      expect(redemption(dirty).value).toBe(0);
-      // Una semana limpia que aún no está cerrada (la del lunes 19) no cuenta todavía
-      expect(redemption([...planWeek('2026-10-12', 'MULTADO'), day('2026-10-19', 'COMPLETADO')]).value).toBe(0);
-    });
-
-    it('lee los campos nuevos del worker y trata su ausencia como 0', () => {
-      const withWorker = evaluate({ penaltyStatus: { ...penaltyStatus, cleanWeeksStreak: 12, rewardsTotal: 60, protectedAmountYear: 350 }, penaltyDays });
-      expect(withWorker.achievements.fuego_semanal).toMatchObject({ level: 2, levelDates: ['2026-09-27', null] });
-      expect(withWorker.achievements.recompensa_suprema.level).toBe(2);
-      expect(withWorker.achievements.capital_salvado.level).toBe(2);
     });
   });
 
@@ -253,10 +236,11 @@ describe('evaluateAchievements', () => {
       });
     });
 
-    it('una semana con multa no borra la racha ya conseguida', () => {
-      const clean = ['2026-08-31', '2026-09-07', '2026-09-14', '2026-09-21'].flatMap((w) => planWeek(w));
-      const fined = [...clean, ...planWeek('2026-09-28', 'MULTADO')];
-      expect(evaluate({ penaltyDays: fined }).achievements.fuego_semanal).toEqual(evaluate({ penaltyDays: clean }).achievements.fuego_semanal);
+    it('una semana sin cumplir no borra la racha ya conseguida', () => {
+      const workouts = ['2026-08-31', '2026-09-07', '2026-09-14', '2026-09-21'].flatMap((w) => trainWeek(w));
+      const failed = [...workouts, ...trainWeek('2026-09-28', 1)];
+      const fire = (list) => evaluate({ weeklyPlan: plan(), workouts: list }).achievements.fuego_semanal;
+      expect(fire(failed)).toEqual(fire(workouts));
     });
   });
 });

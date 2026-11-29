@@ -15,7 +15,7 @@ vi.mock('firebase/firestore', () => ({
 }));
 vi.mock('../../context/WorkoutsContext', () => ({ useWorkouts: () => ({ workouts: mocks.workouts, loading: false, error: null }) }));
 vi.mock('../../utils/achievementTracker', () => ({
-  loadAchievementExtras: vi.fn(async () => ({ weightLogs: [], protections: [], penaltyDays: [], penaltyStatus: null })),
+  loadAchievementExtras: vi.fn(async () => ({ weightLogs: [], protections: [], weeklyPlan: null, planVersions: [] })),
 }));
 
 import AchievementsView from '../AchievementsView';
@@ -50,7 +50,7 @@ describe('AchievementsView', () => {
     expect(screen.getByRole('heading', { name: 'Fuerza por Ejercicio' })).toBeTruthy();
     expect(screen.queryByRole('article', { name: 'Guardia Nocturna' })).toBeNull();
     expect(screen.getAllByRole('article', { name: 'Logro secreto' })).toHaveLength(3);
-    expect(screen.getByText('Conseguidos').parentElement.textContent).toContain('1 / 37');
+    expect(screen.getByText('Conseguidos').parentElement.textContent).toContain('1 / 33');
   });
 
   it('enseña el árbol con nodos bloqueados y recompensas como texto', async () => {

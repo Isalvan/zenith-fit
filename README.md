@@ -1,11 +1,11 @@
 # ZenithFit 🏋️‍♂️⚡
 
-ZenithFit es una aplicación web personal para el registro y seguimiento de entrenamientos de fuerza y cardio, con acceso restringido mediante una lista de correos autorizados y autenticación con Google. La aplicación vincula el compromiso deportivo con consecuencias económicas: si el usuario no cumple su plan semanal, un worker automatizado aplica una multa transfiriendo dinero entre huchas de su aplicación financiera personal (Flowt). El lema de la portada resume este funcionamiento: «Si faltas, pagas».
+ZenithFit es una aplicación web personal para el registro y seguimiento de entrenamientos de fuerza y cardio, con acceso restringido mediante una lista de correos autorizados y autenticación con Google.
 
 ## Características
 
 - **Registro de fuerza y cardio:** Registro de sesiones de fuerza con ejercicios, series, repeticiones, peso, RPE, escala de esfuerzo y dropsets, así como sesiones de cardio con tiempo, distancia, pulsaciones y calorías.
-- **Fecha real de la sesión:** Cada entrenamiento registra tanto `date` (hora real de la sesión fijada por el cliente) como `createdAt` (marca de tiempo del servidor). La fecha efectiva en toda la aplicación, el servidor MCP y el worker es `date ?? createdAt`.
+- **Fecha real de la sesión:** Cada entrenamiento registra tanto `date` (hora real de la sesión fijada por el cliente) como `createdAt` (marca de tiempo del servidor). La fecha efectiva en toda la aplicación y el servidor MCP es `date ?? createdAt`.
 - **Guardado sin conexión:** La acción de guardado no bloquea la interfaz esperando confirmación del servidor. Si no hay conexión de red, el entrenamiento se encola localmente y se sincroniza en segundo plano con un identificador estable que evita duplicados (`src/utils/workoutPersistence.js`).
 - **Fuente única de entrenamientos:** Suscripción reactiva centralizada en `src/context/WorkoutsContext.jsx`, compartida por todas las pantallas de la aplicación para evitar lecturas redundantes y desincronizaciones.
 - **Rutinas y planificación semanal:** Diseñador de rutinas, plantillas multisemana y asignación de días de entrenamiento en `src/components/RoutinesView.jsx`.
@@ -13,7 +13,6 @@ ZenithFit es una aplicación web personal para el registro y seguimiento de entr
 - **Estadísticas y récords personales:** Visualización de volumen, frecuencia y seguimiento de máximos históricos por peso y volumen (PBs) mediante gráficos interactivos con Recharts.
 - **Seguimiento de peso corporal:** Registro diario de peso y visualización de progreso temporal en `src/components/WeightView.jsx`.
 - **Logros y protecciones de racha:** Sistema de hitos conseguidos (`src/components/AchievementsView.jsx`) y registro de protecciones por descanso justificado, enfermedad o vacaciones.
-- **Estado de multas en el panel principal:** Visualización directa en el dashboard del cumplimiento semanal (`src/components/penalty/`, `src/utils/penaltyView.js`), mostrando cuántos entrenamientos faltan esta semana, el plazo restante y el importe económico en juego a partir del estado generado por el worker (`penalty_status/{uid}`).
 - **Diálogos de confirmación propios:** Sustitución de los cuadros de diálogo nativos del navegador por componentes integrados y accesibles (`src/components/ui/ConfirmDialog.jsx`).
 - **Portada pública y soporte PWA:** Portada explicativa (`src/components/Landing.jsx`) antes del inicio de sesión y configuración PWA con `vite-plugin-pwa` para instalación y uso sin conexión.
 - **Exportación e informes:** Generación de informes y exportación de datos en `src/components/ExportView.jsx`.
@@ -29,17 +28,13 @@ La persistencia de datos se apoya en Cloud Firestore y Firebase Authentication. 
 La seguridad del acceso está definida en `firestore.rules`, garantizando que únicamente usuarios autenticados mediante Google, con correo verificado y presentes en la lista de permitidos (`src/shared/allowedUsers.js`) puedan leer o escribir datos. Adicionalmente, el proyecto incorpora protección de peticiones mediante Firebase App Check con reCAPTCHA Enterprise (`docs/APP_CHECK.md`), cabeceras HTTP de seguridad con Content Security Policy en `firebase.json` y auditoría automatizada contra filtraciones de credenciales (`docs/SECRETS.md`).
 
 ### Servidor MCP
-El directorio `src/mcp/` implementa un servidor Model Context Protocol sobre Cloudflare Workers (`wrangler.json`). Permite a asistentes de inteligencia artificial (como ChatGPT o Claude) consultar y gestionar entrenamientos (registro, edición granular, borrado y fusión), biblioteca de ejercicios, rutinas y planes semanales con plantillas, pesajes corporales, protecciones de racha, estado de penalizaciones, perfil, récords personales y logros. Cada operación de escritura replica la lógica de la aplicación y garantiza la propiedad y coherencia de versiones en Firestore. Soporta autenticación mediante OAuth 2.1 con PKCE (`src/mcp/oauth/`), pantalla de consentimiento en la app (`/mcp-authorize`), y tokens personales revocables almacenados como hash SHA-256 (`mcp_tokens`). Para clientes que operan a través de terminal o procesos locales, `zenith-mcp/` proporciona un adaptador stdio ligero y sin dependencias externas que se comunica con el Worker.
-
-### Worker de multas
-El directorio `zenith-flowt-worker/` contiene un servicio en Python ejecutado diariamente a las 02:00 UTC mediante el flujo de trabajo `.github/workflows/zenith-flowt-worker.yml`. Su función es auditar el cumplimiento del plan semanal de entrenamientos bajo la zona horaria `Europe/Madrid`. Por defecto aplica una cuota semanal flexible: cada entreno o protección de la semana (de lunes a domingo) cubre un día programado, y la multa de un día solo se aplica cuando el déficit ya es inevitable o la semana ha terminado. La multa es una transferencia entre la hucha de uso diario y la de ahorro o penalización en Flowt, atómica e idempotente. Al terminar, copia a Firestore de Zenith un resumen de estado y el historial de días auditados (`penalty_status/{uid}`), que es lo que muestra el dashboard. Los detalles de funcionamiento y configuración se describen en `zenith-flowt-worker/README.md`.
+El directorio `src/mcp/` implementa un servidor Model Context Protocol sobre Cloudflare Workers (`wrangler.json`). Permite a asistentes de inteligencia artificial (como ChatGPT o Claude) consultar y gestionar entrenamientos (registro, edición granular, borrado y fusión), biblioteca de ejercicios, rutinas y planes semanales con plantillas, pesajes corporales, protecciones de racha, perfil, récords personales y logros. Cada operación de escritura replica la lógica de la aplicación y garantiza la propiedad y coherencia de versiones en Firestore. Soporta autenticación mediante OAuth 2.1 con PKCE (`src/mcp/oauth/`), pantalla de consentimiento en la app (`/mcp-authorize`), y tokens personales revocables almacenados como hash SHA-256 (`mcp_tokens`). Para clientes que operan a través de terminal o procesos locales, `zenith-mcp/` proporciona un adaptador stdio ligero y sin dependencias externas que se comunica con el Worker.
 
 ## Requisitos e instalación
 
 ### Requisitos
 - Node.js 18 o superior (se recomienda Node.js 22, utilizado en CI) y npm.
 - Proyecto en Firebase con Cloud Firestore y Firebase Authentication (Google Sign-In) configurados.
-- Python 3.11 para la ejecución local o pruebas de `zenith-flowt-worker/`.
 
 ### Instalación local
 1. Clona el repositorio e instala las dependencias del proyecto:
@@ -72,8 +67,6 @@ El flujo principal de integración continua está definido en `.github/workflows
 - **firestore-rules:** Inicia el emulador de Firestore con Java 21 y valida las reglas de seguridad con `@firebase/rules-unit-testing` mediante `npm run test:rules`.
 - **secret-scan:** Analiza el historial de commits con Gitleaks para detectar credenciales o secretos expuestos.
 
-Adicionalmente, el worker de multas ejecuta su propia batería de pruebas automatizadas con pytest en `.github/workflows/zenith-flowt-worker.yml`.
-
 ## Despliegue
 
 - **Firebase Hosting:** La aplicación web se despliega en Firebase Hosting según las directivas de `firebase.json`. Los flujos `.github/workflows/firebase-hosting-merge.yml` y `.github/workflows/firebase-hosting-pull-request.yml` automatizan el despliegue a producción en merge y en canales de previsualización temporales para pull requests.
@@ -86,4 +79,3 @@ Adicionalmente, el worker de multas ejecuta su propia batería de pruebas automa
 - [APP_CHECK.md](docs/APP_CHECK.md): Configuración de Firebase App Check con reCAPTCHA Enterprise y medidas contra abuso.
 - [SECRETS.md](docs/SECRETS.md): Política de gestión, rotación y protección de credenciales y secretos.
 - [zenith-mcp/README.md](zenith-mcp/README.md): Documentación del servidor MCP en Cloudflare Workers y su adaptador stdio local.
-- [zenith-flowt-worker/README.md](zenith-flowt-worker/README.md): Especificación, reglas de negocio y configuración del worker de multas en Flowt.
