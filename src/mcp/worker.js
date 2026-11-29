@@ -8,10 +8,13 @@ import { Server } from '@modelcontextprotocol/sdk/server/index.js';
 import { WebStandardStreamableHTTPServerTransport } from '@modelcontextprotocol/sdk/server/webStandardStreamableHttp.js';
 import {
   CallToolRequestSchema,
+  ListPromptsRequestSchema,
+  GetPromptRequestSchema,
   ListToolsRequestSchema
 } from '@modelcontextprotocol/sdk/types.js';
 
 import { resolveDb } from './resolveDb.js';
+import { MCP_PROMPTS, getMcpPrompt } from './prompts.js';
 export { RestAlarm } from './restAlarm.js';
 import { ZenithMcpService, ZENITH_MCP_TOOLS, READ_TOOL_NAMES } from './zenithMcpCore.js';
 import { MCP_SCOPES, requiredScopeForTool } from './tokenUtils.js';
@@ -22,8 +25,11 @@ import { runPushReminders, sendToDevices, TEST_PAYLOAD } from './pushReminders.j
 export function createMcpServer(service, fixedAuthContext = null) {
   const server = new Server(
     { name: "zenith-mcp", version: "2.0.0" },
-    { capabilities: { tools: {} } }
+    { capabilities: { tools: {}, prompts: {} } }
   );
+
+  server.setRequestHandler(ListPromptsRequestSchema, async () => ({ prompts: MCP_PROMPTS }));
+  server.setRequestHandler(GetPromptRequestSchema, async request => getMcpPrompt(request.params.name));
 
   server.setRequestHandler(ListToolsRequestSchema, async () => {
     return {

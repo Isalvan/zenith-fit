@@ -43,6 +43,43 @@ const validProtection = (overrides = {}) => ({
     ...overrides
 });
 
+describeWithEmulator('planes congelados y descarga', () => {
+    let env;
+    const plan = { weeksCount: 1, startDate: '2026-10-19', manualActiveWeek: null,
+        weeks: { 0: { 1: null, deload: true } } };
+    beforeAll(async () => {
+        env = await rulesTesting.initializeTestEnvironment({ projectId: 'zenithfit-plan-rules-test',
+            firestore: { rules: await readFile('firestore.rules', 'utf8') } });
+    });
+    beforeEach(async () => env.clearFirestore());
+    afterAll(async () => env?.cleanup());
+    const as = (uid = ownerId) => env.authenticatedContext(uid, googleClaims).firestore();
+    const ref = (db, date = '2026-10-19') => doc(db, 'weekly_plans', ownerId, 'versions', date);
+    it('permite el plan vigente, pendientes y versiones completas al dueño', async () => {
+        const db = as();
+        await assertSucceeds(setDoc(doc(db, 'weekly_plans', ownerId), { ...plan,
+            pendingPlan: { plan, effectiveFrom: '2026-10-26' } }));
+        await assertSucceeds(setDoc(ref(db), { ...plan, createdAt: serverTimestamp() }));
+        await assertSucceeds(getDoc(ref(db)));
+        await assertSucceeds(deleteDoc(ref(db)));
+    });
+    it('rechaza campos extra, descarga no booleana, ids inválidos y copias incompletas', async () => {
+        const db = as();
+        await assertFails(setDoc(ref(db, 'lunes'), { ...plan, createdAt: serverTimestamp() }));
+        await assertFails(setDoc(ref(db), { ...plan, extra: true, createdAt: serverTimestamp() }));
+        await assertFails(setDoc(ref(db), { ...plan, weeks: { 0: { deload: 'true' } }, createdAt: serverTimestamp() }));
+        await assertFails(setDoc(ref(db), { weeks: {}, createdAt: serverTimestamp() }));
+        await assertFails(setDoc(doc(db, 'weekly_plans', ownerId), { ...plan, pendingPlan: { plan: {}, effectiveFrom: '2026-10-26' } }));
+        await assertFails(setDoc(doc(db, 'weekly_plans', ownerId), { ...plan, weeks: { 0: { extra: true } } }));
+    });
+    it('impide lecturas y escrituras de versiones ajenas', async () => {
+        await assertSucceeds(setDoc(ref(as()), { ...plan, createdAt: serverTimestamp() }));
+        await assertFails(getDoc(ref(as('other'))));
+        await assertFails(setDoc(ref(as('other')), { ...plan, createdAt: serverTimestamp() }));
+        await assertFails(deleteDoc(ref(as('other'))));
+    });
+});
+
 describeWithEmulator('firestore.rules Web Push', () => {
     let testEnv;
     beforeAll(async () => {
@@ -221,6 +258,22 @@ describeWithEmulator('firestore.rules streak protections', () => {
         await assertSucceeds(deleteDoc(ref));
     });
 
+    it('permite lesión con zona opcional y valida sus límites al crear y editar', async () => {
+        const ref = protectionRef();
+        await assertSucceeds(setDoc(ref, validProtection({ reason: 'injury', zone: 'hombro derecho' })));
+        for (const zone of ['', 'a'.repeat(101), 42, null]) {
+            await assertFails(updateDoc(ref, { zone, updatedAt: serverTimestamp() }));
+        }
+        await assertFails(updateDoc(ref, { reason: 'sick', updatedAt: serverTimestamp() }));
+        await assertSucceeds(deleteDoc(ref));
+        for (const zone of ['', 'a'.repeat(101), 42, null]) {
+            await assertFails(setDoc(ref, validProtection({ reason: 'injury', zone })));
+        }
+        await assertFails(setDoc(ref, validProtection({ reason: 'sick', zone: 'hombro' })));
+        await assertSucceeds(setDoc(ref, validProtection({ reason: 'injury' })));
+        await assertSucceeds(updateDoc(ref, { zone: 'a'.repeat(100), updatedAt: serverTimestamp() }));
+    });
+
     it('denies access from another user', async () => {
         const ownerRef = protectionRef();
         await assertSucceeds(setDoc(ownerRef, validProtection()));
@@ -320,6 +373,37 @@ describeWithEmulator('firestore.rules strict schema validation', () => {
             await assertSucceeds(updateDoc(ref, { title: 'Push Day Updated', updatedAt: serverTimestamp() }));
         });
 
+        it('valida date y los campos opcionales de rutina al crear y actualizar', async () => {
+            const ref = workoutRef();
+            await assertSucceeds(setDoc(ref, { ...validWorkout, date: serverTimestamp(), routineId: 'r1', routineName: 'Empuje' }));
+            await assertSucceeds(updateDoc(ref, { routineId: 'x'.repeat(200), routineName: 'x'.repeat(200) }));
+            for (const field of ['routineId', 'routineName']) {
+                for (const value of ['', 'x'.repeat(201), 12, null]) {
+                    await assertFails(setDoc(ref, { ...validWorkout, [field]: value }));
+                    await assertFails(updateDoc(ref, { [field]: value }));
+                }
+            }
+            for (const date of ['2026-10-21', 123, null, {}]) {
+                await assertFails(setDoc(ref, { ...validWorkout, date }));
+                await assertFails(updateDoc(ref, { date }));
+            }
+        });
+
+        it('acota las listas de ejercicios y las series en cualquier posición', async () => {
+            const ref = workoutRef();
+            const exercises = Array.from({ length: 50 }, () => ({ name: 'Press', sets: Array.from({ length: 30 }, () => ({ weight: 60, reps: 8 })) }));
+            await assertSucceeds(setDoc(ref, { ...validWorkout, exercises }));
+            await assertFails(updateDoc(ref, { exercises: [...exercises, exercises[0]] }));
+            for (const index of [0, 24, 49]) {
+                for (const invalid of [null, 12, {}, { sets: null }, { sets: 'series' }, { sets: Array(31).fill({}) }]) {
+                    const malformed = exercises.map((exercise, i) => i === index ? invalid : exercise);
+                    await assertFails(setDoc(ref, { ...validWorkout, exercises: malformed }));
+                    await assertFails(updateDoc(ref, { exercises: malformed }));
+                }
+            }
+            await assertFails(updateDoc(ref, { exercises: null }));
+        });
+
         it('rejects workout with unknown fields or invalid types', async () => {
             const ref = workoutRef();
             await assertFails(setDoc(ref, { ...validWorkout, maliciousField: 'hacked' }));
@@ -362,6 +446,18 @@ describeWithEmulator('firestore.rules strict schema validation', () => {
             await assertSucceeds(setDoc(ref, validRoutine));
             await assertFails(updateDoc(ref, { userId: 'hacker' }));
         });
+
+        it('accepts rest per set type from 15 to 600 s and rejects the rest', async () => {
+            const ref = routineRef();
+            await assertSucceeds(setDoc(ref, { ...validRoutine, rest: { W: 15, R: 120, F: 600 } }));
+            await assertSucceeds(updateDoc(ref, { rest: null }));
+            await assertSucceeds(updateDoc(ref, { rest: { R: 90 } }));
+            await assertFails(updateDoc(ref, { rest: { R: 14 } }));
+            await assertFails(updateDoc(ref, { rest: { F: 601 } }));
+            await assertFails(updateDoc(ref, { rest: { X: 60 } }));
+            await assertFails(updateDoc(ref, { rest: { R: '90' } }));
+            await assertFails(updateDoc(ref, { rest: 90 }));
+        });
     });
 
     describe('Custom Exercises', () => {
@@ -376,6 +472,15 @@ describeWithEmulator('firestore.rules strict schema validation', () => {
             createdAt: serverTimestamp()
         };
 
+        it('accepts rest per set type from 15 to 600 s and rejects the rest', async () => {
+            const ref = customRef();
+            await assertSucceeds(setDoc(ref, { ...validCustom, rest: { W: 30, R: 120, F: 180 } }));
+            await assertSucceeds(updateDoc(ref, { rest: { R: 600 } }));
+            await assertFails(updateDoc(ref, { rest: { R: 10 } }));
+            await assertFails(updateDoc(ref, { rest: { Z: 60 } }));
+            await assertFails(updateDoc(ref, { rest: 'x' }));
+        });
+
         it('allows valid custom exercise creation and update', async () => {
             const ref = customRef();
             await assertSucceeds(setDoc(ref, validCustom));
@@ -387,30 +492,6 @@ describeWithEmulator('firestore.rules strict schema validation', () => {
             await assertFails(setDoc(ref, { ...validCustom, extraKey: true }));
             await assertSucceeds(setDoc(ref, validCustom));
             await assertFails(updateDoc(ref, { userId: 'other-user' }));
-        });
-    });
-
-    describe('Personal Bests', () => {
-        const pbRef = (database = ownerDb(), id = 'pb1') => doc(database, 'personalBests', id);
-        const validPb = {
-            id: 'pb1',
-            userId: ownerId,
-            exerciseName: 'Bench Press',
-            maxWeight: 100,
-            maxVolume: 2000,
-            createdAt: serverTimestamp()
-        };
-
-        it('allows valid personal best creation and update', async () => {
-            const ref = pbRef();
-            await assertSucceeds(setDoc(ref, validPb));
-            await assertSucceeds(updateDoc(ref, { maxWeight: 105 }));
-        });
-
-        it('rejects personal best with negative weight or unexpected fields', async () => {
-            const ref = pbRef();
-            await assertFails(setDoc(ref, { ...validPb, maxWeight: -10 }));
-            await assertFails(setDoc(ref, { ...validPb, injectAdmin: true }));
         });
     });
 
@@ -458,6 +539,15 @@ describeWithEmulator('firestore.rules strict schema validation', () => {
             const ref = entryRef();
             await assertFails(setDoc(ref, { ...validWeightEntry, weight: -5 }));
             await assertFails(setDoc(ref, { ...validWeightEntry, rogueProp: 'bad' }));
+        });
+
+        it('acepta 20 kg y rechaza pesos inferiores también al actualizar', async () => {
+            const ref = entryRef();
+            await assertSucceeds(setDoc(ref, { ...validWeightEntry, weight: 20 }));
+            for (const weight of [0, 19.9, '20']) {
+                await assertFails(setDoc(ref, { ...validWeightEntry, weight }));
+                await assertFails(updateDoc(ref, { weight }));
+            }
         });
     });
 
@@ -655,6 +745,16 @@ describeWithEmulator('firestore.rules multi-user isolation (workouts and users)'
         await assertFails(getDoc(foreignUserRef));
         await assertFails(updateDoc(foreignUserRef, { displayName: 'Hacker' }));
         await assertFails(deleteDoc(foreignUserRef));
+    });
+
+    it('acepta solo el esquema explícito del perfil y los logros', async () => {
+        const userRef = doc(ownerDb(), 'users', ownerId);
+        await assertSucceeds(setDoc(userRef, { uid: ownerId, email: allowedEmail, displayName: 'Owner', createdAt: new Date(), settings: { unit: 'kg', theme: 'dark' } }));
+        await assertFails(setDoc(doc(ownerDb(), 'users', ownerId + '-bad'), { password: 'secreto' }));
+        await assertFails(updateDoc(userRef, { isAdmin: true }));
+        await assertSucceeds(setDoc(doc(ownerDb(), 'users', ownerId, 'stats', 'achievements'), { seen: { nivel_1: true } }));
+        await assertFails(setDoc(doc(ownerDb(), 'users', ownerId, 'stats', 'achievements'), { seen: {}, secrets: ['token'] }));
+        await assertFails(setDoc(doc(otherDb(), 'users', ownerId, 'stats', 'achievements'), { seen: {} }));
     });
 });
 

@@ -3,6 +3,8 @@ import { spawnSync } from 'node:child_process';
 import process from 'node:process';
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
+import { createRequire } from 'node:module';
+import { runInNewContext } from 'node:vm';
 import { createProxy, validateEndpoint, parseSse } from '../../../zenith-mcp/proxy.cjs';
 import worker from '../worker.js';
 import { generateMcpTokenPair, MCP_SCOPES } from '../tokenUtils.js';
@@ -133,6 +135,17 @@ describe('zenith-mcp stdio adapter (#18)', () => {
   it('9. El binario sale con error claro si falta configuración', () => {
     const entry = fileURLToPath(new URL('../../../zenith-mcp/index.js', import.meta.url));
     const run = spawnSync(process.execPath, [entry], { env: { PATH: process.env.PATH }, input: '', encoding: 'utf8' });
+    // El sandbox de Windows puede impedir procesos hijos; ejecutar la misma entrada aislada.
+    if (run.error?.code === 'EPERM') {
+      const exit = new Error('exit');
+      run.stderr = '';
+      run.stdout = '';
+      expect(() => runInNewContext(readFileSync(entry, 'utf8'), {
+        require: createRequire(entry),
+        process: { env: {}, stderr: { write: text => { run.stderr += text; } },
+          stdout: { write: text => { run.stdout += text; } }, exit: code => { run.status = code; throw exit; } }
+      }, { filename: entry })).toThrow(exit);
+    }
     expect(run.status).toBe(1);
     expect(run.stderr).toMatch(/ZENITH_MCP_TOKEN/);
     expect(run.stdout).toBe('');

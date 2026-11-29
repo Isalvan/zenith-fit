@@ -9,7 +9,7 @@ const now = '2026-01-02T10:00:00.000Z';
 const typed = code => Object.assign(new Error(code), { code });
 const allowed = {
   custom_exercises: ['id', 'userId', 'exerciseId', 'name', 'muscle', 'type', 'createdAt', 'updatedAt'],
-  weekly_plans: ['0', '1', '2', '3', '4', '5', '6', 'id', 'userId', 'updatedAt', 'createdAt', 'weeksCount', 'startDate', 'manualActiveWeek', 'weeks'],
+  weekly_plans: ['0', '1', '2', '3', '4', '5', '6', 'id', 'userId', 'updatedAt', 'createdAt', 'weeksCount', 'startDate', 'manualActiveWeek', 'weeks', 'pendingPlan'],
   weekly_templates: ['id', 'userId', 'name', 'days', 'plan', 'weeksCount', 'weeks', 'createdAt', 'updatedAt'],
   workouts: ['id', 'userId', 'name', 'title', 'date', 'sessionType', 'startTime', 'endTime', 'notes', 'effortScale', 'totalVolume', 'exercises', 'cardioStats', 'createdAt', 'updatedAt']
 };
@@ -19,7 +19,7 @@ class Db {
   writes = [];
   afterRead = null;
   put(path, data) { this.docs.set(path, { data: structuredClone(data), updateTime: `v${++this.version}` }); }
-  native(path, snap) { return snap ? { ...structuredClone(snap), data: { id: path.split('/').at(-1), ...structuredClone(snap.data) } } : null; }
+  native(path, snap) { return snap ? { ...structuredClone(snap), data: { ...JSON.parse(JSON.stringify(snap.data)), id: path.split('/').at(-1) } } : null; }
   async getDocument(path) { return this.native(path, this.docs.get(path))?.data || null; }
   async getDocumentWithMeta(path) {
     const snap = this.native(path, this.docs.get(path));
@@ -28,21 +28,22 @@ class Db {
     hook?.(path);
     return snap;
   }
-  async runQuery({ collectionId, where }) {
-    return [...this.docs].filter(([path, snap]) => path.startsWith(`${collectionId}/`) && snap.data.userId === where.fieldFilter.value.stringValue)
+  async runQuery({ collectionId, where, parent }) {
+    const prefix = parent ? `${parent}/${collectionId}/` : `${collectionId}/`;
+    return [...this.docs].filter(([path, snap]) => path.startsWith(prefix) && (!where || snap.data.userId === where.fieldFilter.value.stringValue))
       .map(([path, snap]) => ({ ...this.native(path, snap).data, ...(collectionId === 'custom_exercises' ? { exerciseDocId: path.split('/').at(-1) } : {}) }));
   }
   validate(path, data) {
     const collection = path.split('/')[0];
     if (allowed[collection]) expect(Object.keys(data).every(key => allowed[collection].includes(key))).toBe(true);
     if (collection !== 'weekly_plans') expect(data.userId).toBe('u1');
-    for (const key of ['updatedAt', 'createdAt']) if (data[key]) expect(nativeToFirestoreValue(data[key])).toHaveProperty('timestampValue');
     for (const key of ['name', 'muscle', 'type', 'exerciseId']) if (data[key]) expect(nativeToFirestoreValue(data[key])).toHaveProperty('stringValue');
     if (data.startDate) expect(nativeToFirestoreValue(data.startDate)).toHaveProperty('stringValue');
     if (data.weeksCount) expect(data.weeksCount).toBeGreaterThanOrEqual(1);
     if (data.weeks) expect(nativeToFirestoreValue(data.weeks)).toHaveProperty('mapValue');
   }
   async createDocument(collection, data, documentId) {
+    for (const key of ['updatedAt', 'createdAt']) if (data[key]) expect(nativeToFirestoreValue(data[key])).toHaveProperty('timestampValue');
     const path = `${collection}/${documentId || `auto${this.version}`}`;
     if (this.docs.has(path)) throw typed('ALREADY_EXISTS');
     this.validate(path, data);
@@ -55,6 +56,7 @@ class Db {
     if (!pre?.updateTime || pre.updateTime !== this.docs.get(path).updateTime) throw typed('PRECONDITION_FAILED');
   }
   async patchDocument(path, data, mask, pre) {
+    for (const key of ['updatedAt', 'createdAt']) if (data[key]) expect(nativeToFirestoreValue(data[key])).toHaveProperty('timestampValue');
     this.check(path, pre);
     const merged = { ...this.docs.get(path).data };
     mask.forEach(key => { if (data[key] === undefined) delete merged[key]; else merged[key] = data[key]; });
@@ -66,6 +68,18 @@ class Db {
     this.check(path, pre);
     this.writes.push({ path, deleted: true, pre });
     this.docs.delete(path);
+  }
+  async commitPlanWrites(operations) {
+    for (const { path, preconditions: pre } of operations) {
+      if (pre?.updateTime) this.check(path, pre);
+      if (pre?.exists === false && this.docs.has(path)) throw typed('ALREADY_EXISTS');
+    }
+    for (const { path, data, preconditions: pre } of operations) {
+      if (path.split('/').length === 2 && data) this.validate(path, data);
+      this.writes.push({ path, data: structuredClone(data), pre });
+      if (data === null) this.docs.delete(path);
+      else this.put(path, data);
+    }
   }
 }
 const custom = { userId: 'u1', id: 'custom-123', exerciseId: 'custom-123', name: 'MI PRESS', muscle: 'PECHO', type: 'BARRA', updatedAt: now };
@@ -159,10 +173,10 @@ describe('biblioteca, planificación y fusión MCP', () => {
     const saved = await call('save_weekly_template', { name: 'Mi ciclo', requestId: 'template_123' });
     expect(saved.structured.template.weeksCount).toBe(2);
     await call('save_weekly_template', { name: 'Mi ciclo', requestId: 'template_123' });
-    expect(db.writes).toHaveLength(2);
+    expect(db.writes).toHaveLength(4);
     db.docs.delete('weekly_plans/u1');
     const created = await call('update_weekly_plan', { weeks });
-    expect(created.structured.plan.weeks[0][1]).toBe('r1');
+    expect(created.structured.plan.pendingPlan.plan.weeks[0][1]).toBe('r1');
   });
   it('aplica plantilla y legado, reinicia ciclo y conserva copia del plan reemplazado', async () => {
     const result = await call('apply_weekly_template', { templateId: 't1', expectedUpdatedAt: now, expectedTemplateUpdatedAt: now });
@@ -225,10 +239,12 @@ describe('biblioteca, planificación y fusión MCP', () => {
     expect(read.structured.assignments[0][1]).toEqual({ routineId: 'r1', routineName: null });
   });
   it('valida valores de ejercicio y no convierte nombres ISO en timestamps', async () => {
-    for (const extra of [{ name: 'x'.repeat(61) }, { muscle: 'NO' }, { type: 'NO' }, { name: '2026-01-01T00:00:00.000Z' }]) {
+    for (const extra of [{ name: 'x'.repeat(61) }, { muscle: 'NO' }, { type: 'NO' }]) {
       await expect(call('create_custom_exercise', { name: 'Nuevo', muscle: 'PECHO', type: 'BARRA', ...extra })).rejects.toMatchObject({ statusCode: 400 });
     }
     expect(db.writes).toHaveLength(0);
+    const result = await call('create_custom_exercise', { name: now, muscle: 'PECHO', type: 'BARRA' });
+    expect(nativeToFirestoreValue(result.structured.exercise.name)).toEqual({ stringValue: now });
   });
   it('valida mapas, fechas y límites del plan', async () => {
     for (const args of [{ weeksCount: 13 }, { weeks: { 0: { 7: 'r1' } } }, { weeks: { 12: {} } }, { startDate: '2026-02-30' }, { manualActiveWeek: 1 }]) {
@@ -276,11 +292,13 @@ describe('biblioteca, planificación y fusión MCP', () => {
     const result = await call('merge_workouts', { workoutIds: ['w1', 'w2'], dateChoice: 'custom', customDate: '2026-01-05', notesChoice: 'custom', customNotes: 'Notas' });
     expect(result.structured.workout).toMatchObject({ sessionType: 'cardio', exercises: [], date: '2026-01-05T00:00:00.000Z', notes: 'Notas', cardioStats: { duration: 20, distance: 4, calories: 100 } });
   });
-  it('fusión rechaza IDs inválidos, repetidos, fechas inválidas y notas que el REST convertiría en timestamp', async () => {
-    for (const args of [{ workoutIds: ['w1', 'w1'] }, { workoutIds: ['../w1', 'w2'] }, { dateChoice: 'custom', customDate: 'no' }, { notesChoice: 'custom', customNotes: now }]) {
+  it('fusión rechaza IDs inválidos, repetidos y fechas inválidas; admite notas ISO', async () => {
+    for (const args of [{ workoutIds: ['w1', 'w1'] }, { workoutIds: ['../w1', 'w2'] }, { dateChoice: 'custom', customDate: 'no' }]) {
       await expect(call('merge_workouts', { workoutIds: ['w1', 'w2'], ...args })).rejects.toMatchObject({ statusCode: 400 });
     }
     expect(db.writes).toHaveLength(0);
+    const result = await call('merge_workouts', { workoutIds: ['w1', 'w2'], notesChoice: 'custom', customNotes: now });
+    expect(nativeToFirestoreValue(result.structured.workout.notes)).toEqual({ stringValue: now });
   });
   it('expone fusión creada y borrado parcial si cambia un original tras crear', async () => {
     const create = db.createDocument.bind(db);
@@ -299,7 +317,7 @@ describe('biblioteca, planificación y fusión MCP', () => {
     const raw = { name: 'projects/p/databases/(default)/documents/custom_exercises/realDoc', fields: Object.fromEntries(Object.entries(custom).map(([k, v]) => [k, nativeToFirestoreValue(v)])) };
     const rest = new FirestoreRestClient({ projectId: 'p', getAccessToken: 'test', fetchFn: async () => new Response(JSON.stringify([{ document: raw }]), { status: 200 }) });
     const result = await new ZenithMcpService({ db: rest }).callTool('get_exercise_catalog', { search: 'MI PRESS' }, auth);
-    expect(result.structured.exercises[0]).toMatchObject({ id: 'custom-123', exerciseDocId: 'realDoc', updatedAt: now });
+    expect(result.structured.exercises[0]).toMatchObject({ id: 'realDoc', exerciseId: 'custom-123', exerciseDocId: 'realDoc', updatedAt: now });
     expect(result.content[0].text).toContain('realDoc');
     expect(result.content[0].text).toContain(now);
   });

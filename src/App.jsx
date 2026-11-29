@@ -9,10 +9,14 @@ import { useNotifications } from './hooks/useNotifications';
 import ErrorBoundary from './components/ErrorBoundary';
 import { ToastProvider } from './components/ui/Toast';
 import ConfirmDialog, { ConfirmProvider } from './components/ui/ConfirmDialog';
+import { ServiceWorkerUpdate } from './components/ui/ServiceWorkerUpdate';
 import { OfflineBanner } from './components/ui/OfflineBanner';
 import { LogoutModal } from './components/ui/LogoutModal';
 import { logoutAndClearData, setupLogoutListener } from './utils/logoutUtils';
 import { usePendingWorkoutRecovery } from './hooks/usePendingWorkoutRecovery';
+import AppLock from './components/lock/AppLock';
+import { forceDisableLock } from './utils/appLock';
+import AchievementCelebration from './components/achievements/AchievementCelebration';
 
 // Vistas secundarias en diferido; se precargan en segundo plano tras iniciar sesión
 const viewLoaders = {
@@ -113,6 +117,13 @@ function App() {
       setLogoutWarning(res.warningMessage);
       return;
     }
+    window.location.reload();
+  };
+
+  // «He olvidado el PIN»: cierra la sesión y quita el bloqueo
+  const handleForgotPin = async () => {
+    forceDisableLock();
+    await logoutAndClearData({ forceWipe: false });
     window.location.reload();
   };
 
@@ -248,10 +259,12 @@ function App() {
   return (
     <ToastProvider>
       <ConfirmProvider>
+        <AppLock onForgotPin={handleForgotPin} />
         <PendingWorkoutRecovery user={user} />
         <div className="min-h-screen bg-background text-white selection:bg-accent/30 font-sans overflow-x-hidden">
           <div className="app-glow" aria-hidden="true" />
-          <OfflineBanner />
+          <OfflineBanner userId={user.uid} />
+          <ServiceWorkerUpdate />
           {!isLoggerView && (
             <>
                 <Navbar onNavigate={goTo} currentView={currentView} onLogout={requestLogout} />
@@ -281,6 +294,9 @@ function App() {
               </div>
             )}
           </main>
+
+          {/* Celebración de logros nuevos al guardar un entreno */}
+          <AchievementCelebration />
 
           <LogoutModal
             isOpen={logoutModalOpen}

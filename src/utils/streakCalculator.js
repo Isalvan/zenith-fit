@@ -1,10 +1,11 @@
-﻿import { toDateId } from './dateUtils';
+﻿import { toMadridDateId, madridDayOfWeek, startOfWeekMondayId, addDaysToDateId } from './dateUtils';
+import { getWorkoutDate } from './workoutDate';
 
 /**
  * Evaluates a single week (7 days from startOfWeek Monday to Sunday)
  * against a weekly target, workouts and active protections.
  *
- * @param {Date} startOfWeek Monday of the week
+ * @param {Date|string} startOfWeek Monday of the week
  * @param {Set<string>} trainingDates Set of YYYY-MM-DD training dates (non-cardio)
  * @param {Set<string>} protectedDates Set of YYYY-MM-DD active protected dates
  * @param {number} weeklyTarget User weekly target (e.g. 4)
@@ -15,9 +16,7 @@ export const evaluateWeek = (startOfWeek, trainingDates, protectedDates, weeklyT
     let protectedDaysCount = 0;
 
     for (let offset = 0; offset < 7; offset++) {
-        const day = new Date(startOfWeek);
-        day.setDate(day.getDate() + offset);
-        const dayId = toDateId(day);
+        const dayId = addDaysToDateId(toMadridDateId(startOfWeek), offset);
 
         // Future dates do not alter streaks until they arrive
         if (dayId > todayStr) continue;
@@ -62,16 +61,14 @@ export const calculateCanonicalStreak = ({
     weeklyTarget = 4,
     referenceDate = new Date()
 }) => {
-    const today = new Date(referenceDate);
-    today.setHours(0, 0, 0, 0);
-    const todayStr = toDateId(today);
+    const todayStr = toMadridDateId(referenceDate);
     const target = Math.max(1, weeklyTarget);
 
     // 1. Días únicos con entrenamiento completado (no cardio)
     const trainingDates = new Set(
         workouts
-            .filter((w) => w.sessionType !== 'cardio' && w.createdAt)
-            .map((w) => toDateId(w.createdAt))
+            .filter((w) => w.sessionType !== 'cardio' && (w.date ?? w.createdAt))
+            .map((w) => toMadridDateId(getWorkoutDate(w)))
     );
 
     // 2. Días protegidos activos (fecha <= hoy)
@@ -82,18 +79,9 @@ export const calculateCanonicalStreak = ({
             .map((p) => p.date)
     );
 
-    const getMonday = (d) => {
-        const date = new Date(d);
-        const day = date.getDay();
-        const diff = date.getDate() - day + (day === 0 ? -6 : 1);
-        const monday = new Date(date.setDate(diff));
-        monday.setHours(0, 0, 0, 0);
-        return monday;
-    };
+    const currentMonday = startOfWeekMondayId(todayStr);
 
-    const currentMonday = getMonday(today);
-
-    let currentDayOfWeek = today.getDay();
+    let currentDayOfWeek = madridDayOfWeek(todayStr);
     if (currentDayOfWeek === 0) currentDayOfWeek = 7; // Monday = 1, Sunday = 7
 
     const trainedToday = trainingDates.has(todayStr);
@@ -117,8 +105,7 @@ export const calculateCanonicalStreak = ({
     if (currentWeekIsAlive) {
         let i = 1;
         while (true) {
-            const pastWeekMonday = new Date(currentMonday);
-            pastWeekMonday.setDate(pastWeekMonday.getDate() - i * 7);
+            const pastWeekMonday = addDaysToDateId(currentMonday, -i * 7);
 
             const pastEval = evaluateWeek(pastWeekMonday, trainingDates, protectedDates, target, todayStr);
 

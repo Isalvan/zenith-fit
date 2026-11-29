@@ -7,7 +7,7 @@ export default defineConfig({
   plugins: [
     react(),
     VitePWA({
-      registerType: 'autoUpdate',
+      registerType: 'prompt',
       includeAssets: ['zenithfit-logo.png', 'apple-touch-icon.png'],
       manifest: {
         name: 'Zenith Fit',
@@ -44,8 +44,8 @@ export default defineConfig({
         // Sin uso en la app: no merece ocupar 1 MB de la caché inicial
         globIgnores: ['**/flowt-logo.png'],
         cleanupOutdatedCaches: true,
-        clientsClaim: true,
-        skipWaiting: true,
+        clientsClaim: false,
+        skipWaiting: false,
         runtimeCaching: [
           {
             urlPattern: /^https:\/\/fonts\.googleapis\.com\/.*/i,
@@ -98,4 +98,3 @@ export default defineConfig({
     }
   }
 })
-

@@ -1,0 +1,432 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ZenithFit · Maqueta modo una mano</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Space+Grotesk:wght@500;700&display=swap" rel="stylesheet">
+<style>
+:root{
+  --bg:#0A0A0B; --surface:#141518; --surface-2:#1D1F24; --surface-3:#282B32; --line:#26282E;
+  --ink-2:#A3A6AF; --ink-3:#8b8e98; --accent:#00EEFF; --streak:#FB923C;
+  --amber:#fbbf24; --red:#f87171; --green:#4ade80;
+}
+*{box-sizing:border-box;margin:0;-webkit-tap-highlight-color:transparent}
+body{background:#050506;color:#fff;font-family:'Inter',system-ui,sans-serif;display:flex;flex-direction:column;align-items:center;padding:16px 0 32px;min-height:100vh}
+.num{font-variant-numeric:tabular-nums;font-family:'Space Grotesk','Inter',sans-serif}
+button{font:inherit;color:inherit;border:0;background:none;cursor:pointer}
+button:focus-visible,input:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+
+.top{width:390px;max-width:100%;padding:0 12px 12px;display:flex;flex-direction:column;gap:8px}
+.seg{display:grid;grid-template-columns:1fr 1fr;gap:4px;background:var(--surface);border:1px solid var(--line);border-radius:14px;padding:4px}
+.seg button{min-height:48px;border-radius:10px;font-weight:600;font-size:15px;color:var(--ink-2)}
+.seg button[aria-pressed=true]{background:var(--accent);color:#000}
+.hint{font-size:12px;color:var(--ink-3);line-height:1.4}
+
+.phone{width:390px;max-width:100%;height:830px;background:var(--bg);border:1px solid var(--line);border-radius:28px;overflow:hidden;position:relative;display:flex;flex-direction:column}
+.statusbar{height:28px;flex:none;display:flex;justify-content:space-between;align-items:center;padding:0 22px;font-size:12px;color:var(--ink-2)}
+.sess{flex:none;padding:6px 16px 10px;display:flex;justify-content:space-between;align-items:center}
+.sess b{font-family:'Space Grotesk';font-size:16px}
+.sess span{font-size:13px;color:var(--ink-2)}
+.view{flex:1;min-height:0;display:flex;flex-direction:column}
+[hidden]{display:none!important}
+
+/* ===== Vista actual ===== */
+.cur{overflow-y:auto;padding:0 12px 12px;display:flex;flex-direction:column;gap:12px}
+.card{background:var(--surface);border:1px solid var(--line);border-radius:16px;padding:16px}
+.card h3{font-size:18px;font-weight:600;line-height:1.3}
+.card .sub{font-size:14px;color:var(--ink-2);margin-top:2px}
+.cardhead{display:flex;justify-content:space-between;gap:8px;align-items:flex-start}
+.last-btn{min-height:48px;padding:0 12px;border-radius:12px;background:var(--surface-2);color:var(--accent);font-size:14px;font-weight:600;white-space:nowrap}
+.cols,.row{display:grid;grid-template-columns:2.5rem 1fr 1fr 1fr;gap:8px;align-items:center}
+.cols{font-size:12px;color:var(--ink-2);text-align:center;margin:12px 0 4px}
+.rows{display:flex;flex-direction:column;gap:8px}
+.kind{height:44px;border-radius:12px;font-weight:700;font-size:16px;display:flex;align-items:center;justify-content:center}
+.k-W{color:var(--amber)}.k-R{color:var(--accent)}.k-F{color:var(--red)}
+.field{width:100%;height:44px;border-radius:12px;background:var(--surface-2);border:1px solid transparent;text-align:center;color:#fff;font-size:16px;font-weight:600;font-family:'Space Grotesk'}
+.field:focus{border-color:var(--accent);outline:none}
+.row.done .field{background:#0b2a2e}
+.row.done .kind::after{content:"✓";font-size:12px;margin-left:2px}
+.dropline{display:grid;grid-template-columns:2.5rem 1fr 1fr 1fr;gap:8px;margin-top:8px;align-items:center}
+.dropline .ico{text-align:center;color:var(--amber);font-size:18px}
+.dropline .field{height:40px}
+.addset{margin-top:12px;width:100%;height:48px;border-radius:12px;background:var(--surface-2);font-weight:600;font-size:14px}
+.restbar-idle{display:flex;gap:8px;align-items:center;height:48px;color:var(--ink-3);font-size:14px;padding:0 4px}
+
+/* ===== Modo una mano ===== */
+.one{display:flex;flex-direction:column;min-height:0}
+.upper{flex:0 0 auto;padding:0 16px 8px;touch-action:pan-y}
+.exhead{display:flex;justify-content:space-between;align-items:flex-start;gap:8px}
+.exhead .name{font-size:20px;font-weight:600;line-height:1.2}
+.exhead .muscle{font-size:14px;color:var(--ink-2);margin-top:2px}
+.exhead .ex-count{font-size:12px;color:var(--ink-2);margin-top:2px}
+.dots{display:flex;gap:6px;margin:12px 0 10px}
+.dot{flex:1;height:34px;border-radius:10px;background:var(--surface-2);display:flex;align-items:center;justify-content:center;font-size:13px;font-weight:700;color:var(--ink-2);border:2px solid transparent}
+.dot.done{background:#0b2a2e;color:var(--accent)}
+.dot.active{border-color:var(--accent);color:#fff}
+.big{background:var(--surface);border:1px solid var(--line);border-radius:20px;padding:14px 16px}
+.bigtop{display:flex;justify-content:space-between;align-items:center;font-size:14px;color:var(--ink-2)}
+.chip{font-size:12px;font-weight:600;padding:3px 8px;border-radius:999px;background:var(--surface-3)}
+.chip.up{color:var(--green)}.chip.dn{color:var(--red)}.chip.eq{color:var(--ink-2)}
+.type-tag{font-weight:700}
+.bignum{display:flex;align-items:baseline;justify-content:center;gap:10px;margin:6px 0 2px;font-family:'Space Grotesk';font-weight:700}
+.bignum .w{font-size:56px;line-height:1}
+.bignum .x{font-size:28px;color:var(--ink-2)}
+.bignum .r{font-size:56px;line-height:1}
+.bignum small{font-size:18px;color:var(--ink-2);font-weight:500}
+.bigsub{text-align:center;font-size:14px;color:var(--ink-2)}
+.bigsub b{color:var(--streak)}
+.drop-note{margin-top:8px;text-align:center;font-size:13px;color:var(--amber)}
+.lastline{margin-top:6px;text-align:center;font-size:12px;color:var(--ink-2)}
+
+.thumb{flex:1;min-height:0;margin-top:auto;background:var(--surface);border-top:1px solid var(--line);border-radius:24px 24px 0 0;padding:12px 14px 14px;display:flex;flex-direction:column;gap:8px;position:relative}
+.thumb::before{content:"";position:absolute;top:-1px;left:50%;width:36px;height:4px;margin-left:-18px;border-radius:4px;background:var(--surface-3)}
+.lbl{font-size:12px;color:var(--ink-2);font-weight:600;letter-spacing:.04em;text-transform:uppercase;display:flex;justify-content:space-between;margin-bottom:-2px}
+.step{display:grid;grid-template-columns:1fr 1.25fr 1fr;gap:8px}
+.step button,.step .val{min-height:56px;border-radius:14px;font-size:20px;font-weight:700;font-family:'Space Grotesk'}
+.step button{background:var(--surface-2);border:1px solid var(--line)}
+.step button:active{background:var(--surface-3);transform:scale(.97)}
+.step .val{background:#0b2a2e;border:1px solid #0e4a51;color:#fff;display:flex;align-items:center;justify-content:center;text-align:center}
+.step input.val{width:100%;color:#fff;border:1px solid var(--accent);outline:none}
+.rpe{display:grid;grid-template-columns:repeat(5,1fr);gap:6px}
+.rpe button{min-height:52px;border-radius:14px;background:var(--surface-2);border:1px solid var(--line);font-size:18px;font-weight:700;font-family:'Space Grotesk'}
+.rpe button[aria-pressed=true]{background:var(--accent);color:#000;border-color:var(--accent)}
+.rpe button[data-v="10"][aria-pressed=true]{background:var(--red);border-color:var(--red)}
+.done-btn{min-height:68px;border-radius:18px;background:var(--accent);color:#000;font-size:22px;font-weight:700;font-family:'Space Grotesk';display:flex;align-items:center;justify-content:center;gap:10px;box-shadow:0 0 24px rgba(0,238,255,.25)}
+.done-btn:active{transform:scale(.98)}
+.done-btn.undo{background:var(--surface-2);color:#fff;box-shadow:none;border:1px solid var(--line);font-size:16px;min-height:52px}
+.nav{display:grid;grid-template-columns:1fr 1fr 1.3fr;gap:8px}
+.nav button{min-height:48px;border-radius:12px;background:var(--surface-2);font-size:14px;font-weight:600;border:1px solid var(--line)}
+.nav button:disabled{opacity:.4}
+.swipe-hint{text-align:center;font-size:11px;color:var(--ink-3)}
+
+/* descanso */
+.rest{display:flex;flex-direction:column;gap:8px}
+.rest-box{position:relative;overflow:hidden;background:var(--surface-2);border-radius:18px;padding:12px 14px;display:flex;align-items:center;gap:8px;min-height:68px}
+.rest-bar{position:absolute;left:0;top:0;height:4px;background:var(--ink-2);transition:width .3s}
+.rest-box[data-s=ready] .rest-bar{background:var(--accent)}
+.rest-box[data-s=over] .rest-bar{background:var(--streak)}
+.rest-time{flex:1;font-family:'Space Grotesk';font-weight:700;font-size:30px;line-height:1}
+.rest-time small{font-size:15px;color:var(--ink-2);font-weight:500}
+.rest-box[data-s=ready] .rest-time .t{color:var(--accent)}
+.rest-box[data-s=over] .rest-time .t{color:var(--streak)}
+.rest-time .lab{display:block;font-size:12px;color:var(--ink-2);font-weight:500;font-family:'Inter';margin-top:4px}
+.rest-box button{min-width:48px;min-height:48px;padding:0 10px;border-radius:12px;background:var(--surface-3);font-weight:700;font-size:14px}
+
+.toast{position:absolute;left:50%;bottom:96px;transform:translateX(-50%) translateY(10px);background:#fff;color:#000;font-size:14px;font-weight:600;padding:10px 14px;border-radius:12px;opacity:0;pointer-events:none;transition:.2s;white-space:nowrap;z-index:5}
+.toast.on{opacity:1;transform:translateX(-50%)}
+.legend{width:390px;max-width:100%;padding:16px 12px 0;font-size:12px;color:var(--ink-3);line-height:1.5}
+.legend b{color:var(--ink-2)}
+@media (prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+</head>
+<body>
+
+<div class="top">
+  <div class="seg" role="group" aria-label="Vista">
+    <button id="bCur" aria-pressed="false">Vista actual</button>
+    <button id="bOne" aria-pressed="true">Modo una mano</button>
+  </div>
+  <p class="hint">Maqueta interactiva. En modo una mano: desliza a izquierda/derecha sobre la parte alta para cambiar de serie.</p>
+</div>
+
+<div class="phone" id="phone">
+  <div class="statusbar"><span>9:41</span><span>● ● ▮</span></div>
+  <div class="sess"><b>Empuje A</b><span class="num" id="elapsed">12:04</span></div>
+
+  <!-- ACTUAL -->
+  <div class="view cur" id="vCur" hidden></div>
+
+  <!-- UNA MANO -->
+  <div class="view one" id="vOne"></div>
+
+  <div class="toast" id="toast" role="status"></div>
+</div>
+
+<p class="legend"><b>Leyenda:</b> C = calentamiento (ámbar) · número = serie efectiva (cian) · F = al fallo (rojo) · ↳ = drop. Los datos son de ejemplo y no se guardan.</p>
+
+<script>
+(() => {
+  const REST_TARGET = 90;
+  const TYPES = { W:{short:'C',label:'Calentamiento'}, R:{label:'Efectiva'}, F:{label:'Al fallo'} };
+
+  const mk = (type, weight, reps, rpe, last, drops) => ({type, weight, reps, rpe, done:false, last, drops: drops||[]});
+  const state = {
+    mode: 'one',
+    ex: 0, set: 2,
+    editing: null,           // 'weight' | 'reps' | null
+    rest: null,              // {start, ex, set, offset}
+    exercises: [
+      { name:'Press banca', muscle:'Pecho', sets:[
+        mk('W',40,10,6,{weight:40,reps:10,rpe:6}),
+        mk('R',60,8,7,{weight:57.5,reps:8,rpe:7}),
+        mk('R',62.5,8,8,{weight:60,reps:8,rpe:8}),
+        mk('F',62.5,6,10,{weight:62.5,reps:7,rpe:10},[{weight:50,reps:6,rpe:10}])
+      ]},
+      { name:'Remo con barra', muscle:'Espalda', sets:[
+        mk('R',60,10,7,{weight:60,reps:10,rpe:7}),
+        mk('R',65,8,8,{weight:62.5,reps:8,rpe:8}),
+        mk('R',65,8,9,{weight:65,reps:8,rpe:9})
+      ]}
+    ]
+  };
+  // estado inicial: las 2 primeras series del press ya hechas
+  state.exercises[0].sets[0].done = true;
+  state.exercises[0].sets[1].done = true;
+
+  const $ = (id) => document.getElementById(id);
+  const fmt = (n) => (n === '' || n == null) ? '–' : String(n).replace('.', ',');
+  const parse = (s) => { const v = parseFloat(String(s).replace(',', '.')); return isNaN(v) ? '' : v; };
+  const cur = () => state.exercises[state.ex];
+  const curSet = () => cur().sets[state.set];
+  const mmss = (s) => String(Math.floor(s/60)).padStart(2,'0') + ':' + String(s%60).padStart(2,'0');
+  const labelOf = (ex, i) => {
+    const s = ex.sets[i];
+    if (s.type === 'W') return 'C';
+    if (s.type === 'F') return 'F';
+    return ex.sets.slice(0, i+1).filter(x => x.type !== 'W').length;
+  };
+  const diffInfo = (s) => {
+    if (!s.last || s.weight === '') return null;
+    const d = Math.round((s.weight - s.last.weight) * 100) / 100;
+    if (d > 0) return {cls:'up', txt:`+${fmt(d)} kg vs última`};
+    if (d < 0) return {cls:'dn', txt:`${fmt(d).replace('-','−')} kg vs última`};
+    return {cls:'eq', txt:'= última'};
+  };
+
+  let toastT;
+  const toast = (msg) => {
+    const t = $('toast'); t.textContent = msg; t.classList.add('on');
+    clearTimeout(toastT); toastT = setTimeout(() => t.classList.remove('on'), 1800);
+  };
+
+  /* ---------- acciones ---------- */
+  const restoreLast = () => {
+    const s = curSet();
+    if (!s.last) return;
+    s.weight = s.last.weight; s.reps = s.last.reps; s.rpe = s.last.rpe;
+    toast(`Última vez: ${fmt(s.last.weight)} kg × ${s.last.reps}`);
+    render();
+  };
+  const adjust = (field, d) => {
+    const s = curSet();
+    const base = s[field] === '' ? 0 : Number(s[field]);
+    s[field] = Math.max(0, Math.round((base + d) * 100) / 100);
+    render();
+  };
+  const goSet = (d) => {
+    const n = state.set + d;
+    if (n < 0 || n >= cur().sets.length) return;
+    state.set = n; state.editing = null; render();
+  };
+  const goEx = (d) => {
+    const n = state.ex + d;
+    if (n < 0 || n >= state.exercises.length) return;
+    state.ex = n;
+    const firstPending = cur().sets.findIndex(s => !s.done);
+    state.set = firstPending === -1 ? 0 : firstPending;
+    state.editing = null; render();
+  };
+  const finishSet = () => {
+    const s = curSet();
+    s.done = true;
+    state.rest = { start: Date.now(), offset: 0, name: cur().name };
+    const next = cur().sets.findIndex((x, i) => i > state.set && !x.done);
+    if (next !== -1) state.set = next;
+    else if (state.ex < state.exercises.length - 1) { state.ex++; const p = cur().sets.findIndex(x => !x.done); state.set = p === -1 ? 0 : p; }
+    state.editing = null;
+    render();
+  };
+  const undoSet = () => { curSet().done = false; render(); };
+
+  /* ---------- descanso ---------- */
+  const elapsedRest = () => state.rest ? Math.max(0, Math.floor((Date.now() - state.rest.start) / 1000) + state.rest.offset) : 0;
+  const restState = (e) => e < REST_TARGET ? 'resting' : (e < REST_TARGET * 1.5 ? 'ready' : 'over');
+  const restHTML = () => {
+    const e = elapsedRest(), left = REST_TARGET - e, st = restState(e);
+    const ratio = Math.min(e / REST_TARGET, 1) * 100;
+    const stName = st === 'resting' ? 'resting' : st === 'ready' ? 'ready' : 'over';
+    const big = left > 0 ? mmss(left) : '+' + mmss(-left);
+    const lab = left > 0 ? 'Descansando' : (st === 'ready' ? 'Listo para la siguiente' : 'Te pasas del descanso');
+    return `<div class="rest-box" data-s="${stName}" id="restBox">
+      <div class="rest-bar" style="width:${ratio}%"></div>
+      <div class="rest-time"><span class="t">${big}</span> <small>/ ${mmss(REST_TARGET)}</small><span class="lab">${lab} · ${state.rest.name}</span></div>
+      <button data-a="rest-15" aria-label="Restar 15 segundos">−15</button>
+      <button data-a="rest+15" aria-label="Sumar 15 segundos">+15</button>
+      <button data-a="rest-x" aria-label="Saltar descanso">✕</button>
+    </div>`;
+  };
+  const tickRest = () => {
+    const box = $('restBox'); if (!box || !state.rest) return;
+    const e = elapsedRest(), left = REST_TARGET - e, st = restState(e);
+    box.dataset.s = st;
+    box.querySelector('.t').textContent = left > 0 ? mmss(left) : '+' + mmss(-left);
+    box.querySelector('.lab').textContent = (left > 0 ? 'Descansando' : (st === 'ready' ? 'Listo para la siguiente' : 'Te pasas del descanso')) + ' · ' + state.rest.name;
+    box.querySelector('.rest-bar').style.width = Math.min(e / REST_TARGET, 1) * 100 + '%';
+  };
+  setInterval(() => { tickRest(); const t = Math.floor((Date.now() - t0) / 1000) + 724; $('elapsed').textContent = mmss(t); }, 500);
+  const t0 = Date.now();
+
+  /* ---------- vista ACTUAL ---------- */
+  const renderCur = () => {
+    const el = $('vCur');
+    el.innerHTML = state.exercises.map((ex, xi) => `
+      <div class="card">
+        <div class="cardhead">
+          <div><h3>${ex.name}</h3><div class="sub">${ex.muscle}</div></div>
+          <button class="last-btn" data-a="last-ex" data-x="${xi}">↺ Última vez</button>
+        </div>
+        <div class="cols"><span></span><span>kg</span><span>reps</span><span>RPE</span></div>
+        <div class="rows">
+          ${ex.sets.map((s, si) => `
+            <div>
+              <div class="row ${s.done ? 'done' : ''}">
+                <span class="kind k-${s.type}" title="${TYPES[s.type].label}">${labelOf(ex, si)}</span>
+                <input class="field" inputmode="decimal" data-f="weight" data-x="${xi}" data-s="${si}" value="${s.weight === '' ? '' : fmt(s.weight)}" placeholder="${fmt(s.last?.weight)}" aria-label="Peso serie ${si+1}">
+                <input class="field" inputmode="numeric" data-f="reps" data-x="${xi}" data-s="${si}" value="${s.reps === '' ? '' : s.reps}" placeholder="${fmt(s.last?.reps)}" aria-label="Reps serie ${si+1}">
+                <input class="field" inputmode="decimal" data-f="rpe" data-x="${xi}" data-s="${si}" value="${s.rpe === '' ? '' : fmt(s.rpe)}" placeholder="–" aria-label="RPE serie ${si+1}">
+              </div>
+              ${s.drops.map(d => `<div class="dropline"><span class="ico">↳</span><input class="field" value="${fmt(d.weight)}" aria-label="Peso drop"><input class="field" value="${d.reps}" aria-label="Reps drop"><input class="field" value="${fmt(d.rpe)}" aria-label="RPE drop"></div>`).join('')}
+            </div>`).join('')}
+        </div>
+        <button class="addset" data-a="noop">+ Serie</button>
+      </div>`).join('') + `<div class="restbar-idle">⏱ Descanso · empieza al apuntar las reps</div>`;
+  };
+
+  /* ---------- vista UNA MANO ---------- */
+  const renderOne = () => {
+    const ex = cur(), s = curSet();
+    const diff = diffInfo(s);
+    const ti = s.type;
+    const typeColor = ti === 'W' ? 'var(--amber)' : ti === 'F' ? 'var(--red)' : 'var(--accent)';
+    const lastEx = state.ex === state.exercises.length - 1;
+    const lastSet = state.set === ex.sets.length - 1;
+    const weightCell = state.editing === 'weight'
+      ? `<input class="val" id="edW" inputmode="decimal" value="${s.weight === '' ? '' : fmt(s.weight)}" aria-label="Peso en kg">`
+      : `<button class="val" data-a="edit-w" aria-label="Peso ${fmt(s.weight)} kg, tocar para teclear">${fmt(s.weight)} kg</button>`;
+    const repsCell = state.editing === 'reps'
+      ? `<input class="val" id="edR" inputmode="numeric" value="${s.reps}" aria-label="Repeticiones">`
+      : `<button class="val" data-a="edit-r" aria-label="${s.reps} repeticiones, tocar para teclear">${fmt(s.reps)}</button>`;
+
+    $('vOne').innerHTML = `
+      <div class="upper" id="upper">
+        <div class="exhead">
+          <div>
+            <div class="name">${ex.name}</div>
+            <div class="muscle">${ex.muscle} <span class="ex-count">· ejercicio ${state.ex+1} de ${state.exercises.length}</span></div>
+          </div>
+          <button class="last-btn" data-a="last" aria-label="Rellenar con la última vez">↺ Última vez</button>
+        </div>
+        <div class="dots" role="tablist" aria-label="Series">
+          ${ex.sets.map((x, i) => `<button class="dot ${x.done ? 'done' : ''} ${i === state.set ? 'active' : ''}" data-a="goto" data-i="${i}" style="${x.type==='F'&&!x.done?'color:var(--red)':x.type==='W'&&!x.done?'color:var(--amber)':''}" aria-label="Serie ${i+1}${x.done?', hecha':''}">${labelOf(ex, i)}${x.done ? ' ✓' : ''}</button>`).join('')}
+        </div>
+        <div class="big" aria-live="polite">
+          <div class="bigtop">
+            <span>Serie ${state.set+1} de ${ex.sets.length} · <span class="type-tag" style="color:${typeColor}">${TYPES[ti].label}</span></span>
+            ${diff ? `<span class="chip ${diff.cls}">${diff.txt}</span>` : ''}
+          </div>
+          <div class="bignum"><span class="w num">${fmt(s.weight)}<small> kg</small></span><span class="x">×</span><span class="r num">${fmt(s.reps)}</span></div>
+          <div class="bigsub">RPE <b class="num">${s.rpe === '' ? '–' : fmt(s.rpe)}</b>${s.done ? ' · <span style="color:var(--accent)">✓ hecha</span>' : ''}</div>
+          ${s.drops.length ? `<div class="drop-note">↳ Drop: ${s.drops.map(d => fmt(d.weight)+' kg × '+d.reps).join(' · ')}</div>` : ''}
+          ${s.last ? `<div class="lastline">Última vez: ${fmt(s.last.weight)} kg × ${s.last.reps} · RPE ${fmt(s.last.rpe)}</div>` : ''}
+        </div>
+      </div>
+
+      <div class="thumb">
+        <div class="lbl"><span>Peso</span><span>Reps</span></div>
+        <div class="step">
+          <button data-a="w-" aria-label="Restar 2,5 kg">−2,5</button>
+          ${weightCell}
+          <button data-a="w+" aria-label="Sumar 2,5 kg">+2,5</button>
+        </div>
+        <div class="step">
+          <button data-a="r-" aria-label="Restar una repetición">−1</button>
+          ${repsCell}
+          <button data-a="r+" aria-label="Sumar una repetición">+1</button>
+        </div>
+        <div class="lbl"><span>RPE</span></div>
+        <div class="rpe">${[6,7,8,9,10].map(v => `<button data-a="rpe" data-v="${v}" aria-pressed="${Number(s.rpe) === v}">${v}</button>`).join('')}</div>
+        <div class="rest" id="actionArea">
+          ${state.rest ? restHTML() : ''}
+          ${s.done
+            ? `<button class="done-btn undo" data-a="undo">↶ Deshacer serie hecha</button>`
+            : `<button class="done-btn" data-a="done">✓ Serie hecha</button>`}
+        </div>
+        <div class="nav">
+          <button data-a="prev" ${state.set === 0 ? 'disabled' : ''}>‹ Serie</button>
+          <button data-a="next" ${lastSet ? 'disabled' : ''}>Serie ›</button>
+          <button data-a="nextEx" ${lastEx ? 'disabled' : ''}>Siguiente ejercicio ››</button>
+        </div>
+      </div>`;
+
+    const w = $('edW'), r = $('edR');
+    const commit = (field, input) => { const v = parse(input.value); if (v !== '') curSet()[field] = field === 'reps' ? Math.round(v) : v; state.editing = null; render(); };
+    [[w,'weight'],[r,'reps']].forEach(([inp, f]) => {
+      if (!inp) return;
+      inp.focus(); inp.select();
+      inp.addEventListener('blur', () => { if (state.editing) commit(f, inp); });
+      inp.addEventListener('keydown', (e) => { if (e.key === 'Enter') inp.blur(); });
+    });
+  };
+
+  const render = () => {
+    const one = state.mode === 'one';
+    $('vOne').hidden = !one; $('vCur').hidden = one;
+    $('bOne').setAttribute('aria-pressed', one); $('bCur').setAttribute('aria-pressed', !one);
+    if (one) renderOne(); else renderCur();
+  };
+
+  /* ---------- eventos ---------- */
+  $('bOne').onclick = () => { state.mode = 'one'; render(); };
+  $('bCur').onclick = () => { state.mode = 'cur'; render(); };
+
+  $('phone').addEventListener('click', (e) => {
+    const b = e.target.closest('[data-a]'); if (!b) return;
+    const a = b.dataset.a;
+    switch (a) {
+      case 'w-': adjust('weight', -2.5); break;
+      case 'w+': adjust('weight', 2.5); break;
+      case 'r-': adjust('reps', -1); break;
+      case 'r+': adjust('reps', 1); break;
+      case 'rpe': curSet().rpe = Number(b.dataset.v); render(); break;
+      case 'edit-w': state.editing = 'weight'; render(); break;
+      case 'edit-r': state.editing = 'reps'; render(); break;
+      case 'done': finishSet(); break;
+      case 'undo': undoSet(); break;
+      case 'prev': goSet(-1); break;
+      case 'next': goSet(1); break;
+      case 'nextEx': goEx(1); break;
+      case 'goto': state.set = Number(b.dataset.i); state.editing = null; render(); break;
+      case 'last': restoreLast(); break;
+      case 'last-ex': {
+        const ex = state.exercises[Number(b.dataset.x)];
+        ex.sets.forEach(s => { if (s.last && !s.done) { s.weight = s.last.weight; s.reps = s.last.reps; s.rpe = s.last.rpe; } });
+        toast('Series pendientes rellenadas con la última vez'); render(); break;
+      }
+      case 'rest+15': state.rest.offset -= 15; tickRest(); break;
+      case 'rest-15': state.rest.offset += 15; tickRest(); break;
+      case 'rest-x': state.rest = null; render(); break;
+    }
+  });
+  // edición en la vista actual
+  $('vCur').addEventListener('change', (e) => {
+    const t = e.target; if (!t.dataset.f) return;
+    const v = parse(t.value);
+    state.exercises[t.dataset.x].sets[t.dataset.s][t.dataset.f] = v;
+  });
+
+  // gestos: deslizar en la parte alta cambia de serie
+  let sx = null, sy = null;
+  $('phone').addEventListener('pointerdown', (e) => { if (e.target.closest('#upper')) { sx = e.clientX; sy = e.clientY; } });
+  $('phone').addEventListener('pointerup', (e) => {
+    if (sx == null) return;
+    const dx = e.clientX - sx, dy = e.clientY - sy; sx = null;
+    if (Math.abs(dx) > 50 && Math.abs(dx) > Math.abs(dy) * 1.5) goSet(dx < 0 ? 1 : -1);
+  });
+
+  render();
+})();
+</script>
+</body>
+</html>

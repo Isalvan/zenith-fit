@@ -13,6 +13,8 @@ import { EXERCISES as STATIC_EXERCISES } from '../../db/exercises';
 import { useToast } from '../ui/Toast';
 import { useConfirm } from '../ui/ConfirmDialog';
 import { deduplicateCustomExercises } from '../../utils/exerciseResolution';
+import { parseRestInputs } from '../../utils/restTimer';
+import RestFields from '../workout-logger/RestFields';
 
 const LibraryManager = () => {
     const toast = useToast();
@@ -26,7 +28,8 @@ const LibraryManager = () => {
     const [formData, setFormData] = useState({
         name: '',
         muscle: 'PECHO',
-        type: 'BARRA'
+        type: 'BARRA',
+        restInputs: {}
     });
 
     useEffect(() => {
@@ -69,9 +72,14 @@ const LibraryManager = () => {
         if (!auth.currentUser) return toast('Debes iniciar sesión', 'error');
         if (!formData.name.trim()) return toast('El nombre es obligatorio', 'warning');
         
+        const { rest, error } = parseRestInputs(formData.restInputs);
+        if (error) return toast(error, 'warning');
+
         try {
+            const { restInputs: _restInputs, ...fields } = formData;
             const data = {
-                ...formData,
+                ...fields,
+                rest,
                 name: formData.name.toUpperCase(),
                 userId: auth.currentUser.uid,
                 updatedAt: new Date()
@@ -85,7 +93,7 @@ const LibraryManager = () => {
             
             setEditingEx(null);
             setIsCreating(false);
-            setFormData({ name: '', muscle: 'PECHO', type: 'BARRA' });
+            setFormData({ name: '', muscle: 'PECHO', type: 'BARRA', restInputs: {} });
             toast(editingEx ? 'Ejercicio actualizado' : 'Ejercicio guardado', 'success');
         } catch (err) {
             console.error("Error al guardar:", err);
@@ -95,7 +103,7 @@ const LibraryManager = () => {
 
     const startEdit = (ex) => {
         setEditingEx(ex);
-        setFormData({ name: ex.name, muscle: ex.muscle, type: ex.type });
+        setFormData({ name: ex.name, muscle: ex.muscle, type: ex.type, restInputs: { ...(ex.rest || {}) } });
         setIsCreating(true);
     };
 
@@ -123,7 +131,7 @@ const LibraryManager = () => {
                     />
                 </div>
                 <Button 
-                    onClick={() => { setIsCreating(true); setEditingEx(null); setFormData({ name: '', muscle: 'PECHO', type: 'BARRA' }); }} 
+                    onClick={() => { setIsCreating(true); setEditingEx(null); setFormData({ name: '', muscle: 'PECHO', type: 'BARRA', restInputs: {} }); }} 
                     className="h-14 px-8 bg-accent text-black font-semibold "
                     icon={Plus}
                 >
@@ -229,6 +237,8 @@ const LibraryManager = () => {
                                             ))}
                                         </select>
                                     </div>
+
+                                    <RestFields value={formData.restInputs} onChange={(restInputs) => setFormData({ ...formData, restInputs })} />
 
                                     <div className="flex flex-col gap-3 pt-6">
                                         <Button className="py-5 bg-accent text-black font-semibold " onClick={handleSave} icon={Save}>

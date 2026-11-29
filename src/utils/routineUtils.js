@@ -1,3 +1,5 @@
+import { toMadridDateId, startOfWeekMondayId, madridDayOfWeek, daysBetweenDateIds } from './dateUtils';
+
 /**
  * Utility functions for multi-week routine planning in ZenithFit
  */
@@ -10,7 +12,7 @@ export function normalizeWeeklyPlan(planData) {
   if (!planData) {
     return {
       weeksCount: 1,
-      startDate: new Date().toISOString().split('T')[0],
+      startDate: toMadridDateId(new Date()),
       manualActiveWeek: null,
       weeks: {
         0: { 0: null, 1: null, 2: null, 3: null, 4: null, 5: null, 6: null }
@@ -31,7 +33,7 @@ export function normalizeWeeklyPlan(planData) {
     };
     return {
       weeksCount: 1,
-      startDate: planData.startDate || new Date().toISOString().split('T')[0],
+      startDate: planData.startDate || toMadridDateId(new Date()),
       manualActiveWeek: null,
       weeks: { 0: oldDays }
     };
@@ -46,7 +48,7 @@ export function normalizeWeeklyPlan(planData) {
 
   return {
     weeksCount,
-    startDate: planData.startDate || new Date().toISOString().split('T')[0],
+    startDate: planData.startDate || toMadridDateId(new Date()),
     manualActiveWeek: typeof planData.manualActiveWeek === 'number' ? planData.manualActiveWeek : null,
     weeks
   };
@@ -56,6 +58,7 @@ export function normalizeWeeklyPlan(planData) {
  * Calculates the active week index (0 to weeksCount - 1) for a given date.
  */
 export function getCurrentCycleWeek(planData, date = new Date()) {
+  if (planData?.pendingPlan?.effectiveFrom <= toMadridDateId(date)) planData = planData.pendingPlan.plan;
   const normalized = normalizeWeeklyPlan(planData);
   const weeksCount = normalized.weeksCount;
 
@@ -65,25 +68,14 @@ export function getCurrentCycleWeek(planData, date = new Date()) {
     return normalized.manualActiveWeek % weeksCount;
   }
 
-  let startDate = normalized.startDate ? new Date(normalized.startDate) : null;
-  if (!startDate || isNaN(startDate.getTime())) {
+  let diffWeeks;
+  try {
+    const startMonday = startOfWeekMondayId(normalized.startDate);
+    const targetMonday = startOfWeekMondayId(date);
+    diffWeeks = daysBetweenDateIds(startMonday, targetMonday) / 7;
+  } catch {
     return 0;
   }
-
-  const getMonday = (d) => {
-    const day = d.getDay();
-    const diff = d.getDate() - day + (day === 0 ? -6 : 1);
-    const monday = new Date(d);
-    monday.setDate(diff);
-    monday.setHours(0, 0, 0, 0);
-    return monday;
-  };
-
-  const startMonday = getMonday(startDate);
-  const targetMonday = getMonday(date);
-
-  const diffMs = targetMonday.getTime() - startMonday.getTime();
-  const diffWeeks = Math.floor(diffMs / (7 * 24 * 60 * 60 * 1000));
 
   if (diffWeeks < 0) {
     return ((diffWeeks % weeksCount) + weeksCount) % weeksCount;
@@ -96,9 +88,10 @@ export function getCurrentCycleWeek(planData, date = new Date()) {
  * Gets the assigned routine ID for a given date.
  */
 export function getAssignedRoutineIdForDate(planData, date = new Date()) {
+  if (planData?.pendingPlan?.effectiveFrom <= toMadridDateId(date)) planData = planData.pendingPlan.plan;
   const normalized = normalizeWeeklyPlan(planData);
   const activeWeekIndex = getCurrentCycleWeek(normalized, date);
-  const dayOfWeek = date.getDay(); // 0 = Sunday, 1 = Monday, etc.
+  const dayOfWeek = madridDayOfWeek(date); // 0 = domingo, 1 = lunes.
   const weekSchedule = normalized.weeks[activeWeekIndex] || {};
   return weekSchedule[dayOfWeek] || null;
 }

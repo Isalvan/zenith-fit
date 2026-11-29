@@ -8,10 +8,22 @@ vi.mock('../../context/WorkoutsContext', () => ({ useWorkouts: () => ({ workouts
 vi.mock('../ui/Toast', () => ({ useToast: () => vi.fn() }));
 vi.mock('../../utils/achievementTracker', () => ({ checkAchievements: vi.fn() }));
 vi.mock('../../utils/workoutPersistence', () => ({
-  newWorkoutId: () => 'workout-1', resolveSessionDate: vi.fn(), saveNewWorkout: vi.fn(), settleOrQueue: vi.fn()
+  saveWorkoutDraft: draft => localStorage.setItem('zenith_workout_draft', JSON.stringify({ ...draft, schemaVersion: 1 })), clearWorkoutDraft: () => localStorage.removeItem('zenith_workout_draft'),
+  newWorkoutId: () => 'workout-1', resolveSessionDate: vi.fn(), saveNewWorkout: vi.fn(), saveWorkoutEdit: vi.fn(), settleOrQueue: vi.fn()
 }));
 
 import WorkoutLogger from '../WorkoutLogger';
+import { auth } from '../../firebase';
+import { saveNewWorkout, saveWorkoutEdit, settleOrQueue } from '../../utils/workoutPersistence';
+import { updateDoc } from 'firebase/firestore';
+
+vi.mock('firebase/firestore', async importOriginal => ({
+  ...await importOriginal(),
+  doc: vi.fn((db, collection, id) => ({ collection, id })),
+  collection: vi.fn(), query: vi.fn(), where: vi.fn(),
+  onSnapshot: vi.fn(() => () => {}), updateDoc: vi.fn(),
+  serverTimestamp: vi.fn(() => 'server-timestamp'), setDoc: vi.fn()
+}));
 
 const draft = {
   workoutId: 'draft-1', startedAt: Date.now(), startTime: '09:35',
@@ -19,6 +31,11 @@ const draft = {
 };
 
 beforeEach(() => {
+  auth.currentUser = null;
+  vi.clearAllMocks();
+  saveNewWorkout.mockResolvedValue('synced');
+  saveWorkoutEdit.mockResolvedValue('synced');
+  settleOrQueue.mockResolvedValue('synced');
   localStorage.setItem('zenith_workout_draft', JSON.stringify(draft));
   vi.spyOn(window, 'scrollTo').mockImplementation(() => {});
 });
@@ -30,6 +47,54 @@ const Navigation = () => {
 };
 
 describe('borrador del registro', () => {
+  it.each(['salir', 'guardar'])('editar un entreno pasado y %s conserva intacto el borrador activo', async action => {
+    auth.currentUser = { uid: 'user-1' };
+    const activeDraft = localStorage.getItem('zenith_workout_draft');
+    vi.spyOn(document, 'visibilityState', 'get').mockReturnValue('hidden');
+    const onBack = vi.fn();
+    render(<WorkoutLogger onBack={onBack} editData={{
+      id: 'past-1', name: 'Entreno anterior', routineId: 'old-routine', routineName: 'Rutina anterior',
+      exercises: [{ ...draft.exercises[0], sets: [{ weight: 40, reps: 8 }] }]
+    }} />);
+    fireEvent.change(document.querySelector('input[id^="input-weight-"]'), { target: { value: '60' } });
+    fireEvent(document, new Event('visibilitychange'));
+    expect(localStorage.getItem('zenith_workout_draft')).toBe(activeDraft);
+    await act(async () => {
+      fireEvent.click(screen.getByRole('button', { name: action === 'guardar' ? 'Actualizar' : 'Cancelar' }));
+    });
+    expect(onBack).toHaveBeenCalledOnce();
+    expect(localStorage.getItem('zenith_workout_draft')).toBe(activeDraft);
+    if (action === 'guardar') expect(saveWorkoutEdit).toHaveBeenCalledWith(expect.objectContaining({
+      id: 'past-1',
+      data: expect.objectContaining({ routineId: 'old-routine', routineName: 'Rutina anterior' }),
+      base: expect.objectContaining({ exercises: [expect.objectContaining({ sets: [{ weight: 40, reps: 8 }] })] }),
+    }));
+  });
+
+  it('guarda el origen de la rutina en el borrador y el entreno tras restaurarlo', async () => {
+    auth.currentUser = { uid: 'user-1' };
+    localStorage.clear();
+    const routine = { id: 'routine-1', name: 'Empuje', exercises: draft.exercises };
+    const mounted = render(<WorkoutLogger config={{ routine }} />);
+    expect(JSON.parse(localStorage.getItem('zenith_workout_draft'))).toMatchObject({
+      routineId: routine.id, routineName: routine.name
+    });
+    mounted.unmount();
+    render(<WorkoutLogger />);
+    await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'Guardar' })); });
+    expect(saveNewWorkout).toHaveBeenCalledWith(expect.objectContaining({
+      data: expect.objectContaining({ routineId: routine.id, routineName: routine.name }),
+      draft: expect.objectContaining({ routineId: routine.id, routineName: routine.name })
+    }));
+  });
+
+  it('restaurar otro borrador desde una rutina conserva su origen real', () => {
+    render(<WorkoutLogger config={{ routine: { id: 'other', name: 'Otra', exercises: [] } }} />);
+    const restored = JSON.parse(localStorage.getItem('zenith_workout_draft'));
+    expect(restored.routineId).toBeUndefined();
+    expect(restored.routineName).toBeUndefined();
+  });
+
   it('inicia el descanso al rellenar la serie y cambiar RPE no lo reinicia', () => {
     vi.useFakeTimers();
     render(<Navigation />);
@@ -123,5 +188,87 @@ describe('borrador del registro', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Volver' }));
     expect(JSON.parse(localStorage.getItem('zenith_workout_draft')).exercises[0].sets[0].weight).toBe('60');
     expect(screen.getByRole('heading', { name: 'Hoy' })).toBeTruthy();
+  });
+});
+
+describe('retomar, guardado y descanso por tipo', () => {
+  const partial = [
+    { id: 1, name: 'PRESS BANCA', muscle: 'PECHO', sets: [{ weight: 60, reps: 10, setType: 'R' }, { weight: 60, reps: 10, setType: 'R' }] },
+    { id: 2, name: 'REMO CON BARRA', muscle: 'ESPALDA', sets: [{ weight: 50, reps: 8, setType: 'R' }, { weight: '', reps: '', setType: 'R' }] }
+  ];
+
+  it('muestra la tarjeta «Retomando» con minutos, series y siguiente ejercicio', () => {
+    localStorage.setItem('zenith_workout_draft', JSON.stringify({ ...draft, startedAt: Date.now() - 42 * 60000, exercises: partial }));
+    render(<WorkoutLogger onBack={vi.fn()} />);
+    const card = screen.getByTestId('resume-card');
+    expect(card.textContent).toContain('Retomando: 42 min · 3/4 series · siguiente: Remo con barra');
+    fireEvent.click(within(card).getByRole('button', { name: 'Continuar' }));
+    expect(screen.queryByTestId('resume-card')).toBeNull();
+    expect(localStorage.getItem('zenith_workout_draft')).not.toBeNull();
+  });
+
+  it('«Descartar» de la tarjeta pide confirmación antes de borrar el borrador', () => {
+    localStorage.setItem('zenith_workout_draft', JSON.stringify({ ...draft, exercises: partial }));
+    const onBack = vi.fn();
+    render(<WorkoutLogger onBack={onBack} />);
+    fireEvent.click(within(screen.getByTestId('resume-card')).getByRole('button', { name: 'Descartar' }));
+    expect(localStorage.getItem('zenith_workout_draft')).not.toBeNull();
+    fireEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Descartar entreno' }));
+    expect(localStorage.getItem('zenith_workout_draft')).toBeNull();
+    expect(onBack).toHaveBeenCalled();
+  });
+
+  it('no muestra la tarjeta si el borrador no tiene series apuntadas ni al editar un entreno pasado', () => {
+    const { unmount } = render(<WorkoutLogger onBack={vi.fn()} />);
+    expect(screen.queryByTestId('resume-card')).toBeNull();
+    unmount();
+    localStorage.setItem('zenith_workout_draft', JSON.stringify({ ...draft, exercises: partial }));
+    render(<WorkoutLogger onBack={vi.fn()} editData={{ id: 'p1', name: 'Pasado', exercises: partial }} />);
+    expect(screen.queryByTestId('resume-card')).toBeNull();
+    expect(screen.queryByTestId('draft-status')).toBeNull();
+  });
+
+  it('indica «Guardado hace N s» y «Sin guardar» si falla la escritura del borrador', () => {
+    vi.useFakeTimers();
+    render(<WorkoutLogger onBack={vi.fn()} />);
+    expect(screen.getByTestId('draft-status').textContent).toBe('Guardado hace 0 s');
+    act(() => vi.advanceTimersByTime(10000));
+    expect(screen.getByTestId('draft-status').textContent).toBe('Guardado hace 10 s');
+    vi.spyOn(Storage.prototype, 'setItem').mockImplementation(() => { throw new Error('cuota'); });
+    fireEvent.change(document.getElementById('input-weight-1-0'), { target: { value: '60' } });
+    expect(screen.getByTestId('draft-status').textContent).toBe('Sin guardar');
+  });
+
+  it('en la rutina no hay indicador de guardado y sus descansos se guardan con ella', async () => {
+    auth.currentUser = { uid: 'user-1' };
+    render(<WorkoutLogger onBack={vi.fn()} config={{ isEditingRoutine: true, routine: {
+      id: 'r1', name: 'Rutina', rest: { R: 100 }, exercises: draft.exercises
+    } }} />);
+    expect(screen.queryByTestId('draft-status')).toBeNull();
+    expect(screen.getByLabelText('Descanso: normal').value).toBe('100');
+    fireEvent.change(screen.getByLabelText('Descanso: fallo'), { target: { value: '200' } });
+    await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'Actualizar' })); });
+    expect(updateDoc).toHaveBeenCalledWith(
+      { collection: 'routines', id: 'r1' },
+      expect.objectContaining({ rest: { R: 100, F: 200 } })
+    );
+  });
+
+  it('rechaza un descanso de rutina fuera de rango sin guardar', async () => {
+    auth.currentUser = { uid: 'user-1' };
+    render(<WorkoutLogger onBack={vi.fn()} config={{ isEditingRoutine: true, routine: { id: 'r1', name: 'Rutina', exercises: draft.exercises } }} />);
+    fireEvent.change(screen.getByLabelText('Descanso: normal'), { target: { value: '5' } });
+    await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'Actualizar' })); });
+    expect(updateDoc).not.toHaveBeenCalled();
+  });
+
+  it('el descanso toma el valor de la rutina según el tipo de serie', () => {
+    vi.useFakeTimers();
+    const routine = { id: 'r1', name: 'Rutina', rest: { R: 100 }, exercises: draft.exercises };
+    localStorage.clear();
+    render(<WorkoutLogger onBack={vi.fn()} config={{ routine }} />);
+    fireEvent.change(document.getElementById('input-weight-1-0') || document.querySelector('input[id^="input-weight-"]'), { target: { value: '60' } });
+    fireEvent.change(document.querySelector('input[id^="input-reps-"]'), { target: { value: '10' } });
+    expect(screen.getByRole('timer').textContent).toBe('0:00 / 1:40');
   });
 });

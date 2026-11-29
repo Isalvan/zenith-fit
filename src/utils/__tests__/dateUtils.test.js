@@ -8,7 +8,7 @@ describe('dateUtils', () => {
 
     it('supports Firestore Timestamp-like values through toDate()', () => {
         const timestamp = {
-            toDate: () => new Date(2026, 8, 3, 23, 59)
+            toDate: () => new Date('2026-09-03T21:59:00Z')
         };
         expect(toDateId(timestamp)).toBe('2026-09-03');
     });

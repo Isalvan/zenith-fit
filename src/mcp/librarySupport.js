@@ -1,13 +1,12 @@
 import { sanitizeString, wrapUntrustedData } from '../utils/sanitizer.js';
 import { sha256Hex } from './tokenUtils.js';
-import { documentToNative } from './firestoreRest.js';
 
 export const fail = (message, statusCode = 400) => Object.assign(new Error(message), { statusCode });
 export const idSchema = { type: 'string', pattern: '^[A-Za-z0-9_-]{1,128}$' };
 export const expectedSchema = { type: 'string', description: 'updatedAt leído; si ha cambiado se rechaza con 409.' };
 export const requestSchema = { type: 'string', pattern: '^[A-Za-z0-9_-]{8,64}$' };
 export const object = value => value !== null && typeof value === 'object' && !Array.isArray(value);
-export const userText = value => wrapUntrustedData(sanitizeString(value, 2000));
+export const userText = value => wrapUntrustedData(sanitizeString(value instanceof Date ? value.toISOString() : value, 2000));
 export function id(value) {
   if (typeof value !== 'string' || !/^[A-Za-z0-9_-]{1,128}$/.test(value)) throw fail('ID de documento inválido.');
   return value;
@@ -16,8 +15,6 @@ export function text(value, max) {
   if (typeof value !== 'string' || value.length > max) throw fail(`Texto obligatorio de hasta ${max} caracteres.`);
   const clean = sanitizeString(value, max).trim();
   if (!clean) throw fail('El texto no puede estar vacío.');
-  // El cliente REST interpreta las cadenas ISO exactas como timestamp.
-  if (/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(\.\d+)?(Z|[+-]\d{2}:\d{2})$/.test(clean)) throw fail('El texto no puede ser un timestamp ISO.');
   return clean;
 }
 export function expected(data, value) {
@@ -41,14 +38,6 @@ export async function conditional(action) {
 }
 export const whereUser = userId => ({ fieldFilter: { field: { fieldPath: 'userId' }, op: 'EQUAL', value: { stringValue: userId } } });
 export async function queryCustomExercises(db, userId) {
-  // documentToNative permite que el campo histórico `id` tape el ID REST.
-  // Conservamos el nombre REST aquí sin modificar el cliente compartido.
-  if (db.baseUrl && db.fetch && db._headers) {
-    const res = await db.fetch(`${db.baseUrl}:runQuery`, { method: 'POST', headers: await db._headers(),
-      body: JSON.stringify({ structuredQuery: { from: [{ collectionId: 'custom_exercises' }], where: whereUser(userId) } }) });
-    if (!res.ok) throw fail('No se pudo leer la biblioteca de ejercicios.', 502);
-    return (await res.json()).filter(item => item.document).map(({ document }) => ({ ...documentToNative(document), exerciseDocId: document.name.split('/').pop() }));
-  }
   return (await db.runQuery({ collectionId: 'custom_exercises', where: whereUser(userId) })).map(ex => ({ ...ex, exerciseDocId: ex.exerciseDocId || ex.docId || ex.id }));
 }
 export async function requestDocumentId(userId, requestId) {

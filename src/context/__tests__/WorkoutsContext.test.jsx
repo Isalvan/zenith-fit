@@ -70,7 +70,7 @@ describe('WorkoutsProvider', () => {
   it('ofrece un valor estable fuera del proveedor', () => {
     const { result, rerender } = renderHook(() => useWorkouts());
     const value = result.current;
-    expect(value).toEqual({ workouts: [], loading: false, error: null });
+    expect(value).toMatchObject({ workouts: [], loading: false, error: null });
     rerender();
     expect(result.current).toBe(value);
   });
@@ -110,6 +110,23 @@ describe('WorkoutsProvider', () => {
     expect(result.current[0].workouts[0].hasPendingWrites).toBe(false);
   });
 
+  it('conserva el array y no lee datos cuando cambian solo metadatos', () => {
+    const { result } = renderHook(() => useWorkouts(), { wrapper });
+    changeUser({ uid: 'u1' });
+    const document = makeDocument('w1', { createdAt: new Date() }, true);
+    emitWorkouts([document]);
+    const workouts = result.current.workouts;
+    document.data.mockClear();
+    document.metadata.hasPendingWrites = false;
+    act(() => workoutListener().next({ docs: [document], docChanges: () => [], metadata: { fromCache: false } }));
+    expect(result.current.workouts).toBe(workouts);
+    expect(result.current.hasPendingWrites).toBe(false);
+    expect(result.current.pendingWorkoutIds).toEqual([]);
+    expect(result.current.workouts[0].hasPendingWrites).toBe(false);
+    expect(result.current.syncReady).toBe(true);
+    expect(document.data).not.toHaveBeenCalled();
+  });
+
   it('vacía al cerrar sesión y descarta callbacks de la sesión anterior', () => {
     const { result, unmount } = renderHook(() => useWorkouts(), { wrapper });
     changeUser({ uid: 'u1' });
@@ -117,7 +134,7 @@ describe('WorkoutsProvider', () => {
     emitWorkouts([makeDocument('w1', { createdAt: new Date() })]);
     changeUser(null);
     expect(previousListener.unsubscribe).toHaveBeenCalledOnce();
-    expect(result.current).toEqual({ workouts: [], loading: false, error: null });
+    expect(result.current).toMatchObject({ workouts: [], loading: false, error: null });
     act(() => previousListener.next({ docs: [makeDocument('stale', { createdAt: new Date() })] }));
     expect(result.current.workouts).toEqual([]);
 
@@ -135,14 +152,15 @@ describe('WorkoutsProvider', () => {
     changeUser({ uid: 'u1' });
     const error = new Error('sin conexión');
     act(() => workoutListener().error(error));
-    expect(result.current).toEqual({ workouts: [], loading: false, error });
+    expect(result.current).toMatchObject({ workouts: [], loading: false, error });
     changeUser({ uid: 'u2' });
-    expect(result.current).toEqual({ workouts: [], loading: true, error: null });
+    expect(result.current).toMatchObject({ workouts: [], loading: true, error: null });
   });
 
   it('el dashboard conserva la racha de 128 entrenos y recalcula a medianoche', () => {
     vi.useFakeTimers();
-    vi.setSystemTime(new Date(2026, 9, 11, 23, 59, 59));
+    // Hora de Madrid explícita: la semana se cuenta en Europe/Madrid aunque la CI vaya en UTC
+    vi.setSystemTime(new Date('2026-10-11T23:59:59+02:00'));
     const { result } = renderHook(() => ({ shared: useWorkouts(), dashboard: useDashboardMetrics() }), { wrapper });
     changeUser({ uid: 'u1' });
     const settingsListener = mocks.listeners.find(listener => listener.ref.type === 'doc');

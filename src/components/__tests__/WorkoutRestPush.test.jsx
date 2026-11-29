@@ -20,6 +20,7 @@ vi.mock('../../context/WorkoutsContext', () => ({ useWorkouts: () => ({ workouts
 vi.mock('../ui/Toast', () => ({ useToast: () => vi.fn() }));
 vi.mock('../../utils/achievementTracker', () => ({ checkAchievements: vi.fn() }));
 vi.mock('../../utils/workoutPersistence', () => ({
+  saveWorkoutDraft: draft => localStorage.setItem('zenith_workout_draft', JSON.stringify({ ...draft, schemaVersion: 1 })), clearWorkoutDraft: () => localStorage.removeItem('zenith_workout_draft'),
   newWorkoutId: () => 'workout-1', resolveSessionDate: vi.fn(), saveNewWorkout: vi.fn(async () => 'saved'), settleOrQueue: vi.fn()
 }));
 import WorkoutLogger from '../WorkoutLogger';

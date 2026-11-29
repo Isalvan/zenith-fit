@@ -60,19 +60,18 @@ export const useWeightLog = () => {
             'entries',
             id
         );
-        await setDoc(
-            ref,
-            {
-                date: id,
-                weight: Number(Number(weight).toFixed(1)),
-                note: note?.trim() || '',
-                time: time?.trim() || '',
-                updatedAt: serverTimestamp(),
-                createdAt: serverTimestamp(),
-            },
-            { merge: true }
-        );
-    }, []);
+        const data = {
+            date: id,
+            weight: Number(Number(weight).toFixed(1)),
+            note: note?.trim() || '',
+            time: time?.trim() || '',
+            updatedAt: serverTimestamp(),
+        };
+        // createdAt solo se fija al crear el pesaje; al editar se conserva.
+        // Se mira en las entradas ya cargadas, así también funciona sin conexión.
+        if (!entries.some((e) => e.id === id)) data.createdAt = serverTimestamp();
+        await setDoc(ref, data, { merge: true });
+    }, [entries]);
 
     const deleteEntry = useCallback(async (entryId) => {
         if (!auth.currentUser) return;

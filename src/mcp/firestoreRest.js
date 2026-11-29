@@ -18,10 +18,6 @@ export function nativeToFirestoreValue(val) {
     return { doubleValue: val };
   }
   if (typeof val === 'string') {
-    // Si coincide con ISO 8601 timestamp exacto
-    if (/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(\.\d+)?(Z|[+-]\d{2}:\d{2})$/.test(val)) {
-      return { timestampValue: val };
-    }
     return { stringValue: val };
   }
   if (val instanceof Date) {
@@ -76,7 +72,9 @@ export function documentToNative(doc) {
     data[k] = firestoreValueToNative(v);
   }
   const id = doc.name ? doc.name.split('/').pop() : null;
-  return { id, ...data };
+  // Los ejercicios antiguos guardaban la identidad del catálogo en `id`.
+  if (doc.name?.includes('/documents/custom_exercises/') && !data.exerciseId && data.id) data.exerciseId = data.id;
+  return { ...data, id };
 }
 
 /** Error de Firestore REST con c�digo tipado (NOT_FOUND, ALREADY_EXISTS, PRECONDITION_FAILED...). */
@@ -311,7 +309,37 @@ export class FirestoreRestClient {
     const result = await res.json();
     const transformed = Object.fromEntries(serverTimestampFields.map((key, i) =>
       [key, firestoreValueToNative(result.writeResults[0].transformResults[i])]));
-    return { id: path.split('/').pop(), ...data, ...transformed };
+    return { ...data, ...transformed, id: path.split('/').pop() };
+  }
+
+  /** Plan y versiones se publican juntos, con control de concurrencia. */
+  async commitPlanWrites(operations) {
+    const writes = operations.map(({ path, data, preconditions }) => data === null
+      ? { delete: this.documentName(path), ...(preconditions ? { currentDocument: preconditions } : {}) }
+      : { update: { name: this.documentName(path), fields: Object.fromEntries(Object.entries(data)
+        .filter(([, value]) => value !== undefined).map(([key, value]) => [key, nativeToFirestoreValue(value)])) },
+        ...(preconditions ? { currentDocument: preconditions } : {}) });
+    const res = await this.fetch(`${this.baseUrl}:commit`, {
+      method: 'POST', headers: await this._headers(), body: JSON.stringify({ writes })
+    });
+    if (!res.ok) throw await toRestError(res, 'Firestore COMMIT plan');
+  }
+
+  /** Alta atómica de varios días con timestamps del servidor; ningún alta parcial. */
+  async createDocumentsAtomically(documents) {
+    const timestamps = ['createdAt', 'updatedAt'];
+    const writes = documents.map(({ path, data }) => ({
+      update: { name: this.documentName(path), fields: Object.fromEntries(Object.entries(data)
+        .filter(([key, value]) => value !== undefined && !timestamps.includes(key))
+        .map(([key, value]) => [key, nativeToFirestoreValue(value)])) },
+      currentDocument: { exists: false },
+      updateTransforms: timestamps.map(fieldPath => ({ fieldPath, setToServerValue: 'REQUEST_TIME' }))
+    }));
+    const res = await this.fetch(`${this.baseUrl}:commit`, { method: 'POST', headers: await this._headers(), body: JSON.stringify({ writes }) });
+    if (!res.ok) throw await toRestError(res, 'Firestore COMMIT protecciones');
+    const result = await res.json();
+    return documents.map(({ path, data }, index) => ({ ...data, id: path.split('/').pop(),
+      ...Object.fromEntries(timestamps.map((key, i) => [key, firestoreValueToNative(result.writeResults[index].transformResults[i])])) }));
   }
 
   /** Borra solo la versión indicada cuando se proporciona preconditions.updateTime. */

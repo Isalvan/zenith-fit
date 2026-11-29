@@ -20,7 +20,11 @@ export function createFakeFirestore() {
     const f = filter?.fieldFilter;
     if (!f) return true;
     const target = f.value.stringValue ?? f.value.timestampValue ?? f.value.integerValue;
-    return f.op === 'EQUAL' && data[f.field.fieldPath] === target;
+    const value = data[f.field.fieldPath];
+    if (value == null) return false;
+    if (f.op === 'GREATER_THAN_OR_EQUAL') return value >= target;
+    if (f.op === 'LESS_THAN_OR_EQUAL') return value <= target;
+    return f.op === 'EQUAL' && value === target;
   };
 
   async function fetchImpl(input, init = {}) {
@@ -30,33 +34,63 @@ export function createFakeFirestore() {
 
     if (rest === ':commit' && method === 'POST') {
       const { writes } = JSON.parse(init.body);
-      const write = writes[0];
-      const path = write.update.name.split('/documents/')[1];
-      const existing = docs.get(path);
-      const pre = write.currentDocument;
-      if (pre.exists === false && existing) return error(409, 'ALREADY_EXISTS');
-      if (pre.updateTime && existing?.updateTime !== pre.updateTime) return error(400, 'FAILED_PRECONDITION');
-      const fields = { ...(existing?.fields || {}) };
-      for (const key of write.updateMask.fieldPaths) {
-        if (key in write.update.fields) fields[key] = write.update.fields[key];
-        else delete fields[key];
+      for (const write of writes) {
+        const existing = docs.get((write.delete || write.update.name).split('/documents/')[1]);
+        if (write.currentDocument?.exists === false && existing) return error(409, 'ALREADY_EXISTS');
+        if (write.currentDocument?.updateTime && existing?.updateTime !== write.currentDocument.updateTime) return error(400, 'FAILED_PRECONDITION');
       }
       const updateTime = nextTime();
-      const transformResults = write.updateTransforms.map(transform => {
-        if (transform.setToServerValue !== 'REQUEST_TIME') throw new Error('Unsupported transform');
-        return (fields[transform.fieldPath] = { timestampValue: updateTime });
+      const writeResults = writes.map(write => {
+        if (write.delete) {
+          docs.delete(write.delete.split('/documents/')[1]);
+          return { updateTime };
+        }
+        const path = write.update.name.split('/documents/')[1];
+        const existing = docs.get(path);
+        const fields = write.updateMask ? { ...(existing?.fields || {}) } : {};
+        for (const key of (write.updateMask?.fieldPaths || Object.keys(write.update.fields))) {
+          if (key in write.update.fields) fields[key] = write.update.fields[key];
+          else delete fields[key];
+        }
+        const transformResults = (write.updateTransforms || []).map(transform => {
+          if (transform.setToServerValue !== 'REQUEST_TIME') throw new Error('Unsupported transform');
+          return (fields[transform.fieldPath] = { timestampValue: updateTime });
+        });
+        docs.set(path, { fields, updateTime });
+        return { updateTime, transformResults };
       });
-      docs.set(path, { fields, updateTime });
-      return json({ writeResults: [{ updateTime, transformResults }], commitTime: updateTime });
+      return json({ writeResults, commitTime: updateTime });
     }
 
-    if (rest === ':runQuery' && method === 'POST') {
+    if (rest.endsWith(':runQuery') && method === 'POST') {
       const { structuredQuery: q } = JSON.parse(init.body);
       const collection = q.from[0].collectionId;
+      const parent = rest.slice(0, -':runQuery'.length).replace(/^\//, '');
+      const collectionPath = parent ? `${parent}/${collection}` : collection;
       let out = [...docs.entries()]
-        .filter(([p]) => p.startsWith(`${collection}/`) && p.split('/').length === 2)
+        .filter(([p]) => p.startsWith(`${collectionPath}/`) && p.split('/').length === collectionPath.split('/').length + 1)
         .map(([p, d]) => ({ path: p, d, data: documentToNative(toDoc(p, d)) }))
         .filter(x => matches(x.data, q.where));
+      if (q.orderBy) {
+        const value = (item, field) => field === '__name__' ? toDoc(item.path, item.d).name : item.data[field];
+        const compare = (a, b) => a < b ? -1 : a > b ? 1 : 0;
+        out = out.filter(item => q.orderBy.every(order => value(item, order.field.fieldPath) != null));
+        out.sort((a, b) => {
+          for (const order of q.orderBy) {
+            const diff = compare(value(a, order.field.fieldPath), value(b, order.field.fieldPath));
+            if (diff) return order.direction === 'DESCENDING' ? -diff : diff;
+          }
+          return 0;
+        });
+        if (q.startAt) out = out.filter(item => {
+          for (const [i, order] of q.orderBy.entries()) {
+            const cursor = q.startAt.values[i];
+            const diff = compare(value(item, order.field.fieldPath), cursor.timestampValue ?? cursor.referenceValue ?? cursor.stringValue);
+            if (diff) return (order.direction === 'DESCENDING' ? -diff : diff) > 0;
+          }
+          return q.startAt.before;
+        });
+      }
       if (q.limit) out = out.slice(0, q.limit);
       return json(out.map(x => ({ document: toDoc(x.path, x.d) })));
     }

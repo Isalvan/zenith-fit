@@ -28,7 +28,7 @@ describe('regresiones de la revisión de escrituras MCP', () => {
     }
   });
 
-  it('2: rechaza ISO exactos tras sanear en todos los textos de entreno; cuerpo y plantillas ya los protegen', async () => {
+  it('2: acepta ISO exactos como texto tras sanear en entrenos, cuerpo y plantillas', async () => {
     const unsafe = `\u200B${iso}`;
     const cases = [
       { name: unsafe }, { notes: unsafe },
@@ -37,12 +37,14 @@ describe('regresiones de la revisión de escrituras MCP', () => {
       { exercises: [exercise({ drops: [{ id: unsafe, weight: 10, reps: 5 }] })] }
     ];
     for (const fields of cases) {
-      await expect(callWorkoutTool(db, 'log_workout', { exercises: [exercise()], ...fields }, 'u1')).rejects.toMatchObject({ statusCode: 400 });
+      await expect(callWorkoutTool(db, 'log_workout', { exercises: [exercise()], ...fields }, 'u1')).resolves.toHaveProperty('structured.workout');
     }
-    await expect(callBodyTool(db, 'log_weight', { date: '2026-01-01', weight: 75, note: unsafe }, 'u1')).rejects.toMatchObject({ statusCode: 400 });
-    await expect(callBodyTool(db, 'add_streak_protection', { date: '2026-01-01', reason: 'sick', notes: unsafe }, 'u1')).rejects.toMatchObject({ statusCode: 400 });
-    await expect(callPlanTool(db, 'save_weekly_template', { name: unsafe }, 'u1')).rejects.toMatchObject({ statusCode: 400 });
-    expect(fake.paths()).toEqual([]);
+    const weight = await callBodyTool(db, 'log_weight', { date: '2026-01-01', weight: 75, note: unsafe }, 'u1');
+    expect(nativeToFirestoreValue(weight.structured.document.note)).toEqual({ stringValue: iso });
+    const protection = await callBodyTool(db, 'add_streak_protection', { date: '2026-01-01', reason: 'sick', notes: unsafe }, 'u1');
+    expect(nativeToFirestoreValue(protection.structured.document.notes)).toEqual({ stringValue: iso });
+    const template = await callPlanTool(db, 'save_weekly_template', { name: unsafe }, 'u1');
+    expect(nativeToFirestoreValue(template.structured.template.name)).toEqual({ stringValue: iso });
   });
 
   it('3: guardar y aplicar rechazan rutinas ajenas existentes y conservan referencias borradas', async () => {

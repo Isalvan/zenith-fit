@@ -8,7 +8,7 @@ Permite consultar entrenamientos, registrar rutinas, analizar volumen y evoluci�
 
 ## Herramientas disponibles
 
-El servidor MCP ofrece 31 herramientas organizadas en 7 grupos funcionales. Las herramientas de escritura requieren un token con scope `write` y están estrictamente protegidas:
+El servidor MCP ofrece herramientas organizadas en 7 grupos funcionales y el prompt `disenar_mesociclo`. Las herramientas de escritura requieren un token con scope `write` y están estrictamente protegidas:
 
 
 
@@ -19,6 +19,8 @@ El servidor MCP ofrece 31 herramientas organizadas en 7 grupos funcionales. Las 
 | Herramienta | Tipo | Para qué sirve | Parámetros principales |
 |---|---|---|---|
 | `get_fitness_history` | Lectura | Obtiene el historial de entrenamientos con desglose completo de series, dropsets, cardio, tiempos y notas, aplicando límites defensivos y filtros de fecha. | `limit` (opcional, 1..100, default 20), `startDate` (opcional, ISO o YYYY-MM-DD), `endDate` (opcional, ISO o YYYY-MM-DD), `cursor` (opcional, ID del último entreno para paginación estable). |
+| `find_sets` | Lectura | Busca series por ID o nombre parcial, ignorando tildes y mayúsculas. Incluye drops con `dropIndex`; devuelve fecha efectiva, `dateId` de Madrid, peso, reps, RPE, `workoutId` e índices. Orden descendente por fecha e ID, e índices ascendentes para desempatar. | `exercise` (obligatorio), `minWeight`, `minReps` (opcionales, ≥ 0), `setType` (`W`, `R`, `F`), `from`, `to` (opcionales, YYYY-MM-DD inclusivo en Madrid o ISO con zona), `limit` (1..100, default 50), `cursor` (opaco, `nextCursor` de la respuesta). |
+| `get_muscle_volume` | Lectura | Series efectivas y volumen kg × reps por músculo y semana (lunes a domingo). Excluye W y series sin reps completadas; un dropset cuenta una serie y suma sus drops. Prioriza `muscle` histórico, después biblioteca base/personalizada y finalmente OTROS. | `weeks` (opcional, 1..26, default 4; incluye semana actual parcial). |
 | `log_workout` | Escritura | Guarda un nuevo entrenamiento de fuerza (requiere lista `exercises` no vacía) o de cardio (requiere `cardioStats`). | `sessionType` (opcional: `strength` o `cardio`, default `strength`), `exercises` (requerido en fuerza, hasta 50 ejercicios con series), `cardioStats` (requerido en cardio: `type`, `duration`, y opcionales `distance`, `calories`, `heartRate`, `steps`), `name` (opcional), `date` (opcional, YYYY-MM-DD o ISO), `startTime`/`endTime` (opcionales, HH:mm), `notes` (opcional), `requestId` (opcional, evita duplicados). |
 | `update_workout` | Escritura | Edita la cabecera y el contenido de un entrenamiento mediante reemplazo completo de `exercises` o mediante una lista atómica de `operations` (nunca ambos a la vez). | `workoutId` (obligatorio), `expectedUpdatedAt` (opcional), cabecera (`name`, `date`, `startTime`, `endTime`, `notes`, `cardioStats`), y bien `exercises` (reemplazo completo) o bien `operations` (lista de operaciones: `replace_exercise`, `update_set`, `add_set`, `remove_set`, `add_exercise`, `remove_exercise`, `move_exercise`, `update_drop`). |
 | `delete_workout` | Escritura | Borra un entrenamiento propio previa confirmación del usuario y devuelve una copia completa del documento eliminado para poder recrearlo. | `workoutId` (obligatorio), `expectedUpdatedAt` (opcional). |
@@ -63,14 +65,14 @@ El servidor MCP ofrece 31 herramientas organizadas en 7 grupos funcionales. Las 
 | `get_user_profile` | Lectura | Obtiene el perfil físico del usuario (edad calculada, peso báscula vs peso ajustes, altura, disponibilidad, lesiones y objetivos). | Ninguno. |
 | `update_user_profile` | Escritura | Edita datos físicos y de entrenamiento del perfil (al enviar `availableDays` se debe enviar también `weeklyTarget` igual a su longitud). | `expectedUpdatedAt` (opcional), `height`, `weight`, `targetWeight`, `birthDate`, `goal` (`''`, `Hipertrofia`, `Fuerza`, `Perdida de Grasa`, `Mantenimiento`, `Rendimiento`), `availableDays` (array de enteros 0..6), `weeklyTarget` (0..7), `injuries`, `description`, `effortScale` (`RPE`, `RIR`), `unit`. |
 
-### Racha y penalización
+### Racha
 
 | Herramienta | Tipo | Para qué sirve | Parámetros principales |
 |---|---|---|---|
 | `get_streak_protections` | Lectura | Obtiene el estado de la racha canónica actual y los días protegidos activos justificados (enfermedad, viajes, descanso). | Ninguno. |
-| `add_streak_protection` | Escritura | Crea una protección de racha para un día específico (conviene confirmación previa del usuario ya que altera la racha y posibles penalizaciones). | `date` (obligatorio, YYYY-MM-DD), `reason` (obligatorio: `sick`, `vacation`, `personal`, `other`), `notes` (opcional, hasta 500 caracteres). |
-| `update_streak_protection` | Escritura | Edita el motivo o notas de una protección de racha existente (conviene confirmación previa del usuario; omitir `notes` o enviarlo vacío las elimina). | `date` (obligatorio, YYYY-MM-DD), `reason` (obligatorio: `sick`, `vacation`, `personal`, `other`), `notes` (opcional), `expectedUpdatedAt` (opcional). |
-| `delete_streak_protection` | Escritura | Borra una protección de racha y devuelve su copia completa previa confirmación del usuario (altera la racha y las penalizaciones). | `date` (obligatorio, YYYY-MM-DD), `expectedUpdatedAt` (opcional). |
+| `add_streak_protection` | Escritura | Crea una entrada por día en un rango inclusivo de hasta 31 días, atómicamente y con timestamps del servidor; si alguna existe devuelve 409 sin altas parciales. Conviene confirmar porque afecta a la racha. Ante lesión, propone adaptar las rutinas y confirma antes de cambiarlas. | `date` (inicio obligatorio, YYYY-MM-DD), `endDate` (opcional; default `date`), `reason` (`sick`, `vacation`, `personal`, `other`, `injury`), `zone` (opcional, solo lesión, 1..100 caracteres), `notes` (opcional, hasta 500 caracteres). |
+| `update_streak_protection` | Escritura | Edita el motivo, notas o zona; omitir `notes` o `zone` los elimina. Ante lesión, propone adaptar las rutinas afectadas y confirma antes de cambiarlas. | `date` y `reason` obligatorios, `zone` (opcional, solo `injury`, 1..100 caracteres), `notes` (opcional), `expectedUpdatedAt` (opcional). |
+| `delete_streak_protection` | Escritura | Borra una protección de racha y devuelve su copia completa previa confirmación del usuario (altera la racha). | `date` (obligatorio, YYYY-MM-DD), `expectedUpdatedAt` (opcional). |
 
 ### Récords y logros
 
@@ -78,6 +80,12 @@ El servidor MCP ofrece 31 herramientas organizadas en 7 grupos funcionales. Las 
 |---|---|---|---|
 | `get_personal_records` | Lectura | Consulta los récords personales (peso máximo y 1RM estimado) por ejercicio sobre el historial hasta 1000 entrenos, excluyendo calentamientos e incluyendo dropsets. | `exercise` (opcional, ID canónico o parte del nombre), `muscle` (opcional, grupo muscular). |
 | `get_achievements` | Lectura | Consulta los logros desbloqueados por el usuario y su progreso actual según las estadísticas persistidas de la aplicación. | Ninguno. |
+
+## Calendario, resultados y prompts
+
+Las consultas nuevas usan `date ?? createdAt` como fecha efectiva, Europe/Madrid y semanas de lunes a domingo, incluidos los cambios de hora. Recorren el historial propio completo sin restringir por `createdAt`; `get_muscle_volume` devuelve también semanas vacías. Las respuestas MCP contienen `structuredContent` y las dos consultas están anotadas con `readOnlyHint: true`.
+
+`prompts/list` anuncia `disenar_mesociclo` y `prompts/get` lo recupera sin argumentos. Guía la lectura de volumen, duración/frecuencia reales, perfil, protecciones y plan; propone un bloque de 4 a 6 semanas con progresión y descarga final. Exige confirmación del usuario antes de usar las herramientas existentes de rutinas y plan para guardarlo.
 
 ## Garantías de escritura
 

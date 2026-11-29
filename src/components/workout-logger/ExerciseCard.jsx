@@ -1,6 +1,19 @@
 import React, { useRef, useState } from 'react';
-import { Info, Trash2, Plus, Trophy, Clock, RefreshCw, Layers, MoreHorizontal, ChevronDown, Check, CornerDownRight, ArrowUpDown, Flame } from 'lucide-react';
-import { getEligiblePREntries, getValOrFallback } from '../../utils/setMetrics';
+import { Info, Trash2, Plus, Trophy, Clock, RefreshCw, Layers, MoreHorizontal, ChevronDown, Check, CornerDownRight, ArrowUpDown, Flame, Crown, Sparkles, Calculator } from 'lucide-react';
+import { getEligiblePREntries, getValOrFallback, normalizeSet } from '../../utils/setMetrics';
+import {
+  applySuggestion,
+  buildSetsFromLast,
+  compareWithLast,
+  getBestEffectiveSet,
+  getNextFocus,
+  getPRInfo,
+  hasEnteredValues,
+  suggestNextLoad
+} from '../../utils/exerciseAssist';
+import { useConfirm } from '../ui/ConfirmDialog';
+import { PRCelebration } from './PRCelebration';
+import { PlateCalculator } from './PlateCalculator';
 import { createEmptyDrop } from '../../utils/dropSet';
 import { toSentenceCase } from '../../utils/formatText';
 import { hasVal, getExerciseSummary } from './exerciseSummary';
@@ -98,16 +111,18 @@ const SET_TYPES = {
 const fieldClass =
   'w-full h-11 rounded-xl bg-surface-2 border border-transparent text-center text-base font-semibold num text-white placeholder:text-ink-3 placeholder:font-normal focus:outline-none focus:border-accent transition-colors select-text';
 
-const NumberField = ({ id, value, placeholder, decimal, onChange, onKeyDown, small }) => (
+const NumberField = ({ id, value, placeholder, decimal, onChange, onKeyDown, onBlur, small }) => (
   <input
     id={id}
     type="number"
     inputMode={decimal ? 'decimal' : 'numeric'}
+    enterKeyHint="next"
     step="any"
     placeholder={placeholder}
     value={value ?? ''}
     onChange={onChange}
     onKeyDown={onKeyDown}
+    onBlur={onBlur}
     className={`${fieldClass} ${small ? 'h-10' : ''}`}
   />
 );
@@ -158,6 +173,7 @@ export const ExerciseCard = ({
   onRemoveExercise,
   onRequestReorder,
   onInjectWarmup,
+  onReplaceSets,
   historyData,
   isEditingRoutine,
   onOpenAlternativesModal,
@@ -168,13 +184,21 @@ export const ExerciseCard = ({
   const [confirmDelete, setConfirmDelete] = useState(false);
   const [showAlternatives, setShowAlternatives] = useState(false);
   const [openRow, setOpenRow] = useState(null);
+  const [suggestReason, setSuggestReason] = useState('');
+  const [showPlates, setShowPlates] = useState(false);
+  const [prMessage, setPrMessage] = useState(null);
+  const celebratedPRs = useRef(new Set());
   const longPress = useLongPress(onRequestReorder);
+  const confirm = useConfirm();
 
   const effortScale = localStorage.getItem('zenith_effort_scale') || 'RPE';
   const labelScale = isEditingRoutine ? `${effortScale} objetivo` : effortScale;
   const hasAlternatives = exercise.alternatives && exercise.alternatives.length > 0;
   const summary = getExerciseSummary(exercise, isEditingRoutine);
   const lastSets = (!isEditingRoutine && historyData?.allWorkouts?.[0]?.sets) || [];
+  const diff = !isEditingRoutine ? compareWithLast(exercise.sets, lastSets) : null;
+  const suggestion = !isEditingRoutine ? suggestNextLoad(lastSets, { targetReps: exercise.targetReps, effortScale: localStorage.getItem('zenith_effort_scale') || 'RPE' }) : null;
+  const diffColor = { up: 'text-green-400', down: 'text-red-400', eq: 'text-ink-2' };
 
   const closeMenu = () => {
     setShowMenu(false);
@@ -197,22 +221,54 @@ export const ExerciseCard = ({
   const handleKeyDown = (e, field, idx) => {
     if (e.key !== 'Enter') return;
     e.preventDefault();
-    const firstFieldOf = (i) => (isEditingRoutine ? `input-rpe-${exercise.id}-${i}` : `input-weight-${exercise.id}-${i}`);
-
-    if (field === 'weight') {
-      document.getElementById(`input-reps-${exercise.id}-${idx}`)?.focus();
-      return;
-    }
-    if (field === 'reps' && !isEditingRoutine) {
-      document.getElementById(`input-rpe-${exercise.id}-${idx}`)?.focus();
-      return;
-    }
-    if (idx < exercise.sets.length - 1) {
-      document.getElementById(firstFieldOf(idx + 1))?.focus();
-    } else {
+    const next = getNextFocus(exercise.id, idx, field, exercise.sets.length, isEditingRoutine);
+    if (next.addSet) {
       onAddSet(exercise.id, 'normal');
-      setTimeout(() => document.getElementById(firstFieldOf(idx + 1))?.focus(), 50);
+      setTimeout(() => document.getElementById(next.id)?.focus(), 50);
+    } else {
+      document.getElementById(next.id)?.focus();
     }
+  };
+
+  // #50: al salir del campo de reps, si la serie bate el récord histórico se celebra (una vez por marca)
+  const handleRepsBlur = (idx) => {
+    if (isEditingRoutine) return;
+    const info = getPRInfo(historyData?.allWorkouts, exercise.sets, idx);
+    if (!info) return;
+    const key = `${exercise.id}-${idx}-${info.weight}x${info.reps}`;
+    if (celebratedPRs.current.has(key)) return;
+    celebratedPRs.current.add(key);
+    setPrMessage(info.text);
+  };
+
+  // #39: rellenar con la última sesión; pide confirmación si ya hay valores
+  const handleFillLast = async () => {
+    const filled = buildSetsFromLast(lastSets);
+    if (filled.length === 0 || !onReplaceSets) return;
+    if (hasEnteredValues(exercise.sets)) {
+      const ok = await confirm({
+        title: '¿Rellenar con la última vez?',
+        message: 'Se sustituirán las series de este ejercicio por las de la última sesión.',
+        confirmLabel: 'Rellenar'
+      });
+      if (!ok) return;
+    }
+    onReplaceSets(exercise.id, filled);
+    setSuggestReason('');
+  };
+
+  // #58: sugerencia de carga para la siguiente serie vacía
+  const handleSuggest = () => {
+    if (!suggestion || !onReplaceSets) return;
+    onReplaceSets(exercise.id, applySuggestion(exercise.sets, suggestion));
+    setSuggestReason(suggestion.reason);
+  };
+
+  const isPRSet = (idx) => !isEditingRoutine && getPRInfo(historyData?.allWorkouts, exercise.sets, idx) !== null;
+
+  const handleAddWarmups = (ramp) => {
+    if (!onReplaceSets) return;
+    onReplaceSets(exercise.id, [...ramp.map((s) => normalizeSet(s)), ...exercise.sets]);
   };
 
   const gridCols = isEditingRoutine ? 'grid-cols-[2.5rem_1fr]' : 'grid-cols-[2.5rem_1fr_1fr_1fr]';
@@ -295,6 +351,49 @@ export const ExerciseCard = ({
 
       {isExpanded && (
         <div className="reveal px-4 pb-4" style={{ '--i': 0 }}>
+          {/* Atajos: última vez, diferencia, sugerencia y discos */}
+          {!isEditingRoutine && (
+            <div className="mb-2">
+              <div className="flex flex-wrap items-center gap-2">
+                {lastSets.length > 0 && (
+                  <button
+                    type="button"
+                    id={`last-fill-btn-${exercise.id}`}
+                    onClick={handleFillLast}
+                    className="min-h-11 px-3 rounded-xl bg-surface-2 text-accent text-sm font-semibold whitespace-nowrap cursor-pointer"
+                  >
+                    ↺ Última vez
+                  </button>
+                )}
+                {suggestion && (
+                  <button
+                    type="button"
+                    id={`suggest-btn-${exercise.id}`}
+                    onClick={handleSuggest}
+                    className="min-h-11 px-3 rounded-xl bg-surface-2 text-accent text-sm font-semibold whitespace-nowrap flex items-center gap-1.5 cursor-pointer"
+                  >
+                    <Sparkles size={14} /> Sugerir
+                  </button>
+                )}
+                <button
+                  type="button"
+                  id={`plate-calc-btn-${exercise.id}`}
+                  onClick={() => setShowPlates(true)}
+                  className="h-11 w-11 rounded-xl bg-surface-2 text-ink-2 flex items-center justify-center cursor-pointer"
+                  aria-label="Calculadora de discos"
+                >
+                  <Calculator size={16} />
+                </button>
+                {diff && (
+                  <span id={`diff-chip-${exercise.id}`} className={`ml-auto text-xs font-semibold px-2 py-1 rounded-full bg-surface-2 num ${diffColor[diff.tone]}`}>
+                    {diff.text}
+                  </span>
+                )}
+              </div>
+              {suggestReason && <p className="text-xs text-ink-2 mt-1">{suggestReason}</p>}
+            </div>
+          )}
+
           {/* Récord y alternativas */}
           {(!isEditingRoutine || hasAlternatives) && (
             <div className="flex items-center justify-between gap-3 mb-3 min-h-6">
@@ -383,6 +482,7 @@ export const ExerciseCard = ({
                       aria-label={`Serie ${idx + 1}, ${typeCfg.label}. Opciones`}
                       aria-expanded={isOpen}
                     >
+                      {isPRSet(idx) && <Crown size={12} className="mr-0.5 text-amber-400 shrink-0" aria-label="Nuevo récord" />}
                       {type === 'F' ? 'F' : setLabel}
                     </button>
 
@@ -402,6 +502,7 @@ export const ExerciseCard = ({
                           value={set.reps}
                           onChange={(e) => onUpdateSet(exercise.id, idx, 'reps', e.target.value)}
                           onKeyDown={(e) => handleKeyDown(e, 'reps', idx)}
+                          onBlur={() => handleRepsBlur(idx)}
                         />
                       </>
                     )}
@@ -566,6 +667,16 @@ export const ExerciseCard = ({
           </div>
         </div>
       )}
+
+      {showPlates && (
+        <PlateCalculator
+          exerciseId={exercise.id}
+          initialWeight={(getBestEffectiveSet(exercise.sets) || getBestEffectiveSet(lastSets))?.weight}
+          onClose={() => setShowPlates(false)}
+          onAddWarmups={handleAddWarmups}
+        />
+      )}
+      <PRCelebration message={prMessage} onDone={() => setPrMessage(null)} />
     </div>
   );
 };

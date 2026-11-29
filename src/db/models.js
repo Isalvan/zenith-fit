@@ -11,11 +11,16 @@
  *     theme: 'dark'
  *   }
  *
+ * Custom Exercises Collection (custom_exercises):
+ * - userId, exerciseId, name, muscle, type
+ * - rest?: { W?: number, R?: number, F?: number } (descanso por tipo de serie; de 15 a 600 s; lo usa el temporizador si la rutina no define el suyo)
+ *
  * Routines Collection:
  * - id: string
  * - userId: string
  * - name: string
  * - createdAt: timestamp
+ * - rest?: { W?: number, R?: number, F?: number } (descanso en segundos por tipo de serie: calentamiento, normal y fallo; de 15 a 600)
  * - exercises: Array<{
  *     exerciseId?: string (ID canónico estable del catálogo o custom persistido),
  *     name: string (snapshot legible en el momento del guardado),
@@ -50,6 +55,10 @@
  *   }>
  *
  * Weekly Plans Collection:
+ * - weeks: mapa de semanas 0..11; días 0..6 = routineId|null, deload?: boolean
+ * - weeksCount: 1..12, startDate: YYYY-MM-DD, manualActiveWeek: number|null
+ * - pendingPlan?: { plan: { weeks, weeksCount, startDate, manualActiveWeek }, effectiveFrom: lunes YYYY-MM-DD }
+ * - versions/{effectiveFrom}: copia completa de los cuatro campos del plan + createdAt
  * - id: string (Firebase Auth UID)
  * - 0: string | null (routineId for Sunday)
  * - 1: string | null (routineId for Monday)
@@ -60,10 +69,13 @@
  * - 6: string | null (routineId for Saturday)
  *
  * Workouts Collection:
+ * Máximo 50 ejercicios y 30 series por ejercicio en las reglas.
  * - id: string
  * - userId: string
  * - date: timestamp (hora real de la sesión, la pone el cliente; fecha efectiva = date ?? createdAt)
  * - title: string (e.g., "Push Day" or "Cardio: Running")
+ * - routineId?: string (rutina de origen, 1 a 200 caracteres)
+ * - routineName?: string (nombre de la rutina al iniciar, 1 a 200 caracteres)
  * - sessionType: 'strength' | 'cardio' (default 'strength')
  * - startTime: string (HH:mm, training entry time)
  * - endTime: string (HH:mm, training exit time)
@@ -101,13 +113,6 @@
  *     steps: number
  *   } (optional, only cardio)
  *
- * PersonalBests Collection (Subcollection or separate):
- * - userId: string
- * - exerciseName: string
- * - maxWeight: number
- * - maxVolume: number
- * - date: timestamp
- *
  * Weight Logs Collection (subcollection per user):
  * Path: weight_logs/{uid}/entries/{YYYY-MM-DD}
  * - date: string (YYYY-MM-DD, also doc id — one entry per day, upsert)
@@ -121,7 +126,8 @@
  * - id: string (YYYY-MM-DD, matches date and doc id)
  * - userId: string (Firebase Auth UID)
  * - date: string (YYYY-MM-DD local date)
- * - reason: 'sick' | 'vacation' | 'personal' | 'other'
+ * - reason: 'sick' | 'vacation' | 'personal' | 'other' | 'injury'
+ * - zone?: string (1..100 caracteres; solo para injury)
  * - notes: string (optional, max 500 chars)
  * - createdAt: timestamp
  * - updatedAt: timestamp
@@ -133,7 +139,6 @@ export const COLLECTIONS = {
   WEEKLY_PLANS: 'weekly_plans',
   WEEKLY_TEMPLATES: 'weekly_templates',
   WORKOUTS: 'workouts',
-  PBS: 'personalBests',
   WEIGHT_LOGS: 'weight_logs',
   STREAK_PROTECTIONS: 'streak_protections',
   MCP_TOKENS: 'mcp_tokens'

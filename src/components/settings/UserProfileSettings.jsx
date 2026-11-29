@@ -12,6 +12,7 @@ import { generateMcpTokenPair, MCP_SCOPES, MAX_TOKEN_LIFETIME_DAYS } from '../..
 import { COLLECTIONS } from '../../db/models';
 import { getTimeZone, isPushSupported, subscribeToPush, unsubscribeFromPush } from '../../utils/pushSubscription';
 import { PUSH_API_URL } from '../../utils/pushConfig';
+import AppLockSetting from '../lock/AppLockSetting';
 import { cancelRestPush } from '../../utils/restPush';
 
 const DAYS = [
@@ -474,6 +475,8 @@ const UserProfileSettings = ({
             </AnimatePresence>
         </div>
       </Card>
+
+      <AppLockSetting />
 
       <Button
         onClick={onSave}

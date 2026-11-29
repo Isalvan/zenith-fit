@@ -1,7 +1,7 @@
 import React, { useState, useEffect, useMemo } from 'react';
 import { db, auth } from '../firebase';
 import { useWorkouts } from '../context/WorkoutsContext';
-import { collection, query, where, getDocs, orderBy, doc, getDoc, setDoc, deleteField } from 'firebase/firestore';
+import { collection, query, where, getDocs, orderBy, doc, getDoc, setDoc, deleteField, writeBatch, Timestamp, serverTimestamp } from 'firebase/firestore';
 import { Settings2 } from 'lucide-react';
 import { motion, AnimatePresence } from 'framer-motion';
 
@@ -16,9 +16,12 @@ import LibraryManager from './settings/LibraryManager';
 import { useToast } from './ui/Toast';
 import { getCanonicalDisplayName, resolveExercise } from '../utils/exerciseResolution';
 import { getTimeZone } from '../utils/pushSubscription';
+import { BACKUP_COLLECTIONS, buildBackup, parseBackup, selectNewBackupDocuments } from '../utils/backupJson';
+import { useConfirm } from './ui/ConfirmDialog';
 
 const ExportView = () => {
   const toast = useToast();
+  const confirm = useConfirm();
   const [activeTab, setActiveTab] = useState('preferences');
   const { workouts, loading: workoutsLoading } = useWorkouts();
   const [loading, setLoading] = useState(true);
@@ -33,6 +36,65 @@ const ExportView = () => {
   const [weightEntries, setWeightEntries] = useState([]);
 
   const [customExercises, setCustomExercises] = useState([]);
+  const [backupBusy, setBackupBusy] = useState(false);
+
+  const downloadBackup = async () => {
+    if (!auth.currentUser) return;
+    setBackupBusy(true);
+    try {
+      const uid = auth.currentUser.uid;
+      const queries = await Promise.all([
+        ...['workouts', 'routines', 'weekly_templates', 'custom_exercises', 'streak_protections'].map(name => getDocs(query(collection(db, name), where('userId', '==', uid)))),
+        getDoc(doc(db, 'weekly_plans', uid)),
+        getDocs(collection(db, 'weight_logs', uid, 'entries'))
+      ]);
+      const names = ['workouts', 'routines', 'weekly_templates', 'custom_exercises', 'streak_protections'];
+      const records = Object.fromEntries(names.map((name, i) => [name, queries[i].docs.map(d => ({ id: d.id, ...d.data() }))]));
+      records.weekly_plans = queries[5].exists() ? [{ id: queries[5].id, ...queries[5].data() }] : [];
+      records.weight_logs = queries[6].docs.map(d => ({ id: d.id, ...d.data() }));
+      const blob = new Blob([JSON.stringify(buildBackup(records), null, 2)], { type: 'application/json;charset=utf-8' });
+      const url = URL.createObjectURL(blob);
+      const anchor = document.createElement('a'); anchor.href = url; anchor.download = `zenithfit_backup_${new Date().toISOString().slice(0, 10)}.json`; anchor.click(); URL.revokeObjectURL(url);
+      toast('Copia JSON descargada.', 'success');
+    } catch (error) { console.error(error); toast('No se pudo exportar la copia.', 'error'); }
+    finally { setBackupBusy(false); }
+  };
+
+  const importBackup = async (event) => {
+    const file = event.target.files?.[0]; event.target.value = '';
+    if (!file || !auth.currentUser) return;
+    setBackupBusy(true);
+    try {
+      const parsed = parseBackup(await file.text(), auth.currentUser.uid);
+      const existing = {};
+      for (const name of BACKUP_COLLECTIONS) {
+        const refs = name === 'weight_logs' ? collection(db, 'weight_logs', auth.currentUser.uid, 'entries') : name === 'weekly_plans' ? null : collection(db, name);
+        const ids = parsed[name].map(item => item.id);
+        existing[name] = new Set();
+        if (name === 'weekly_plans') { if (ids.length && (await getDoc(doc(db, name, auth.currentUser.uid))).exists()) existing[name].add(ids[0]); }
+        else if (ids.length) { const snaps = await Promise.all(ids.map(id => getDoc(doc(refs, id)))); snaps.forEach((snap, i) => { if (snap.exists()) existing[name].add(ids[i]); }); }
+      }
+      const totals = BACKUP_COLLECTIONS.map(name => `${name}: ${parsed[name].filter(x => !existing[name].has(x.id)).length} nuevos, ${existing[name].size} existentes`).join('\n');
+      const newDocuments = selectNewBackupDocuments(parsed, existing);
+      const toImport = BACKUP_COLLECTIONS.flatMap(name => newDocuments[name].map(item => ({ name, item })));
+      const accepted = await confirm({ title: 'Importar copia JSON', message: `${totals}\n\nSe añadirán ${toImport.length} documentos sin sobrescribir los existentes.`, confirmLabel: 'Importar' });
+      if (!accepted) return;
+      for (let start = 0; start < toImport.length; start += 400) {
+        const batch = writeBatch(db);
+        toImport.slice(start, start + 400).forEach(({ name, item }) => {
+          const { id, ...data } = item;
+          const path = name === 'weight_logs' ? doc(db, 'weight_logs', auth.currentUser.uid, 'entries', id) : name === 'weekly_plans' ? doc(db, name, auth.currentUser.uid) : doc(db, name, id);
+          const convert = value => value instanceof Date ? Timestamp.fromDate(value) : Array.isArray(value) ? value.map(convert) : value && typeof value === 'object' ? Object.fromEntries(Object.entries(value).map(([key, child]) => [key, convert(child)])) : value;
+          const prepared = convert({ ...data, ...(name === 'weekly_plans' ? { id: auth.currentUser.uid } : {}), ...(['workouts', 'routines', 'weekly_templates', 'custom_exercises', 'streak_protections'].includes(name) ? { userId: auth.currentUser.uid } : {}) });
+          if (name === 'streak_protections') { prepared.createdAt = serverTimestamp(); prepared.updatedAt = serverTimestamp(); }
+          batch.set(path, prepared);
+        });
+        await batch.commit();
+      }
+      toast(`Importación completada: ${toImport.length} documentos añadidos.`, 'success');
+    } catch (error) { console.error(error); toast(error.message || 'No se pudo importar la copia.', 'error'); }
+    finally { setBackupBusy(false); }
+  };
 
   useEffect(() => {
     const fetchData = async () => {
@@ -136,6 +198,15 @@ const ExportView = () => {
   return (
     <div className="max-w-[1200px] mx-auto px-4 md:px-8 pt-5 md:pt-10 pb-8 select-none text-left">
       <h1 className="reveal text-2xl md:text-4xl font-display font-bold tracking-tight text-white mb-4">Ajustes</h1>
+
+      <section className="mb-6 rounded-2xl border border-line bg-surface p-4">
+        <h2 className="font-semibold text-white">Copia de seguridad</h2>
+        <p className="mt-1 text-sm text-ink-2">Exporta o restaura tus datos en formato JSON.</p>
+        <div className="mt-3 flex flex-wrap gap-3">
+          <button type="button" disabled={backupBusy} onClick={downloadBackup} className="rounded-xl bg-accent px-4 py-2 text-sm font-semibold text-black disabled:opacity-50">Exportar copia JSON</button>
+          <label className="cursor-pointer rounded-xl bg-surface-2 px-4 py-2 text-sm font-semibold text-white">Importar copia JSON<input className="sr-only" type="file" accept="application/json,.json" disabled={backupBusy} onChange={importBackup} /></label>
+        </div>
+      </section>
 
       <div className="flex bg-surface-2 p-1.5 rounded-2xl mb-8 md:mb-12 max-w-lg mx-auto md:mx-0">
         <button onClick={() => setActiveTab('preferences')} className={`flex-1 py-3 text-xs font-semibold rounded-xl transition-all ${activeTab === 'preferences' ? 'bg-accent text-black ' : 'text-ink-2 hover:text-white'}`}>General</button>

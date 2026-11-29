@@ -1,30 +1,42 @@
-import React, { useState, useEffect, useMemo } from 'react';
+import React, { useState, useEffect, useMemo, lazy, Suspense } from 'react';
 import { toSentenceCase } from '../utils/formatText';
 import { useWorkouts } from '../context/WorkoutsContext';
 import {
   AreaChart, Area, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer,
   BarChart, Bar
 } from 'recharts';
-import { Activity, TrendingUp, Trophy, Target, Search, Dumbbell, ChevronRight, Heart, Timer, Flame, Compass, Footprints, Calendar } from 'lucide-react';
+import { Activity, TrendingUp, Trophy, Target, Search, Dumbbell, ChevronRight, Heart, Timer, Flame, Compass, Footprints, Calendar, Medal, Sparkles } from 'lucide-react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { Card } from './ui/Card';
 import { Badge } from './ui/Badge';
-import { EXERCISES } from '../db/exercises';
+import { getExerciseMuscleGroup } from '../utils/muscleFreshness';
 
 // Modular Components
 import CustomTooltip from './stats/CustomTooltip';
 import MuscleHeatmap from './stats/MuscleHeatmap';
 import { getExerciseVolume, getSetVolume, getSetReps, getEligiblePREntries, calculate1RM } from '../utils/setMetrics';
 import { getExerciseGroupingKey, resolveExercise } from '../utils/exerciseResolution';
+import { toMadridDateId, startOfWeekMondayId, addDaysToDateId } from '../utils/dateUtils';
+import { getWorkoutDate } from '../utils/workoutDate';
+import { getRepRangePRs } from '../utils/strengthMetrics';
+import { listWrappedMonths, monthLabel } from '../utils/monthlyWrapped';
+
+// Se descargan aparte: la fuerza relativa lee los pesajes y el Wrapped solo hace falta al abrirlo
+const RelativeStrengthCard = lazy(() => import('./stats/RelativeStrengthCard'));
+const WrappedStories = lazy(() => import('./wrapped/WrappedStories'));
+
+const formatDateId = (dateId) => dateId ? `${dateId.slice(8, 10)}/${dateId.slice(5, 7)}/${dateId.slice(0, 4)}` : '';
 
 const StatsView = ({ embed = false, type = "volume" }) => {
   const { workouts: sharedWorkouts, loading } = useWorkouts();
-  const workouts = useMemo(() => [...sharedWorkouts].sort((a, b) => a.createdAt - b.createdAt), [sharedWorkouts]);
+  const workouts = useMemo(() => [...sharedWorkouts].sort((a, b) => getWorkoutDate(a) - getWorkoutDate(b)), [sharedWorkouts]);
   const [selectedExercise, setSelectedExercise] = useState(null);
   const [searchTerm, setSearchTerm] = useState('');
   const [isMounted, setIsMounted] = useState(false);
   const [activeTab, setActiveTab] = useState('strength');
   const [selectedCardioType, setSelectedCardioType] = useState('TODOS');
+  const [wrappedMonth, setWrappedMonth] = useState('');
+  const [wrappedOpen, setWrappedOpen] = useState(false);
 
   useEffect(() => {
     setIsMounted(true);
@@ -33,6 +45,7 @@ const StatsView = ({ embed = false, type = "volume" }) => {
   const exerciseStats = useMemo(() => {
     const stats = {};
     workouts.forEach(w => {
+      const dateId = toMadridDateId(getWorkoutDate(w));
       w.exercises?.forEach(ex => {
         if (!ex.name && !ex.exerciseId) return;
         const groupingKey = getExerciseGroupingKey(ex);
@@ -49,6 +62,7 @@ const StatsView = ({ embed = false, type = "volume" }) => {
             maxWeight: 0,
             totalVolume: 0,
             totalReps: 0,
+            entries: [],
             muscle
           };
         }
@@ -62,6 +76,7 @@ const StatsView = ({ embed = false, type = "volume" }) => {
             const w_val = entry.weight;
             const r_val = entry.reps;
             const theoretical1RM = calculate1RM(w_val, r_val);
+            stats[groupingKey].entries.push({ weight: w_val, reps: r_val, dateId });
 
             if (w_val > sessionMax) sessionMax = w_val;
             if (theoretical1RM > sessionMax1RM) sessionMax1RM = theoretical1RM;
@@ -78,7 +93,7 @@ const StatsView = ({ embed = false, type = "volume" }) => {
 
         stats[groupingKey].totalVolume += sessionVolume;
         stats[groupingKey].history.push({
-          date: w.createdAt.toLocaleDateString('es-ES', { day: '2-digit', month: '2-digit' }),
+          date: getWorkoutDate(w).toLocaleDateString('es-ES', { timeZone: 'Europe/Madrid', day: '2-digit', month: '2-digit' }),
           weight: sessionMax,
           theoretical1RM: Math.round(sessionMax1RM * 10) / 10,
           volume: sessionVolume
@@ -104,11 +119,15 @@ const StatsView = ({ embed = false, type = "volume" }) => {
         calories: Number(w.cardioStats.calories) || 0,
         heartRate: Number(w.cardioStats.heartRate) || 0,
         steps: Number(w.cardioStats.steps) || 0,
-        date: w.createdAt.toLocaleDateString('es-ES', { day: '2-digit', month: '2-digit' }),
-        fullDate: w.createdAt.toLocaleDateString('es-ES', { day: '2-digit', month: '2-digit', year: 'numeric' }),
+        date: getWorkoutDate(w).toLocaleDateString('es-ES', { timeZone: 'Europe/Madrid', day: '2-digit', month: '2-digit' }),
+        fullDate: getWorkoutDate(w).toLocaleDateString('es-ES', { timeZone: 'Europe/Madrid', day: '2-digit', month: '2-digit', year: 'numeric' }),
         type: w.cardioStats.type || 'General'
       }));
   }, [workouts]);
+
+  // Meses cerrados con entrenos para volver a ver su Wrapped
+  const wrappedMonths = useMemo(() => listWrappedMonths(workouts, new Date()), [workouts]);
+  const selectedWrappedMonth = wrappedMonths.includes(wrappedMonth) ? wrappedMonth : wrappedMonths[0] || '';
 
   const uniqueCardioTypes = useMemo(() => {
     const types = new Set(cardioSessions.map(s => s.type));
@@ -175,15 +194,12 @@ const StatsView = ({ embed = false, type = "volume" }) => {
   if (embed) {
     if (type === "frequency") {
         const now = new Date();
-        const days = ['DOM', 'LUN', 'MAR', 'MIÉ', 'JUE', 'VIE', 'SÁB'];
-        const startOfWeek = new Date();
-        startOfWeek.setDate(now.getDate() - now.getDay());
-        startOfWeek.setHours(0,0,0,0);
+        const days = ['LUN', 'MAR', 'MIÉ', 'JUE', 'VIE', 'SÁB', 'DOM'];
+        const startOfWeek = startOfWeekMondayId(now);
 
         const freqData = days.map((day, i) => {
-            const dateAtDay = new Date(startOfWeek.getTime());
-            dateAtDay.setDate(startOfWeek.getDate() + i);
-            const sessions = workouts.filter(w => w.createdAt.toDateString() === dateAtDay.toDateString()).length;
+            const dateAtDay = addDaysToDateId(startOfWeek, i);
+            const sessions = workouts.filter(w => toMadridDateId(getWorkoutDate(w)) === dateAtDay).length;
             return { name: day, sesiones: sessions };
         });
 
@@ -204,18 +220,11 @@ const StatsView = ({ embed = false, type = "volume" }) => {
 
     if (type === "muscle") {
         const muscleVolume = {};
-        const exerciseToMuscle = {};
-        Object.values(EXERCISES).flat().forEach(ex => {
-            exerciseToMuscle[ex.name.toUpperCase()] = ex.muscle;
-        });
+        const thirtyDaysAgo = addDaysToDateId(toMadridDateId(new Date()), -30);
 
-        const thirtyDaysAgo = new Date();
-        thirtyDaysAgo.setDate(thirtyDaysAgo.getDate() - 30);
-
-        workouts.filter(w => w.createdAt >= thirtyDaysAgo).forEach(w => {
+        workouts.filter(w => toMadridDateId(getWorkoutDate(w)) >= thirtyDaysAgo).forEach(w => {
             w.exercises?.forEach(ex => {
-                // Si el ejercicio no está en el catálogo base (propios, variantes), vale el músculo guardado con él
-                const muscle = exerciseToMuscle[(ex.name || '').toUpperCase()] || (ex.muscle || '').toUpperCase() || 'OTROS';
+                const muscle = getExerciseMuscleGroup(ex);
                 const volume = getExerciseVolume(ex);
                 muscleVolume[muscle] = (muscleVolume[muscle] || 0) + volume;
             });
@@ -225,7 +234,7 @@ const StatsView = ({ embed = false, type = "volume" }) => {
 
         return (
             <div className="w-full">
-              <MuscleHeatmap data={muscleVolume} maxVolume={maxVolume} />
+              <MuscleHeatmap data={muscleVolume} maxVolume={maxVolume} workouts={workouts} />
             </div>
         );
     }
@@ -234,7 +243,7 @@ const StatsView = ({ embed = false, type = "volume" }) => {
         const volume = w.exercises?.reduce((acc, ex) => {
             return acc + getExerciseVolume(ex);
         }, 0) || 0;
-        return { name: w.createdAt.toLocaleDateString('es-ES', { day: '2-digit', month: '2-digit' }), volumen: volume };
+        return { name: getWorkoutDate(w).toLocaleDateString('es-ES', { timeZone: 'Europe/Madrid', day: '2-digit', month: '2-digit' }), volumen: volume };
     });
 
     return (
@@ -260,6 +269,7 @@ const StatsView = ({ embed = false, type = "volume" }) => {
 
   // VISTA COMPLETA: INTELIGENCIA POR EJERCICIO
   const currentEx = selectedExercise ? exerciseStats[selectedExercise] : null;
+  const repRangePRs = currentEx ? getRepRangePRs(currentEx.entries) : [];
 
   return (
     <div className="max-w-[1400px] mx-auto px-4 md:px-8 pt-5 md:pt-10 pb-8 select-none">
@@ -269,6 +279,32 @@ const StatsView = ({ embed = false, type = "volume" }) => {
             {activeTab === 'strength' ? 'Análisis de fuerza' : 'Análisis de cardio'}
           </h1>
         </div>
+
+        <div className="flex flex-col sm:flex-row gap-2 w-full sm:w-auto shrink-0">
+        {wrappedMonths.length > 0 && (
+          <div className="flex items-center gap-1 p-1 rounded-xl bg-surface border border-line">
+            <label htmlFor="wrapped-month-select" className="sr-only">Mes del resumen</label>
+            <select
+              id="wrapped-month-select"
+              value={selectedWrappedMonth}
+              onChange={(e) => setWrappedMonth(e.target.value)}
+              className="h-8 flex-1 min-w-0 bg-transparent text-xs font-medium text-white px-2 rounded-lg outline-none cursor-pointer"
+            >
+              {wrappedMonths.map((month) => (
+                <option key={month} value={month} className="bg-surface">{monthLabel(month)}</option>
+              ))}
+            </select>
+            <button
+              id="wrapped-open"
+              type="button"
+              onClick={() => setWrappedOpen(true)}
+              className="h-8 px-3 rounded-lg bg-accent/10 text-accent text-xs font-semibold flex items-center gap-1.5 cursor-pointer hover:bg-accent/20 transition-colors shrink-0"
+            >
+              <Sparkles size={14} />
+              Ver Wrapped
+            </button>
+          </div>
+        )}
 
         {/* Tab Toggle Control — compact segmented style matching Análisis / Peso */}
         <div className="grid grid-cols-2 gap-1 p-1 rounded-xl bg-surface border border-line w-full sm:w-auto shrink-0" role="tablist">
@@ -289,6 +325,7 @@ const StatsView = ({ embed = false, type = "volume" }) => {
               {tab.label}
             </button>
           ))}
+        </div>
         </div>
       </div>
 
@@ -367,6 +404,33 @@ const StatsView = ({ embed = false, type = "volume" }) => {
                             </Card>
                         </div>
 
+                        {/* Mejor peso por rango de repeticiones (sin calentamientos) */}
+                        <Card id="rep-range-prs" className="p-0 overflow-hidden rounded-2xl border-line">
+                            <div className="p-4 md:p-6 border-b border-line bg-surface flex items-center gap-3 text-left">
+                                <div className="p-2 bg-accent/10 rounded-xl">
+                                    <Medal size={16} className="text-accent" />
+                                </div>
+                                <h3 className="text-xs font-semibold text-white/60 leading-none">Récords por rango de repeticiones</h3>
+                            </div>
+                            <div className="grid grid-cols-3 gap-2 md:gap-4 p-3 md:p-6">
+                                {repRangePRs.map((range) => (
+                                    <div key={range.id} className="rep-range-pr rounded-xl bg-surface-2 p-3 md:p-4 text-left min-w-0" data-range={range.id}>
+                                        <p className="text-[11px] md:text-xs font-semibold text-ink-2">{range.label}</p>
+                                        {range.best ? (
+                                             <>
+                                                <p className="num text-xl md:text-3xl font-display font-semibold leading-none mt-2">
+                                                    {range.best.weight}<span className="text-xs md:text-sm text-ink-3 ml-1 font-sans font-bold">KG</span>
+                                                </p>
+                                                <p className="num text-xs text-ink-2 mt-1.5">× {range.best.reps} · {formatDateId(range.best.dateId)}</p>
+                                            </>
+                                        ) : (
+                                            <p className="text-sm text-ink-3 mt-2">Sin series</p>
+                                        )}
+                                    </div>
+                                ))}
+                            </div>
+                        </Card>
+
                         {/* Gráfico de Progresión de Peso */}
                         <Card className="p-0 overflow-hidden rounded-2xl border-line">
                             <div className="p-4 md:p-6 border-b border-line bg-surface flex flex-wrap justify-between items-center gap-3 text-left">
@@ -441,6 +505,9 @@ const StatsView = ({ embed = false, type = "volume" }) => {
                         <p className="text-xs md:text-sm font-semibold text-center px-6">Selecciona inteligencia para analizar</p>
                     </div>
                 )}
+                <Suspense fallback={null}>
+                    <RelativeStrengthCard />
+                </Suspense>
             </div>
           </motion.div>
         ) : (
@@ -614,6 +681,12 @@ const StatsView = ({ embed = false, type = "volume" }) => {
           </motion.div>
         )}
       </AnimatePresence>
+
+      {wrappedOpen && selectedWrappedMonth && (
+        <Suspense fallback={null}>
+          <WrappedStories monthId={selectedWrappedMonth} onClose={() => setWrappedOpen(false)} />
+        </Suspense>
+      )}
     </div>
   );
 };

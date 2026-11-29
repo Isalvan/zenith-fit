@@ -2,11 +2,12 @@ import { buildMergedWorkoutData, resolveSetConflict } from '../utils/mergeHelper
 import { getWorkoutDate } from '../utils/workoutDate.js';
 import { getExerciseGroupingKey, canonicalizeExerciseSnapshot } from '../utils/exerciseResolution.js';
 import { sanitizeString } from '../utils/sanitizer.js';
-import { fail, id, idSchema, expectedSchema, object, text, owned, conditional, response, versionText, userText, toolDefinition } from './librarySupport.js';
+import { fail, id, idSchema, expectedSchema, requestSchema, requestDocumentId, replay, object, text, owned, conditional, response, versionText, userText, toolDefinition } from './librarySupport.js';
 
 export function mergeTools(securityNotice) {
   return [toolDefinition('merge_workouts', 'Fusiona dos entrenos propios con la propuesta automática del modal: agrupa ejercicios, alinea series efectivas y elige mayor volumen (empate: A). Conserva los originales por defecto. Confirma con el usuario antes de usar deleteOriginals=true. Si un borrado falla, devuelve el fusionado y el estado explícito de cada original, con copias completas de los borrados.', {
     workoutIds: { type: 'array', items: idSchema, minItems: 2, maxItems: 2, uniqueItems: true },
+    requestId: requestSchema,
     deleteOriginals: { type: 'boolean', default: false }, name: { type: 'string', minLength: 1, maxLength: 200 },
     expectedUpdatedAt: { type: 'object', description: 'Mapa workoutId → updatedAt leído de cada original.', additionalProperties: expectedSchema },
     dateChoice: { type: 'string', enum: ['A', 'B', 'custom'], default: 'A' }, customDate: { type: 'string', description: 'Fecha ISO o YYYY-MM-DD para dateChoice=custom.' },
@@ -42,6 +43,12 @@ function proposal(a, b) {
 }
 export async function callMergeTool(db, name, args, userId) {
   if (name !== 'merge_workouts') throw fail('Herramienta de fusión desconocida.');
+  const documentId = await requestDocumentId(userId, args.requestId);
+  const replayResponse = workout => response(`Entreno ya fusionado: ${userText(workout.name)}; ${versionText(workout)}. No se repiten los borrados.`,
+    { workout, idempotentReplay: true });
+  // Leer antes que los originales: pueden haber sido borrados por el primer intento.
+  const previous = await replay(db, 'workouts', documentId, userId);
+  if (previous) return replayResponse(previous);
   if (!Array.isArray(args.workoutIds) || args.workoutIds.length !== 2 || args.workoutIds[0] === args.workoutIds[1]) throw fail('Selecciona exactamente dos entrenos distintos.');
   args.workoutIds.forEach(id);
   if (args.deleteOriginals !== undefined && typeof args.deleteOriginals !== 'boolean') throw fail('deleteOriginals debe ser booleano.');
@@ -62,10 +69,16 @@ export async function callMergeTool(db, name, args, userId) {
   if (merged.notes?.length > 5000) throw fail('Las notas fusionadas superan 5000 caracteres; elige notesChoice.');
   if (!Number.isFinite(merged.date.getTime())) throw fail('La fecha del entreno no es válida.');
   const data = { ...merged, name: text(args.name ?? merged.name, 200), notes: merged.notes ? sanitizeString(merged.notes, 5000) : null,
-    userId, createdAt: merged.createdAt.toISOString(), date: merged.date.toISOString(), updatedAt: new Date().toISOString() };
-  if (data.notes && /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(\.\d+)?(Z|[+-]\d{2}:\d{2})$/.test(data.notes)) throw fail('Las notas no pueden ser un timestamp ISO exacto.');
+    userId, createdAt: merged.createdAt, date: merged.date, updatedAt: new Date() };
   data.exercises = data.exercises.map(ex => ({ ...ex, name: sanitizeString(ex.name, 100), muscle: sanitizeString(ex.muscle, 50), type: sanitizeString(ex.type, 50) }));
-  const created = await db.createDocument('workouts', data);
+  let created;
+  try { created = await db.createDocument('workouts', data, documentId); }
+  catch (err) {
+    if (!documentId || err.code !== 'ALREADY_EXISTS') throw err;
+    const existing = await replay(db, 'workouts', documentId, userId);
+    if (!existing) throw fail('Conflicto con requestId.', 409);
+    return replayResponse(existing);
+  }
   const originals = [];
   for (const [i, workoutId] of args.workoutIds.entries()) {
     const original = snapshots[i];
@@ -80,5 +93,5 @@ export async function callMergeTool(db, name, args, userId) {
   }
   const partial = originals.some(original => original.status === 'borrado_fallido');
   return response(`Entreno fusionado creado: ${userText(created.name)}; ${versionText(created)}. Conflictos resueltos: ${proposed.conflicts}.\n${partial ? 'ATENCIÓN: el fusionado existe, pero no se completaron todos los borrados. No repitas la fusión.\n' : ''}${originals.map(o => `${userText(o.workoutId)}: ${o.status}${o.reason ? ` — ${o.reason}` : ''}`).join('\n')}`,
-    { workout: created, conflicts: proposed.conflicts, originals, partial, deleted: originals.filter(o => o.deleted).map(o => o.deleted) });
+    { workout: created, idempotentReplay: false, conflicts: proposed.conflicts, originals, partial, deleted: originals.filter(o => o.deleted).map(o => o.deleted) });
 }

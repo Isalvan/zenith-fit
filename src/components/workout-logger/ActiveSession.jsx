@@ -332,6 +332,7 @@ const ActiveSession = ({
                         type="tel"
                         inputMode="decimal"
                         pattern="[0-9.,]*"
+                        enterKeyHint="next"
                         autoFocus
                         placeholder="0"
                         className="text-center text-3xl font-display font-semibold bg-transparent border-none focus:ring-0 p-0 h-12"
@@ -350,6 +351,7 @@ const ActiveSession = ({
                         type="tel"
                         inputMode="numeric"
                         pattern="[0-9]*"
+                        enterKeyHint="next"
                         placeholder="0"
                         className="text-center text-3xl font-display font-semibold bg-transparent border-none focus:ring-0 p-0 h-12"
                         value={isDrop ? (currentEntry.drop.reps ?? '') : (currentEntry.set.reps ?? '')}
@@ -369,6 +371,7 @@ const ActiveSession = ({
                       type="tel"
                       inputMode="decimal"
                       pattern="[0-9.,]*"
+                      enterKeyHint="next"
                       placeholder={localStorage.getItem('zenith_effort_scale') === 'RIR' ? "Ej: 2" : "Ej: 8"}
                       className="text-center text-2xl font-display font-semibold bg-transparent border-none focus:ring-0 p-0 h-10 text-accent"
                       value={isDrop ? (currentEntry.drop.rpe ?? '') : (currentEntry.set.rpe ?? '')}

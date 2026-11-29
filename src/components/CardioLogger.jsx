@@ -21,6 +21,33 @@ const CARDIO_TYPES = [
     { id: 'Otro', label: 'Otro', icon: Activity }
 ];
 
+// Rangos válidos por campo; opcional = puede quedar vacío.
+const FIELD_RULES = {
+    duration: { label: 'La duración', min: 1, max: 1440, unit: 'min', optional: false },
+    distance: { label: 'La distancia', min: 0, max: 500, unit: 'km', optional: true },
+    calories: { label: 'Las calorías', min: 0, max: 10000, unit: 'kcal', optional: true },
+    heartRate: { label: 'La frecuencia cardíaca', min: 30, max: 250, unit: 'lpm', optional: true },
+    steps: { label: 'Los pasos', min: 0, max: 200000, unit: 'pasos', optional: true },
+};
+
+const validateCardioFields = (values) => {
+    const errors = {};
+    for (const [key, rule] of Object.entries(FIELD_RULES)) {
+        const raw = String(values[key] ?? '').trim();
+        if (raw === '') {
+            if (!rule.optional) errors[key] = `${rule.label} es obligatoria`;
+            continue;
+        }
+        const num = Number(raw);
+        if (!Number.isFinite(num) || num < rule.min || num > rule.max) {
+            errors[key] = `${rule.label} debe estar entre ${rule.min} y ${rule.max} ${rule.unit}`;
+        }
+    }
+    return errors;
+};
+
+const FieldError = ({ message }) => (message ? <p role="alert" className="text-xs text-red-400">{message}</p> : null);
+
 const CardioLogger = ({ onBack, editData = null }) => {
     const toast = useToast();
     const [isSaving, setIsSaving] = useState(false);
@@ -31,6 +58,7 @@ const CardioLogger = ({ onBack, editData = null }) => {
     const [calories, setCalories] = useState(editData?.cardioStats?.calories || '');
     const [heartRate, setHeartRate] = useState(editData?.cardioStats?.heartRate || '');
     const [steps, setSteps] = useState(editData?.cardioStats?.steps || '');
+    const [errors, setErrors] = useState({});
     const [notes, setNotes] = useState(editData?.notes || '');
 
     const displayDate = editData?.createdAt 
@@ -43,6 +71,9 @@ const CardioLogger = ({ onBack, editData = null }) => {
             toast("Debes ingresar el tipo y la duración al menos", 'warning');
             return;
         }
+        const fieldErrors = validateCardioFields({ duration, distance, calories, heartRate, steps });
+        setErrors(fieldErrors);
+        if (Object.keys(fieldErrors).length > 0) return;
 
         setIsSaving(true);
         const dataToSave = {
@@ -123,8 +154,10 @@ const CardioLogger = ({ onBack, editData = null }) => {
                             className="zenith-input w-full text-xl py-4" 
                             placeholder="ej. 30" 
                             value={duration}
-                            onChange={(e) => setDuration(e.target.value)}
+                            onChange={(e) => { setDuration(e.target.value); setErrors((prev) => ({ ...prev, duration: undefined })); }}
+                            aria-invalid={!!errors.duration}
                         />
+                        <FieldError message={errors.duration} />
                     </div>
                     <div className="space-y-2">
                         <label className="text-xs font-semibold text-ink-2 flex items-center gap-2"><Route size={12}/> Distancia (km)</label>
@@ -133,8 +166,10 @@ const CardioLogger = ({ onBack, editData = null }) => {
                             className="zenith-input w-full text-xl py-4" 
                             placeholder="ej. 5.5" 
                             value={distance}
-                            onChange={(e) => setDistance(e.target.value)}
+                            onChange={(e) => { setDistance(e.target.value); setErrors((prev) => ({ ...prev, distance: undefined })); }}
+                            aria-invalid={!!errors.distance}
                         />
+                        <FieldError message={errors.distance} />
                     </div>
                     <div className="space-y-2">
                         <label className="text-xs font-semibold text-ink-2 flex items-center gap-2"><Flame size={12}/> Calorías</label>
@@ -143,8 +178,10 @@ const CardioLogger = ({ onBack, editData = null }) => {
                             className="zenith-input w-full text-xl py-4" 
                             placeholder="ej. 300" 
                             value={calories}
-                            onChange={(e) => setCalories(e.target.value)}
+                            onChange={(e) => { setCalories(e.target.value); setErrors((prev) => ({ ...prev, calories: undefined })); }}
+                            aria-invalid={!!errors.calories}
                         />
+                        <FieldError message={errors.calories} />
                     </div>
                     <div className="space-y-2">
                         <label className="text-xs font-semibold text-ink-2 flex items-center gap-2"><Heart size={12}/> Frec. Cardíaca Media</label>
@@ -153,8 +190,10 @@ const CardioLogger = ({ onBack, editData = null }) => {
                             className="zenith-input w-full text-xl py-4" 
                             placeholder="ej. 135" 
                             value={heartRate}
-                            onChange={(e) => setHeartRate(e.target.value)}
+                            onChange={(e) => { setHeartRate(e.target.value); setErrors((prev) => ({ ...prev, heartRate: undefined })); }}
+                            aria-invalid={!!errors.heartRate}
                         />
+                        <FieldError message={errors.heartRate} />
                     </div>
                     <div className="space-y-2 md:col-span-2">
                         <label className="text-xs font-semibold text-ink-2 flex items-center gap-2"><Footprints size={12}/> Pasos</label>
@@ -163,8 +202,10 @@ const CardioLogger = ({ onBack, editData = null }) => {
                             className="zenith-input w-full text-xl py-4" 
                             placeholder="ej. 6000" 
                             value={steps}
-                            onChange={(e) => setSteps(e.target.value)}
+                            onChange={(e) => { setSteps(e.target.value); setErrors((prev) => ({ ...prev, steps: undefined })); }}
+                            aria-invalid={!!errors.steps}
                         />
+                        <FieldError message={errors.steps} />
                     </div>
                     <div className="space-y-2 md:col-span-2">
                         <label className="text-xs font-semibold text-ink-2 flex items-center gap-2">Notas</label>

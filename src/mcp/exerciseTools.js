@@ -54,7 +54,7 @@ export async function callExerciseTool(db, name, args, userId) {
     const previous = await replay(db, 'custom_exercises', documentId, userId);
     if (previous) return exerciseResponse(previous, documentId, 'ya creado', { idempotentReplay: true });
     await duplicate(db, userId, fields.name);
-    const now = new Date().toISOString();
+    const now = new Date();
     const data = { ...fields, userId, exerciseId: `custom-${Date.now()}`, createdAt: now, updatedAt: now };
     let created;
     try { created = await db.createDocument('custom_exercises', data, documentId); }
@@ -77,7 +77,7 @@ export async function callExerciseTool(db, name, args, userId) {
   const changes = cleanFields(args);
   if (!Object.keys(changes).length) throw fail('Indica name, muscle o type para editar.');
   await duplicate(db, userId, changes.name || snap.data.name, exerciseDocId);
-  changes.updatedAt = new Date().toISOString();
+  changes.updatedAt = new Date();
   await conditional(() => db.patchDocument(path, changes, Object.keys(changes), { updateTime: snap.updateTime }));
   return exerciseResponse({ ...snap.data, ...changes }, exerciseDocId, 'actualizado');
 }

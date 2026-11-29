@@ -4,6 +4,7 @@ import { motion, AnimatePresence } from 'framer-motion';
 import { Card } from '../ui/Card';
 import { Input } from '../ui/Input';
 import { Button } from '../ui/Button';
+import RestFields from './RestFields';
 
 const CreateExerciseModal = ({ isOpen, onClose, newEx, setNewEx, onCreate }) => {
   return (
@@ -49,6 +50,7 @@ const CreateExerciseModal = ({ isOpen, onClose, newEx, setNewEx, onCreate }) => 
                     ))}
                   </select>
                 </div>
+                <RestFields value={newEx.restInputs} onChange={(restInputs) => setNewEx({...newEx, restInputs})} />
                 <div className="flex flex-col gap-3 pt-6">
                   <Button variant="primary" className="py-5 text-base font-semibold" onClick={onCreate}>Crear ejercicio</Button>
                   <Button variant="ghost" className="py-4 text-sm font-bold text-ink-2" onClick={onClose}>Volver</Button>
