@@ -228,8 +228,9 @@ describe('calculateCanonicalStreak', () => {
     it('10. Las fechas se comportan correctamente alrededor de medianoche sin UTC shift', () => {
         // Sesión a las 23:59 del 2026-08-31 y sesión a las 00:01 del 2026-09-01
         const workouts = [
-            { createdAt: new Date(2026, 7, 31, 23, 59), sessionType: 'strength' },
-            { createdAt: new Date(2026, 8, 1, 0, 1), sessionType: 'strength' }
+            // Horas de Madrid explícitas (CEST): no dependen de la zona horaria de la máquina
+            { createdAt: new Date('2026-08-31T23:59:00+02:00'), sessionType: 'strength' },
+            { createdAt: new Date('2026-09-01T00:01:00+02:00'), sessionType: 'strength' }
         ];
 
         const streak = calculateCanonicalStreak({

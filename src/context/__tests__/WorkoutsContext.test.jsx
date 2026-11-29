@@ -159,7 +159,8 @@ describe('WorkoutsProvider', () => {
 
   it('el dashboard conserva la racha de 128 entrenos y recalcula a medianoche', () => {
     vi.useFakeTimers();
-    vi.setSystemTime(new Date(2026, 9, 11, 23, 59, 59));
+    // Hora de Madrid explícita: la semana se cuenta en Europe/Madrid aunque la CI vaya en UTC
+    vi.setSystemTime(new Date('2026-10-11T23:59:59+02:00'));
     const { result } = renderHook(() => ({ shared: useWorkouts(), dashboard: useDashboardMetrics() }), { wrapper });
     changeUser({ uid: 'u1' });
     const settingsListener = mocks.listeners.find(listener => listener.ref.type === 'doc');
