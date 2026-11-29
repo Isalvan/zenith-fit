@@ -193,7 +193,7 @@ export async function saveNewWorkout({ id, userId, kind, data, sessionDate, draf
   void requestPersistentStorage(localStorage);
   try {
     const write = isApiMode()
-      ? createApiWorkout(backup.data, new Date(backup.dateMs))
+      ? createApiWorkout(backup.data, new Date(backup.dateMs), id)
       : setDoc(doc(db, 'workouts', id), workoutData(backup, { Timestamp, serverTimestamp }));
     activeWrites.add(key);
     write.then(() => {
@@ -255,10 +255,10 @@ async function recover({ userId, deps }) {
         continue;
       }
       if (isApiMode() && !deps.getDocFromServer) {
-        // La API asigna su propio id: no se puede comprobar si el envío anterior llegó.
+        // El id local viaja como client_id: si el envío anterior llegó, la API devuelve ese entreno.
         activeWrites.add(key);
         try {
-          await createApiWorkout(backup.data, new Date(backup.dateMs));
+          await createApiWorkout(backup.data, new Date(backup.dateMs), backup.id);
           api.storage.removeItem(key);
           api.storage.removeItem(UNSYNCABLE_PREFIX + backup.id);
           summary.retried++;

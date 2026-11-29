@@ -72,9 +72,9 @@ export const intOrNull = (value) => {
 };
 /** Repeticiones objetivo de una rutina: admite rangos de texto ('8-10'); la API solo un entero. */
 export const targetRepsToApi = (value) => {
-  if (typeof value === 'number') return intOrNull(value);
-  const match = String(value ?? '').match(/\d+/);
-  return match ? intOrNull(match[0]) : null;
+  const match = typeof value === 'number' ? [value] : String(value ?? '').match(/\d+/);
+  const n = match ? intOrNull(match[0]) : null;
+  return n !== null && n >= 1 ? Math.min(n, 32767) : null;
 };
 export const rpeOrNull = (value) => {
   const n = toNumberOrNull(value);
@@ -136,6 +136,7 @@ export function settingsFromApi(s = {}) {
     notificationEnabled: !!s.internal_reminders_enabled,
     notificationTime: s.reminder_time || '',
     notificationDays: Array.isArray(s.reminder_days) ? s.reminder_days : [],
+    restPushEnabled: !!s.rest_push_enabled,
   };
 }
 
@@ -144,7 +145,7 @@ const days = (value) => (Array.isArray(value)
   ? [...new Set(value.map(Number).filter((d) => Number.isInteger(d) && d >= 0 && d <= 6))]
   : null);
 
-/** Solo los campos que la API conoce; el resto (restPushEnabled, timeZone…) queda fuera. */
+/** Solo los campos de /zenith/settings; la zona horaria va a las preferencias de la cuenta. */
 export function settingsToApi(partial = {}) {
   const out = {};
   if ('unit' in partial) out.weight_unit = partial.unit === 'lb' ? 'lb' : 'kg';
@@ -163,6 +164,7 @@ export function settingsToApi(partial = {}) {
   if ('notificationEnabled' in partial) out.internal_reminders_enabled = !!partial.notificationEnabled;
   if ('notificationTime' in partial) out.reminder_time = nullIfBlank(partial.notificationTime);
   if ('notificationDays' in partial) out.reminder_days = days(partial.notificationDays);
+  if ('restPushEnabled' in partial) out.rest_push_enabled = !!partial.restPushEnabled;
   return out;
 }
 
@@ -191,37 +193,24 @@ export function bodyWeightToApi({ date, weight, note = '', time = '' }) {
 
 /* ─── Justificantes de racha ───────────────────────────────────────── */
 
-/** La API no admite 'injury' ni 'zone' todavía: una lesión viaja como 'other' con la zona en la nota. */
-export const API_PROTECTION_REASONS = ['sick', 'vacation', 'personal', 'other'];
-const INJURY_PREFIX = 'Lesión';
+export const API_PROTECTION_REASONS = ['sick', 'injury', 'vacation', 'personal', 'other'];
 
+/** Igual que en Firestore, una nota o zona ausente se borra (la API conserva lo omitido, así que se envía null). */
 export function protectionToApi({ reason, notes = '', zone = '' }) {
-  const trimmedNotes = typeof notes === 'string' ? notes.trim() : '';
-  if (reason === 'injury') {
-    const z = typeof zone === 'string' ? zone.trim() : '';
-    const head = z ? `${INJURY_PREFIX} (${z})` : INJURY_PREFIX;
-    return { reason: 'other', notes: [head, trimmedNotes].filter(Boolean).join(': ').slice(0, 500) };
-  }
-  return { reason: API_PROTECTION_REASONS.includes(reason) ? reason : 'other', notes: trimmedNotes || null };
+  const trimmedNotes = typeof notes === 'string' ? notes.trim().slice(0, 500) : '';
+  const safeReason = API_PROTECTION_REASONS.includes(reason) ? reason : 'other';
+  const trimmedZone = safeReason === 'injury' && typeof zone === 'string' ? zone.trim().slice(0, 100) : '';
+  return { reason: safeReason, notes: trimmedNotes || null, zone: trimmedZone || null };
 }
 
 export function protectionFromApi(p) {
-  let reason = p.reason;
-  let notes = p.notes || '';
-  let zone;
-  const injury = reason === 'other' && notes.match(/^Lesión(?: \(([^)]*)\))?(?:: ([\s\S]*))?$/);
-  if (injury) {
-    reason = 'injury';
-    zone = injury[1] || undefined;
-    notes = injury[2] || '';
-  }
   return {
     id: p.date,
     backendId: p.id,
     date: p.date,
-    reason,
-    ...(notes ? { notes } : {}),
-    ...(zone ? { zone } : {}),
+    reason: p.reason,
+    ...(p.notes ? { notes: p.notes } : {}),
+    ...(p.zone ? { zone: p.zone } : {}),
     createdAt: p.created_at ? new Date(p.created_at) : null,
     updatedAt: p.updated_at ? new Date(p.updated_at) : null,
   };
@@ -230,28 +219,71 @@ export function protectionFromApi(p) {
 /* ─── Rutinas ──────────────────────────────────────────────────────── */
 
 const REST_TYPES = ['W', 'R', 'F'];
+const ENTRY_FIELDS = [['weight', 'weight'], ['reps', 'reps'], ['rpe', 'rpe'], ['targetRpe', 'target_rpe']];
+
+/** Valor de la interfaz tal como se escribió → texto de `entry` (null si está vacío). */
+function entryText(value) {
+  if (value === null || value === undefined) return null;
+  const text = String(value).trim().slice(0, 20);
+  return text === '' ? null : text;
+}
+
+/** Serie o descenso de la interfaz → objeto `entry` de la API. */
+function entryToApi(src = {}) {
+  const out = {};
+  ENTRY_FIELDS.forEach(([front, api]) => { out[api] = entryText(src[front]); });
+  return out;
+}
+
+/** `entry` de la API → campos de la interfaz ('' si no hay valor). */
+function entryFromApi(entry, fallback = {}) {
+  const out = {};
+  ENTRY_FIELDS.forEach(([front, api]) => {
+    const value = entry ? entry[api] : fallback[api];
+    out[front] = value ?? '';
+  });
+  return out;
+}
+
+const restOrNull = (value) => {
+  const n = Number(value);
+  return Number.isFinite(n) && n >= 15 && n <= 600 ? Math.round(n) : null;
+};
+
+/** Descanso por tipo de serie de la interfaz → `rest` de la API (null si no hay ninguno). */
+export function restToApi(rest) {
+  if (!rest || typeof rest !== 'object') return null;
+  const out = {};
+  REST_TYPES.forEach((t) => { const v = restOrNull(rest[t]); if (v !== null) out[t] = v; });
+  return Object.keys(out).length ? out : null;
+}
+
+export function restFromApi(rest) {
+  const out = restToApi(rest);
+  return out || undefined;
+}
 
 /**
  * La rutina de la interfaz guarda, por ejercicio, el principal (main*), el elegido
  * y las alternativas; en la API es un hueco con opciones (0 = principal).
  */
 export function routineFromApi(routine) {
-  const rest = {};
+  const derivedRest = {};
   const exercises = (routine.slots || []).map((slot) => {
     const options = [...(slot.options || [])].sort((a, b) => a.position - b.position).map((o) => exerciseFromApi(o.exercise));
     const main = options[0] || { name: 'EJERCICIO', muscle: 'OTROS', type: 'OTRO' };
     const sets = [...(slot.sets || [])].sort((a, b) => a.position - b.position).map((s) => {
-      if (s.rest_seconds && rest[s.set_type] === undefined) rest[s.set_type] = s.rest_seconds;
+      if (s.rest_seconds && derivedRest[s.set_type] === undefined) derivedRest[s.set_type] = s.rest_seconds;
+      const values = entryFromApi(s.entry, { weight: s.target_weight_kg, reps: s.target_reps, target_rpe: s.target_rpe });
+      const drops = Array.isArray(s.drops)
+        ? s.drops.map((d, i) => ({ id: `${s.id}-d${i}`, ...entryFromApi(d) }))
+        : Array.from({ length: s.planned_drops || 0 }, (_, i) => ({ id: `${s.id}-d${i}`, weight: '', reps: '', rpe: '', targetRpe: '' }));
       return {
         id: s.id,
         setKind: s.set_kind || 'normal',
         setType: s.set_type || 'R',
-        weight: s.target_weight_kg ?? '',
-        reps: s.target_reps ?? '',
-        rpe: '',
-        targetRpe: s.target_rpe ?? '',
-        restSeconds: s.rest_seconds ?? null,
-        drops: Array.from({ length: s.planned_drops || 0 }, (_, i) => ({ id: `${s.id}-d${i}`, weight: '', reps: '', rpe: '', targetRpe: '' })),
+        ...values,
+        drops,
       };
     });
     return {
@@ -269,6 +301,8 @@ export function routineFromApi(routine) {
       sets,
     };
   });
+  // Rutinas antiguas sin `rest`: se reconstruye del descanso de sus series.
+  const rest = restFromApi(routine.rest) || restFromApi(derivedRest);
   return {
     id: routine.id,
     name: routine.name,
@@ -276,7 +310,7 @@ export function routineFromApi(routine) {
     version: routine.version,
     isActive: routine.is_active !== false,
     exercises,
-    ...(REST_TYPES.some((t) => rest[t]) ? { rest } : {}),
+    ...(rest ? { rest } : {}),
     slotsCount: routine.slots_count,
     setsCount: routine.sets_count,
     createdAt: routine.created_at ? new Date(routine.created_at) : null,
@@ -287,45 +321,42 @@ export function routineFromApi(routine) {
 /**
  * Cuerpo de POST/PUT de rutina. `resolveId(snapshot)` devuelve el UUID del
  * ejercicio en el backend (la capa de datos lo resuelve antes, creando los propios).
- * Avisa en `warnings` de lo que la API no puede guardar.
+ * `entry` y `drops` guardan los valores tal como se escribieron; los campos numéricos son su lectura.
  */
 export function routineToApi(routine, resolveId, { version, keepIds = true } = {}) {
   const warnings = [];
-  const rest = routine.rest || {};
   const slots = (routine.exercises || []).slice(0, 50).map((ex) => {
     const mainSnapshot = ex.mainExerciseId || ex.mainName
       ? { exerciseId: ex.mainExerciseId, name: ex.mainName || ex.name, muscle: ex.mainMuscle || ex.muscle, type: ex.mainType || ex.type }
       : ex;
     const optionIds = [resolveId(mainSnapshot), ...(ex.alternatives || []).map(resolveId)].filter(Boolean);
     const unique = [...new Set(optionIds)];
-    if (unique.length > 5) warnings.push(`«${ex.name}»: la API admite 4 alternativas; se guardan las 4 primeras.`);
     const sets = (ex.sets || []).slice(0, 30).map((s) => {
-      const setKind = s.setKind === 'dropset' && s.setType !== 'W' ? 'dropset' : 'normal';
-      if (typeof s.reps === 'string' && /\d+\s*-\s*\d+/.test(s.reps)) {
-        warnings.push(`«${ex.name}»: el rango de repeticiones «${s.reps}» se guarda como ${targetRepsToApi(s.reps)}.`);
-      }
-      const restSeconds = s.restSeconds || rest[s.setType || 'R'] || null;
+      const setType = REST_TYPES.includes(s.setType) ? s.setType : 'R';
+      const setKind = s.setKind === 'dropset' && setType !== 'W' ? 'dropset' : 'normal';
+      const drops = setKind === 'dropset' ? (s.drops || []).slice(0, 14).map((d) => entryToApi(d)) : [];
       return {
         ...(keepIds && isUuid(s.id) ? { id: s.id } : {}),
-        set_type: ['W', 'R', 'F'].includes(s.setType) ? s.setType : 'R',
+        set_type: setType,
         set_kind: setKind,
-        planned_drops: setKind === 'dropset' ? Math.min(14, (s.drops || []).length) : 0,
         target_weight_kg: kgOrNull(s.weight),
         target_reps: targetRepsToApi(s.reps),
-        target_rpe: rpeOrNull(s.targetRpe ?? s.rpe),
-        rest_seconds: restSeconds ? Math.min(600, Math.max(15, Number(restSeconds))) : null,
+        target_rpe: rpeOrNull(s.targetRpe),
+        entry: entryToApi(s),
+        drops,
       };
     });
     return {
       ...(keepIds && isUuid(ex.slotId) ? { id: ex.slotId } : {}),
       notes: ex.notes || null,
-      options: unique.slice(0, 5),
+      options: unique.slice(0, 11),
       sets,
     };
   }).filter((slot) => slot.options.length > 0);
   const body = {
-    name: String(routine.name || 'Rutina').trim().slice(0, 100),
+    name: String(routine.name || 'Rutina').trim().slice(0, 160),
     notes: routine.notes || null,
+    rest: restToApi(routine.rest),
     slots,
   };
   if (version !== undefined) body.version = version;
@@ -339,40 +370,70 @@ export const isUuid = (value) => typeof value === 'string'
 
 const emptyWeek = () => ({ 0: null, 1: null, 2: null, 3: null, 4: null, 5: null, 6: null });
 
-export function planFromApi(plan) {
+const dayRoutineId = (value) => (typeof value === 'string' ? value : value?.id ?? null);
+
+/** Semanas de la API (lista; día → rutina) + semanas de descarga → mapa de semanas de Firestore. */
+function weeksFromApi(apiWeeks, deloadWeeks) {
+  const deload = new Set(Array.isArray(deloadWeeks) ? deloadWeeks : []);
   const weeks = {};
-  (plan.weeks || []).forEach((week, i) => {
+  (apiWeeks || []).forEach((week, i) => {
     const w = emptyWeek();
-    for (let d = 0; d <= 6; d++) w[d] = week?.[String(d)]?.id ?? null;
+    for (let d = 0; d <= 6; d++) w[d] = dayRoutineId(week?.[String(d)]);
+    if (deload.has(i)) w.deload = true;
     weeks[i] = w;
   });
   if (!Object.keys(weeks).length) weeks[0] = emptyWeek();
+  return weeks;
+}
+
+function planFieldsFromApi(plan) {
+  const weeks = weeksFromApi(plan.weeks, plan.deload_weeks);
   return {
     weeksCount: plan.weeks_count || Object.keys(weeks).length,
     startDate: plan.start_date || toMadridDateId(new Date()),
     manualActiveWeek: typeof plan.manual_active_week === 'number' ? plan.manual_active_week : null,
     weeks,
+  };
+}
+
+/** Plan vigente; un cambio que espera a un lunes futuro va en `pendingPlan`, como en Firestore. */
+export function planFromApi(plan) {
+  return {
+    ...planFieldsFromApi(plan),
+    ...(plan.pending?.effective_from ? { pendingPlan: { plan: planFieldsFromApi(plan.pending), effectiveFrom: plan.pending.effective_from } } : {}),
     updatedAt: plan.updated_at ? new Date(plan.updated_at) : null,
   };
 }
 
-export function planToApi(plan) {
+/** Versión del historial → documento de versions/{effectiveFrom} de Firestore. */
+export function planVersionFromApi(version) {
+  return {
+    id: version.effective_from,
+    ...planFieldsFromApi(version),
+    createdAt: version.created_at ? new Date(version.created_at) : null,
+  };
+}
+
+export function planToApi(plan, { effectiveFrom } = {}) {
   const weeksCount = Math.min(12, Math.max(1, Number(plan.weeksCount) || 1));
   const weeks = [];
+  const deloadWeeks = [];
   for (let i = 0; i < weeksCount; i++) {
     const src = plan.weeks?.[i] || {};
     const out = {};
     for (let d = 0; d <= 6; d++) out[String(d)] = isUuid(src[d]) ? src[d] : null;
     weeks.push(out);
+    if (src.deload === true) deloadWeeks.push(i);
   }
-  const body = { weeks_count: weeksCount, weeks };
+  const body = { weeks_count: weeksCount, weeks, deload_weeks: deloadWeeks };
   if (plan.startDate) body.start_date = plan.startDate;
   body.manual_active_week = typeof plan.manualActiveWeek === 'number' && plan.manualActiveWeek < weeksCount ? plan.manualActiveWeek : null;
+  if (effectiveFrom) body.effective_from = effectiveFrom;
   return body;
 }
 
 export function templateFromApi(template) {
-  const plan = planFromApi(template);
+  const plan = planFieldsFromApi(template);
   return { id: template.id, name: template.name, weeksCount: plan.weeksCount, weeks: plan.weeks, createdAt: template.created_at ? new Date(template.created_at) : null };
 }
 
@@ -423,6 +484,8 @@ export function workoutFromApi(w) {
     effortScale: w.effort_scale ? w.effort_scale.toUpperCase() : undefined,
     totalVolume: w.total_volume_kg ?? 0,
     ...(w.routine_id ? { routineId: w.routine_id } : {}),
+    ...(w.routine_name ? { routineName: w.routine_name } : {}),
+    ...(w.client_id ? { clientId: w.client_id } : {}),
   };
   if (base.sessionType === 'cardio' && w.cardio) {
     base.cardioStats = {
@@ -451,12 +514,6 @@ export function workoutFromApi(w) {
   }
   return base;
 }
-
-/** Firma de un resumen para saber si el detalle en caché sigue valiendo. */
-export const workoutSignature = (summary) => [
-  summary.completed_at, summary.started_at, summary.name, summary.total_volume_kg, summary.completed_sets_count, summary.exercises_count,
-  summary.duration_seconds, summary.cardio ? JSON.stringify(summary.cardio) : '',
-].join('|');
 
 /**
  * Instantes de inicio y fin de una sesión a partir de la fecha y de las horas HH:mm
@@ -534,14 +591,22 @@ export function strengthWorkoutToApi(workout, resolveId, { version, keepIds = fa
       sets: (ex.sets || []).slice(0, 30).map((s) => setToApi(s, { dateId, keepIds })),
     })).filter((ex) => ex.exercise_id),
   };
+  const routineName = typeof workout.routineName === 'string' ? workout.routineName.trim().slice(0, 200) : '';
   if (version !== undefined) {
     body.version = version;
+    // Corregir la hora de fin solo se admite en sesiones terminadas; en curso la API la ignora.
+    if (workout.endTime) body.completed_at = completedAt;
+    if ('routineName' in workout) body.routine_name = routineName || null;
   } else {
     body.completed_at = completedAt;
     if (isUuid(workout.routineId)) body.routine_id = workout.routineId;
+    if (routineName) body.routine_name = routineName;
+    if (CLIENT_ID.test(workout.clientId || '')) body.client_id = workout.clientId;
   }
   return body;
 }
+
+const CLIENT_ID = /^[A-Za-z0-9_-]{1,128}$/;
 
 export function cardioWorkoutToApi(workout, { version } = {}) {
   const stats = workout.cardioStats || {};
@@ -559,5 +624,6 @@ export function cardioWorkoutToApi(workout, { version } = {}) {
     notes: workout.notes || null,
   };
   if (version !== undefined) body.version = version;
+  else if (CLIENT_ID.test(workout.clientId || '')) body.client_id = workout.clientId;
   return body;
 }

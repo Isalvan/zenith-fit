@@ -1,9 +1,9 @@
 /**
  * Plan semanal y plantillas (weekly_plans/{uid}, weekly_templates ↔ /zenith/plan, /zenith/plan-templates).
  *
- * Con Firestore, un cambio del plan puede quedar pendiente hasta el lunes
- * siguiente (pendingPlan) y se guarda historial en versions/. La API todavía no
- * tiene ni lo uno ni lo otro: el plan se reemplaza al momento.
+ * Un cambio del plan puede quedar pendiente hasta el lunes siguiente (pendingPlan) y cada
+ * cambio guarda su versión. La decisión (decideWeeklyPlanChange) es la misma con las dos
+ * fuentes: con la API se envía como `effective_from` y el backend guarda pendiente e historial.
  */
 import {
   addDoc, collection, deleteDoc, doc, getDoc, getDocs, limit, onSnapshot, query, runTransaction, serverTimestamp, where,
@@ -11,7 +11,7 @@ import {
 import { db } from '../../firebase';
 import { isApiMode } from '../source';
 import { api } from '../api/client';
-import { planFromApi, planToApi, templateFromApi } from '../api/mappers';
+import { planFromApi, planToApi, planVersionFromApi, templateFromApi } from '../api/mappers';
 import { invalidate, subscribeResource } from '../api/live';
 import { BASELINE_MONDAY, baselineWeeklyPlan, currentWeeklyPlan, decideWeeklyPlanChange } from '../../utils/weeklyPlanVersions';
 import { normalizeWeeklyPlan } from '../../utils/routineUtils';
@@ -19,7 +19,16 @@ import { toMadridDateId } from '../../utils/dateUtils';
 
 async function loadApiPlan() {
   const res = await api.get('/zenith/plan');
-  return res?.data ? planFromApi(res.data) : null;
+  const data = res?.data;
+  // Sin plan guardado la API devuelve uno por defecto sin fecha: para la interfaz es «sin plan», como en Firestore.
+  if (!data || (data.updated_at === null && !data.pending)) return null;
+  return planFromApi(data);
+}
+
+/** Historial del plan (forma de versions/ en Firestore: id = lunes de entrada en vigor). */
+export async function listPlanVersions() {
+  const res = await api.get('/zenith/plan/versions');
+  return (res?.data || []).map(planVersionFromApi);
 }
 
 /** onData recibe el documento del plan (forma de Firestore) o null si no hay. */
@@ -49,7 +58,9 @@ export async function activateDuePendingPlan(uid) {
 
 export async function savePlan(uid, newPlan) {
   if (isApiMode()) {
-    await api.put('/zenith/plan', planToApi(newPlan));
+    const current = await loadApiPlan();
+    const decision = decideWeeklyPlanChange(current, newPlan);
+    await api.put('/zenith/plan', planToApi(decision.plan, { effectiveFrom: decision.effectiveFrom }));
     invalidate('plan');
     return;
   }
@@ -72,7 +83,11 @@ export async function savePlan(uid, newPlan) {
 }
 
 export async function discardPendingPlan(uid) {
-  if (isApiMode()) return;
+  if (isApiMode()) {
+    await api.delete('/zenith/plan/pending');
+    invalidate('plan');
+    return;
+  }
   const ref = doc(db, 'weekly_plans', uid);
   await runTransaction(db, async (transaction) => {
     const snapshot = await transaction.get(ref);
@@ -86,11 +101,8 @@ export async function discardPendingPlan(uid) {
 /* ─── Plantillas ───────────────────────────────────────────────────── */
 
 async function loadApiTemplates() {
-  const res = await api.get('/zenith/plan-templates');
-  const summaries = res?.data || [];
-  // El listado es resumido: se pide cada plantilla para tener sus semanas.
-  const details = await Promise.all(summaries.map((t) => api.get(`/zenith/plan-templates/${t.id}`)));
-  return details.map((d) => templateFromApi(d?.data));
+  const res = await api.get('/zenith/plan-templates', { include: 'weeks' });
+  return (res?.data || []).map(templateFromApi);
 }
 
 export function subscribeTemplates(uid, onData, onError) {
@@ -102,7 +114,7 @@ export function subscribeTemplates(uid, onData, onError) {
 export async function createTemplate(uid, { name, weeksCount, weeks }) {
   if (isApiMode()) {
     const plan = planToApi({ weeksCount, weeks });
-    await api.post('/zenith/plan-templates', { name: String(name).trim().slice(0, 160), weeks_count: plan.weeks_count, weeks: plan.weeks });
+    await api.post('/zenith/plan-templates', { name: String(name).trim().slice(0, 160), weeks_count: plan.weeks_count, weeks: plan.weeks, deload_weeks: plan.deload_weeks });
     invalidate('plan_templates');
     return;
   }

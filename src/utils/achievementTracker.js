@@ -5,8 +5,9 @@ import { celebrateAchievements } from './achievements/celebrations';
 import { isApiMode } from '../data/source';
 import { listBodyWeight } from '../data/repos/bodyWeight';
 import { listProtections } from '../data/repos/streakProtections';
-import { getPlan } from '../data/repos/plan';
+import { getPlan, listPlanVersions } from '../data/repos/plan';
 import { loadApiWorkouts } from '../data/repos/workouts';
+import { api } from '../data/api/client';
 import { readExtra, writeExtras } from '../data/repos/localExtras';
 
 // Única persistencia de logros: el nivel ya enseñado de cada uno. Nunca contadores.
@@ -23,18 +24,18 @@ const readList = async (ref, label) => {
 };
 
 // Datos de logros que no son entrenos: pesajes, protecciones y plan semanal con sus versiones
-// Con la API: el plan no tiene historial de versiones todavía.
 async function loadApiAchievementExtras(uid) {
   const safe = (promise, label, fallback) => promise.catch((err) => {
     console.warn(`Logros: no se pudo leer ${label}`, err);
     return fallback;
   });
-  const [weightLogs, protections, weeklyPlan] = await Promise.all([
+  const [weightLogs, protections, weeklyPlan, planVersions] = await Promise.all([
     safe(listBodyWeight(uid), 'peso', []),
     safe(listProtections(uid), 'justificantes', []),
     safe(getPlan(uid), 'plan', null),
+    safe(listPlanVersions(), 'weekly_plans/versions', []),
   ]);
-  return { weightLogs, protections, weeklyPlan, planVersions: [] };
+  return { weightLogs, protections, weeklyPlan, planVersions };
 }
 
 export async function loadAchievementExtras(uid) {
@@ -55,7 +56,18 @@ export async function loadAchievementExtras(uid) {
 // Lee el mapa de vistos; `initialized` es false si aún no existe (documento antiguo o vacío)
 export async function loadSeenLevels(uid) {
   if (isApiMode()) {
-    const seen = readExtra('achievementsSeen', null);
+    const res = await api.get('/zenith/achievements/seen');
+    let seen = res?.seen;
+    // Lo visto que guardaron versiones anteriores en el dispositivo se sube una vez.
+    const local = readExtra('achievementsSeen', null);
+    if (local && typeof local === 'object' && Object.keys(local).length) {
+      seen = { ...(seen && typeof seen === 'object' ? seen : {}) };
+      Object.entries(local).forEach(([id, level]) => {
+        if (Number.isInteger(level) && level > (seen[id] || 0)) seen[id] = level;
+      });
+      await api.put('/zenith/achievements/seen', { seen });
+      writeExtras({ achievementsSeen: null });
+    }
     return seen && typeof seen === 'object' ? { seen, initialized: true } : { seen: {}, initialized: false };
   }
   const snap = await getDoc(seenRef(uid));
@@ -64,9 +76,8 @@ export async function loadSeenLevels(uid) {
 }
 
 // Sobrescribe el documento entero: así desaparecen los contadores del tracker antiguo
-// Con la API, lo ya visto se queda en el dispositivo (el backend no guarda este dato).
 export const saveSeenLevels = (uid, seen) => (isApiMode()
-  ? Promise.resolve(writeExtras({ achievementsSeen: seen }))
+  ? api.put('/zenith/achievements/seen', { seen })
   : setDoc(seenRef(uid), { seen }));
 
 const loadWorkouts = async (uid) => {

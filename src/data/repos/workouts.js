@@ -2,60 +2,24 @@
  * Entrenamientos (workouts ↔ /zenith/workouts).
  *
  * La interfaz necesita los entrenos completos (ejercicios y series) para
- * estadísticas, historial y logros. La API lista solo resúmenes, así que la
- * fuente API pide el detalle de cada uno y lo guarda en caché por firma del
- * resumen (los entrenos cerrados casi nunca cambian). Las peticiones de detalle
- * se reparten para no pasar del límite de 120 por minuto de la API.
+ * estadísticas, historial y logros: la API los lista completos con
+ * `include=exercises`, de 100 en 100.
  */
 import { collection, deleteDoc, doc, writeBatch } from 'firebase/firestore';
 import { db } from '../../firebase';
 import { isApiMode } from '../source';
 import { api, getAllPages } from '../api/client';
 import {
-  cardioWorkoutToApi, frontExerciseId, strengthWorkoutToApi, workoutFromApi, workoutSignature,
+  cardioWorkoutToApi, frontExerciseId, strengthWorkoutToApi, workoutFromApi,
 } from '../api/mappers';
 import { loadCatalog, prepareResolver, snapshotsOf } from '../api/catalog';
 import { invalidate, subscribeResource } from '../api/live';
 
-/* ─── Caché de detalles ────────────────────────────────────────────── */
+const LEGACY_CACHE_KEY = 'zenith.apiWorkoutCache.v1';
 
-const CACHE_KEY = 'zenith.apiWorkoutCache.v1';
-const DETAIL_BUDGET_PER_MINUTE = 80;
-
-let memoryCache = null; // { [id]: { sig, data } }
-
-function readCache() {
-  if (memoryCache) return memoryCache;
-  try { memoryCache = JSON.parse(localStorage.getItem(CACHE_KEY)) || {}; } catch { memoryCache = {}; }
-  return memoryCache;
-}
-
-function persistCache() {
-  try { localStorage.setItem(CACHE_KEY, JSON.stringify(memoryCache || {})); } catch { /* Sin espacio: queda en memoria. */ }
-}
-
+/** Borra la caché de detalles de versiones anteriores (ya no hace falta). */
 export function clearWorkoutCache() {
-  memoryCache = {};
-  try { localStorage.removeItem(CACHE_KEY); } catch { /* Ignorado */ }
-}
-
-const requestTimes = [];
-async function throttle() {
-  for (;;) {
-    const now = Date.now();
-    while (requestTimes.length && now - requestTimes[0] > 60000) requestTimes.shift();
-    if (requestTimes.length < DETAIL_BUDGET_PER_MINUTE) {
-      requestTimes.push(now);
-      return;
-    }
-    await new Promise((resolve) => setTimeout(resolve, 60000 - (now - requestTimes[0]) + 50));
-  }
-}
-
-async function fetchDetail(id) {
-  await throttle();
-  const res = await api.get(`/zenith/workouts/${id}`);
-  return res?.data;
+  try { localStorage.removeItem(LEGACY_CACHE_KEY); } catch { /* Ignorado */ }
 }
 
 /** Cambia los UUID de ejercicio por los ids de la interfaz ('bench-press' en los del sistema). */
@@ -70,65 +34,29 @@ function withFrontIds(workout, catalog) {
   };
 }
 
-const reviveDates = (w) => ({
-  ...w,
-  date: new Date(w.date),
-  createdAt: new Date(w.createdAt),
-  updatedAt: w.updatedAt ? new Date(w.updatedAt) : null,
-});
-
-/**
- * Carga todos los entrenos completados. `onProgress(parcial)` recibe la lista
- * con lo que ya hay en caché mientras llegan los detalles que faltan.
- */
-export async function loadApiWorkouts({ onProgress } = {}) {
-  const [summaries, catalog] = await Promise.all([
-    getAllPages('/zenith/workouts', {}, { perPage: 100 }),
+/** Carga todos los entrenos con sus ejercicios y series. */
+export async function loadApiWorkouts() {
+  const [items, catalog] = await Promise.all([
+    getAllPages('/zenith/workouts', { include: 'exercises' }, { perPage: 100 }),
     loadCatalog(),
   ]);
-  const cache = readCache();
-  const result = new Map();
-  const missing = [];
-  summaries.forEach((summary) => {
-    const sig = workoutSignature(summary);
-    const hit = cache[summary.id];
-    if (hit && hit.sig === sig) result.set(summary.id, reviveDates(hit.data));
-    else missing.push({ summary, sig });
-  });
-  const ordered = () => summaries.map((s) => result.get(s.id) || workoutFromApi(s));
-  if (missing.length && onProgress) onProgress(ordered().map((w) => withFrontIds(w, catalog)));
-
-  const queue = [...missing];
-  const workers = Array.from({ length: Math.min(4, queue.length) }, async () => {
-    while (queue.length) {
-      const { summary, sig } = queue.shift();
-      try {
-        const detail = await fetchDetail(summary.id);
-        const front = workoutFromApi(detail);
-        result.set(summary.id, front);
-        cache[summary.id] = { sig, data: front };
-      } catch (error) {
-        console.warn('No se pudo cargar el entreno', summary.id, error);
-      }
-    }
-  });
-  await Promise.all(workers);
-  // Se olvidan los entrenos que ya no existen.
-  const alive = new Set(summaries.map((s) => s.id));
-  Object.keys(cache).forEach((id) => { if (!alive.has(id)) delete cache[id]; });
-  persistCache();
-  return ordered().map((w) => withFrontIds(w, catalog));
+  clearWorkoutCache();
+  return items.map((w) => withFrontIds(workoutFromApi(w), catalog));
 }
 
 export function subscribeApiWorkouts(onData, onError) {
-  return subscribeResource(['workouts', 'exercises'], () => loadApiWorkouts({ onProgress: onData }), onData, onError);
+  return subscribeResource(['workouts', 'exercises'], () => loadApiWorkouts(), onData, onError);
 }
 
 /* ─── Escrituras ───────────────────────────────────────────────────── */
 
-/** Crea un entreno ya terminado. `data` tiene la forma de Firestore. Devuelve el id del backend. */
-export async function createApiWorkout(data, sessionDate) {
-  const workout = { ...data, date: sessionDate };
+/**
+ * Crea un entreno ya terminado. `data` tiene la forma de Firestore. `clientId` es el id que la app
+ * generó al guardar: si un reintento repite el envío, la API devuelve el mismo entreno sin duplicarlo.
+ * Devuelve el id del backend.
+ */
+export async function createApiWorkout(data, sessionDate, clientId) {
+  const workout = { ...data, date: sessionDate, ...(clientId ? { clientId } : {}) };
   let res;
   if (data.sessionType === 'cardio') {
     res = await api.post('/zenith/workouts/cardio', cardioWorkoutToApi(workout));

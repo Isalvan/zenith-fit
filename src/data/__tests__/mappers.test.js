@@ -34,9 +34,9 @@ describe('horas del dispositivo', () => {
 });
 
 describe('ajustes', () => {
-  it('traduce solo lo que la API conoce', () => {
+  it('traduce solo lo que la API conoce (también el aviso de descanso)', () => {
     const body = settingsToApi({ height: '178,5', birthDate: '', effortScale: 'RIR', availableDays: [1, 1, 3, 9], weeklyTarget: 3, restPushEnabled: true, notificationEnabled: true });
-    expect(body).toEqual({ height_cm: 178.5, birth_date: null, effort_scale: 'rir', available_days: [1, 3], weekly_workout_goal: 3, internal_reminders_enabled: true });
+    expect(body).toEqual({ height_cm: 178.5, birth_date: null, effort_scale: 'rir', available_days: [1, 3], weekly_workout_goal: 3, internal_reminders_enabled: true, rest_push_enabled: true });
   });
   it('vuelve a la forma de Firestore', () => {
     expect(settingsFromApi({ effort_scale: 'rpe', available_days: [1, 2], weekly_workout_goal: 2, target_weight_kg: 75 }))
@@ -54,13 +54,13 @@ describe('peso corporal', () => {
 });
 
 describe('justificantes', () => {
-  it('una lesión viaja como «other» con la zona en la nota y vuelve como lesión', () => {
-    const body = protectionToApi({ reason: 'injury', zone: 'hombro', notes: 'reposo' });
-    expect(body).toEqual({ reason: 'other', notes: 'Lesión (hombro): reposo' });
+  it('una lesión viaja con su motivo y su zona, y vuelve igual', () => {
+    const body = protectionToApi({ reason: 'injury', zone: ' hombro ', notes: 'reposo' });
+    expect(body).toEqual({ reason: 'injury', notes: 'reposo', zone: 'hombro' });
     expect(protectionFromApi({ id: U(4), date: '2026-10-13', ...body })).toMatchObject({ reason: 'injury', zone: 'hombro', notes: 'reposo' });
   });
-  it('vaciar la nota la borra', () => {
-    expect(protectionToApi({ reason: 'sick', notes: '  ' })).toEqual({ reason: 'sick', notes: null });
+  it('vaciar la nota la borra y la zona solo viaja con lesión', () => {
+    expect(protectionToApi({ reason: 'sick', notes: '  ', zone: 'rodilla' })).toEqual({ reason: 'sick', notes: null, zone: null });
   });
 });
 
@@ -94,22 +94,46 @@ describe('rutinas', () => {
     const { body, warnings } = routineToApi({ ...front, rest: { W: 60, R: 90, F: 120 } }, (s) => ids[s.name], { version: 3 });
     expect(warnings).toEqual([]);
     expect(body.version).toBe(3);
+    expect(body.rest).toEqual({ W: 60, R: 90, F: 120 });
     expect(body.slots[0]).toMatchObject({ id: U(11), options: [U(1), U(2)] });
-    expect(body.slots[0].sets[1]).toMatchObject({ id: U(15), set_kind: 'dropset', planned_drops: 2, target_rpe: 10, rest_seconds: 120 });
+    expect(body.slots[0].sets[1]).toMatchObject({ id: U(15), set_kind: 'dropset', target_rpe: 10 });
+    expect(body.slots[0].sets[1].drops).toHaveLength(2);
   });
-  it('avisa de lo que la API no guarda', () => {
+  it('conserva los valores tal como se escribieron y los objetivos de cada descenso', () => {
     const { body, warnings } = routineToApi({
       name: 'R',
-      exercises: [{ name: 'A', alternatives: ['B', 'C', 'D', 'E', 'F'].map((name) => ({ name })), sets: [{ setType: 'R', reps: '8-10' }] }],
+      rest: { R: 90, W: 5 },
+      exercises: [{
+        name: 'A',
+        alternatives: ['B', 'C', 'D', 'E', 'F', 'G', 'H', 'I', 'J', 'K', 'L'].map((name) => ({ name })),
+        sets: [
+          { setType: 'R', reps: '8-10', weight: '60', rpe: '', targetRpe: '8' },
+          { setType: 'F', setKind: 'dropset', weight: 50, reps: 8, drops: [{ weight: '40', reps: 'fallo' }, { weight: 30 }] },
+        ],
+      }],
     }, (s) => U(s.name.charCodeAt(0)));
-    expect(body.slots[0].options).toHaveLength(5);
-    expect(body.slots[0].sets[0].target_reps).toBe(8);
-    expect(warnings).toHaveLength(2);
+    expect(warnings).toEqual([]);
+    expect(body.rest).toEqual({ R: 90 });
+    expect(body.slots[0].options).toHaveLength(11);
+    expect(body.slots[0].sets[0]).toMatchObject({ target_reps: 8, entry: { weight: '60', reps: '8-10', rpe: null, target_rpe: '8' }, drops: [] });
+    expect(body.slots[0].sets[1].drops).toEqual([
+      { weight: '40', reps: 'fallo', rpe: null, target_rpe: null },
+      { weight: '30', reps: null, rpe: null, target_rpe: null },
+    ]);
+    const back = routineFromApi({
+      id: U(20), name: 'R', version: 1, rest: { R: 90 },
+      slots: [{ id: U(21), position: 0, options: [{ position: 0, exercise: { id: U(1), name: 'A', muscle_code: 'chest', equipment_code: 'barbell' } }],
+        sets: [{ id: U(22), position: 0, set_type: 'F', set_kind: 'dropset', planned_drops: 1, target_reps: 8, entry: { weight: '50', reps: '8-10', rpe: null, target_rpe: null }, drops: [{ weight: '40', reps: 'fallo', rpe: null, target_rpe: null }] }] }],
+    });
+    expect(back.rest).toEqual({ R: 90 });
+    expect(back.exercises[0].sets[0]).toMatchObject({ weight: '50', reps: '8-10', rpe: '', targetRpe: '' });
+    expect(back.exercises[0].sets[0].drops).toEqual([{ id: `${U(22)}-d0`, weight: '40', reps: 'fallo', rpe: '', targetRpe: '' }]);
   });
   it('lee repeticiones objetivo', () => {
     expect(targetRepsToApi('12')).toBe(12);
     expect(targetRepsToApi('')).toBeNull();
     expect(targetRepsToApi(6)).toBe(6);
+    expect(targetRepsToApi('0')).toBeNull();
   });
 });
 

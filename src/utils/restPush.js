@@ -1,6 +1,8 @@
-import { auth } from '../firebase';
+import { authSession } from '../data/session';
 import { PUSH_API_URL } from './pushConfig';
 import { isPushSupported } from './pushSubscription';
+import { isApiMode } from '../data/source';
+import { api } from '../data/api/client';
 
 const queues = new Map();
 const keyFor = uid => `zenith-rest-fireAt:${uid}`;
@@ -20,7 +22,31 @@ function enqueue(uid, task) {
   void next.then(() => { if (queues.get(uid) === next) queues.delete(uid); });
   return next;
 }
+/** Con la API: PUT /zenith/push/rest programa (sustituye la anterior) y DELETE cancela. */
+async function sendWithApi(path, data, isCurrent) {
+  if (!isCurrent()) return false;
+  if (path === '/cancel') {
+    await api.delete('/zenith/push/rest', { keepalive: true });
+    return true;
+  }
+  if (data.fireAt < Date.now() + 5000) {
+    await api.delete('/zenith/push/rest', { keepalive: true });
+    return false;
+  }
+  await api.put('/zenith/push/rest', {
+    fire_at: new Date(data.fireAt).toISOString(),
+    exercise_name: String(data.exerciseName || '').slice(0, 120),
+    target_seconds: Math.max(0, Math.min(900, Math.round(Number(data.targetSeconds) || 0))),
+  }, { keepalive: true });
+  return true;
+}
+
 async function post(user, path, data = {}, isCurrent = () => true) {
+  if (isApiMode()) {
+    const sent = await sendWithApi(path, data, isCurrent);
+    if (path === '' && !sent && isCurrent()) remember(user.uid, null);
+    return sent;
+  }
   const idToken = await user.getIdToken();
   if (!isCurrent()) return false;
   // El token puede tardar en renovarse; volver a comprobar antes de enviar.
@@ -39,7 +65,7 @@ async function post(user, path, data = {}, isCurrent = () => true) {
 }
 
 export function cancelRestPush() {
-  const user = auth.currentUser;
+  const user = authSession.currentUser;
   if (!user) return Promise.resolve();
   return enqueue(user.uid, async () => {
     await post(user, '/cancel');
@@ -56,7 +82,7 @@ export function createRestPushController() {
   const clear = () => { clearTimeout(timer); version++; };
   const cancel = (force = true) => {
     clear();
-    const user = auth.currentUser;
+    const user = authSession.currentUser;
     if (!user || (!force && !requested && !lastFireAt && !read(user.uid))) return;
     requested = false;
     lastFireAt = null;
@@ -65,7 +91,7 @@ export function createRestPushController() {
   return {
     update({ enabled, active, completedAt, targetSeconds, exerciseName }) {
       clear();
-      const user = auth.currentUser;
+      const user = authSession.currentUser;
       const fireAt = completedAt + targetSeconds * 1000;
       if (!enabled || !active || completedAt === null || fireAt < Date.now() + 5000 || fireAt > Date.now() + 900_000) {
         cancel(false);
@@ -84,7 +110,7 @@ export function createRestPushController() {
           try {
             const registration = await navigator.serviceWorker.ready;
             const subscription = await registration.pushManager.getSubscription();
-            if (revision !== version || auth.currentUser?.uid !== user.uid) return;
+            if (revision !== version || authSession.currentUser?.uid !== user.uid) return;
             if (!subscription || Notification.permission !== 'granted' || fireAt < Date.now() + 5000) {
               await post(user, '/cancel');
               remember(user.uid, null);
@@ -92,7 +118,7 @@ export function createRestPushController() {
               return;
             }
             const sent = await post(user, '', { fireAt, exerciseName, targetSeconds },
-              () => revision === version && auth.currentUser?.uid === user.uid);
+              () => revision === version && authSession.currentUser?.uid === user.uid);
             if (!sent) return;
             lastFireAt = fireAt;
             remember(user.uid, fireAt);

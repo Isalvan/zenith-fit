@@ -82,7 +82,7 @@ async function parseBody(res) {
  * Petición genérica. Devuelve el cuerpo JSON completo ({ data, meta, ... }).
  * Reintenta una vez ante 419 (cookie CSRF caducada).
  */
-export async function apiRequest(method, path, { body, query, fetchImpl = globalThis.fetch, retryCsrf = true } = {}) {
+export async function apiRequest(method, path, { body, query, fetchImpl = globalThis.fetch, retryCsrf = true, keepalive = false } = {}) {
   const upper = method.toUpperCase();
   const headers = { Accept: 'application/json' };
   if (upper !== 'GET' && upper !== 'HEAD') {
@@ -97,11 +97,12 @@ export async function apiRequest(method, path, { body, query, fetchImpl = global
     credentials: 'include',
     headers,
     body: body !== undefined ? JSON.stringify(body) : undefined,
+    ...(keepalive ? { keepalive: true } : {}),
   });
 
   if (res.status === 419 && retryCsrf) {
     await ensureCsrfCookie({ force: true, fetchImpl });
-    return apiRequest(method, path, { body, query, fetchImpl, retryCsrf: false });
+    return apiRequest(method, path, { body, query, fetchImpl, retryCsrf: false, keepalive });
   }
 
   const parsed = await parseBody(res);

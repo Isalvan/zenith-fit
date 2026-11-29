@@ -9,14 +9,24 @@ import { settingsFromApi, settingsToApi } from '../api/mappers';
 import { invalidate, subscribeResource } from '../api/live';
 import { readExtra, writeExtras } from './localExtras';
 
-// Campos que la API no conoce: se guardan en el dispositivo.
-const LOCAL_FIELDS = ['restPushEnabled', 'timeZone', 'exportOptions', 'weight'];
+// Preferencias de esta pantalla que no son ajustes de la cuenta: se guardan en el dispositivo.
+const LOCAL_FIELDS = ['exportOptions', 'weight'];
 
-const withLocal = (data) => ({ ...data, ...(readExtra('settings', {}) || {}) });
+const withLocal = (data) => {
+  const local = readExtra('settings', {}) || {};
+  const out = { ...data };
+  LOCAL_FIELDS.forEach((field) => { if (field in local) out[field] = local[field]; });
+  return out;
+};
 
 async function loadApiSettings() {
-  const res = await api.get('/zenith/settings');
-  return withLocal(settingsFromApi(res?.data || {}));
+  const [res, prefs] = await Promise.all([
+    api.get('/zenith/settings'),
+    api.get('/account/preferences').catch(() => null),
+  ]);
+  const data = settingsFromApi(res?.data || {});
+  if (prefs?.data?.timezone) data.timeZone = prefs.data.timezone;
+  return withLocal(data);
 }
 
 /** onData recibe el documento (forma de Firestore) o null si no existe. */
@@ -42,5 +52,10 @@ export async function mergeSettings(uid, partial) {
   if (Object.keys(local).length) writeExtras({ settings: { ...(readExtra('settings', {}) || {}), ...local } });
   const body = settingsToApi(partial);
   if (Object.keys(body).length) await api.put('/zenith/settings', body);
+  if (typeof partial.timeZone === 'string' && partial.timeZone) {
+    await api.put('/account/preferences', { timezone: partial.timeZone }).catch(() => {
+      console.warn('No se pudo guardar la zona horaria.');
+    });
+  }
   invalidate('settings');
 }

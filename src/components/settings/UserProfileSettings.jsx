@@ -13,7 +13,7 @@ import { useToast } from '../ui/Toast';
 import { useConfirm } from '../ui/ConfirmDialog';
 import { generateMcpTokenPair, MCP_SCOPES, MAX_TOKEN_LIFETIME_DAYS } from '../../mcp/tokenUtils';
 import { COLLECTIONS } from '../../db/models';
-import { getTimeZone, isPushSupported, subscribeToPush, unsubscribeFromPush } from '../../utils/pushSubscription';
+import { getTimeZone, isPushSupported, sendTestPushWithApi, subscribeToPush, unsubscribeFromPush } from '../../utils/pushSubscription';
 import { PUSH_API_URL } from '../../utils/pushConfig';
 import AppLockSetting from '../lock/AppLockSetting';
 import { cancelRestPush } from '../../utils/restPush';
@@ -100,17 +100,6 @@ const UserProfileSettings = ({
     setPushBusy(true);
     try {
       const uid = authSession.currentUser.uid;
-      if (isApiMode()) {
-        // Los avisos push van por el Worker con el token de Firebase: con la API solo se guarda
-        // el ajuste (el recordatorio diario lo envía el backend como notificación interna).
-        if (rest) {
-          toast('El aviso de fin de descanso solo está disponible con Firebase por ahora.', 'warning');
-          return;
-        }
-        await mergeSettings(uid, { notificationEnabled: enabled, notificationTime, notificationDays, timeZone: getTimeZone() });
-        setNotificationEnabled(enabled);
-        return;
-      }
       if (enabled) {
         const permission = await Notification.requestPermission();
         if (permission !== 'granted') {
@@ -124,7 +113,7 @@ const UserProfileSettings = ({
       if (rest && !enabled) await cancelRestPush();
       await mergeSettings(uid, {
         ...(rest ? { restPushEnabled: enabled } : { notificationEnabled: enabled, notificationTime, notificationDays }),
-        timeZone: getTimeZone(), updatedAt: serverTimestamp()
+        timeZone: getTimeZone(), ...(isApiMode() ? {} : { updatedAt: serverTimestamp() })
       });
       if (rest) setRestPushEnabled(enabled);
       else setNotificationEnabled(enabled);
@@ -137,12 +126,13 @@ const UserProfileSettings = ({
 
   const handleTestPush = async () => {
     if (!authSession.currentUser || pushBusy) return;
-    if (isApiMode()) {
-      toast('La prueba de notificaciones solo está disponible con Firebase.', 'warning');
-      return;
-    }
     setPushBusy(true);
     try {
+      if (isApiMode()) {
+        const { sent, failed, removed } = await sendTestPushWithApi();
+        toast(`Prueba: ${sent} enviadas, ${failed} fallidas, ${removed} suscripciones caducadas eliminadas.`, sent ? 'success' : 'warning');
+        return;
+      }
       const idToken = await authSession.currentUser.getIdToken();
       if (!PUSH_API_URL.startsWith('https://')) throw new Error('Falta configurar el Worker.');
       const response = await fetch(`${PUSH_API_URL.replace(/\/$/, '')}/push/test`, {

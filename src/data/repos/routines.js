@@ -2,8 +2,8 @@
  * Rutinas (routines ↔ /zenith/routines).
  *
  * La interfaz trabaja con la forma de Firestore. Con la API:
- *  - las alternativas pasan a opciones del hueco (máximo 4 además del principal),
- *  - el descanso por tipo de la rutina se reparte en el rest_seconds de cada serie,
+ *  - las alternativas pasan a opciones del hueco (el principal y hasta 10 alternativas),
+ *  - los valores de cada serie viajan tal como se escribieron (`entry`, `drops`) y el descanso en `rest`,
  *  - cada guardado envía la versión y el backend responde 409 si otra sesión cambió la rutina.
  */
 import { addDoc, collection, deleteDoc, doc, getDocs, onSnapshot, query, serverTimestamp, updateDoc, where } from 'firebase/firestore';
@@ -13,9 +13,6 @@ import { api } from '../api/client';
 import { frontExerciseId, routineFromApi, routineToApi } from '../api/mappers';
 import { loadCatalog, prepareResolver, snapshotsOf } from '../api/catalog';
 import { invalidate, subscribeResource } from '../api/live';
-
-/** Detalles en caché por id y versión: el listado solo trae resúmenes. */
-const detailCache = new Map();
 
 // Las opciones de una rutina vienen en forma compacta, sin system_key: se pasa el
 // UUID de los ejercicios del sistema a su clave ('bench-press'), como en los entrenos.
@@ -36,22 +33,9 @@ function withFrontIds(routine, catalog) {
 }
 
 async function loadApiRoutines() {
-  const [res, catalog] = await Promise.all([api.get('/zenith/routines', { status: 'all' }), loadCatalog()]);
-  const summaries = res?.data || [];
-  const out = [];
-  for (const summary of summaries) {
-    const hit = detailCache.get(summary.id);
-    if (hit && hit.version === summary.version && hit.isActive === summary.is_active) {
-      out.push(hit);
-      continue;
-    }
-    const detail = await api.get(`/zenith/routines/${summary.id}`);
-    const routine = withFrontIds(routineFromApi(detail?.data), catalog);
-    detailCache.set(summary.id, routine);
-    out.push(routine);
-  }
+  const [res, catalog] = await Promise.all([api.get('/zenith/routines', { status: 'active', include: 'slots' }), loadCatalog()]);
   // La interfaz no conoce las archivadas: se quedan fuera, como borradas.
-  return out.filter((r) => r.isActive);
+  return (res?.data || []).map((r) => withFrontIds(routineFromApi(r), catalog)).filter((r) => r.isActive);
 }
 
 export function subscribeRoutines(uid, onData, onError) {
@@ -68,9 +52,7 @@ export async function listRoutines(uid) {
 
 async function getApiRoutine(id) {
   const [res, catalog] = await Promise.all([api.get(`/zenith/routines/${id}`), loadCatalog()]);
-  const routine = withFrontIds(routineFromApi(res?.data), catalog);
-  detailCache.set(id, routine);
-  return routine;
+  return withFrontIds(routineFromApi(res?.data), catalog);
 }
 
 /** Crea una rutina. Devuelve { id, warnings }. */
@@ -99,7 +81,6 @@ export async function updateRoutine(uid, id, patch) {
     const resolveId = await prepareResolver(snapshotsOf(next.exercises));
     const { body, warnings } = routineToApi(next, resolveId, { version: current.version, keepIds });
     await api.put(`/zenith/routines/${id}`, body);
-    detailCache.delete(id);
     invalidate('routines');
     return { warnings };
   }
@@ -116,7 +97,6 @@ export function updateRoutineWrite(uid, id, patch) {
 export async function deleteRoutine(id) {
   if (isApiMode()) {
     await api.delete(`/zenith/routines/${id}`);
-    detailCache.delete(id);
     invalidate('routines', 'plan');
     return;
   }
