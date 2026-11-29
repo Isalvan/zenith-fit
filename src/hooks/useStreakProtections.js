@@ -1,18 +1,6 @@
-﻿import { useState, useEffect, useMemo, useCallback } from 'react';
-import {
-    collection,
-    doc,
-    onSnapshot,
-    orderBy,
-    query,
-    updateDoc,
-    deleteDoc,
-    deleteField,
-    runTransaction,
-    serverTimestamp
-} from 'firebase/firestore';
-import { db, auth } from '../firebase';
-import { COLLECTIONS } from '../db/models';
+import { useState, useEffect, useMemo, useCallback } from 'react';
+import { authSession } from '../data/session';
+import { subscribeProtections, createProtection, updateProtectionDoc, deleteProtectionDoc } from '../data/repos/streakProtections';
 import { toDateId } from '../utils/dateUtils';
 
 export const VALID_REASONS = ['sick', 'injury', 'vacation', 'personal', 'other'];
@@ -27,28 +15,13 @@ export const REASON_LABELS = {
 
 export const useStreakProtections = () => {
     const [protections, setProtections] = useState([]);
-    const [loading, setLoading] = useState(() => !!auth.currentUser);
+    const [loading, setLoading] = useState(() => !!authSession.currentUser);
 
     useEffect(() => {
-        if (!auth.currentUser) return;
-        const ref = collection(
-            db,
-            COLLECTIONS.STREAK_PROTECTIONS,
-            auth.currentUser.uid,
-            'entries'
-        );
-        const q = query(ref, orderBy('date', 'desc'));
-        const unsub = onSnapshot(
-            q,
-            (snap) => {
-                const list = snap.docs.map((d) => {
-                    const data = d.data();
-                    return {
-                        id: d.id,
-                        ...data,
-                        date: data.date || d.id
-                    };
-                });
+        if (!authSession.currentUser) return;
+        return subscribeProtections(
+            authSession.currentUser.uid,
+            (list) => {
                 setProtections(list);
                 setLoading(false);
             },
@@ -57,7 +30,6 @@ export const useStreakProtections = () => {
                 setLoading(false);
             }
         );
-        return () => unsub();
     }, []);
 
     const protectionsMap = useMemo(() => {
@@ -71,7 +43,7 @@ export const useStreakProtections = () => {
     }, [protections]);
 
     const addProtection = useCallback(async ({ date, reason, notes = '', zone = '' }) => {
-        if (!auth.currentUser) throw new Error('AUTH_REQUIRED');
+        if (!authSession.currentUser) throw new Error('AUTH_REQUIRED');
         const dateId = toDateId(date);
 
         if (!VALID_REASONS.includes(reason)) {
@@ -81,44 +53,22 @@ export const useStreakProtections = () => {
         const trimmedNotes = typeof notes === 'string' ? notes.trim() : '';
         if (trimmedNotes.length > 500) {
             throw new Error('NOTES_TOO_LONG');
-        }
-
-        const ref = doc(
-            db,
-            COLLECTIONS.STREAK_PROTECTIONS,
-            auth.currentUser.uid,
-            'entries',
-            dateId
-        );
-
-        const data = {
-            id: dateId,
-            userId: auth.currentUser.uid,
-            date: dateId,
-            reason,
-            createdAt: serverTimestamp(),
-            updatedAt: serverTimestamp()
-        };
-
-        if (trimmedNotes.length > 0) {
-            data.notes = trimmedNotes;
         }
 
         // La zona solo tiene sentido en una lesión.
         const trimmedZone = reason === 'injury' && typeof zone === 'string' ? zone.trim() : '';
         if (trimmedZone.length > 100) throw new Error('ZONE_TOO_LONG');
-        if (trimmedZone.length > 0) data.zone = trimmedZone;
 
-        await runTransaction(db, async (transaction) => {
-            const existing = await transaction.get(ref);
-            if (existing.exists()) throw new Error('PROTECTION_ALREADY_EXISTS');
-            transaction.set(ref, data);
-        });
+        await createProtection(
+            authSession.currentUser.uid,
+            { dateId, reason, notes: trimmedNotes, zone: trimmedZone },
+            protectionsMap.has(dateId)
+        );
         return dateId;
-    }, []);
+    }, [protectionsMap]);
 
     const updateProtection = useCallback(async ({ date, reason, notes = '', zone = '' }) => {
-        if (!auth.currentUser) throw new Error('AUTH_REQUIRED');
+        if (!authSession.currentUser) throw new Error('AUTH_REQUIRED');
         const dateId = toDateId(date);
 
         if (!VALID_REASONS.includes(reason)) {
@@ -130,45 +80,17 @@ export const useStreakProtections = () => {
             throw new Error('NOTES_TOO_LONG');
         }
 
-        const ref = doc(
-            db,
-            COLLECTIONS.STREAK_PROTECTIONS,
-            auth.currentUser.uid,
-            'entries',
-            dateId
-        );
-
-        const updates = {
-            reason,
-            updatedAt: serverTimestamp()
-        };
-
-        if (trimmedNotes.length > 0) {
-            updates.notes = trimmedNotes;
-        } else {
-            // Delete notes field if emptied
-            updates.notes = deleteField();
-        }
-
         const trimmedZone = reason === 'injury' && typeof zone === 'string' ? zone.trim() : '';
         if (trimmedZone.length > 100) throw new Error('ZONE_TOO_LONG');
-        updates.zone = trimmedZone.length > 0 ? trimmedZone : deleteField();
 
-        await updateDoc(ref, updates);
+        await updateProtectionDoc(authSession.currentUser.uid, { dateId, reason, notes: trimmedNotes, zone: trimmedZone });
         return dateId;
     }, []);
 
     const deleteProtection = useCallback(async (dateOrId) => {
-        if (!auth.currentUser) throw new Error('AUTH_REQUIRED');
+        if (!authSession.currentUser) throw new Error('AUTH_REQUIRED');
         const dateId = toDateId(dateOrId);
-        const ref = doc(
-            db,
-            COLLECTIONS.STREAK_PROTECTIONS,
-            auth.currentUser.uid,
-            'entries',
-            dateId
-        );
-        await deleteDoc(ref);
+        await deleteProtectionDoc(authSession.currentUser.uid, dateId);
         return dateId;
     }, []);
 

@@ -2,11 +2,13 @@ import { useEffect } from 'react';
 import { db } from '../firebase';
 import { doc, getDoc, setDoc } from 'firebase/firestore';
 import { getTimeZone, isPushSupported, subscribeToPush } from '../utils/pushSubscription';
+import { isApiMode } from '../data/source';
 
 export const useNotifications = (user) => {
     const uid = user?.uid;
     useEffect(() => {
-        if (!uid || !isPushSupported() || Notification.permission !== 'granted') return;
+        // Las suscripciones push viven en Firebase (y el Worker exige su token): no aplican con la API.
+        if (!uid || isApiMode() || !isPushSupported() || Notification.permission !== 'granted') return;
         let cancelled = false;
         const sync = async () => {
             const ref = doc(db, 'user_settings', uid);

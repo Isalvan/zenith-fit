@@ -1,7 +1,9 @@
 import { createContext, useContext, useEffect, useMemo, useState } from 'react';
-import { onAuthStateChanged } from 'firebase/auth';
 import { collection, onSnapshot, orderBy, query, where } from 'firebase/firestore';
-import { auth, db } from '../firebase';
+import { db } from '../firebase';
+import { onSessionChange } from '../data/session';
+import { isApiMode } from '../data/source';
+import { subscribeApiWorkouts } from '../data/repos/workouts';
 import { getWorkoutDate } from '../utils/workoutDate';
 
 const EMPTY_WORKOUTS = [];
@@ -20,7 +22,7 @@ export const WorkoutsProvider = ({ children }) => {
     let unsubscribeWorkouts;
     let subscription = 0;
     let pendingIds = new Set();
-    const unsubscribeAuth = onAuthStateChanged(auth, (user) => {
+    const unsubscribeAuth = onSessionChange((user) => {
       unsubscribeWorkouts?.();
       unsubscribeWorkouts = undefined;
       const currentSubscription = ++subscription;
@@ -32,6 +34,22 @@ export const WorkoutsProvider = ({ children }) => {
       setError(null);
       setLoading(!!user);
       if (!user) return;
+
+      if (isApiMode()) {
+        // La API no tiene escrituras pendientes del SDK: la cola sin conexión vive en workoutPersistence.
+        unsubscribeWorkouts = subscribeApiWorkouts((list) => {
+          if (currentSubscription !== subscription) return;
+          setWorkouts([...list].sort((a, b) => b.createdAt - a.createdAt));
+          setSyncReady(true);
+          setLoading(false);
+          setError(null);
+        }, (err) => {
+          if (currentSubscription !== subscription) return;
+          setError(err);
+          setLoading(false);
+        });
+        return;
+      }
 
       const workoutsQuery = query(
         collection(db, 'workouts'),

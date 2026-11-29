@@ -1,45 +1,23 @@
 import { useState, useEffect, useMemo, useCallback } from 'react';
-import {
-    collection,
-    doc,
-    onSnapshot,
-    orderBy,
-    query,
-    setDoc,
-    deleteDoc,
-    serverTimestamp,
-} from 'firebase/firestore';
-import { db, auth } from '../firebase';
-import { COLLECTIONS } from '../db/models';
+import { authSession } from '../data/session';
+import { subscribeBodyWeight, upsertBodyWeight, deleteBodyWeight } from '../data/repos/bodyWeight';
 
 import { toDateId, parseDateId, daysBetween } from '../utils/dateUtils';
 export { toDateId, parseDateId, daysBetween };
 
 export const useWeightLog = () => {
     const [entries, setEntries] = useState([]);
-    const [loading, setLoading] = useState(() => !!auth.currentUser);
+    const [loading, setLoading] = useState(() => !!authSession.currentUser);
 
     useEffect(() => {
-        if (!auth.currentUser) return;
-        const ref = collection(
-            db,
-            COLLECTIONS.WEIGHT_LOGS,
-            auth.currentUser.uid,
-            'entries'
-        );
-        const q = query(ref, orderBy('date', 'asc'));
-        const unsub = onSnapshot(
-            q,
-            (snap) => {
-                const list = snap.docs.map((d) => {
-                    const data = d.data();
-                    return {
-                        id: d.id,
-                        ...data,
-                        dateObj: parseDateId(data.date || d.id),
-                    };
-                });
-                setEntries(list);
+        if (!authSession.currentUser) return;
+        return subscribeBodyWeight(
+            authSession.currentUser.uid,
+            (list) => {
+                setEntries(list.map((data) => ({
+                    ...data,
+                    dateObj: parseDateId(data.date || data.id),
+                })));
                 setLoading(false);
             },
             (err) => {
@@ -47,42 +25,19 @@ export const useWeightLog = () => {
                 setLoading(false);
             }
         );
-        return () => unsub();
     }, []);
 
     const upsertEntry = useCallback(async ({ date, weight, note = '', time = '' }) => {
-        if (!auth.currentUser) return;
+        if (!authSession.currentUser) return;
         const id = toDateId(date);
-        const ref = doc(
-            db,
-            COLLECTIONS.WEIGHT_LOGS,
-            auth.currentUser.uid,
-            'entries',
-            id
-        );
-        const data = {
-            date: id,
-            weight: Number(Number(weight).toFixed(1)),
-            note: note?.trim() || '',
-            time: time?.trim() || '',
-            updatedAt: serverTimestamp(),
-        };
         // createdAt solo se fija al crear el pesaje; al editar se conserva.
         // Se mira en las entradas ya cargadas, así también funciona sin conexión.
-        if (!entries.some((e) => e.id === id)) data.createdAt = serverTimestamp();
-        await setDoc(ref, data, { merge: true });
+        await upsertBodyWeight(authSession.currentUser.uid, { id, weight, note, time, isNew: !entries.some((e) => e.id === id) });
     }, [entries]);
 
     const deleteEntry = useCallback(async (entryId) => {
-        if (!auth.currentUser) return;
-        const ref = doc(
-            db,
-            COLLECTIONS.WEIGHT_LOGS,
-            auth.currentUser.uid,
-            'entries',
-            entryId
-        );
-        await deleteDoc(ref);
+        if (!authSession.currentUser) return;
+        await deleteBodyWeight(authSession.currentUser.uid, entryId);
     }, []);
 
     const derived = useMemo(() => {

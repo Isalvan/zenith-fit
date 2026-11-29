@@ -1,5 +1,8 @@
 import React, { useState, useEffect } from 'react';
-import { db, auth } from '../../firebase';
+import { db } from '../../firebase';
+import { authSession } from '../../data/session';
+import { isApiMode } from '../../data/source';
+import { mergeSettings } from '../../data/repos/settings';
 import { collection, query, where, getDocs, doc, setDoc, updateDoc, serverTimestamp } from 'firebase/firestore';
 import { User, Save, Bell, BellOff, Clock, Calendar, Key, Copy, RefreshCw, Check, ShieldAlert, Trash2 } from 'lucide-react';
 import { motion, AnimatePresence } from 'framer-motion';
@@ -52,11 +55,15 @@ const UserProfileSettings = ({
   const [pushBusy, setPushBusy] = useState(false);
 
   const fetchActiveTokens = async () => {
-    if (!auth.currentUser) return;
+    if (!authSession.currentUser) return;
+    if (isApiMode()) {
+      setLoadingTokens(false);
+      return;
+    }
     try {
       const q = query(
         collection(db, COLLECTIONS.MCP_TOKENS),
-        where('userId', '==', auth.currentUser.uid)
+        where('userId', '==', authSession.currentUser.uid)
       );
       const snap = await getDocs(q);
       // Los access tokens OAuth se gestionan como "Apps conectadas", no como tokens personales.
@@ -67,7 +74,7 @@ const UserProfileSettings = ({
 
       const grantsSnap = await getDocs(query(
         collection(db, 'mcp_oauth_grants'),
-        where('userId', '==', auth.currentUser.uid)
+        where('userId', '==', authSession.currentUser.uid)
       ));
       setConnectedApps(grantsSnap.docs
         .map(d => ({ id: d.id, ...d.data() }))
@@ -84,7 +91,7 @@ const UserProfileSettings = ({
   }, []);
 
   const handleToggleNotifications = async (rest = false) => {
-    if (!auth.currentUser || pushBusy) return;
+    if (!authSession.currentUser || pushBusy) return;
     const enabled = !(rest ? restPushEnabled : notificationEnabled);
     if (enabled && !isPushSupported()) {
       toast('Este navegador no admite notificaciones. En iPhone, añade Zenith a la pantalla de inicio.', 'warning');
@@ -92,7 +99,18 @@ const UserProfileSettings = ({
     }
     setPushBusy(true);
     try {
-      const uid = auth.currentUser.uid;
+      const uid = authSession.currentUser.uid;
+      if (isApiMode()) {
+        // Los avisos push van por el Worker con el token de Firebase: con la API solo se guarda
+        // el ajuste (el recordatorio diario lo envía el backend como notificación interna).
+        if (rest) {
+          toast('El aviso de fin de descanso solo está disponible con Firebase por ahora.', 'warning');
+          return;
+        }
+        await mergeSettings(uid, { notificationEnabled: enabled, notificationTime, notificationDays, timeZone: getTimeZone() });
+        setNotificationEnabled(enabled);
+        return;
+      }
       if (enabled) {
         const permission = await Notification.requestPermission();
         if (permission !== 'granted') {
@@ -104,10 +122,10 @@ const UserProfileSettings = ({
         await unsubscribeFromPush(uid);
       }
       if (rest && !enabled) await cancelRestPush();
-      await setDoc(doc(db, 'user_settings', uid), {
+      await mergeSettings(uid, {
         ...(rest ? { restPushEnabled: enabled } : { notificationEnabled: enabled, notificationTime, notificationDays }),
         timeZone: getTimeZone(), updatedAt: serverTimestamp()
-      }, { merge: true });
+      });
       if (rest) setRestPushEnabled(enabled);
       else setNotificationEnabled(enabled);
     } catch {
@@ -118,10 +136,14 @@ const UserProfileSettings = ({
   };
 
   const handleTestPush = async () => {
-    if (!auth.currentUser || pushBusy) return;
+    if (!authSession.currentUser || pushBusy) return;
+    if (isApiMode()) {
+      toast('La prueba de notificaciones solo está disponible con Firebase.', 'warning');
+      return;
+    }
     setPushBusy(true);
     try {
-      const idToken = await auth.currentUser.getIdToken();
+      const idToken = await authSession.currentUser.getIdToken();
       if (!PUSH_API_URL.startsWith('https://')) throw new Error('Falta configurar el Worker.');
       const response = await fetch(`${PUSH_API_URL.replace(/\/$/, '')}/push/test`, {
         method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ idToken })
@@ -145,7 +167,7 @@ const UserProfileSettings = ({
   };
 
   const handleGenerateNewToken = async () => {
-    if (!auth.currentUser) return;
+    if (!authSession.currentUser) return;
     if (allowWrite) {
       const ok = await confirm({
         title: '¿Generar token con permiso de escritura?',
@@ -157,7 +179,7 @@ const UserProfileSettings = ({
     try {
       const scopes = allowWrite ? [MCP_SCOPES.READ, MCP_SCOPES.WRITE] : [MCP_SCOPES.READ];
       const { rawToken, tokenMeta, tokenHash } = await generateMcpTokenPair({
-        userId: auth.currentUser.uid,
+        userId: authSession.currentUser.uid,
         scopes,
         expiresInDays: MAX_TOKEN_LIFETIME_DAYS,
         name: allowWrite ? 'ChatGPT (lectura y escritura)' : 'ChatGPT (solo lectura)'
@@ -228,6 +250,11 @@ const UserProfileSettings = ({
     <motion.div
       className="max-w-xl text-left space-y-6"
     >
+      {isApiMode() ? (
+        <Card className="p-4 md:p-6 rounded-2xl border-line bg-surface">
+          <p className="text-sm text-white/60">Con la fuente de datos del backend, la conexión con ChatGPT y otros clientes MCP se gestiona desde aether-backend (tokens de cuenta en /api/v1/account/mcp-tokens). Esta sección solo funciona con Firebase.</p>
+        </Card>
+      ) : (
       <Card className="p-4 md:p-6 rounded-2xl border-line bg-surface">
         <div className="flex items-center gap-4 mb-8">
           <div className="p-2 bg-accent/10 rounded-xl">
@@ -378,6 +405,7 @@ const UserProfileSettings = ({
           )}
         </div>
       </Card>
+      )}
 
       <Card className="p-4 md:p-6 rounded-2xl border-line bg-surface">
         <div className="flex items-center gap-4 mb-8">

@@ -5,6 +5,61 @@ import { Chrome, Hexagon, AlertCircle, ShieldCheck, Monitor, Laptop, ArrowLeft }
 import { motion, AnimatePresence } from 'framer-motion';
 import { Card } from './ui/Card';
 import { useAuth, isAuthorizedUser } from '../hooks/useAuth';
+import { isApiMode } from '../data/source';
+import { loginWithPassword, startGoogleLogin } from '../data/api/session';
+import { apiErrorMessage } from '../data/api/client';
+
+/** Acceso contra aether-backend: correo y contraseña, o Google por redirección. */
+const ApiLogin = ({ loading, setLoading, setError }) => {
+  const [email, setEmail] = useState('');
+  const [password, setPassword] = useState('');
+
+  const submit = async (event) => {
+    event.preventDefault();
+    if (!email || !password) return;
+    setLoading(true);
+    setError('');
+    try {
+      await loginWithPassword(email.trim(), password);
+    } catch (err) {
+      setError(err?.status === 422 || err?.status === 401
+        ? 'Correo o contraseña incorrectos.'
+        : apiErrorMessage(err, 'No se pudo iniciar sesión. ¿Está arrancado el backend?'));
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  return (
+    <div className="space-y-4">
+      <form onSubmit={submit} className="space-y-3">
+        <input
+          type="email" autoComplete="username" placeholder="Correo" value={email}
+          onChange={(e) => setEmail(e.target.value)}
+          className="w-full h-12 px-4 rounded-xl bg-surface-2 border border-line text-white text-sm"
+        />
+        <input
+          type="password" autoComplete="current-password" placeholder="Contraseña" value={password}
+          onChange={(e) => setPassword(e.target.value)}
+          className="w-full h-12 px-4 rounded-xl bg-surface-2 border border-line text-white text-sm"
+        />
+        <button
+          type="submit" disabled={loading || !email || !password}
+          className="w-full h-12 rounded-xl bg-accent text-black text-sm font-semibold disabled:opacity-50 cursor-pointer"
+        >
+          {loading ? 'Entrando…' : 'Entrar'}
+        </button>
+      </form>
+      <button
+        type="button" onClick={startGoogleLogin} disabled={loading}
+        className="w-full h-12 rounded-xl bg-white text-black text-sm font-semibold flex items-center justify-center gap-3 cursor-pointer"
+      >
+        <Chrome size={20} strokeWidth={2.5} /> Acceder con Google
+      </button>
+      <p className="text-xs text-ink-2 text-center">Fuente de datos: aether-backend. Las cuentas son por invitación.</p>
+    </div>
+  );
+};
 
 const Auth = ({ onBack }) => {
   const [error, setError] = useState('');
@@ -88,6 +143,9 @@ const Auth = ({ onBack }) => {
               )}
             </AnimatePresence>
 
+            {isApiMode() ? (
+              <ApiLogin loading={loading} setLoading={setLoading} setError={setError} />
+            ) : (<>
             {/* Opciones de Persistencia */}
             <div className="p-4 rounded-2xl bg-surface border border-line space-y-3">
               <label className="flex items-center justify-between cursor-pointer group">
@@ -137,10 +195,12 @@ const Auth = ({ onBack }) => {
               </div>
             </motion.button>
 
+            </>)}
+
             <div className="flex flex-col items-center gap-4 pt-8">
                 <div className="flex items-center gap-2 text-xs font-semibold text-white/10 ">
                     <ShieldCheck size={12} />
-                    <span>Inicio de sesión con Google · Zenith Fit no recibe tu contraseña</span>
+                    <span>{isApiMode() ? 'Sesión de aether-backend' : 'Inicio de sesión con Google · Zenith Fit no recibe tu contraseña'}</span>
                 </div>
                 <div className="w-12 h-1 bg-surface-2 rounded-full" />
             </div>

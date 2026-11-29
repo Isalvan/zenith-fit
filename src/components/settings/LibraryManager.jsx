@@ -2,8 +2,8 @@ import React, { useState, useEffect } from 'react';
 import { sheetMotion } from '../ui/motionPresets';
 import { toSentenceCase } from '../../utils/formatText';
 import { motion, AnimatePresence } from 'framer-motion';
-import { db, auth } from '../../firebase';
-import { collection, query, where, onSnapshot, doc, deleteDoc, addDoc, setDoc } from 'firebase/firestore';
+import { authSession } from '../../data/session';
+import { subscribeCustomExercises, createCustomExercise, updateCustomExercise, deleteCustomExercise } from '../../data/repos/customExercises';
 import { Search, Plus, Trash2, Edit2, Dumbbell, Save, X, Info } from 'lucide-react';
 import { Card } from '../ui/Card';
 import { Button } from '../ui/Button';
@@ -33,25 +33,19 @@ const LibraryManager = () => {
     });
 
     useEffect(() => {
-        if (!auth.currentUser) return;
-        
-        const q = query(collection(db, 'custom_exercises'), where('userId', '==', auth.currentUser.uid));
-        const unsub = onSnapshot(q, (snap) => {
-            setCustomExercises(snap.docs.map(customDoc => {
-                const data = customDoc.data();
-                return { ...data, docId: customDoc.id, exerciseId: data.exerciseId || data.id || customDoc.id };
-            }));
+        if (!authSession.currentUser) return;
+
+        return subscribeCustomExercises(authSession.currentUser.uid, (list) => {
+            setCustomExercises(list);
             setLoading(false);
         }, (err) => {
             console.error(err);
             setLoading(false);
         });
-
-        return () => unsub();
     }, []);
 
     const handleDelete = async (id) => {
-        if (!auth.currentUser) return toast('Debes iniciar sesión', 'error');
+        if (!authSession.currentUser) return toast('Debes iniciar sesión', 'error');
         const ok = await confirm({
             title: '¿Eliminar este ejercicio?',
             message: 'Esta acción no se puede deshacer.',
@@ -60,7 +54,7 @@ const LibraryManager = () => {
         });
         if (!ok) return;
         try {
-            await deleteDoc(doc(db, 'custom_exercises', id));
+            await deleteCustomExercise(id);
             toast('Ejercicio eliminado', 'success');
         } catch (err) {
             console.error("Error al eliminar:", err);
@@ -69,7 +63,7 @@ const LibraryManager = () => {
     };
 
     const handleSave = async () => {
-        if (!auth.currentUser) return toast('Debes iniciar sesión', 'error');
+        if (!authSession.currentUser) return toast('Debes iniciar sesión', 'error');
         if (!formData.name.trim()) return toast('El nombre es obligatorio', 'warning');
         
         const { rest, error } = parseRestInputs(formData.restInputs);
@@ -81,14 +75,13 @@ const LibraryManager = () => {
                 ...fields,
                 rest,
                 name: formData.name.toUpperCase(),
-                userId: auth.currentUser.uid,
                 updatedAt: new Date()
             };
 
             if (editingEx) {
-                await setDoc(doc(db, 'custom_exercises', editingEx.docId), data, { merge: true });
+                await updateCustomExercise(authSession.currentUser.uid, editingEx.docId, data);
             } else {
-                await addDoc(collection(db, 'custom_exercises'), data);
+                await createCustomExercise(authSession.currentUser.uid, data);
             }
             
             setEditingEx(null);

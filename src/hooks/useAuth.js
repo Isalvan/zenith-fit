@@ -3,6 +3,73 @@ import { auth } from '../firebase';
 import { onAuthStateChanged } from 'firebase/auth';
 
 import { ALLOWED_EMAILS } from '../shared/allowedUsers';
+import { isApiMode } from '../data/source';
+import { ensureZenithAccess, onApiSessionChange, refreshApiSession, logoutApi } from '../data/api/session';
+import { ApiError, apiErrorMessage } from '../data/api/client';
+
+/** Lee y quita de la URL el resultado del inicio de sesión con Google (?google=...). */
+function consumeGoogleReturn() {
+  try {
+    const url = new URL(window.location.href);
+    const value = url.searchParams.get('google');
+    if (value === null) return null;
+    url.searchParams.delete('google');
+    window.history.replaceState(null, '', url.pathname + url.search + url.hash);
+    return value;
+  } catch {
+    return null;
+  }
+}
+
+/** Sesión contra aether-backend: cookies de Sanctum en vez de Firebase Auth. */
+const useApiAuth = () => {
+  const [user, setUser] = useState(null);
+  const [loading, setLoading] = useState(true);
+  const [authError, setAuthError] = useState(null);
+
+  useEffect(() => {
+    let cancelled = false;
+    const googleResult = consumeGoogleReturn();
+    if (googleResult && googleResult !== 'ok' && googleResult !== 'success') {
+      setAuthError('No se pudo entrar con Google. Comprueba que tu cuenta está invitada en el backend.');
+    }
+    const unsubscribe = onApiSessionChange(async (current) => {
+      if (cancelled) return;
+      if (!current) {
+        setUser(null);
+        setLoading(false);
+        return;
+      }
+      try {
+        await ensureZenithAccess();
+        if (cancelled) return;
+        setUser(current);
+        setAuthError(null);
+      } catch (error) {
+        console.error('Zenith no está disponible para esta cuenta', error);
+        setAuthError(error instanceof ApiError && error.status === 403
+          ? 'Zenith no está concedido a esta cuenta en el backend.'
+          : apiErrorMessage(error, 'No se pudo comprobar el acceso a Zenith.'));
+        await logoutApi().catch(() => {});
+        setUser(null);
+      } finally {
+        if (!cancelled) setLoading(false);
+      }
+    });
+    refreshApiSession().catch((error) => {
+      if (cancelled) return;
+      console.error('No se pudo contactar con el backend', error);
+      setAuthError('No se pudo contactar con el backend. ¿Está arrancado?');
+      setLoading(false);
+    });
+    return () => {
+      cancelled = true;
+      unsubscribe();
+    };
+  }, []);
+
+  return { user, loading, authError };
+};
 
 export { ALLOWED_EMAILS };
 
@@ -17,7 +84,7 @@ export const isAuthorizedUser = (user) => !!user
   && Array.isArray(user.providerData)
   && user.providerData.some(p => p?.providerId === 'google.com');
 
-export const useAuth = () => {
+const useFirebaseAuth = () => {
   const [user, setUser] = useState(null);
   const [loading, setLoading] = useState(true);
   const [authError, setAuthError] = useState(null);
@@ -46,3 +113,6 @@ export const useAuth = () => {
 
   return { user, loading, authError };
 };
+
+// La fuente no cambia durante la vida de la página, así que el hook elegido es estable.
+export const useAuth = isApiMode() ? useApiAuth : useFirebaseAuth;

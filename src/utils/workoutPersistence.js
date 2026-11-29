@@ -2,6 +2,8 @@ import { doc, setDoc, Timestamp, serverTimestamp, waitForPendingWrites, getDocFr
 import { db } from '../firebase';
 import { mergeWorkout3, sameWorkoutVersion } from './workoutMerge3';
 import { getExerciseVolume } from './setMetrics';
+import { isApiMode } from '../data/source';
+import { createApiWorkout, getApiWorkout, replaceApiWorkout } from '../data/repos/workouts';
 
 export const PENDING_PREFIX = 'zenith_workout_pending_';
 export const DRAFT_KEY = 'zenith_workout_draft';
@@ -116,7 +118,19 @@ function workoutData(backup, deps) {
 // Evita reenviar una escritura que el SDK todavía está intentando confirmar.
 const activeWrites = new Set();
 
+/** Con la API, la versión del documento sustituye a la transacción de Firestore. */
+export async function commitApiWorkoutEdit(backup, deps = {}) {
+  const apiDeps = { getApiWorkout, replaceApiWorkout, ...deps };
+  const current = await apiDeps.getApiWorkout(backup.id);
+  const result = backup.base?.version === current.version
+    ? { data: { ...backup.data }, conflicts: 0 }
+    : mergeWorkout3(backup.base, backup.data, current);
+  await apiDeps.replaceApiWorkout(backup.id, { ...current, ...result.data, sessionType: current.sessionType }, current.version);
+  return result.conflicts;
+}
+
 export function commitWorkoutEdit(backup, deps = {}) {
+  if (isApiMode() && !deps.runTransaction) return commitApiWorkoutEdit(backup, deps);
   const api = { db, doc, runTransaction, serverTimestamp, ...deps };
   const ref = api.doc(api.db, 'workouts', backup.id);
   return api.runTransaction(api.db, async transaction => {
@@ -178,7 +192,9 @@ export async function saveNewWorkout({ id, userId, kind, data, sessionDate, draf
   notifyWorkoutPersistence();
   void requestPersistentStorage(localStorage);
   try {
-    const write = setDoc(doc(db, 'workouts', id), workoutData(backup, { Timestamp, serverTimestamp }));
+    const write = isApiMode()
+      ? createApiWorkout(backup.data, new Date(backup.dateMs))
+      : setDoc(doc(db, 'workouts', id), workoutData(backup, { Timestamp, serverTimestamp }));
     activeWrites.add(key);
     write.then(() => {
       activeWrites.delete(key);
@@ -238,6 +254,19 @@ async function recover({ userId, deps }) {
         else summary.retried++;
         continue;
       }
+      if (isApiMode() && !deps.getDocFromServer) {
+        // La API asigna su propio id: no se puede comprobar si el envío anterior llegó.
+        activeWrites.add(key);
+        try {
+          await createApiWorkout(backup.data, new Date(backup.dateMs));
+          api.storage.removeItem(key);
+          api.storage.removeItem(UNSYNCABLE_PREFIX + backup.id);
+          summary.retried++;
+        } finally {
+          activeWrites.delete(key);
+        }
+        continue;
+      }
       const ref = api.doc(api.db, 'workouts', backup.id);
       const snapshot = await api.getDocFromServer(ref);
       if (snapshot.exists()) {
@@ -277,6 +306,6 @@ async function recover({ userId, deps }) {
 
 export async function synchronizeWorkouts(userId) {
   const summary = await recoverPendingWorkouts({ userId });
-  await waitForPendingWrites(db);
+  if (!isApiMode()) await waitForPendingWrites(db);
   return summary;
 }

@@ -1,6 +1,6 @@
 import React, { useState, useEffect, useMemo } from 'react';
-import { db, auth } from '../firebase';
-import { doc, getDoc, setDoc } from 'firebase/firestore';
+import { authSession } from '../data/session';
+import { getSettings, mergeSettings } from '../data/repos/settings';
 import { useToast } from './ui/Toast';
 import { LogoutButton } from './layout/Navigation';
 import { useWorkouts } from '../context/WorkoutsContext';
@@ -39,12 +39,10 @@ const ProfileView = ({ onLogout }) => {
 
   useEffect(() => {
     const fetchProfile = async () => {
-      if (!auth.currentUser) return;
+      if (!authSession.currentUser) return;
       try {
-        const docRef = doc(db, 'user_settings', auth.currentUser.uid);
-        const snap = await getDoc(docRef);
-        if (snap.exists()) {
-          const data = snap.data();
+        const data = await getSettings(authSession.currentUser.uid);
+        if (data) {
           setHeight(data.height || '');
           setBirthDate(data.birthDate || '');
           setGoal(data.goal || '');
@@ -68,11 +66,10 @@ const ProfileView = ({ onLogout }) => {
   const [effortScale, setEffortScale] = useState(() => localStorage.getItem('zenith_effort_scale') || 'RPE');
 
   const handleSave = async () => {
-    if (!auth.currentUser) return;
+    if (!authSession.currentUser) return;
     setIsSaving(true);
     try {
-      const docRef = doc(db, 'user_settings', auth.currentUser.uid);
-      await setDoc(docRef, {
+      await mergeSettings(authSession.currentUser.uid, {
         height,
         birthDate,
         goal,
@@ -82,7 +79,7 @@ const ProfileView = ({ onLogout }) => {
         description,
         effortScale,
         updatedAt: new Date()
-      }, { merge: true });
+      });
 
       localStorage.setItem('zenith_effort_scale', effortScale);
       toast('Perfil guardado', 'success');

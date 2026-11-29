@@ -1,7 +1,7 @@
 import React, { useState, useMemo } from 'react';
 import { toSentenceCase } from '../utils/formatText';
-import { db, auth } from '../firebase';
-import { collection, deleteDoc, doc, writeBatch } from 'firebase/firestore';
+import { authSession } from '../data/session';
+import { deleteWorkout, mergeWorkoutsInto } from '../data/repos/workouts';
 import { useWorkouts } from '../context/WorkoutsContext';
 import { Trash2, Clock, AlertTriangle, GitMerge, Check, ShieldCheck, LayoutGrid, List as ListIcon, ChevronRight, Dumbbell, Activity } from 'lucide-react';
 import { motion, AnimatePresence } from 'framer-motion';
@@ -55,7 +55,7 @@ const HistoryView = ({ onEditCardio, onEditWorkout }) => {
 
   const handleDelete = async (id) => {
     try {
-      await deleteDoc(doc(db, 'workouts', id));
+      await deleteWorkout(id);
       setDeleteConfirm(null);
       if (selectedWorkout?.id === id) setSelectedWorkout(null);
       toast("Sesión eliminada", 'success');
@@ -90,13 +90,10 @@ const HistoryView = ({ onEditCardio, onEditWorkout }) => {
   };
 
   const handleCompleteMerge = async (mergedData, { deleteIds }) => {
-    if (!auth.currentUser) return;
+    if (!authSession.currentUser) return;
     try {
       // Todo o nada: la sesión fusionada y el borrado de las originales van en un solo lote.
-      const batch = writeBatch(db);
-      batch.set(doc(collection(db, 'workouts')), { ...mergedData, userId: auth.currentUser.uid });
-      (deleteIds || []).forEach((delId) => batch.delete(doc(db, 'workouts', delId)));
-      await batch.commit();
+      await mergeWorkoutsInto(authSession.currentUser.uid, mergedData, deleteIds || []);
 
       toast("¡Sesión fusionada guardada con éxito!", 'success');
       setIsMergeMode(false);

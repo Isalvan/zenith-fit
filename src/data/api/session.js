@@ -1,0 +1,121 @@
+/**
+ * Sesión contra aether-backend. Expone un usuario con la misma forma mínima que
+ * usa la app con Firebase ({ uid, email, displayName }), para que los componentes
+ * no tengan que distinguir la fuente.
+ */
+import { api, ApiError, ensureCsrfCookie, API_BASE, API_PREFIX } from './client';
+
+let currentUser = null;
+let resolved = false;
+const listeners = new Set();
+
+export const toSessionUser = (user) => (user ? {
+  uid: user.id,
+  id: user.id,
+  email: user.email,
+  displayName: user.name || user.email,
+  photoURL: null,
+  source: 'api',
+} : null);
+
+function emit(user) {
+  currentUser = user;
+  resolved = true;
+  listeners.forEach((listener) => {
+    try { listener(user); } catch (error) { console.error(error); }
+  });
+}
+
+export const getApiUser = () => currentUser;
+export const isApiSessionResolved = () => resolved;
+
+export function onApiSessionChange(listener) {
+  listeners.add(listener);
+  if (resolved) listener(currentUser);
+  return () => listeners.delete(listener);
+}
+
+let accessChecked = null; // id de la cuenta ya comprobada
+let accessPromise = null;
+
+/** Comprueba que Zenith está disponible y activado para la cuenta; lo activa si hace falta. */
+export async function ensureZenithAccess() {
+  const uid = currentUser?.id ?? null;
+  if (uid && accessChecked === uid) return true;
+  if (!accessPromise) {
+    accessPromise = checkZenithAccess()
+      .then((ok) => { accessChecked = currentUser?.id ?? uid; return ok; })
+      .finally(() => { accessPromise = null; });
+  }
+  return accessPromise;
+}
+
+async function checkZenithAccess() {
+  try {
+    await api.get('/zenith/settings');
+    return true;
+  } catch (error) {
+    if (!(error instanceof ApiError) || error.status !== 403) throw error;
+  }
+  // 403: la app no está activada (o no está concedida). Se intenta activar.
+  await api.post('/applications/zenith/activation');
+  await api.get('/zenith/settings');
+  return true;
+}
+
+let refreshPromise = null;
+
+/** Pregunta al backend quién hay en sesión. Las llamadas simultáneas comparten petición. */
+export function refreshApiSession() {
+  if (!refreshPromise) refreshPromise = doRefresh().finally(() => { refreshPromise = null; });
+  return refreshPromise;
+}
+
+async function doRefresh() {
+  try {
+    const res = await api.get('/auth/me');
+    const user = toSessionUser(res?.user);
+    emit(user);
+    return user;
+  } catch (error) {
+    if (error instanceof ApiError && error.status === 401) {
+      emit(null);
+      return null;
+    }
+    // Backend caído: sin sesión, pero se informa al llamador.
+    emit(null);
+    throw error;
+  }
+}
+
+export async function loginWithPassword(email, password) {
+  await ensureCsrfCookie({ force: true });
+  const res = await api.post('/auth/login', { email, password });
+  const user = toSessionUser(res?.user);
+  emit(user);
+  return user;
+}
+
+/** Google es un flujo de redirección (no hay popup): se navega al backend. */
+export function googleRedirectUrl() {
+  return `${API_BASE}${API_PREFIX}/auth/google/redirect`;
+}
+
+export function startGoogleLogin() {
+  globalThis.location.assign(googleRedirectUrl());
+}
+
+export async function logoutApi() {
+  try {
+    await api.post('/auth/logout');
+  } finally {
+    accessChecked = null;
+    emit(null);
+  }
+}
+
+if (typeof window !== 'undefined') {
+  window.addEventListener('zenith:api-unauthenticated', () => {
+    if (currentUser) emit(null);
+  });
+}

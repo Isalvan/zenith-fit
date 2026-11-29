@@ -3,8 +3,10 @@ import { Plus, ChevronLeft, Dumbbell, Focus, ArrowUpDown, NotebookPen, GripVerti
 import { Reorder, useDragControls } from 'framer-motion';
 import { EXERCISES as STATIC_EXERCISES } from '../db/exercises';
 import { getExerciseDisplayName } from '../db/exerciseVisuals';
-import { db, auth } from '../firebase';
-import { collection, serverTimestamp, doc, setDoc, updateDoc, onSnapshot, query, where } from 'firebase/firestore';
+import { authSession } from '../data/session';
+import { subscribeSettings } from '../data/repos/settings';
+import { subscribeCustomExercises, createCustomExerciseWithRef } from '../data/repos/customExercises';
+import { updateRoutineWrite } from '../data/repos/routines';
 import { useWorkouts } from '../context/WorkoutsContext';
 import { newWorkoutId, resolveSessionDate, saveNewWorkout, saveWorkoutEdit, settleOrQueue, saveWorkoutDraft, clearWorkoutDraft } from '../utils/workoutPersistence';
 import { captureWorkoutBase, workoutConflictMessage } from '../utils/workoutMerge3';
@@ -134,9 +136,9 @@ const WorkoutLogger = ({ onBack, editData = null, config = null }) => {
     restPushEnabled, enabled: !isEditingRoutine, ready: isRestored && restPushReady
   });
   useEffect(() => {
-    if (!auth.currentUser || isEditingRoutine) return;
-    return onSnapshot(doc(db, 'user_settings', auth.currentUser.uid), snap => {
-      setRestPushEnabled(snap.exists() && snap.data().restPushEnabled === true);
+    if (!authSession.currentUser || isEditingRoutine) return;
+    return subscribeSettings(authSession.currentUser.uid, data => {
+      setRestPushEnabled(data?.restPushEnabled === true);
       setRestPushReady(true);
     }, () => console.warn('No se pudo leer el ajuste de descanso.'));
   }, [isEditingRoutine]);
@@ -161,18 +163,10 @@ const WorkoutLogger = ({ onBack, editData = null, config = null }) => {
   }, [actualEditData, isEditingRoutine, routineData]);
 
   useEffect(() => {
-    if (!auth.currentUser) return;
+    if (!authSession.currentUser) return;
 
-    // Fetch Custom Exercises
-    const qCustom = query(collection(db, 'custom_exercises'), where('userId', '==', auth.currentUser.uid));
-    const unsubCustom = onSnapshot(qCustom, (snap) => {
-        setCustomExercises(snap.docs.map(customDoc => {
-            const data = customDoc.data();
-            return { ...data, docId: customDoc.id, exerciseId: data.exerciseId || data.id || customDoc.id };
-        }));
-    }, (err) => console.error(err));
-
-    return unsubCustom;
+    // Ejercicios propios
+    return subscribeCustomExercises(authSession.currentUser.uid, setCustomExercises, (err) => console.error(err));
   }, []);
 
   // Referencias de la mejor serie: salen del historial compartido, del más reciente al más antiguo
@@ -448,11 +442,13 @@ const WorkoutLogger = ({ onBack, editData = null, config = null }) => {
       .some(e => getExerciseGroupingKey(e) === candidateKey);
     if (alreadyExists) return toast("Ya existe un ejercicio con ese nombre", 'warning');
     const customExerciseId = `custom-${Date.now()}`;
-    const exercise = { ...candidate, ...(restConfig ? { rest: restConfig } : {}), exerciseId: customExerciseId, id: customExerciseId, userId: auth.currentUser.uid };
+    const exercise = { ...candidate, ...(restConfig ? { rest: restConfig } : {}), exerciseId: customExerciseId, id: customExerciseId, userId: authSession.currentUser.uid };
     try {
-        const createdDoc = doc(collection(db, 'custom_exercises'));
-        await settleOrQueue(setDoc(createdDoc, exercise));
-        setCustomExercises(prev => [...prev, { ...exercise, docId: createdDoc.id }]);
+        const created = createCustomExerciseWithRef(authSession.currentUser.uid, exercise);
+        // Con la API, el id lo asigna el backend; con Firestore, el documento ya tiene id antes de escribir.
+        const result = await settleOrQueue(created.write);
+        const ids = created.ref ? { docId: created.docId } : { docId: result.docId, exerciseId: result.exerciseId, id: result.exerciseId };
+        setCustomExercises(prev => [...prev, { ...exercise, ...ids }]);
         setIsCreatingExercise(false);
         setNewEx({ name: '', muscle: 'PECHO', type: 'MANCUERNA', restInputs: {} });
         toast("Ejercicio creado", 'success');
@@ -733,7 +729,7 @@ const WorkoutLogger = ({ onBack, editData = null, config = null }) => {
   };
 
   const saveWorkout = async () => {
-    if (!auth.currentUser || exercises.length === 0 || isSaving) return;
+    if (!authSession.currentUser || exercises.length === 0 || isSaving) return;
 
     // Validar drops parciales
     for (let i = 0; i < exercises.length; i++) {
@@ -763,7 +759,7 @@ const WorkoutLogger = ({ onBack, editData = null, config = null }) => {
     const activeEffortScale = localStorage.getItem('zenith_effort_scale') || 'RPE';
 
     const dataToSave = {
-      userId: auth.currentUser.uid,
+      userId: authSession.currentUser.uid,
       ...(!isEditingRoutine ? routineOrigin : {}),
       name: isEditingRoutine ? routineData.name : displayDate,
       startTime: isEditingRoutine ? null : (startTime || null),
@@ -819,7 +815,11 @@ const WorkoutLogger = ({ onBack, editData = null, config = null }) => {
       if (isEditingRoutine) {
           // La rutina solo guarda sus campos (las reglas rechazan los de una sesión) y su descanso por tipo
           const { userId, name, exercises: routineExercises } = dataToSave;
-          result = await settleOrQueue(updateDoc(doc(db, 'routines', routineData.id), { userId, name, exercises: routineExercises, rest: routineRest, updatedAt: serverTimestamp() }));
+          result = await settleOrQueue(updateRoutineWrite(userId, routineData.id, { name, exercises: routineExercises, rest: routineRest }));
+          if (result && typeof result === 'object') {
+            result.warnings?.forEach(w => toast(w, 'warning'));
+            result = 'synced';
+          }
       } else if (actualEditData?.id) {
           result = await saveWorkoutEdit({
               id: actualEditData.id, userId: dataToSave.userId, data: dataToSave,

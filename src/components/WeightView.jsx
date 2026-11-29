@@ -11,9 +11,9 @@ import {
     LineChart as LineChartIcon,
     BarChart3,
 } from 'lucide-react';
-import { doc, onSnapshot, setDoc } from 'firebase/firestore';
 import { toDateId } from '../utils/dateUtils';
-import { db, auth } from '../firebase';
+import { authSession } from '../data/session';
+import { subscribeSettings, mergeSettings } from '../data/repos/settings';
 import { Card } from './ui/Card';
 import { Button } from './ui/Button';
 import { Badge } from './ui/Badge';
@@ -309,13 +309,12 @@ const TargetWeightRow = ({ value }) => {
     const isEditing = draft !== null;
 
     const save = async () => {
-        if (!auth.currentUser) return;
+        if (!authSession.currentUser) return;
         const parsed = parseFloat(String(draft).replace(',', '.'));
         try {
-            await setDoc(
-                doc(db, 'user_settings', auth.currentUser.uid),
-                { targetWeight: isNaN(parsed) || parsed <= 0 ? null : parsed, updatedAt: new Date() },
-                { merge: true }
+            await mergeSettings(
+                authSession.currentUser.uid,
+                { targetWeight: isNaN(parsed) || parsed <= 0 ? null : parsed, updatedAt: new Date() }
             );
             setDraft(null);
         } catch (err) {
@@ -377,11 +376,9 @@ const WeightView = () => {
     const [legacyWeight, setLegacyWeight] = useState(null);
 
     useEffect(() => {
-        if (!auth.currentUser) return;
-        const ref = doc(db, 'user_settings', auth.currentUser.uid);
-        const unsub = onSnapshot(ref, (snap) => {
-            if (!snap.exists()) return;
-            const data = snap.data();
+        if (!authSession.currentUser) return;
+        const unsub = subscribeSettings(authSession.currentUser.uid, (data) => {
+            if (!data) return;
             const t = parseFloat(data.targetWeight);
             setTargetWeight(isNaN(t) || t <= 0 ? null : t);
             const legacy = parseFloat(data.weight);

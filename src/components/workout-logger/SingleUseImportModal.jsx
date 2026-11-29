@@ -2,8 +2,11 @@ import React, { useState } from 'react';
 import { sheetMotion } from '../ui/motionPresets';
 import { motion, AnimatePresence } from 'framer-motion';
 import { X, UploadCloud, FileJson, Copy, Zap, Dumbbell, Sparkles } from 'lucide-react';
-import { db, auth } from '../../firebase';
-import { collection, query, where, getDocs, addDoc } from 'firebase/firestore';
+import { db } from '../../firebase';
+import { authSession } from '../../data/session';
+import { isApiMode } from '../../data/source';
+import { listCustomExercises } from '../../data/repos/customExercises';
+import { collection, addDoc } from 'firebase/firestore';
 import { EXERCISES as STATIC_EXERCISES } from '../../db/exercises';
 import { Card } from '../ui/Card';
 import { Button } from '../ui/Button';
@@ -113,13 +116,8 @@ const SingleUseImportModal = ({ isOpen, onClose, onStartSingleUseWorkout }) => {
 
       // Register any missing custom exercises in Firestore custom_exercises
       const customIdByName = new Map();
-      if (auth.currentUser) {
-        const qCustom = query(collection(db, 'custom_exercises'), where('userId', '==', auth.currentUser.uid));
-        const snap = await getDocs(qCustom);
-        const customEx = snap.docs.map(d => {
-          const data = d.data();
-          return { ...data, docId: d.id, exerciseId: data.exerciseId || data.id || d.id };
-        });
+      if (authSession.currentUser) {
+        const customEx = await listCustomExercises(authSession.currentUser.uid);
 
         const knownExerciseKeys = new Set();
         Object.values(STATIC_EXERCISES).flat().forEach(ex => {
@@ -147,11 +145,12 @@ const SingleUseImportModal = ({ isOpen, onClose, onStartSingleUseWorkout }) => {
               name: normName,
               muscle: resolved.muscle || ex.muscle || 'OTROS',
               type: resolved.type || ex.type || 'FUERZA',
-              userId: auth.currentUser.uid,
+              userId: authSession.currentUser.uid,
               exerciseId: customExerciseId,
               id: customExerciseId
             };
-            await addDoc(collection(db, 'custom_exercises'), newExData);
+            // Con la API, el guardado del entreno crea los ejercicios que falten.
+            if (!isApiMode()) await addDoc(collection(db, 'custom_exercises'), newExData);
             knownExerciseKeys.add(normName);
             knownExerciseKeys.add(customExerciseId);
             customIdByName.set(normalizeExerciseString(normName), customExerciseId);

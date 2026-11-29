@@ -1,6 +1,6 @@
 ﻿import { useState, useEffect, useMemo } from 'react';
-import { db, auth } from '../firebase';
-import { onSnapshot, doc } from 'firebase/firestore';
+import { authSession } from '../data/session';
+import { subscribeSettings } from '../data/repos/settings';
 import { useWorkouts } from '../context/WorkoutsContext';
 import { calculateCanonicalStreak } from '../utils/streakCalculator';
 import { toMadridDateId, startOfWeekMondayId, addDaysToDateId, nextMadridMidnight } from '../utils/dateUtils';
@@ -11,18 +11,16 @@ const EMPTY_PROTECTIONS = [];
 
 export const useDashboardMetrics = (protections = EMPTY_PROTECTIONS) => {
     const { workouts, loading } = useWorkouts();
-    const uid = auth.currentUser?.uid;
+    const uid = authSession.currentUser?.uid;
     const [settings, setSettings] = useState({ uid: null, target: 4 });
     const [day, setDay] = useState(0);
     const target = settings.uid === uid ? settings.target : 4;
 
     useEffect(() => {
         if (!uid) return;
-        const settingsRef = doc(db, 'user_settings', uid);
-        let weeklyTarget = 4;
-        return onSnapshot(settingsRef, (settingsSnap) => {
-            if (settingsSnap.exists()) {
-                const data = settingsSnap.data();
+        return subscribeSettings(uid, (data) => {
+            let weeklyTarget = 4;
+            if (data) {
                 if (data.availableDays && Array.isArray(data.availableDays) && data.availableDays.length > 0) {
                     weeklyTarget = data.availableDays.length;
                 } else if (data.weeklyTarget) {

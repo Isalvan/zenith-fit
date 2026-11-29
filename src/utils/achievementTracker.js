@@ -2,6 +2,12 @@ import { collection, doc, getDoc, getDocs, query, setDoc, where } from 'firebase
 import { db } from '../firebase';
 import { evaluateAchievements, getUnseenLevels, mergeSeen } from './achievements/engine';
 import { celebrateAchievements } from './achievements/celebrations';
+import { isApiMode } from '../data/source';
+import { listBodyWeight } from '../data/repos/bodyWeight';
+import { listProtections } from '../data/repos/streakProtections';
+import { getPlan } from '../data/repos/plan';
+import { loadApiWorkouts } from '../data/repos/workouts';
+import { readExtra, writeExtras } from '../data/repos/localExtras';
 
 // Única persistencia de logros: el nivel ya enseñado de cada uno. Nunca contadores.
 const seenRef = (uid) => doc(db, 'users', uid, 'stats', 'achievements');
@@ -17,7 +23,22 @@ const readList = async (ref, label) => {
 };
 
 // Datos de logros que no son entrenos: pesajes, protecciones y plan semanal con sus versiones
+// Con la API: el plan no tiene historial de versiones todavía.
+async function loadApiAchievementExtras(uid) {
+  const safe = (promise, label, fallback) => promise.catch((err) => {
+    console.warn(`Logros: no se pudo leer ${label}`, err);
+    return fallback;
+  });
+  const [weightLogs, protections, weeklyPlan] = await Promise.all([
+    safe(listBodyWeight(uid), 'peso', []),
+    safe(listProtections(uid), 'justificantes', []),
+    safe(getPlan(uid), 'plan', null),
+  ]);
+  return { weightLogs, protections, weeklyPlan, planVersions: [] };
+}
+
 export async function loadAchievementExtras(uid) {
+  if (isApiMode()) return loadApiAchievementExtras(uid);
   const planRef = doc(db, 'weekly_plans', uid);
   const [weightLogs, protections, planVersions, weeklyPlan] = await Promise.all([
     readList(collection(db, 'weight_logs', uid, 'entries'), 'weight_logs'),
@@ -33,15 +54,23 @@ export async function loadAchievementExtras(uid) {
 
 // Lee el mapa de vistos; `initialized` es false si aún no existe (documento antiguo o vacío)
 export async function loadSeenLevels(uid) {
+  if (isApiMode()) {
+    const seen = readExtra('achievementsSeen', null);
+    return seen && typeof seen === 'object' ? { seen, initialized: true } : { seen: {}, initialized: false };
+  }
   const snap = await getDoc(seenRef(uid));
   const seen = snap.exists() ? snap.data()?.seen : null;
   return seen && typeof seen === 'object' ? { seen, initialized: true } : { seen: {}, initialized: false };
 }
 
 // Sobrescribe el documento entero: así desaparecen los contadores del tracker antiguo
-export const saveSeenLevels = (uid, seen) => setDoc(seenRef(uid), { seen });
+// Con la API, lo ya visto se queda en el dispositivo (el backend no guarda este dato).
+export const saveSeenLevels = (uid, seen) => (isApiMode()
+  ? Promise.resolve(writeExtras({ achievementsSeen: seen }))
+  : setDoc(seenRef(uid), { seen }));
 
 const loadWorkouts = async (uid) => {
+  if (isApiMode()) return loadApiWorkouts();
   const snap = await getDocs(query(collection(db, 'workouts'), where('userId', '==', uid)));
   return snap.docs.map((d) => ({ id: d.id, ...d.data() }));
 };

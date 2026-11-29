@@ -1,7 +1,12 @@
 import React, { useState, useEffect, useMemo } from 'react';
 import { toSentenceCase } from '../utils/formatText';
-import { collection, query, where, limit, onSnapshot, addDoc, deleteDoc, doc, updateDoc, getDocs, runTransaction, serverTimestamp } from 'firebase/firestore';
-import { db, auth } from '../firebase';
+import { collection, addDoc } from 'firebase/firestore';
+import { db } from '../firebase';
+import { authSession } from '../data/session';
+import { isApiMode } from '../data/source';
+import { listCustomExercises } from '../data/repos/customExercises';
+import { subscribeRoutines, createRoutine as createRoutineDoc, updateRoutine as updateRoutineDoc, deleteRoutine as deleteRoutineDoc } from '../data/repos/routines';
+import { subscribePlan, activateDuePendingPlan, savePlan, discardPendingPlan as discardPendingPlanDoc, subscribeTemplates, createTemplate, deleteTemplate as deleteTemplateDoc } from '../data/repos/plan';
 import { Card } from './ui/Card';
 import { Button } from './ui/Button';
 import { Badge } from './ui/Badge';
@@ -11,7 +16,7 @@ import { EXERCISES as STATIC_EXERCISES } from '../db/exercises';
 import { useToast } from './ui/Toast';
 import { useConfirm } from './ui/ConfirmDialog';
 import { normalizeWeeklyPlan, getCurrentCycleWeek } from '../utils/routineUtils';
-import { BASELINE_MONDAY, baselineWeeklyPlan, currentWeeklyPlan, decideWeeklyPlanChange, pendingPlanNotice } from '../utils/weeklyPlanVersions';
+import { currentWeeklyPlan, pendingPlanNotice } from '../utils/weeklyPlanVersions';
 import { toMadridDateId } from '../utils/dateUtils';
 import { resolveExercise, canonicalizeExerciseSnapshot, deduplicateCustomExercises, normalizeExerciseString } from '../utils/exerciseResolution';
 import { validateAndSanitizeRoutinesList, sanitizeString } from '../utils/sanitizer';
@@ -103,12 +108,7 @@ const JsonImportExportModal = ({ isOpen, onClose, routines, onImport, onReplaceE
 
   const handleDictionary = async () => {
     try {
-      const qCustom = query(collection(db, 'custom_exercises'), where('userId', '==', auth.currentUser.uid));
-      const snap = await getDocs(qCustom);
-      const customEx = snap.docs.map(d => {
-        const data = d.data();
-        return { ...data, docId: d.id, exerciseId: data.exerciseId || data.id || d.id };
-      });
+      const customEx = await listCustomExercises(authSession.currentUser.uid);
 
       const staticExList = Object.values(STATIC_EXERCISES).flat().map(ex => ({
         exerciseId: ex.exerciseId,
@@ -257,33 +257,22 @@ export const WeeklyPlanner = ({ routines }) => {
   const [customWeeksVal, setCustomWeeksVal] = useState('');
 
   useEffect(() => {
-    if (!auth.currentUser) return;
-    
-    // Fetch active plan
-    const unsubPlan = onSnapshot(doc(db, 'weekly_plans', auth.currentUser.uid), (snapshot) => {
-      if (snapshot.exists()) {
-        const data = snapshot.data();
-        const due = data.pendingPlan?.effectiveFrom <= toMadridDateId(new Date());
-        setActivePlan(currentWeeklyPlan(data));
-        setPendingPlan(due ? null : data.pendingPlan || null);
-        setPlanData(due ? currentWeeklyPlan(data) : normalizeWeeklyPlan(data.pendingPlan?.plan || data));
-        if (due) {
-          runTransaction(db, async transaction => {
-            const fresh = await transaction.get(snapshot.ref);
-            const value = fresh.data();
-            if (value?.pendingPlan?.effectiveFrom <= toMadridDateId(new Date())) {
-              transaction.set(snapshot.ref, { ...currentWeeklyPlan(value), updatedAt: serverTimestamp() });
-            }
-          }).catch(() => toast('Error al activar los cambios pendientes', 'error'));
-        }
+    if (!authSession.currentUser) return;
+    const uid = authSession.currentUser.uid;
+
+    // Plan vigente (y, con Firestore, el pendiente)
+    const unsubPlan = subscribePlan(uid, (data) => {
+      if (!data) return;
+      const due = data.pendingPlan?.effectiveFrom <= toMadridDateId(new Date());
+      setActivePlan(currentWeeklyPlan(data));
+      setPendingPlan(due ? null : data.pendingPlan || null);
+      setPlanData(due ? currentWeeklyPlan(data) : normalizeWeeklyPlan(data.pendingPlan?.plan || data));
+      if (due) {
+        activateDuePendingPlan(uid).catch(() => toast('Error al activar los cambios pendientes', 'error'));
       }
     });
 
-    // Fetch templates
-    const qTemplates = query(collection(db, 'weekly_templates'), where('userId', '==', auth.currentUser.uid));
-    const unsubTemplates = onSnapshot(qTemplates, (snap) => {
-      setTemplates(snap.docs.map(d => ({ id: d.id, ...d.data() })));
-    });
+    const unsubTemplates = subscribeTemplates(uid, setTemplates);
 
     return () => { unsubPlan(); unsubTemplates(); };
   }, [toast]);
@@ -291,24 +280,9 @@ export const WeeklyPlanner = ({ routines }) => {
   const activeWeekIndex = getCurrentCycleWeek(activePlan, new Date());
 
   const savePlanToFirestore = async (newPlan) => {
-    if (!auth.currentUser) return false;
-    const planRef = doc(db, 'weekly_plans', auth.currentUser.uid);
+    if (!authSession.currentUser) return false;
     try {
-      await runTransaction(db, async transaction => {
-        const snapshot = await transaction.get(planRef);
-        const baselineRef = doc(planRef, 'versions', BASELINE_MONDAY);
-        const baseline = await transaction.get(baselineRef);
-        const history = baseline.exists() ? null : await getDocs(query(collection(planRef, 'versions'), limit(1)));
-        const data = snapshot.data();
-        const decision = decideWeeklyPlanChange(data, newPlan);
-        if (!baseline.exists() && history.empty) transaction.set(baselineRef, { ...baselineWeeklyPlan(data), createdAt: serverTimestamp() });
-        const oldPending = data?.pendingPlan;
-        if (oldPending && oldPending.effectiveFrom > toMadridDateId(new Date()) && oldPending.effectiveFrom !== decision.effectiveFrom) {
-          transaction.delete(doc(planRef, 'versions', oldPending.effectiveFrom));
-        }
-        transaction.set(planRef, { ...decision.document, updatedAt: serverTimestamp() });
-        transaction.set(doc(planRef, 'versions', decision.effectiveFrom), { ...decision.plan, createdAt: serverTimestamp() });
-      });
+      await savePlan(authSession.currentUser.uid, newPlan);
       return true;
     } catch (err) {
       console.error("Error saving weekly plan:", err);
@@ -381,12 +355,10 @@ export const WeeklyPlanner = ({ routines }) => {
   const saveAsTemplate = async () => {
     if (!newTemplateName.trim()) return;
     try {
-      await addDoc(collection(db, 'weekly_templates'), {
-        userId: auth.currentUser.uid,
+      await createTemplate(authSession.currentUser.uid, {
         name: newTemplateName,
         weeksCount: planData.weeksCount,
-        weeks: planData.weeks,
-        createdAt: new Date()
+        weeks: planData.weeks
       });
       setNewTemplateName('');
       setIsSavingTemplate(false);
@@ -398,7 +370,7 @@ export const WeeklyPlanner = ({ routines }) => {
   };
 
   const activateTemplate = async (template) => {
-    if (!auth.currentUser) return;
+    if (!authSession.currentUser) return;
     const ok = await confirm({
       title: `¿Activar plantilla "${template.name}"?`,
       message: 'Esto reemplazará tu planificación actual.',
@@ -439,20 +411,13 @@ export const WeeklyPlanner = ({ routines }) => {
       tone: 'danger',
     });
     if (ok) {
-      await deleteDoc(doc(db, 'weekly_templates', id));
+      await deleteTemplateDoc(id);
     }
   };
 
   const discardPendingPlan = async () => {
     try {
-      const ref = doc(db, 'weekly_plans', auth.currentUser.uid);
-      await runTransaction(db, async transaction => {
-        const snapshot = await transaction.get(ref);
-        const data = snapshot.data();
-        if (!data?.pendingPlan || data.pendingPlan.effectiveFrom <= toMadridDateId(new Date())) return;
-        transaction.delete(doc(ref, 'versions', data.pendingPlan.effectiveFrom));
-        transaction.set(ref, { ...normalizeWeeklyPlan(data), updatedAt: serverTimestamp() });
-      });
+      await discardPendingPlanDoc(authSession.currentUser.uid);
     } catch {
       toast('Error al descartar los cambios', 'error');
     }
@@ -778,19 +743,14 @@ const RoutinesView = ({ onStartRoutine, onEditRoutine }) => {
   const durations = useMemo(() => buildRoutineDurations(routines, workouts), [routines, workouts]);
 
   useEffect(() => {
-    if (!auth.currentUser) return;
-    
-    const q = query(
-      collection(db, 'routines'),
-      where('userId', '==', auth.currentUser.uid)
-    );
-    
-    const unsubscribe = onSnapshot(q, (snapshot) => {
-      setRoutines(snapshot.docs.map(d => ({ id: d.id, ...d.data() })));
+    if (!authSession.currentUser) return;
+    return subscribeRoutines(authSession.currentUser.uid, (list) => {
+      setRoutines(list);
+      setLoading(false);
+    }, (err) => {
+      console.error(err);
       setLoading(false);
     });
-
-    return () => unsubscribe();
   }, []);
 
   const createRoutine = async () => {
@@ -798,33 +758,27 @@ const RoutinesView = ({ onStartRoutine, onEditRoutine }) => {
     if (!cleanName) return;
     
     try {
-      const docRef = await addDoc(collection(db, 'routines'), {
-        userId: auth.currentUser.uid,
+      const { id } = await createRoutineDoc(authSession.currentUser.uid, {
         name: cleanName,
         exercises: [],
         createdAt: new Date()
       });
       setNewRoutineName('');
       setIsCreating(false);
-      onEditRoutine({ id: docRef.id, name: cleanName, exercises: [] });
+      onEditRoutine({ id, name: cleanName, exercises: [] });
     } catch (error) {
       console.error("Error creating routine:", error);
     }
   };
 
   const importRoutinesFromJson = async (rawParsedRoutines) => {
-    if (!auth.currentUser) return;
+    if (!authSession.currentUser) return;
     
     try {
       const parsedRoutines = validateAndSanitizeRoutinesList(rawParsedRoutines);
 
       // 1. Fetch current custom exercises
-      const qCustom = query(collection(db, 'custom_exercises'), where('userId', '==', auth.currentUser.uid));
-      const snap = await getDocs(qCustom);
-      const customEx = snap.docs.map(d => {
-        const data = d.data();
-        return { ...data, docId: d.id, exerciseId: data.exerciseId || data.id || d.id };
-      });
+      const customEx = await listCustomExercises(authSession.currentUser.uid);
 
       // 2. Build a Set of all known exercises (both base and custom)
       const knownExerciseKeys = new Set();
@@ -857,11 +811,11 @@ const RoutinesView = ({ onStartRoutine, onEditRoutine }) => {
               name: normName,
               muscle: resolved.muscle || ex.muscle || 'OTROS',
               type: resolved.type || ex.type || 'FUERZA',
-              userId: auth.currentUser.uid,
+              userId: authSession.currentUser.uid,
               exerciseId: customExerciseId,
               id: customExerciseId
             };
-            await addDoc(collection(db, 'custom_exercises'), newExData);
+            if (!isApiMode()) await addDoc(collection(db, 'custom_exercises'), newExData);
             knownExerciseKeys.add(normName);
             knownExerciseKeys.add(customExerciseId);
             customIdByName.set(normalizeExerciseString(normName), customExerciseId);
@@ -901,12 +855,12 @@ const RoutinesView = ({ onStartRoutine, onEditRoutine }) => {
           };
         });
 
-        await addDoc(collection(db, 'routines'), {
-          userId: auth.currentUser.uid,
+        const { warnings } = await createRoutineDoc(authSession.currentUser.uid, {
           name: r.name,
           exercises: processedExercises,
           createdAt: new Date()
         });
+        warnings.forEach((w) => toast(w, 'warning'));
       }
       toast("Rutinas y ejercicios nuevos importados con éxito.", 'success');
     } catch (err) {
@@ -918,7 +872,7 @@ const RoutinesView = ({ onStartRoutine, onEditRoutine }) => {
   const [replaceTargetId, setReplaceTargetId] = useState(null);
 
   const replaceRoutineExercisesFromJson = async (targetRoutineId, parsedData) => {
-    if (!auth.currentUser || !targetRoutineId) return;
+    if (!authSession.currentUser || !targetRoutineId) return;
 
     try {
       let rawExercises = [];
@@ -938,12 +892,7 @@ const RoutinesView = ({ onStartRoutine, onEditRoutine }) => {
       }
 
       // 1. Fetch current custom exercises
-      const qCustom = query(collection(db, 'custom_exercises'), where('userId', '==', auth.currentUser.uid));
-      const snap = await getDocs(qCustom);
-      const customEx = snap.docs.map(d => {
-        const data = d.data();
-        return { ...data, docId: d.id, exerciseId: data.exerciseId || data.id || d.id };
-      });
+      const customEx = await listCustomExercises(authSession.currentUser.uid);
 
       const knownExerciseKeys = new Set();
       Object.values(STATIC_EXERCISES).flat().forEach(ex => {
@@ -972,11 +921,11 @@ const RoutinesView = ({ onStartRoutine, onEditRoutine }) => {
             name: normName,
             muscle: resolved.muscle || ex.muscle || 'OTROS',
             type: resolved.type || ex.type || 'FUERZA',
-            userId: auth.currentUser.uid,
+            userId: authSession.currentUser.uid,
             exerciseId: customExerciseId,
             id: customExerciseId
           };
-          await addDoc(collection(db, 'custom_exercises'), newExData);
+          if (!isApiMode()) await addDoc(collection(db, 'custom_exercises'), newExData);
           knownExerciseKeys.add(normName);
           knownExerciseKeys.add(customExerciseId);
           customIdByName.set(normalizeExerciseString(normName), customExerciseId);
@@ -1013,9 +962,10 @@ const RoutinesView = ({ onStartRoutine, onEditRoutine }) => {
       });
 
       // 4. Update ONLY exercises on the target routine
-      await updateDoc(doc(db, 'routines', targetRoutineId), {
+      const { warnings } = await updateRoutineDoc(authSession.currentUser.uid, targetRoutineId, {
         exercises: processedExercises
       });
+      warnings.forEach((w) => toast(w, 'warning'));
 
       const targetRoutine = routines.find(r => r.id === targetRoutineId);
       toast(`Ejercicios de "${targetRoutine?.name || 'Rutina'}" reemplazados con éxito.`, 'success');
@@ -1033,7 +983,7 @@ const RoutinesView = ({ onStartRoutine, onEditRoutine }) => {
       tone: 'danger',
     });
     if (ok) {
-        await deleteDoc(doc(db, 'routines', id));
+        await deleteRoutineDoc(id);
     }
   };
 

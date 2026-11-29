@@ -1,6 +1,18 @@
 import { signOut } from 'firebase/auth';
 import { terminate, clearIndexedDbPersistence } from 'firebase/firestore';
 import { auth, db } from '../firebase';
+import { DATA_SOURCE_KEY, isApiMode } from '../data/source';
+import { logoutApi } from '../data/api/session';
+
+// Borra el almacenamiento local pero conserva la fuente de datos elegida.
+function clearLocalStorageKeepingSource() {
+  let source = null;
+  try { source = localStorage.getItem(DATA_SOURCE_KEY); } catch { /* Ignorar */ }
+  localStorage.clear();
+  if (source) {
+    try { localStorage.setItem(DATA_SOURCE_KEY, source); } catch { /* Ignorar */ }
+  }
+}
 
 const AUTH_CHANNEL_NAME = 'zenith_auth_channel';
 
@@ -25,7 +37,7 @@ export function setupLogoutListener(onLogoutCallback) {
         console.warn('Error terminando Firestore en pestaña secundaria:', err);
       }
       try {
-        localStorage.clear();
+        clearLocalStorageKeepingSource();
         sessionStorage.clear();
       } catch {
         // Ignorar
@@ -78,16 +90,17 @@ export async function logoutAndClearData({ forceWipe = false } = {}) {
     console.warn('Error enviando señal broadcast de logout:', err);
   }
 
-  // 2. Cerrar sesión en Firebase Auth
+  // 2. Cerrar sesión (Firebase Auth o aether-backend)
   try {
-    await signOut(auth);
+    if (isApiMode()) await logoutApi();
+    else await signOut(auth);
   } catch (err) {
-    console.warn('Error al ejecutar signOut(auth):', err);
+    console.warn('Error al cerrar la sesión:', err);
   }
 
   // 3. Borrar localStorage y sessionStorage (borra drafts, presets, etc.)
   try {
-    localStorage.clear();
+    clearLocalStorageKeepingSource();
     sessionStorage.clear();
   } catch (err) {
     console.warn('Error al borrar almacenamiento local:', err);

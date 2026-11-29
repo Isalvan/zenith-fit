@@ -6,7 +6,7 @@ const headers = ['notes', 'startTime', 'endTime'];
 export function captureWorkoutBase(workout) {
   // La copia también debe sobrevivir a la serialización de la cola local.
   return JSON.parse(JSON.stringify(Object.fromEntries(
-    ['exercises', ...headers, 'updatedAt'].filter(key => workout[key] !== undefined).map(key => [key, workout[key]])
+    ['exercises', ...headers, 'updatedAt', 'version'].filter(key => workout[key] !== undefined).map(key => [key, workout[key]])
   )));
 }
 

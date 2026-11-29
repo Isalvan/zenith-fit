@@ -1,7 +1,8 @@
 import React, { useState, useEffect, useMemo, lazy, Suspense } from 'react';
 import { Flame, Play, Trophy, ChevronRight, Dumbbell, Activity, UploadCloud, ShieldCheck, Check, Clock, ArrowLeftRight, Gauge } from 'lucide-react';
-import { collection, doc, getDoc, getDocs, query, where } from 'firebase/firestore';
-import { db, auth } from '../firebase';
+import { authSession } from '../data/session';
+import { getPlan } from '../data/repos/plan';
+import { listRoutines } from '../data/repos/routines';
 import { useDashboardMetrics } from '../hooks/useDashboardMetrics';
 import { useStreakProtections } from '../hooks/useStreakProtections';
 import { getAssignedRoutineIdForDate } from '../utils/routineUtils';
@@ -339,18 +340,12 @@ const Dashboard = ({ onNavigate, onViewChange, isActive = true }) => {
         if (!isActive) return;
         let cancelled = false;
         const fetchPlanAndRoutines = async () => {
-            const uid = auth.currentUser?.uid;
+            const uid = authSession.currentUser?.uid;
             if (!uid) return;
             try {
-                const [planSnap, routinesSnap] = await Promise.all([
-                    getDoc(doc(db, 'weekly_plans', uid)),
-                    getDocs(query(collection(db, 'routines'), where('userId', '==', uid)))
-                ]);
+                const [plan, routines] = await Promise.all([getPlan(uid), listRoutines(uid)]);
                 if (cancelled) return;
-                setPlanData({
-                    plan: planSnap.exists() ? planSnap.data() : null,
-                    routines: (routinesSnap?.docs || []).map((d) => ({ id: d.id, ...d.data() }))
-                });
+                setPlanData({ plan, routines: routines || [] });
             } catch (err) {
                 console.error("Error fetching today's routine:", err);
             }
@@ -379,7 +374,7 @@ const Dashboard = ({ onNavigate, onViewChange, isActive = true }) => {
 
     if (loading && metrics.effectiveSetsWeek === 0) return null;
 
-    const userName = auth.currentUser?.displayName?.split(' ')[0] || 'atleta';
+    const userName = authSession.currentUser?.displayName?.split(' ')[0] || 'atleta';
 
     return (
         <>
