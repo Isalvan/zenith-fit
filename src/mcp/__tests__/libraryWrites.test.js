@@ -3,6 +3,7 @@ import { ZenithMcpService, ZENITH_MCP_TOOLS } from '../zenithMcpCore.js';
 import { FirestoreRestClient, nativeToFirestoreValue } from '../firestoreRest.js';
 import { requiredScopeForTool } from '../tokenUtils.js';
 import { buildMergedWorkoutData, resolveSetConflict } from '../../utils/mergeHelpers.js';
+import { toMadridDateId } from '../../utils/dateUtils.js';
 
 const auth = { userId: 'u1', scopes: ['read', 'write'] };
 const now = '2026-01-02T10:00:00.000Z';
@@ -180,7 +181,7 @@ describe('biblioteca, planificación y fusión MCP', () => {
   });
   it('aplica plantilla y legado, reinicia ciclo y conserva copia del plan reemplazado', async () => {
     const result = await call('apply_weekly_template', { templateId: 't1', expectedUpdatedAt: now, expectedTemplateUpdatedAt: now });
-    expect(result.structured.plan).toMatchObject({ manualActiveWeek: null, startDate: new Date().toISOString().slice(0, 10), weeks });
+    expect(result.structured.plan).toMatchObject({ manualActiveWeek: null, startDate: toMadridDateId(new Date()), weeks });
     expect(result.structured.previousPlan).toMatchObject(plan);
     db.put('weekly_templates/legacy', { userId: 'u1', name: 'Vieja', plan: { 1: 'r1' } });
     const legacy = await call('apply_weekly_template', { templateId: 'legacy' });

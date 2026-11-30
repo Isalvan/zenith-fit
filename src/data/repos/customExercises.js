@@ -1,7 +1,6 @@
 /**
  * Ejercicios propios (custom_exercises ↔ /zenith/exercises?scope=custom).
- * El descanso por tipo de serie (rest) no existe en la API: con la fuente API se
- * guarda en el dispositivo, por id de ejercicio.
+ * El descanso por tipo de serie (rest) viaja con el ejercicio en las dos fuentes.
  */
 import { addDoc, collection, deleteDoc, doc, getDocs, onSnapshot, query, setDoc, where } from 'firebase/firestore';
 import { db } from '../../firebase';
@@ -17,17 +16,19 @@ const fromDoc = (customDoc) => {
   return { ...data, docId: customDoc.id, exerciseId: data.exerciseId || data.id || customDoc.id };
 };
 
-const restMap = () => readExtra('exerciseRest', {}) || {};
-const withRest = (list) => {
-  const rests = restMap();
-  return list.map((ex) => (rests[ex.docId] ? { ...ex, rest: rests[ex.docId] } : ex));
-};
-const saveRest = (id, rest) => {
-  const rests = { ...restMap() };
-  if (rest && Object.keys(rest).length) rests[id] = rest;
-  else delete rests[id];
-  writeExtras({ exerciseRest: rests });
-};
+// Versiones anteriores guardaban el descanso en el dispositivo: se sube una vez al backend.
+const LEGACY_REST_KEY = 'exerciseRest';
+async function migrateLegacyRest(list) {
+  const legacy = readExtra(LEGACY_REST_KEY, null);
+  if (!legacy || typeof legacy !== 'object' || !Object.keys(legacy).length) return list;
+  writeExtras({ [LEGACY_REST_KEY]: null });
+  const pending = list.filter((ex) => legacy[ex.docId] && !ex.rest);
+  await Promise.all(pending.map((ex) => api.patch(`/zenith/exercises/${ex.docId}`, { rest: legacy[ex.docId] }).catch(() => null)));
+  if (!pending.length) return list;
+  await loadCatalog({ force: true });
+  return apiList();
+}
+const withRest = (list) => migrateLegacyRest(list);
 
 export function subscribeCustomExercises(uid, onData, onError) {
   if (isApiMode()) return subscribeResource('exercises', async () => withRest(await apiList()), onData, onError);
@@ -48,7 +49,6 @@ export async function listCustomExercises(uid) {
 export async function createCustomExercise(uid, data) {
   if (isApiMode()) {
     const created = await apiCreate(data);
-    if (data.rest) saveRest(created.id, data.rest);
     return { docId: created.id, exerciseId: created.id };
   }
   const ref = await addDoc(collection(db, 'custom_exercises'), { ...data, userId: uid });
@@ -66,7 +66,6 @@ export async function updateCustomExercise(uid, docId, data) {
   if (isApiMode()) {
     const body = exerciseToApi(data);
     await api.patch(`/zenith/exercises/${docId}`, body);
-    if ('rest' in data) saveRest(docId, data.rest);
     await loadCatalog({ force: true });
     invalidate('exercises');
     return;
@@ -78,7 +77,6 @@ export async function deleteCustomExercise(docId) {
   if (isApiMode()) {
     // Si está en una rutina, el backend lo archiva en vez de borrarlo.
     await api.delete(`/zenith/exercises/${docId}`);
-    saveRest(docId, null);
     await loadCatalog({ force: true });
     invalidate('exercises');
     return;

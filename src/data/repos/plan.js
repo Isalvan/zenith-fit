@@ -105,6 +105,12 @@ async function loadApiTemplates() {
   return (res?.data || []).map(templateFromApi);
 }
 
+export async function listTemplates(uid) {
+  if (isApiMode()) return loadApiTemplates();
+  const snap = await getDocs(query(collection(db, 'weekly_templates'), where('userId', '==', uid)));
+  return snap.docs.map((d) => ({ id: d.id, ...d.data() }));
+}
+
 export function subscribeTemplates(uid, onData, onError) {
   if (isApiMode()) return subscribeResource(['plan_templates', 'routines'], loadApiTemplates, onData, onError);
   const q = query(collection(db, 'weekly_templates'), where('userId', '==', uid));

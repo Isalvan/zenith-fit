@@ -45,13 +45,15 @@ export function exerciseFromApi(exercise) {
     type: codeToEquipment(exercise.equipment_code),
     isSystem: !!exercise.is_system,
     isActive: exercise.is_active !== false,
+    ...(restFromApi(exercise.rest) ? { rest: restFromApi(exercise.rest) } : {}),
   };
 }
 
-export const exerciseToApi = ({ name, muscle, type }) => ({
-  name: String(name || '').trim().slice(0, 100),
-  muscle_code: muscleToCode(muscle),
-  equipment_code: equipmentToCode(type),
+export const exerciseToApi = (data) => ({
+  name: String(data.name || '').trim().slice(0, 100),
+  muscle_code: muscleToCode(data.muscle),
+  equipment_code: equipmentToCode(data.type),
+  ...('rest' in data ? { rest: restToApi(data.rest) } : {}),
 });
 
 /* ─── Números ──────────────────────────────────────────────────────── */

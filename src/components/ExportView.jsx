@@ -23,6 +23,7 @@ import { useToast } from './ui/Toast';
 import { getCanonicalDisplayName, resolveExercise } from '../utils/exerciseResolution';
 import { getTimeZone } from '../utils/pushSubscription';
 import { BACKUP_COLLECTIONS, buildBackup, parseBackup, selectNewBackupDocuments } from '../utils/backupJson';
+import { exportApiRecords, existingApiIds, importApiDocuments } from '../data/apiBackup';
 import { useConfirm } from './ui/ConfirmDialog';
 
 const ExportView = () => {
@@ -44,11 +45,22 @@ const ExportView = () => {
   const [customExercises, setCustomExercises] = useState([]);
   const [backupBusy, setBackupBusy] = useState(false);
 
+  const saveBackupFile = (backup) => {
+    const blob = new Blob([JSON.stringify(backup, null, 2)], { type: 'application/json;charset=utf-8' });
+    const url = URL.createObjectURL(blob);
+    const anchor = document.createElement('a'); anchor.href = url; anchor.download = `zenithfit_backup_${new Date().toISOString().slice(0, 10)}.json`; anchor.click(); URL.revokeObjectURL(url);
+  };
+
   const downloadBackup = async () => {
     if (!authSession.currentUser) return;
     setBackupBusy(true);
     try {
       const uid = authSession.currentUser.uid;
+      if (isApiMode()) {
+        saveBackupFile(buildBackup(await exportApiRecords(uid)));
+        toast('Copia JSON descargada.', 'success');
+        return;
+      }
       const queries = await Promise.all([
         ...['workouts', 'routines', 'weekly_templates', 'custom_exercises', 'streak_protections'].map(name => getDocs(query(collection(db, name), where('userId', '==', uid)))),
         getDoc(doc(db, 'weekly_plans', uid)),
@@ -58,9 +70,7 @@ const ExportView = () => {
       const records = Object.fromEntries(names.map((name, i) => [name, queries[i].docs.map(d => ({ id: d.id, ...d.data() }))]));
       records.weekly_plans = queries[5].exists() ? [{ id: queries[5].id, ...queries[5].data() }] : [];
       records.weight_logs = queries[6].docs.map(d => ({ id: d.id, ...d.data() }));
-      const blob = new Blob([JSON.stringify(buildBackup(records), null, 2)], { type: 'application/json;charset=utf-8' });
-      const url = URL.createObjectURL(blob);
-      const anchor = document.createElement('a'); anchor.href = url; anchor.download = `zenithfit_backup_${new Date().toISOString().slice(0, 10)}.json`; anchor.click(); URL.revokeObjectURL(url);
+      saveBackupFile(buildBackup(records));
       toast('Copia JSON descargada.', 'success');
     } catch (error) { console.error(error); toast('No se pudo exportar la copia.', 'error'); }
     finally { setBackupBusy(false); }
@@ -72,6 +82,18 @@ const ExportView = () => {
     setBackupBusy(true);
     try {
       const parsed = parseBackup(await file.text(), authSession.currentUser.uid);
+      if (isApiMode()) {
+        const uid = authSession.currentUser.uid;
+        const existing = await existingApiIds(uid, parsed);
+        const totals = BACKUP_COLLECTIONS.map(name => `${name}: ${parsed[name].filter(x => !existing[name].has(x.id)).length} nuevos, ${existing[name].size} existentes`).join('\n');
+        const newDocuments = selectNewBackupDocuments(parsed, existing);
+        const count = BACKUP_COLLECTIONS.reduce((sum, name) => sum + newDocuments[name].length, 0);
+        const accepted = await confirm({ title: 'Importar copia JSON', message: `${totals}\n\nSe añadirán ${count} documentos sin sobrescribir los existentes.`, confirmLabel: 'Importar' });
+        if (!accepted) return;
+        const added = await importApiDocuments(uid, newDocuments, [...existing.routines]);
+        toast(`Importación completada: ${added} documentos añadidos.`, 'success');
+        return;
+      }
       const existing = {};
       for (const name of BACKUP_COLLECTIONS) {
         const refs = name === 'weight_logs' ? collection(db, 'weight_logs', authSession.currentUser.uid, 'entries') : name === 'weekly_plans' ? null : collection(db, name);
@@ -203,15 +225,11 @@ const ExportView = () => {
 
       <section className="mb-6 rounded-2xl border border-line bg-surface p-4">
         <h2 className="font-semibold text-white">Copia de seguridad</h2>
-        {isApiMode() ? (
-          <p className="mt-1 text-sm text-ink-2">Con la fuente de datos del backend, las copias se hacen en aether-backend (copias de PostgreSQL). La copia JSON de esta pantalla es la de Firebase.</p>
-        ) : (<>
         <p className="mt-1 text-sm text-ink-2">Exporta o restaura tus datos en formato JSON.</p>
         <div className="mt-3 flex flex-wrap gap-3">
           <button type="button" disabled={backupBusy} onClick={downloadBackup} className="rounded-xl bg-accent px-4 py-2 text-sm font-semibold text-black disabled:opacity-50">Exportar copia JSON</button>
           <label className="cursor-pointer rounded-xl bg-surface-2 px-4 py-2 text-sm font-semibold text-white">Importar copia JSON<input className="sr-only" type="file" accept="application/json,.json" disabled={backupBusy} onChange={importBackup} /></label>
         </div>
-        </>)}
       </section>
 
       <div className="flex bg-surface-2 p-1.5 rounded-2xl mb-8 md:mb-12 max-w-lg mx-auto md:mx-0">
