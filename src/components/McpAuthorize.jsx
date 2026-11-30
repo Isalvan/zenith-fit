@@ -5,6 +5,9 @@ import { db, auth } from '../firebase';
 import { Card } from './ui/Card';
 import { Button } from './ui/Button';
 import { safeCompletionUrl } from '../utils/mcpConsent';
+import { isApiMode } from '../data/source';
+import { authSession } from '../data/session';
+import { api, apiErrorMessage } from '../data/api/client';
 
 const REQUEST_ID = /^zfr_[0-9a-f]{32}$/;
 
@@ -16,20 +19,35 @@ const hostOf = (value) => {
   }
 };
 
+/** Parámetros de /oauth/authorize que el backend reenvía tal cual a esta pantalla. */
+const oauthParams = () => Object.fromEntries(new URLSearchParams(window.location.search));
+
 /**
- * Pantalla de consentimiento OAuth del MCP (ruta /mcp-authorize?request=zfr_…).
+ * Pantalla de consentimiento OAuth del MCP (ruta /mcp-authorize?request=zfr_…; con la API,
+ * la query de /oauth/authorize del backend).
  * Lee la solicitud creada por el Worker, la aprueba o deniega con el SDK (firestore.rules
  * verifican que eres tú) y devuelve el navegador al Worker para que emita el código.
  */
 const McpAuthorize = ({ onNavigate = (url) => window.location.assign(url) }) => {
+  const apiMode = isApiMode();
   const requestId = new URLSearchParams(window.location.search).get('request') || '';
   const [request, setRequest] = useState(null);
-  const [error, setError] = useState(REQUEST_ID.test(requestId) ? '' : 'El enlace de autorización no es válido.');
+  const [error, setError] = useState(apiMode || REQUEST_ID.test(requestId) ? '' : 'El enlace de autorización no es válido.');
   const [allowWrite, setAllowWrite] = useState(false);
   const [busy, setBusy] = useState(false);
 
   useEffect(() => {
-    if (!REQUEST_ID.test(requestId)) return;
+    if (!apiMode) return;
+    api.post('/account/mcp-oauth/preview', { params: oauthParams() })
+      .then((res) => {
+        const data = res?.data || {};
+        setRequest({ clientName: data.client_name, redirectHost: data.redirect_host, scopes: (data.scopes || []).map((scope) => scope.split(':').pop()) });
+      })
+      .catch((err) => setError(apiErrorMessage(err, 'Esta solicitud no es válida o ha caducado. Vuelve a conectar desde la aplicación que la pidió.')));
+  }, [apiMode]);
+
+  useEffect(() => {
+    if (apiMode || !REQUEST_ID.test(requestId)) return;
     getDoc(doc(db, 'mcp_oauth_requests', requestId))
       .then((snap) => {
         if (!snap.exists()) {
@@ -48,13 +66,26 @@ const McpAuthorize = ({ onNavigate = (url) => window.location.assign(url) }) => 
         setRequest(data);
       })
       .catch(() => setError('No se pudo cargar la solicitud. Puede que haya caducado (10 minutos).'));
-  }, [requestId]);
+  }, [apiMode, requestId]);
 
   const decide = async (decision) => {
     if (!request || busy) return;
     setBusy(true);
+    const wantsWrite = decision === 'approve' && allowWrite && request.scopes?.includes('write');
+    if (apiMode) {
+      try {
+        const res = await api.post('/account/mcp-oauth/decision', { params: oauthParams(), approve: decision === 'approve', write: wantsWrite });
+        onNavigate(res.data.redirect_to);
+      } catch (err) {
+        // Un error OAuth con dirección de retorno se devuelve al cliente, como hace el Worker.
+        const back = err?.body?.redirect_to;
+        if (back) { onNavigate(back); return; }
+        setBusy(false);
+        setError(apiErrorMessage(err, 'No se pudo guardar tu respuesta. La solicitud puede haber caducado; vuelve a intentarlo desde la aplicación.'));
+      }
+      return;
+    }
     try {
-      const wantsWrite = decision === 'approve' && allowWrite && request.scopes?.includes('write');
       await updateDoc(doc(db, 'mcp_oauth_requests', requestId), {
         decision,
         approvedBy: decision === 'approve' ? auth.currentUser.uid : null,
@@ -91,9 +122,9 @@ const McpAuthorize = ({ onNavigate = (url) => window.location.assign(url) }) => 
                 <span className="text-accent">{request.clientName || 'Una aplicación'}</span> quiere acceder a tu cuenta
               </p>
               <p className="text-xs text-ink-2 flex items-center gap-1">
-                <ExternalLink size={12} /> Después volverás a <strong className="text-white/80">{hostOf(request.redirectUri)}</strong>
+                <ExternalLink size={12} /> Después volverás a <strong className="text-white/80">{request.redirectHost || hostOf(request.redirectUri)}</strong>
               </p>
-              <p className="text-xs text-ink-2">Sesión: {auth.currentUser?.email}</p>
+              <p className="text-xs text-ink-2">Sesión: {(apiMode ? authSession.currentUser : auth.currentUser)?.email}</p>
             </div>
 
             <ul className="space-y-3">

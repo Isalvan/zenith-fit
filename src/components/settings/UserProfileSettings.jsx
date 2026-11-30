@@ -60,14 +60,19 @@ const UserProfileSettings = ({
     if (!authSession.currentUser) return;
     if (isApiMode()) {
       try {
-        // Tokens personales de aether-backend para /mcp/zenith (el backend no tiene apps OAuth).
+        // Tokens personales de aether-backend para /mcp/zenith.
         const res = await api.get('/account/mcp-tokens');
         setActiveTokens((res?.data || []).filter(t => t.application === 'zenith').map(t => ({
           id: t.id, tokenId: t.name, scopes: t.write ? [MCP_SCOPES.READ, MCP_SCOPES.WRITE] : [MCP_SCOPES.READ],
           createdAt: t.created_at ? new Date(t.created_at) : null, expiresAt: t.expires_at ? new Date(t.expires_at) : null,
           lastUsedAt: t.last_used_at ? new Date(t.last_used_at) : null,
         })));
-        setConnectedApps([]);
+        // Apps conectadas por OAuth (ChatGPT). Sin ese módulo en el backend, la lista queda vacía.
+        const connections = await api.get('/account/mcp-connections', { application: 'zenith' }).catch(() => null);
+        setConnectedApps((connections?.data || []).map(c => ({
+          id: c.id, clientName: c.client_name, scopes: c.write ? [MCP_SCOPES.READ, MCP_SCOPES.WRITE] : [MCP_SCOPES.READ],
+          createdAt: c.created_at ? new Date(c.created_at) : null, lastUsedAt: c.last_used_at ? new Date(c.last_used_at) : null,
+        })));
       } catch (err) {
         console.warn('Error fetching active MCP tokens:', err);
       } finally {
@@ -251,7 +256,8 @@ const UserProfileSettings = ({
     });
     if (!ok) return;
     try {
-      await updateDoc(doc(db, 'mcp_oauth_grants', grantId), { revokedAt: serverTimestamp() });
+      if (isApiMode()) await api.delete(`/account/mcp-connections/${grantId}`);
+      else await updateDoc(doc(db, 'mcp_oauth_grants', grantId), { revokedAt: serverTimestamp() });
       toast('Aplicación desconectada.', 'success');
       await fetchActiveTokens();
     } catch (err) {
@@ -283,18 +289,10 @@ const UserProfileSettings = ({
         </div>
 
         <div className="space-y-4">
-          {isApiMode() ? (
-          <div className="p-4 rounded-2xl bg-accent/[0.04] border border-accent/20 space-y-2">
-            <p className="text-xs font-semibold text-accent">Claude, ChatGPT y otros clientes MCP</p>
-            <p className="text-xs text-white/60 leading-relaxed">
-              Añade un servidor MCP con la URL <code>{mcpServerUrl()}</code> y la cabecera <code>Authorization: Bearer &lt;token&gt;</code> con un token generado aquí.
-            </p>
-          </div>
-          ) : (<>
           <div className="p-4 rounded-2xl bg-accent/[0.04] border border-accent/20 space-y-2">
             <p className="text-xs font-semibold text-accent">ChatGPT y otros clientes MCP (recomendado)</p>
             <p className="text-xs text-white/60 leading-relaxed">
-              En ChatGPT añade un conector MCP con la URL de tu servidor (<code>https://zenith-mcp.&lt;tu-subdominio&gt;.workers.dev/mcp</code>) y autenticación <strong>OAuth</strong>.
+              En ChatGPT añade un conector MCP con la URL de tu servidor ({isApiMode() ? <code>{mcpServerUrl()}</code> : <code>https://zenith-mcp.&lt;tu-subdominio&gt;.workers.dev/mcp</code>}) y autenticación <strong>OAuth</strong>.
               ChatGPT abrirá ZenithFit para que inicies sesión y elijas los permisos. No tienes que copiar ninguna clave.
             </p>
           </div>
@@ -325,10 +323,11 @@ const UserProfileSettings = ({
             ))}
           </div>
 
-          </>)}
 
           <p className="text-xs text-ink-2 pt-4 leading-relaxed">
-            <strong className="text-white/70">Tokens personales</strong> (solo para clientes locales como el adaptador <code>zenith-mcp</code>): la clave nunca se guarda en texto claro; solo su hash SHA-256.
+            <strong className="text-white/70">Tokens personales</strong> {isApiMode()
+              ? <>(clientes que no usan OAuth, como Claude Code: cabecera <code>Authorization: Bearer &lt;token&gt;</code> contra <code>{mcpServerUrl()}</code>)</>
+              : <>(solo para clientes locales como el adaptador <code>zenith-mcp</code>)</>}: la clave nunca se guarda en texto claro; solo su hash SHA-256.
           </p>
 
           <div className="p-4 rounded-2xl bg-surface border border-line space-y-3">

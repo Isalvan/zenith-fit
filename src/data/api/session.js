@@ -75,6 +75,7 @@ async function doRefresh() {
   try {
     const res = await api.get('/auth/me');
     const user = toSessionUser(res?.user);
+    if (user && resumeAfterLogin()) return user;
     emit(user);
     return user;
   } catch (error) {
@@ -101,8 +102,32 @@ export function googleRedirectUrl() {
   return `${API_BASE}${API_PREFIX}/auth/google/redirect`;
 }
 
+const RETURN_KEY = 'zenith.returnAfterLogin';
+
+// Google vuelve siempre a la misma URL: la pantalla de consentimiento del MCP perdería su query.
 export function startGoogleLogin() {
+  try {
+    if (globalThis.location?.pathname === '/mcp-authorize') globalThis.sessionStorage?.setItem(RETURN_KEY, globalThis.location.href);
+  } catch { /* Sin almacenamiento */ }
   globalThis.location.assign(googleRedirectUrl());
+}
+
+/** Tras entrar con Google, vuelve a la pantalla que lo pidió (solo del mismo origen). Devuelve si navega. */
+export function resumeAfterLogin() {
+  let target = null;
+  try {
+    target = globalThis.sessionStorage?.getItem(RETURN_KEY);
+    globalThis.sessionStorage?.removeItem(RETURN_KEY);
+  } catch { return false; }
+  if (!target) return false;
+  try {
+    const url = new URL(target);
+    if (url.origin !== globalThis.location.origin || url.pathname !== '/mcp-authorize' || url.href === globalThis.location.href) return false;
+    globalThis.location.replace(url.href);
+    return true;
+  } catch {
+    return false;
+  }
 }
 
 export async function logoutApi() {
