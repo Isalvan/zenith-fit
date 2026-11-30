@@ -1,6 +1,6 @@
 import {
-  collection, doc, documentId, getDocsFromServer, query, runTransaction,
-  serverTimestamp, setDoc, Timestamp, waitForPendingWrites, where,
+  collection, doc, documentId, getDocsFromServer, limit, orderBy, query, runTransaction,
+  serverTimestamp, setDoc, startAt, Timestamp, waitForPendingWrites, where,
 } from 'firebase/firestore';
 import { db } from '../firebase';
 import { mergeWorkout3, sameWorkoutVersion } from './workoutMerge3';
@@ -262,13 +262,15 @@ async function recover({ userId, deps }) {
         else summary.retried++;
         continue;
       }
-      // Una lectura directa de un ID inexistente no puede verificar el dueño.
+      // Busca por dueño y usa el ID como cursor: la lectura directa falla si aún no existe.
       const existing = await api.getDocsFromServer(query(
         collection(api.db, 'workouts'),
         where('userId', '==', userId),
-        where(documentId(), '==', backup.id),
+        orderBy(documentId()),
+        startAt(backup.id),
+        limit(1),
       ));
-      if (!existing.empty) {
+      if (existing.docs[0]?.id === backup.id) {
         api.storage.removeItem(key);
         api.storage.removeItem(UNSYNCABLE_PREFIX + backup.id);
         summary.confirmed++;

@@ -13,6 +13,7 @@ import {
     query,
     serverTimestamp,
     setDoc,
+    startAt,
     updateDoc,
     where
 } from 'firebase/firestore';
@@ -369,14 +370,18 @@ describeWithEmulator('firestore.rules strict schema validation', () => {
             updatedAt: serverTimestamp()
         };
 
-        it('allows recovery to check a missing workout using its owner and document ID', async () => {
+        it('allows an owner to check an absent workout using its ID as a cursor', async () => {
             const database = ownerDb();
             const checkWorkout = query(
                 collection(database, 'workouts'),
                 where('userId', '==', ownerId),
-                where(documentId(), '==', 'w1')
+                orderBy(documentId()),
+                startAt('w1'),
+                limit(1)
             );
             expect((await assertSucceeds(getDocs(checkWorkout))).empty).toBe(true);
+            await assertSucceeds(setDoc(workoutRef(database, 'w2'), { ...validWorkout, id: 'w2' }));
+            expect((await assertSucceeds(getDocs(checkWorkout))).docs.map(snapshot => snapshot.id)).toEqual(['w2']);
             await assertSucceeds(setDoc(workoutRef(database), validWorkout));
             expect((await assertSucceeds(getDocs(checkWorkout))).docs.map(snapshot => snapshot.id)).toEqual(['w1']);
         });

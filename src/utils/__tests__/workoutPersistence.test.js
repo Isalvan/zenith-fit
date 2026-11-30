@@ -15,6 +15,9 @@ vi.mock('firebase/firestore', () => ({
   documentId: vi.fn(() => '__name__'),
   query: vi.fn((ref, ...filters) => ({ ref, filters })),
   where: vi.fn((field, operator, value) => ({ field, operator, value })),
+  orderBy: vi.fn(field => ({ orderBy: field })),
+  startAt: vi.fn(id => ({ startAt: id })),
+  limit: vi.fn(count => ({ limit: count })),
   getDocsFromServer: vi.fn(),
   runTransaction: vi.fn(),
 }));
@@ -42,7 +45,7 @@ beforeEach(() => {
   localStorage.clear();
   setDoc.mockResolvedValue(undefined);
   waitForPendingWrites.mockResolvedValue(undefined);
-  getDocsFromServer.mockResolvedValue({ empty: true });
+  getDocsFromServer.mockResolvedValue({ docs: [] });
 });
 
 describe('edición transaccional', () => {
@@ -198,12 +201,15 @@ describe('persistencia sin pérdida', () => {
     const data = { ...options.data, exercises: [{ name: 'Press', sets: [{ reps: 8, weight: 40 }] }] };
     localStorage.setItem(archive, JSON.stringify({ ...options, data, dateMs: 1000, attempts: MAX_RECOVERY_ATTEMPTS }));
     localStorage.setItem(other, JSON.stringify({ id: 'other-id', userId: 'other-user' }));
+    getDocsFromServer.mockResolvedValueOnce({ docs: [{ id: 'subsequent-id' }] });
     expect(await retryArchivedWorkouts(options.userId)).toEqual({ ...emptySummary, retried: 1 });
     expect(getDocsFromServer).toHaveBeenCalledWith({
       ref: { name: 'workouts' },
       filters: [
         { field: 'userId', operator: '==', value: options.userId },
-        { field: '__name__', operator: '==', value: options.id },
+        { orderBy: '__name__' },
+        { startAt: options.id },
+        { limit: 1 },
       ],
     });
     expect(setDoc).toHaveBeenCalledExactlyOnceWith(
@@ -245,7 +251,7 @@ describe('persistencia sin pérdida', () => {
   });
   it('confirma documentos existentes sin reescribir', async () => {
     backup();
-    getDocsFromServer.mockResolvedValue({ empty: false });
+    getDocsFromServer.mockResolvedValue({ docs: [{ id: options.id }] });
     expect(await recoverPendingWorkouts({ userId: 'user-1' })).toEqual({ ...emptySummary, confirmed: 1 });
     expect(setDoc).not.toHaveBeenCalled();
   });
