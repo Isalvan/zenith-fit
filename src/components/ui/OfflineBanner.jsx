@@ -1,6 +1,6 @@
 import { useState, useEffect, useRef } from 'react';
 import { useWorkouts } from '../../context/WorkoutsContext';
-import { getPendingWorkoutIds, PERSISTENCE_EVENT, UNSYNCABLE_PREFIX, synchronizeWorkouts } from '../../utils/workoutPersistence';
+import { getPendingWorkoutIds, PERSISTENCE_EVENT, UNSYNCABLE_PREFIX, retryArchivedWorkouts, synchronizeWorkouts } from '../../utils/workoutPersistence';
 import { useToast } from './Toast';
 
 export function OfflineBanner({ userId }) {
@@ -59,8 +59,9 @@ export function OfflineBanner({ userId }) {
   const sync = async () => {
     setSyncing(true);
     try {
-      const result = await synchronizeWorkouts(userId);
+      const result = unsyncable ? await retryArchivedWorkouts(userId) : await synchronizeWorkouts(userId);
       if (result.unsyncable) toast(`${result.unsyncable} entrenos no sincronizables. Conservamos una copia en este dispositivo.`, 'error');
+      else if (unsyncable && !result.pending && (result.confirmed || result.retried)) toast('Copia local sincronizada.', 'success');
     } catch {
       toast('No se pudo completar la sincronización. Conservamos las copias pendientes.', 'warning');
     } finally {
@@ -75,12 +76,12 @@ export function OfflineBanner({ userId }) {
       {isOffline ? <span>Sin conexión · Datos guardados en este dispositivo</span>
         : showRestored && !pendingCount && !hasPendingWrites && !unsyncable ? <span>Conexión restablecida · Datos sincronizados con la nube</span>
           : <span>{unsyncable ? `${unsyncable} entrenos no sincronizables · Copias conservadas en este dispositivo` : 'Conexión disponible · Sincronización pendiente'}</span>}
-      {(pendingCount > 0 || hasPendingWrites) && <>
-        <span>{pendingCount || 1} {pendingCount > 1 ? 'entrenos pendientes' : 'entreno pendiente'}</span>
+      {(pendingCount > 0 || hasPendingWrites) &&
+        <span>{pendingCount || 1} {pendingCount > 1 ? 'entrenos pendientes' : 'entreno pendiente'}</span>}
+      {(pendingCount > 0 || hasPendingWrites || unsyncable > 0) &&
         <button type="button" className="underline disabled:opacity-50" disabled={isOffline || syncing} onClick={sync}>
-          {syncing ? 'Sincronizando…' : 'Sincronizar ahora'}
-        </button>
-      </>}
+          {syncing ? 'Sincronizando…' : unsyncable ? 'Reintentar subida' : 'Sincronizar ahora'}
+        </button>}
     </div>
   );
 }
