@@ -1,8 +1,8 @@
 // @vitest-environment jsdom
 import { beforeEach, afterEach, describe, expect, it, vi } from 'vitest';
-import { setDoc, Timestamp, getDocFromServer, waitForPendingWrites, runTransaction } from 'firebase/firestore';
+import { setDoc, Timestamp, getDocsFromServer, waitForPendingWrites, runTransaction } from 'firebase/firestore';
 import { saveWorkoutEdit } from '../workoutPersistence';
-import { newWorkoutId, UNSYNCABLE_PREFIX, MAX_RECOVERY_ATTEMPTS, SCHEMA_VERSION, PENDING_PREFIX, resolveSessionDate, saveNewWorkout, settleOrQueue, recoverPendingWorkouts, synchronizeWorkouts } from '../workoutPersistence';
+import { newWorkoutId, UNSYNCABLE_PREFIX, MAX_RECOVERY_ATTEMPTS, SCHEMA_VERSION, PENDING_PREFIX, resolveSessionDate, saveNewWorkout, settleOrQueue, recoverPendingWorkouts, retryArchivedWorkouts, synchronizeWorkouts } from '../workoutPersistence';
 
 vi.mock('../../firebase', () => ({ db: {} }));
 vi.mock('firebase/firestore', () => ({
@@ -11,7 +11,14 @@ vi.mock('firebase/firestore', () => ({
   serverTimestamp: vi.fn(() => 'server-sentinel'),
   Timestamp: { fromDate: vi.fn(date => ({ dateMs: date.getTime() })) },
   waitForPendingWrites: vi.fn(),
-  getDocFromServer: vi.fn(),
+  collection: vi.fn((db, name) => ({ name })),
+  documentId: vi.fn(() => '__name__'),
+  query: vi.fn((ref, ...filters) => ({ ref, filters })),
+  where: vi.fn((field, operator, value) => ({ field, operator, value })),
+  orderBy: vi.fn(field => ({ orderBy: field })),
+  startAt: vi.fn(id => ({ startAt: id })),
+  limit: vi.fn(count => ({ limit: count })),
+  getDocsFromServer: vi.fn(),
   runTransaction: vi.fn(),
 }));
 
@@ -38,7 +45,7 @@ beforeEach(() => {
   localStorage.clear();
   setDoc.mockResolvedValue(undefined);
   waitForPendingWrites.mockResolvedValue(undefined);
-  getDocFromServer.mockResolvedValue({ exists: () => false });
+  getDocsFromServer.mockResolvedValue({ docs: [] });
 });
 
 describe('edición transaccional', () => {
@@ -83,7 +90,7 @@ describe('edición transaccional', () => {
     const tx = transaction({ ...base, updatedAt: { seconds: 2 }, exercises: [{ name: 'Press', sets: [{ weight: 10, reps: 10 }, { weight: 30, reps: 10 }, { weight: 40, reps: 10 }] }] });
     expect(await recoverPendingWorkouts({ userId: 'user-1' })).toMatchObject({ retried: 1 });
     expect(tx.update.mock.calls[0][1].exercises[0].sets.map(s => s.weight)).toEqual([15, 30, 40]);
-    expect(getDocFromServer).not.toHaveBeenCalled();
+    expect(getDocsFromServer).not.toHaveBeenCalled();
     expect(localStorage.getItem(key)).toBeNull();
     vi.restoreAllMocks();
   });
@@ -156,7 +163,7 @@ describe('persistencia sin pérdida', () => {
     expect(await saving).toBe('queued');
     expect(JSON.parse(localStorage.getItem(key))).toMatchObject({ data: options.data, draft, attempts: 0 });
     expect(await recoverPendingWorkouts({ userId: options.userId })).toMatchObject({ pending: 1 });
-    expect(getDocFromServer).not.toHaveBeenCalled();
+    expect(getDocsFromServer).not.toHaveBeenCalled();
     expect(setDoc).toHaveBeenCalledOnce();
     write.resolve();
     await Promise.resolve();
@@ -164,7 +171,7 @@ describe('persistencia sin pérdida', () => {
   it('migra copias y borrador antiguos sin perder el origen de rutina', async () => {
     backup({ data: { ...options.data, routineId: 'r1' } });
     localStorage.setItem(draftKey, JSON.stringify(draft));
-    getDocFromServer.mockRejectedValue({ code: 'unavailable' });
+    getDocsFromServer.mockRejectedValue({ code: 'unavailable' });
     expect(await recoverPendingWorkouts({ userId: 'user-1' })).toEqual({ ...emptySummary, pending: 1 });
     expect(JSON.parse(localStorage.getItem(key))).toMatchObject({ schemaVersion: 1, attempts: 1, data: { routineId: 'r1' }, draft: { schemaVersion: 1 } });
     expect(JSON.parse(localStorage.getItem(draftKey))).toMatchObject({ ...draft, schemaVersion: 1 });
@@ -188,6 +195,41 @@ describe('persistencia sin pérdida', () => {
     await recoverPendingWorkouts({ userId: 'user-1' });
     expect(setDoc).toHaveBeenCalledOnce();
   });
+  it('reintenta la copia archivada del usuario con su ID, fecha y series originales', async () => {
+    const archive = UNSYNCABLE_PREFIX + options.id;
+    const other = UNSYNCABLE_PREFIX + 'other-id';
+    const data = { ...options.data, exercises: [{ name: 'Press', sets: [{ reps: 8, weight: 40 }] }] };
+    localStorage.setItem(archive, JSON.stringify({ ...options, data, dateMs: 1000, attempts: MAX_RECOVERY_ATTEMPTS }));
+    localStorage.setItem(other, JSON.stringify({ id: 'other-id', userId: 'other-user' }));
+    getDocsFromServer.mockResolvedValueOnce({ docs: [{ id: 'subsequent-id' }] });
+    expect(await retryArchivedWorkouts(options.userId)).toEqual({ ...emptySummary, retried: 1 });
+    expect(getDocsFromServer).toHaveBeenCalledWith({
+      ref: { name: 'workouts' },
+      filters: [
+        { field: 'userId', operator: '==', value: options.userId },
+        { orderBy: '__name__' },
+        { startAt: options.id },
+        { limit: 1 },
+      ],
+    });
+    expect(setDoc).toHaveBeenCalledExactlyOnceWith(
+      { collection: 'workouts', id: options.id },
+      { ...data, date: { dateMs: 1000 }, createdAt: 'server-sentinel', updatedAt: 'server-sentinel' },
+    );
+    expect(localStorage.getItem(archive)).toBeNull();
+    expect(localStorage.getItem(key)).toBeNull();
+    expect(localStorage.getItem(other)).not.toBeNull();
+  });
+  it('vuelve a archivar una copia cuando el reintento recibe un error definitivo', async () => {
+    const archive = UNSYNCABLE_PREFIX + options.id;
+    localStorage.setItem(archive, JSON.stringify({ ...options, dateMs: 1000, attempts: MAX_RECOVERY_ATTEMPTS }));
+    setDoc.mockRejectedValueOnce(denied);
+    expect(await retryArchivedWorkouts(options.userId)).toEqual({ ...emptySummary, unsyncable: 1 });
+    expect(JSON.parse(localStorage.getItem(archive))).toMatchObject({
+      id: options.id, data: options.data, dateMs: 1000, attempts: 1, lastError: 'permission-denied',
+    });
+    expect(localStorage.getItem(key)).toBeNull();
+  });
   it('limita los intentos conservando la copia no sincronizable', async () => {
     backup({ attempts: MAX_RECOVERY_ATTEMPTS - 1 });
     setDoc.mockRejectedValue({ code: 'unavailable' });
@@ -209,7 +251,7 @@ describe('persistencia sin pérdida', () => {
   });
   it('confirma documentos existentes sin reescribir', async () => {
     backup();
-    getDocFromServer.mockResolvedValue({ exists: () => true });
+    getDocsFromServer.mockResolvedValue({ docs: [{ id: options.id }] });
     expect(await recoverPendingWorkouts({ userId: 'user-1' })).toEqual({ ...emptySummary, confirmed: 1 });
     expect(setDoc).not.toHaveBeenCalled();
   });
@@ -217,7 +259,7 @@ describe('persistencia sin pérdida', () => {
     backup({ userId: 'otro' });
     localStorage.setItem(PENDING_PREFIX + 'broken', '{');
     expect(await recoverPendingWorkouts({ userId: 'user-1' })).toEqual(emptySummary);
-    expect(getDocFromServer).not.toHaveBeenCalled();
+    expect(getDocsFromServer).not.toHaveBeenCalled();
   });
   it('settleOrQueue propaga errores', async () => {
     await expect(settleOrQueue(Promise.reject(denied))).rejects.toBe(denied);

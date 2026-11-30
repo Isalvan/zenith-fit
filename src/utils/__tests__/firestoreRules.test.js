@@ -5,6 +5,7 @@ import {
     deleteDoc,
     collection,
     doc,
+    documentId,
     getDoc,
     getDocs,
     limit,
@@ -12,7 +13,9 @@ import {
     query,
     serverTimestamp,
     setDoc,
-    updateDoc
+    startAt,
+    updateDoc,
+    where
 } from 'firebase/firestore';
 
 let rulesTesting = null;
@@ -366,6 +369,22 @@ describeWithEmulator('firestore.rules strict schema validation', () => {
             createdAt: serverTimestamp(),
             updatedAt: serverTimestamp()
         };
+
+        it('allows an owner to check an absent workout using its ID as a cursor', async () => {
+            const database = ownerDb();
+            const checkWorkout = query(
+                collection(database, 'workouts'),
+                where('userId', '==', ownerId),
+                orderBy(documentId()),
+                startAt('w1'),
+                limit(1)
+            );
+            expect((await assertSucceeds(getDocs(checkWorkout))).empty).toBe(true);
+            await assertSucceeds(setDoc(workoutRef(database, 'w2'), { ...validWorkout, id: 'w2' }));
+            expect((await assertSucceeds(getDocs(checkWorkout))).docs.map(snapshot => snapshot.id)).toEqual(['w2']);
+            await assertSucceeds(setDoc(workoutRef(database), validWorkout));
+            expect((await assertSucceeds(getDocs(checkWorkout))).docs.map(snapshot => snapshot.id)).toEqual(['w1']);
+        });
 
         it('allows valid workout creation and update', async () => {
             const ref = workoutRef();

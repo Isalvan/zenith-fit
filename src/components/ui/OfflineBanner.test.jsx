@@ -3,13 +3,13 @@ import React from 'react';
 import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-const mocks = vi.hoisted(() => ({ context: {}, toast: vi.fn(), sync: vi.fn() }));
+const mocks = vi.hoisted(() => ({ context: {}, toast: vi.fn(), sync: vi.fn(), retryArchived: vi.fn() }));
 vi.mock('../../context/WorkoutsContext', () => ({ useWorkouts: () => mocks.context }));
 vi.mock('../../firebase', () => ({ db: {} }));
 vi.mock('./Toast', () => ({ useToast: () => mocks.toast }));
-vi.mock('../../utils/workoutPersistence', async original => ({ ...await original(), synchronizeWorkouts: mocks.sync }));
+vi.mock('../../utils/workoutPersistence', async original => ({ ...await original(), synchronizeWorkouts: mocks.sync, retryArchivedWorkouts: mocks.retryArchived }));
 import { OfflineBanner } from './OfflineBanner';
-import { PENDING_PREFIX } from '../../utils/workoutPersistence';
+import { PENDING_PREFIX, UNSYNCABLE_PREFIX } from '../../utils/workoutPersistence';
 
 beforeEach(() => {
   vi.useFakeTimers();
@@ -43,6 +43,21 @@ describe('estado de sincronización', () => {
     render(<OfflineBanner userId="u1" />);
     await act(async () => fireEvent.click(screen.getByText('Sincronizar ahora')));
     expect(mocks.sync).toHaveBeenCalledWith('u1');
+  });
+  it('ofrece reintentar una copia archivada aunque no haya escrituras pendientes', async () => {
+    Object.defineProperty(navigator, 'onLine', { configurable: true, value: true });
+    mocks.context = { pendingWorkoutIds: [], hasPendingWrites: false, syncReady: true };
+    const archive = UNSYNCABLE_PREFIX + 'w1';
+    localStorage.setItem(archive, JSON.stringify({ id: 'w1', userId: 'u1' }));
+    mocks.retryArchived.mockImplementation(async () => {
+      localStorage.removeItem(archive);
+      window.dispatchEvent(new Event('zenith:workout-persistence'));
+      return { retried: 1, pending: 0, unsyncable: 0 };
+    });
+    render(<OfflineBanner userId="u1" />);
+    await act(async () => fireEvent.click(screen.getByRole('button', { name: 'Reintentar subida' })));
+    expect(mocks.retryArchived).toHaveBeenCalledExactlyOnceWith('u1');
+    expect(screen.queryByText(/no sincronizables/)).toBeNull();
   });
   it('no anuncia sincronizado a partir de una lectura de caché', () => {
     mocks.context = { pendingWorkoutIds: [], hasPendingWrites: false, syncReady: false };

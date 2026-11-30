@@ -1,4 +1,7 @@
-import { doc, setDoc, Timestamp, serverTimestamp, waitForPendingWrites, getDocFromServer, runTransaction } from 'firebase/firestore';
+import {
+  collection, doc, documentId, getDocsFromServer, limit, orderBy, query, runTransaction,
+  serverTimestamp, setDoc, startAt, Timestamp, waitForPendingWrites, where,
+} from 'firebase/firestore';
 import { db } from '../firebase';
 import { mergeWorkout3, sameWorkoutVersion } from './workoutMerge3';
 import { getExerciseVolume } from './setMetrics';
@@ -201,6 +204,21 @@ export async function saveNewWorkout({ id, userId, kind, data, sessionDate, draf
   }
 }
 
+function requeueArchivedWorkouts(userId, storage) {
+  for (const id of getPendingWorkoutIds(userId, storage, UNSYNCABLE_PREFIX)) {
+    const key = PENDING_PREFIX + id;
+    if (activeWrites.has(key) || storage.getItem(key)) continue;
+    const archiveKey = UNSYNCABLE_PREFIX + id;
+    const raw = storage.getItem(archiveKey);
+    if (!raw) continue;
+    const backup = JSON.parse(raw);
+    // Antes de quitar el archivo local, garantiza que haya una copia en la cola.
+    storage.setItem(key, JSON.stringify({ ...backup, attempts: 0 }));
+    storage.removeItem(archiveKey);
+  }
+  notifyWorkoutPersistence();
+}
+
 const recoveries = new Map();
 export function recoverPendingWorkouts({ userId, deps = {} }) {
   if (recoveries.has(userId)) return recoveries.get(userId);
@@ -209,8 +227,14 @@ export function recoverPendingWorkouts({ userId, deps = {} }) {
   return recovery;
 }
 
+export async function retryArchivedWorkouts(userId) {
+  await recoveries.get(userId);
+  requeueArchivedWorkouts(userId, localStorage);
+  return recoverPendingWorkouts({ userId });
+}
+
 async function recover({ userId, deps }) {
-  const api = { db, storage: globalThis.localStorage, doc, setDoc, Timestamp, serverTimestamp, getDocFromServer, ...deps };
+  const api = { db, storage: globalThis.localStorage, doc, setDoc, Timestamp, serverTimestamp, getDocsFromServer, ...deps };
   const summary = { confirmed: 0, retried: 0, unsyncable: 0, pending: 0 };
   migrateWorkoutDraft(api.storage);
   const backups = getPendingWorkoutIds(userId, api.storage).map(id => {
@@ -238,13 +262,20 @@ async function recover({ userId, deps }) {
         else summary.retried++;
         continue;
       }
-      const ref = api.doc(api.db, 'workouts', backup.id);
-      const snapshot = await api.getDocFromServer(ref);
-      if (snapshot.exists()) {
+      // Busca por dueño y usa el ID como cursor: la lectura directa falla si aún no existe.
+      const existing = await api.getDocsFromServer(query(
+        collection(api.db, 'workouts'),
+        where('userId', '==', userId),
+        orderBy(documentId()),
+        startAt(backup.id),
+        limit(1),
+      ));
+      if (existing.docs[0]?.id === backup.id) {
         api.storage.removeItem(key);
         api.storage.removeItem(UNSYNCABLE_PREFIX + backup.id);
         summary.confirmed++;
       } else {
+        const ref = api.doc(api.db, 'workouts', backup.id);
         const write = api.setDoc(ref, workoutData(backup, api));
         activeWrites.add(key);
         let queued = false;
