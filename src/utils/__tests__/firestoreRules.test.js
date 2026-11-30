@@ -402,7 +402,7 @@ describeWithEmulator('firestore.rules strict schema validation', () => {
                 }
             }
             await assertFails(updateDoc(ref, { exercises: null }));
-        });
+        }, 30000); // 39 escrituras de 1500 series contra el emulador: supera los 5 s por defecto en la CI
 
         it('rejects workout with unknown fields or invalid types', async () => {
             const ref = workoutRef();
