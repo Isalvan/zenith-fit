@@ -1,6 +1,6 @@
 # Migración de Zenith a aether-backend
 
-Estado a 29/11/2026. Rama de trabajo, sin fusionar: **Firebase sigue siendo la fuente por defecto** y la app publicada no cambia mientras nadie elija la otra fuente.
+Estado a 30/11/2026. Rama de trabajo, sin fusionar: **Firebase sigue siendo la fuente por defecto** y la app publicada no cambia mientras nadie elija la otra fuente.
 
 Guía del backend: `aether-backend/docs/API.md` (sección Zenith) y `aether-backend/docs/zenith/importacion.md`.
 
@@ -13,7 +13,7 @@ Guía del backend: `aether-backend/docs/API.md` (sección Zenith) y `aether-back
 3. Entrar con la cuenta del backend (correo y contraseña, o Google). Si Zenith está concedido pero no activado, la app lo activa sola (`POST /applications/zenith/activation`).
 4. Para ver datos reales hay que importar antes la exportación de Firebase en el backend (guía de importación del backend). Sin importar, la API empieza vacía.
 
-El proxy de Vite sirve `/api`, `/sanctum` y `/broadcasting` desde el mismo origen (`VITE_BACKEND_PROXY_TARGET`, por defecto `http://localhost:8000`), así que no hay CORS. Para otro origen: `VITE_API_BASE_URL`.
+El proxy de Vite sirve `/api`, `/sanctum`, `/broadcasting` y `/mcp/` desde el mismo origen (`VITE_BACKEND_PROXY_TARGET`, por defecto `http://localhost:8000`), así que no hay CORS. Para otro origen: `VITE_API_BASE_URL`.
 
 ## Cómo está hecho
 
@@ -23,7 +23,9 @@ El proxy de Vite sirve `/api`, `/sanctum` y `/broadcasting` desde el mismo orige
 - `src/data/api/mappers.js`: traducción entre la forma de Firestore (la que sigue usando toda la interfaz) y la de la API. Probado en `src/data/__tests__/`.
 - `src/data/api/catalog.js`: catálogo de ejercicios para pasar de los ids de la interfaz (`bench-press`, `custom-…`) al UUID del backend. Los ejercicios propios que no existan en el backend se crean al guardar.
 - `src/data/repos/*`: una función por operación con las dos implementaciones (Firestore, la de antes movida tal cual; y API). Las pantallas solo llaman a estas funciones.
-- `src/data/api/live.js`: sustituto de `onSnapshot`. Cada lector vuelve a pedir su recurso tras una escritura propia, al recuperar el foco y al volver la conexión.
+- `src/data/api/live.js`: sustituto de `onSnapshot`. Cada lector vuelve a pedir su recurso tras una escritura propia, al recuperar el foco, al volver la conexión y con cada aviso de tiempo real.
+- `src/data/api/realtime.js`: canal privado `users.{id}` de Reverb (`laravel-echo` + `pusher-js`, variables `VITE_REVERB_*`). Sin clave, todo sigue funcionando sin websocket.
+- `src/data/apiBackup.js`: copia JSON con la API, en el mismo formato que la de Firebase.
 
 La cola sin conexión de entrenos (`utils/workoutPersistence.js`) se mantiene: con la API, el guardado es `POST /workouts/log` (o `/workouts/cardio`) y la corrección `PUT /workouts/{id}` con su `version`; si otra sesión cambió el entreno, se fusiona con la misma lógica de tres vías que con Firestore.
 
@@ -39,36 +41,37 @@ La cola sin conexión de entrenos (`utils/workoutPersistence.js`) se mantiene: c
 | Rutinas | Listar, crear, editar, borrar, importar desde JSON (los ejercicios que falten se crean). |
 | Plan semanal y plantillas | Leer, cambiar, activar plantilla, guardar y borrar plantillas. |
 | Peso | Pesajes y peso objetivo. |
-| Perfil y ajustes | Perfil, escala de esfuerzo, objetivo semanal, recordatorio diario (ajuste guardado en el backend). |
+| Perfil y ajustes | Perfil, escala de esfuerzo, recordatorio diario y aviso de fin de descanso por push, zona horaria (preferencias de la cuenta). |
 | Biblioteca | Ejercicios propios: crear, editar, borrar (si está en una rutina, el backend lo archiva). |
-| Logros | Se calculan en la app con el catálogo de 36 niveles, como hoy; los del backend (provisionales) no se usan. |
-| Copia JSON, MCP (ChatGPT), avisos push | Siguen siendo solo de Firebase; con la API se muestra un aviso. |
+| Logros | Se calculan en la app con el catálogo de 36 niveles, como hoy, con el historial del plan (`/plan/versions`). Los niveles vistos se guardan en el backend (`/achievements/seen`). |
+| Avisos push | Suscripción, prueba y alarma de fin de descanso por `/zenith/push`. El backend necesita las claves VAPID del Worker (`ZENITH_VAPID_*`) para que los dispositivos ya suscritos sigan valiendo. |
+| Copia JSON | Exportar e importar con el mismo formato que en Firebase. Importar no sobrescribe: los entrenos llevan su id como `client_id` (repetir no duplica) y las rutinas nuevas reciben id del backend, traducido en plan y plantillas. |
+| MCP | Tokens personales de `/account/mcp-tokens` para `/mcp/zenith`. |
 
-## Lo que falta en la API
+## Huecos de la API
 
-Para que el contrato se cambie en un solo sitio, la app no parchea el backend: lo que falta se apunta aquí. Donde se puede, la app se adapta sin perder datos (columna «Mientras tanto»).
+Lo que faltaba se cerró en el backend (PR #75, #78 y #84 de aether-backend) y la app ya usa el formato nativo:
 
-| # | Pantalla | Qué falta | Por qué | Mientras tanto |
-|---|---|---|---|---|
-| 1 | Toda la app (historial, estadísticas, logros) | Listado de entrenos con ejercicios y series (`GET /workouts?include=exercises`) o un listado incremental (`updated_since`), y `updated_at`/`version` en el resumen | La app necesita los entrenos completos. Con solo resúmenes hay que pedir cada detalle: con cientos de entrenos, la primera carga choca con el límite de 120 peticiones por minuto | Se piden los detalles a 80 por minuto y se guardan en caché en el dispositivo (firma del resumen). La primera carga con mucho historial es lenta |
-| 2 | Registro de entreno | Idempotencia en `POST /workouts/log` y `/workouts/cardio` (`client_id` o cabecera `Idempotency-Key`) | Si la respuesta se pierde, la cola sin conexión reintenta y puede duplicar el entreno (con Firestore, el id lo pone el cliente) | Riesgo aceptado: solo pasa si la conexión cae justo tras guardar |
-| 3 | Corregir entreno | `completed_at` en `PUT /workouts/{id}` | Cambiar la hora de fin de un entreno ya guardado no se puede enviar | La hora de fin no cambia al corregir |
-| 4 | Justificantes | Motivo `injury` y campo `zone` | La app los tiene desde octubre (lesión con zona) | Se guarda como `other` con la nota «Lesión (zona): …» y se lee de vuelta como lesión |
-| 5 | Plan semanal | Semana de descarga (`deload`) por semana | Lo usa el plan multisemana desde octubre | No se guarda |
-| 6 | Plan semanal | Cambio diferido (`pending` con `effective_from`) e historial de versiones | Con Firestore, un cambio a mitad de semana entra el lunes siguiente y queda historial (lo usan los logros de constancia con el plan) | El cambio entra al momento; los logros ven solo el plan vigente |
-| 7 | Rutinas | Repeticiones objetivo como rango (`8-10`) | La app admite texto | Se guarda el primer número y se avisa |
-| 8 | Rutinas | Objetivos por descenso en series descendentes (peso, repeticiones) | La API solo guarda el número de descensos | Se pierden los objetivos de cada descenso |
-| 9 | Rutinas | Más de 4 alternativas por hueco | La app admite hasta 10 | Se guardan las 4 primeras y se avisa |
-| 10 | Biblioteca | Descanso por tipo de serie del ejercicio propio | Lo usa el temporizador si la rutina no define el suyo | Se guarda en el dispositivo |
-| 11 | Logros | Niveles ya vistos (para no celebrar dos veces) | Hoy está en `users/{uid}/stats/achievements.seen` | Se guarda en el dispositivo |
-| 12 | Logros | Catálogo definitivo | Los 6 logros del backend son provisionales; la app tiene 36 niveles | La app los sigue calculando ella |
-| 13 | Ajustes | Aviso de fin de descanso, suscripciones Web Push y envío de pruebas | Hoy van por el Worker con el token de Firebase | No disponible con la API; el recordatorio diario se guarda como `internal_reminders_enabled` |
-| 14 | Ajustes | Conexión MCP (ChatGPT) | Hoy son tokens y OAuth en Firestore | Por migrar a `/account/mcp-tokens` y `/mcp/zenith` del backend |
-| 15 | Ajustes | Copia JSON (exportar e importar) | Es de Firestore | Solo con Firebase |
-| 16 | Toda la app | Avisos `resource.changed` de Zenith por Reverb | El módulo Zenith no los emite | Se recarga al recuperar el foco y tras cada escritura propia |
-| 17 | Acceso | URL de vuelta de Google por aplicación (`AETHER_GOOGLE_RETURN_URL` es una sola) | Flowt y Zenith en local usan el mismo puerto por defecto (5173) y el mismo retorno | Cambiar el `.env` del backend según la app que se pruebe |
-| 18 | Rutinas y plantillas | Listados con el detalle | Los listados son resumidos: una petición por rutina y por plantilla | Caché por `version` en las rutinas |
-| 19 | Cardio | Corregir un cardio de hace más de 12 horas | La creación exige `started_at` de las últimas 12 horas; si la corrección aplica la misma regla, falla | Sin comprobar contra el backend |
+| # | Qué faltaba | Estado |
+|---|---|---|
+| 1 | Entrenos completos en el listado | `GET /workouts?include=exercises`, de 100 en 100; sin caché ni límite de peticiones |
+| 2 | Idempotencia al guardar | `client_id` (el id local del entreno) |
+| 3 | `completed_at` al corregir | Enviado con la hora de fin |
+| 4 | Lesión con zona en justificantes | `reason: injury` y `zone` nativos |
+| 5 | Semanas de descarga | `deload_weeks` |
+| 6 | Cambio diferido e historial del plan | `effective_from`, `pending`, `DELETE /plan/pending` y `/plan/versions` (logros) |
+| 7, 8 | Rangos de repeticiones y objetivos por descenso | `entry` y `drops` guardan los valores tal como se escriben |
+| 9 | Hasta 10 alternativas | Sí |
+| 10 | Descanso del ejercicio propio | `rest` en el ejercicio (lo guardado antes en el dispositivo se sube una vez) |
+| 11 | Logros vistos | `/achievements/seen` (lo guardado antes en el dispositivo se sube una vez) |
+| 12 | Catálogo de logros | La app los sigue calculando ella, igual que con Firebase |
+| 13 | Push y aviso de descanso | `/zenith/push` |
+| 14 | Conexión MCP | Tokens personales hechos. **Falta**: OAuth para conectar ChatGPT sin copiar el token (en Firebase lo hace el Worker); depende del hilo del MCP del backend |
+| 15 | Copia JSON | Hecha en la app con los repositorios |
+| 16 | Tiempo real | Avisos `resource.changed` de Zenith y canal de Reverb en la app |
+| 17 | URL de vuelta de Google por aplicación | Hecho en el backend (#75) |
+| 18 | Listados con el detalle | `GET /routines?include=slots` y `GET /plan-templates?include=weeks` |
+| 19 | Corregir cardio antiguo | Hecho en el backend |
 
 ## Pendiente en esta rama
 

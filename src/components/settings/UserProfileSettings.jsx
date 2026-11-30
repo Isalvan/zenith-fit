@@ -3,6 +3,7 @@ import { db } from '../../firebase';
 import { authSession } from '../../data/session';
 import { isApiMode } from '../../data/source';
 import { mergeSettings } from '../../data/repos/settings';
+import { api, API_BASE, apiErrorMessage } from '../../data/api/client';
 import { collection, query, where, getDocs, doc, setDoc, updateDoc, serverTimestamp } from 'firebase/firestore';
 import { User, Save, Bell, BellOff, Clock, Calendar, Key, Copy, RefreshCw, Check, ShieldAlert, Trash2 } from 'lucide-react';
 import { motion, AnimatePresence } from 'framer-motion';
@@ -35,6 +36,7 @@ const toDate = (value) => {
   const d = new Date(value);
   return isNaN(d.getTime()) ? null : d;
 };
+const mcpServerUrl = () => `${API_BASE || globalThis.location?.origin || ''}/mcp/zenith`;
 const fmtDate = (value) => toDate(value)?.toLocaleDateString() ?? '—';
 
 const UserProfileSettings = ({
@@ -57,7 +59,20 @@ const UserProfileSettings = ({
   const fetchActiveTokens = async () => {
     if (!authSession.currentUser) return;
     if (isApiMode()) {
-      setLoadingTokens(false);
+      try {
+        // Tokens personales de aether-backend para /mcp/zenith (el backend no tiene apps OAuth).
+        const res = await api.get('/account/mcp-tokens');
+        setActiveTokens((res?.data || []).filter(t => t.application === 'zenith').map(t => ({
+          id: t.id, tokenId: t.name, scopes: t.write ? [MCP_SCOPES.READ, MCP_SCOPES.WRITE] : [MCP_SCOPES.READ],
+          createdAt: t.created_at ? new Date(t.created_at) : null, expiresAt: t.expires_at ? new Date(t.expires_at) : null,
+          lastUsedAt: t.last_used_at ? new Date(t.last_used_at) : null,
+        })));
+        setConnectedApps([]);
+      } catch (err) {
+        console.warn('Error fetching active MCP tokens:', err);
+      } finally {
+        setLoadingTokens(false);
+      }
       return;
     }
     try {
@@ -166,6 +181,22 @@ const UserProfileSettings = ({
       });
       if (!ok) return;
     }
+    if (isApiMode()) {
+      try {
+        const res = await api.post('/account/mcp-tokens', {
+          application: 'zenith', name: allowWrite ? 'ChatGPT (lectura y escritura)' : 'ChatGPT (solo lectura)',
+          write: allowWrite, expires_in_days: MAX_TOKEN_LIFETIME_DAYS,
+        });
+        setAllowWrite(false);
+        setNewlyGeneratedToken(res?.data?.token || null);
+        toast('Nuevo token MCP generado. El backend solo guarda su hash.', 'success');
+        await fetchActiveTokens();
+      } catch (err) {
+        console.error('Error generating MCP token:', err);
+        toast(apiErrorMessage(err, 'Error al generar el token MCP.'), 'error');
+      }
+      return;
+    }
     try {
       const scopes = allowWrite ? [MCP_SCOPES.READ, MCP_SCOPES.WRITE] : [MCP_SCOPES.READ];
       const { rawToken, tokenMeta, tokenHash } = await generateMcpTokenPair({
@@ -201,8 +232,8 @@ const UserProfileSettings = ({
 
   const handleRevokeToken = async (tokenHash) => {
     try {
-      const tokenRef = doc(db, COLLECTIONS.MCP_TOKENS, tokenHash);
-      await updateDoc(tokenRef, { revokedAt: serverTimestamp() });
+      if (isApiMode()) await api.delete(`/account/mcp-tokens/${tokenHash}`);
+      else await updateDoc(doc(db, COLLECTIONS.MCP_TOKENS, tokenHash), { revokedAt: serverTimestamp() });
       toast('Token MCP revocado correctamente.', 'success');
       await fetchActiveTokens();
     } catch (err) {
@@ -240,11 +271,6 @@ const UserProfileSettings = ({
     <motion.div
       className="max-w-xl text-left space-y-6"
     >
-      {isApiMode() ? (
-        <Card className="p-4 md:p-6 rounded-2xl border-line bg-surface">
-          <p className="text-sm text-white/60">Con la fuente de datos del backend, la conexión con ChatGPT y otros clientes MCP se gestiona desde aether-backend (tokens de cuenta en /api/v1/account/mcp-tokens). Esta sección solo funciona con Firebase.</p>
-        </Card>
-      ) : (
       <Card className="p-4 md:p-6 rounded-2xl border-line bg-surface">
         <div className="flex items-center gap-4 mb-8">
           <div className="p-2 bg-accent/10 rounded-xl">
@@ -257,6 +283,14 @@ const UserProfileSettings = ({
         </div>
 
         <div className="space-y-4">
+          {isApiMode() ? (
+          <div className="p-4 rounded-2xl bg-accent/[0.04] border border-accent/20 space-y-2">
+            <p className="text-xs font-semibold text-accent">Claude, ChatGPT y otros clientes MCP</p>
+            <p className="text-xs text-white/60 leading-relaxed">
+              Añade un servidor MCP con la URL <code>{mcpServerUrl()}</code> y la cabecera <code>Authorization: Bearer &lt;token&gt;</code> con un token generado aquí.
+            </p>
+          </div>
+          ) : (<>
           <div className="p-4 rounded-2xl bg-accent/[0.04] border border-accent/20 space-y-2">
             <p className="text-xs font-semibold text-accent">ChatGPT y otros clientes MCP (recomendado)</p>
             <p className="text-xs text-white/60 leading-relaxed">
@@ -290,6 +324,8 @@ const UserProfileSettings = ({
               </div>
             ))}
           </div>
+
+          </>)}
 
           <p className="text-xs text-ink-2 pt-4 leading-relaxed">
             <strong className="text-white/70">Tokens personales</strong> (solo para clientes locales como el adaptador <code>zenith-mcp</code>): la clave nunca se guarda en texto claro; solo su hash SHA-256.
@@ -395,7 +431,6 @@ const UserProfileSettings = ({
           )}
         </div>
       </Card>
-      )}
 
       <Card className="p-4 md:p-6 rounded-2xl border-line bg-surface">
         <div className="flex items-center gap-4 mb-8">

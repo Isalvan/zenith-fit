@@ -15,6 +15,8 @@ export default defineConfig(({ mode }) => {
         '/api': proxied,
         '/sanctum': proxied,
         '/broadcasting': proxied,
+        // Con barra final: /mcp-authorize es una pantalla de la app.
+        '/mcp/': proxied,
       }
     },
     plugins: [
