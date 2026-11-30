@@ -46,7 +46,7 @@ La cola sin conexión de entrenos (`utils/workoutPersistence.js`) se mantiene: c
 | Logros | Se calculan en la app con el catálogo de 36 niveles, como hoy, con el historial del plan (`/plan/versions`). Los niveles vistos se guardan en el backend (`/achievements/seen`). |
 | Avisos push | Suscripción, prueba y alarma de fin de descanso por `/zenith/push`. El backend necesita las claves VAPID del Worker (`ZENITH_VAPID_*`) para que los dispositivos ya suscritos sigan valiendo. |
 | Copia JSON | Exportar e importar con el mismo formato que en Firebase. Importar no sobrescribe: los entrenos llevan su id como `client_id` (repetir no duplica) y las rutinas nuevas reciben id del backend, traducido en plan y plantillas. |
-| MCP | Tokens personales de `/account/mcp-tokens` para `/mcp/zenith`. Conexión de ChatGPT por OAuth: la pantalla `/mcp-authorize` usa `/account/mcp-oauth/preview` y `/decision`, y Ajustes lista y desconecta las apps con `/account/mcp-connections` (requiere el PR #87 del backend; el backend debe tener `AETHER_MCP_ZENITH_CONSENT_URL` apuntando a `/mcp-authorize` de la app). Si se entra con Google desde esa pantalla, la app vuelve a ella tras el inicio de sesión. |
+| MCP | Tokens personales de `/account/mcp-tokens` para `/mcp/zenith`. Conexión de ChatGPT por OAuth: la pantalla `/mcp-authorize` usa `/account/mcp-oauth/preview` y `/decision`, y Ajustes lista y desconecta las apps con `/account/mcp-connections` (PR #87 del backend, ya fusionado; en el despliegue el backend debe tener `AETHER_MCP_ZENITH_CONSENT_URL` apuntando a `/mcp-authorize` de la app). Si se entra con Google desde esa pantalla, la app vuelve a ella tras el inicio de sesión. |
 
 ## Huecos de la API
 
