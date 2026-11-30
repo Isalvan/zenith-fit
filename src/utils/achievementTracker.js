@@ -1,4 +1,4 @@
-import { collection, doc, getDoc, getDocs, query, setDoc, where } from 'firebase/firestore';
+import { collection, doc, getDoc, getDocs, onSnapshot, query, setDoc, where } from 'firebase/firestore';
 import { db } from '../firebase';
 import { evaluateAchievements, getUnseenLevels, mergeSeen } from './achievements/engine';
 import { celebrateAchievements } from './achievements/celebrations';
@@ -8,6 +8,7 @@ import { listProtections } from '../data/repos/streakProtections';
 import { getPlan, listPlanVersions } from '../data/repos/plan';
 import { loadApiWorkouts } from '../data/repos/workouts';
 import { api } from '../data/api/client';
+import { invalidate, subscribeResource } from '../data/api/live';
 import { readExtra, writeExtras } from '../data/repos/localExtras';
 
 // Única persistencia de logros: el nivel ya enseñado de cada uno. Nunca contadores.
@@ -77,8 +78,17 @@ export async function loadSeenLevels(uid) {
 
 // Sobrescribe el documento entero: así desaparecen los contadores del tracker antiguo
 export const saveSeenLevels = (uid, seen) => (isApiMode()
-  ? api.put('/zenith/achievements/seen', { seen })
+  ? api.put('/zenith/achievements/seen', { seen }).then(() => invalidate('achievements'))
   : setDoc(seenRef(uid), { seen }));
+
+/** Como onSnapshot del documento de vistos: llama con { seen, initialized } y devuelve la baja. */
+export function subscribeSeenLevels(uid, onData) {
+  if (isApiMode()) return subscribeResource('achievements', () => loadSeenLevels(uid), onData, () => {});
+  return onSnapshot(seenRef(uid), (snap) => {
+    const seen = snap.exists() ? snap.data()?.seen : null;
+    onData(seen && typeof seen === 'object' ? { seen, initialized: true } : { seen: {}, initialized: false });
+  }, () => {});
+}
 
 const loadWorkouts = async (uid) => {
   if (isApiMode()) return loadApiWorkouts();

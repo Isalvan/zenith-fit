@@ -55,14 +55,17 @@ export function subscribeApiWorkouts(onData, onError) {
  * generó al guardar: si un reintento repite el envío, la API devuelve el mismo entreno sin duplicarlo.
  * Devuelve el id del backend.
  */
-export async function createApiWorkout(data, sessionDate, clientId) {
+export async function createApiWorkout(data, sessionDate, clientId, { replaces } = {}) {
   const workout = { ...data, date: sessionDate, ...(clientId ? { clientId } : {}) };
   let res;
   if (data.sessionType === 'cardio') {
     res = await api.post('/zenith/workouts/cardio', cardioWorkoutToApi(workout));
   } else {
     const resolveId = await prepareResolver(snapshotsOf(data.exercises));
-    res = await api.post('/zenith/workouts/log', strengthWorkoutToApi(workout, resolveId));
+    const body = strengthWorkoutToApi(workout, resolveId);
+    // Fusión: el backend borra los sustituidos en la misma transacción (como el writeBatch de Firestore).
+    if (replaces?.length) body.replaces = replaces;
+    res = await api.post('/zenith/workouts/log', body);
   }
   invalidate('workouts', 'streak', 'personal_bests');
   return res?.data?.id;
@@ -113,9 +116,7 @@ export async function mergeWorkoutsInto(uid, mergedData, deleteIds = []) {
   if (isApiMode()) {
     const date = mergedData.date instanceof Date ? mergedData.date
       : (mergedData.date?.toDate?.() || mergedData.createdAt?.toDate?.() || mergedData.createdAt || new Date());
-    await createApiWorkout({ ...mergedData, sessionType: 'strength' }, new Date(date));
-    for (const id of deleteIds) await api.delete(`/zenith/workouts/${id}`);
-    invalidate('workouts', 'streak', 'personal_bests');
+    await createApiWorkout({ ...mergedData, sessionType: 'strength' }, new Date(date), undefined, { replaces: deleteIds });
     return;
   }
   const batch = writeBatch(db);

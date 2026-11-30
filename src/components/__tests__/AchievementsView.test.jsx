@@ -16,6 +16,10 @@ vi.mock('firebase/firestore', () => ({
 vi.mock('../../context/WorkoutsContext', () => ({ useWorkouts: () => ({ workouts: mocks.workouts, loading: false, error: null }) }));
 vi.mock('../../utils/achievementTracker', () => ({
   loadAchievementExtras: vi.fn(async () => ({ weightLogs: [], protections: [], weeklyPlan: null, planVersions: [] })),
+  subscribeSeenLevels: (_uid, onData) => {
+    onData(mocks.seen !== null ? { seen: mocks.seen, initialized: true } : { seen: {}, initialized: false });
+    return () => {};
+  },
 }));
 
 import AchievementsView from '../AchievementsView';

@@ -1,11 +1,8 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import { doc, onSnapshot } from 'firebase/firestore';
 import { GitBranch, Layers, Trophy } from 'lucide-react';
-import { db } from '../firebase';
 import { authSession } from '../data/session';
-import { isApiMode } from '../data/source';
 import { useWorkouts } from '../context/WorkoutsContext';
-import { loadAchievementExtras, loadSeenLevels } from '../utils/achievementTracker';
+import { loadAchievementExtras, subscribeSeenLevels } from '../utils/achievementTracker';
 import { evaluateAchievements } from '../utils/achievements/engine';
 import { FAMILIES } from '../utils/achievements/catalog';
 import AchievementCard from './achievements/AchievementCard';
@@ -39,12 +36,7 @@ const AchievementsView = () => {
     let active = true;
     loadAchievementExtras(uid).then((data) => { if (active) setExtras(data); });
     // Solo se lee lo ya visto (para marcar «Nuevo»); lo marca como visto la celebración al guardar un entreno
-    const unsubscribe = isApiMode()
-      ? (loadSeenLevels(uid).then((state) => { if (active) setSeenState(state); }), () => {})
-      : onSnapshot(doc(db, 'users', uid, 'stats', 'achievements'), (snap) => {
-        const seen = snap.exists() ? snap.data()?.seen : null;
-        setSeenState(seen && typeof seen === 'object' ? { seen, initialized: true } : { seen: {}, initialized: false });
-      }, () => {});
+    const unsubscribe = subscribeSeenLevels(uid, setSeenState);
     return () => {
       active = false;
       unsubscribe();

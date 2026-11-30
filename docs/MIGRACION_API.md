@@ -37,7 +37,7 @@ La cola sin conexión de entrenos (`utils/workoutPersistence.js`) se mantiene: c
 | Inicio | Plan del día, rutinas, entrenos, racha y métricas (calculadas en la app como antes). |
 | Registro de entreno | Guardar, corregir, crear ejercicio propio, editar rutina desde el registro. El borrador sigue en el dispositivo. |
 | Cardio | Guardar y corregir. |
-| Historial | Lista, borrar, fusionar (se crea el nuevo y se borran los dos; no es atómico). Justificantes. |
+| Historial | Lista, borrar, fusionar (el nuevo se crea con `replaces` y el backend borra los originales en la misma transacción, como el `writeBatch` de Firestore). Justificantes. |
 | Rutinas | Listar, crear, editar, borrar, importar desde JSON (los ejercicios que falten se crean). |
 | Plan semanal y plantillas | Leer, cambiar, activar plantilla, guardar y borrar plantillas. |
 | Peso | Pesajes y peso objetivo. |
