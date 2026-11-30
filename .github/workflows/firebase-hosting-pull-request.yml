@@ -54,6 +54,26 @@ jobs:
         run: npx wrangler deploy --dry-run
       - name: Build
         run: npm run build
+        env:
+          # aether-backend (fuente API). Vacías: Firestore como hoy y la CSP no cambia.
+          VITE_DATA_SOURCE: ${{ vars.VITE_DATA_SOURCE }}
+          VITE_API_BASE_URL: ${{ vars.VITE_API_BASE_URL }}
+          VITE_REVERB_APP_KEY: ${{ vars.VITE_REVERB_APP_KEY }}
+          VITE_REVERB_HOST: ${{ vars.VITE_REVERB_HOST }}
+          VITE_REVERB_PORT: ${{ vars.VITE_REVERB_PORT }}
+          VITE_REVERB_SCHEME: ${{ vars.VITE_REVERB_SCHEME }}
+          AETHER_CSP_CONNECT_SRC: ${{ vars.AETHER_CSP_CONNECT_SRC }}
+      - name: CSP con el backend
+        run: node scripts/apply-backend-csp.mjs
+        env:
+          # aether-backend (fuente API). Vacías: Firestore como hoy y la CSP no cambia.
+          VITE_DATA_SOURCE: ${{ vars.VITE_DATA_SOURCE }}
+          VITE_API_BASE_URL: ${{ vars.VITE_API_BASE_URL }}
+          VITE_REVERB_APP_KEY: ${{ vars.VITE_REVERB_APP_KEY }}
+          VITE_REVERB_HOST: ${{ vars.VITE_REVERB_HOST }}
+          VITE_REVERB_PORT: ${{ vars.VITE_REVERB_PORT }}
+          VITE_REVERB_SCHEME: ${{ vars.VITE_REVERB_SCHEME }}
+          AETHER_CSP_CONNECT_SRC: ${{ vars.AETHER_CSP_CONNECT_SRC }}
       - uses: FirebaseExtended/action-hosting-deploy@v0
         with:
           repoToken: ${{ secrets.GITHUB_TOKEN }}

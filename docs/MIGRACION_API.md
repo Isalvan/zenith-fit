@@ -15,6 +15,10 @@ Guía del backend: `aether-backend/docs/API.md` (sección Zenith) y `aether-back
 
 El proxy de Vite sirve `/api`, `/sanctum`, `/broadcasting` y `/mcp/` desde el mismo origen (`VITE_BACKEND_PROXY_TARGET`, por defecto `http://localhost:8000`), así que no hay CORS. Para otro origen: `VITE_API_BASE_URL`.
 
+## Publicar en modo API
+
+La CSP de `firebase.json` solo deja conectar con Firebase y los Workers. Para publicar con el backend en otro origen, define en GitHub (Repository Variables) `VITE_API_BASE_URL`, `VITE_DATA_SOURCE=api` si debe ser la fuente por defecto y, con tiempo real, `VITE_REVERB_APP_KEY`/`VITE_REVERB_HOST`/`VITE_REVERB_PORT`/`VITE_REVERB_SCHEME`; `AETHER_CSP_CONNECT_SRC` añade otros orígenes. Antes de desplegar, `scripts/apply-backend-csp.mjs` añade esos orígenes (https y wss) al `connect-src`. Sin ellas la CSP no cambia.
+
 ## Cómo está hecho
 
 - `src/data/source.js`: el interruptor (`?source=`, `localStorage['zenith.dataSource']`, `VITE_DATA_SOURCE`; por defecto `firestore`).
