@@ -15,6 +15,9 @@ function clearLocalStorageKeepingSource() {
 }
 
 const AUTH_CHANNEL_NAME = 'zenith_auth_channel';
+// Identifica esta pestaña: BroadcastChannel también entrega el aviso a los demás canales de la
+// misma pestaña, y su recarga cortaba el cierre de sesión en curso (el POST /auth/logout).
+const TAB_ID = Math.random().toString(36).slice(2);
 
 /**
  * Suscribe un listener a BroadcastChannel para sincronizar el cierre de sesión
@@ -30,7 +33,7 @@ export function setupLogoutListener(onLogoutCallback) {
   const bc = new BroadcastChannel(AUTH_CHANNEL_NAME);
 
   const handleMessage = async (event) => {
-    if (event.data && event.data.type === 'LOGOUT_AND_CLEAR') {
+    if (event.data && event.data.type === 'LOGOUT_AND_CLEAR' && event.data.from !== TAB_ID) {
       try {
         await terminate(db).catch(() => {});
       } catch (err) {
@@ -79,23 +82,24 @@ export async function logoutAndClearData({ forceWipe = false } = {}) {
   let indexedDbCleared = false;
   let warningMessage = null;
 
-  // 1. Notificar a otras pestañas para que liberen conexiones
-  try {
-    if (typeof BroadcastChannel !== 'undefined') {
-      const bc = new BroadcastChannel(AUTH_CHANNEL_NAME);
-      bc.postMessage({ type: 'LOGOUT_AND_CLEAR', forceWipe });
-      bc.close();
-    }
-  } catch (err) {
-    console.warn('Error enviando señal broadcast de logout:', err);
-  }
-
-  // 2. Cerrar sesión (Firebase Auth o aether-backend)
+  // 1. Cerrar sesión (Firebase Auth o aether-backend) antes de avisar: con el backend la sesión
+  // es la cookie del servidor y las demás pestañas solo la ven cerrada después del POST.
   try {
     if (isApiMode()) await logoutApi();
     else await signOut(auth);
   } catch (err) {
     console.warn('Error al cerrar la sesión:', err);
+  }
+
+  // 2. Notificar a otras pestañas para que liberen conexiones
+  try {
+    if (typeof BroadcastChannel !== 'undefined') {
+      const bc = new BroadcastChannel(AUTH_CHANNEL_NAME);
+      bc.postMessage({ type: 'LOGOUT_AND_CLEAR', forceWipe, from: TAB_ID });
+      bc.close();
+    }
+  } catch (err) {
+    console.warn('Error enviando señal broadcast de logout:', err);
   }
 
   // 3. Borrar localStorage y sessionStorage (borra drafts, presets, etc.)

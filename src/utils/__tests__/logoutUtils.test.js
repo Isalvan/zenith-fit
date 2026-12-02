@@ -108,4 +108,21 @@ describe('logoutUtils', () => {
 
     unsubscribe();
   });
+
+  it('5. la propia pestaña no se recarga con su aviso y cierra la sesión antes de avisar', async () => {
+    const callback = vi.fn();
+    const order = [];
+    vi.mocked(signOut).mockImplementationOnce(async () => { order.push('signOut'); });
+    const unsubscribe = setupLogoutListener(callback);
+    const other = new BroadcastChannel('zenith_auth_channel');
+    other.onmessage = () => order.push('broadcast');
+
+    await logoutAndClearData({ forceWipe: false });
+    await new Promise(resolve => setTimeout(resolve, 10));
+
+    expect(callback).not.toHaveBeenCalled();
+    expect(order).toEqual(['signOut', 'broadcast']);
+    other.close();
+    unsubscribe();
+  });
 });
