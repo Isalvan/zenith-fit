@@ -53,8 +53,8 @@ const WeightChart = ({ entries, range = '3m', mode = 'points', targetWeight = nu
             <ComposedChart data={data} margin={{ top: 16, right: 16, left: -10, bottom: 0 }}>
                 <defs>
                     <linearGradient id="weightGradient" x1="0" y1="0" x2="0" y2="1">
-                        <stop offset="0%" stopColor="#00EEFF" stopOpacity={0.4} />
-                        <stop offset="100%" stopColor="#00EEFF" stopOpacity={0} />
+                        <stop offset="0%" stopColor="var(--color-accent)" stopOpacity={0.4} />
+                        <stop offset="100%" stopColor="var(--color-accent)" stopOpacity={0} />
                     </linearGradient>
                 </defs>
 
@@ -108,13 +108,13 @@ const WeightChart = ({ entries, range = '3m', mode = 'points', targetWeight = nu
                     type="monotone"
                     dataKey="weight"
                     name="weight"
-                    stroke="#00EEFF"
+                    stroke="var(--color-accent)"
                     strokeWidth={2}
                     fillOpacity={1}
                     fill="url(#weightGradient)"
                     connectNulls={false}
-                    dot={{ r: 4, fill: '#00EEFF', strokeWidth: 2, stroke: '#0A0A0B' }}
-                    activeDot={{ r: 6, fill: '#00EEFF', strokeWidth: 3, stroke: '#0A0A0B' }}
+                    dot={{ r: 4, fill: 'var(--color-accent)', strokeWidth: 2, stroke: '#0A0A0B' }}
+                    activeDot={{ r: 6, fill: 'var(--color-accent)', strokeWidth: 3, stroke: '#0A0A0B' }}
                     isAnimationActive animationDuration={700} animationEasing="ease-out"
                 />
 

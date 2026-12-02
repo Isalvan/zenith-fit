@@ -8,7 +8,7 @@ import { useWeightLog } from '../../hooks/useWeightLog';
 import { buildRelativeStrengthSeries, BIG_LIFTS } from '../../utils/strengthMetrics';
 import { getWorkoutDate } from '../../utils/workoutDate';
 
-const LIFT_COLORS = { squat: '#00EEFF', bench: '#0088FF', deadlift: '#FB923C' };
+const LIFT_COLORS = { squat: 'var(--color-accent)', bench: 'var(--color-accent-dark)', deadlift: '#FB923C' };
 const METRICS = [
     { id: 'ratio', label: '× peso corporal' },
     { id: 'dots', label: 'DOTS' }

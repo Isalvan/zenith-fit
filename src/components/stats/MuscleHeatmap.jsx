@@ -6,11 +6,22 @@ import { getDaysSinceStimulus, getChainImbalance } from '../../utils/muscleFresh
 const GROUPS = ['PECHO', 'ESPALDA', 'PIERNAS', 'HOMBROS', 'BRAZOS', 'CORE'];
 
 const IDLE = [42, 45, 52];      // músculo sin trabajo
-const ACCENT = [0, 238, 255];   // músculo con más volumen
+const DEFAULT_ACCENT = [0, 238, 255];   // músculo con más volumen (color de acento del tema)
+const accentRgb = () => {
+  try {
+    const parts = getComputedStyle(document.documentElement).getPropertyValue('--accent-rgb').split(',').map(Number);
+    return parts.length === 3 && parts.every(Number.isFinite) ? parts : DEFAULT_ACCENT;
+  } catch {
+    return DEFAULT_ACCENT;
+  }
+};
 const BODY = '#1D1F24';         // cabeza, manos, pies: no son grupos musculares
 const GAP = '#141518';          // separación entre piezas (color de la tarjeta)
 
-const mix = (t) => `rgb(${IDLE.map((c, i) => Math.round(c + (ACCENT[i] - c) * t)).join(',')})`;
+const mix = (t) => {
+  const accent = accentRgb();
+  return `rgb(${IDLE.map((c, i) => Math.round(c + (accent[i] - c) * t)).join(',')})`;
+};
 
 /* Mitad izquierda de cada vista; la derecha es su espejo. viewBox 120 × 250, eje en x = 60 */
 const FRONT = [

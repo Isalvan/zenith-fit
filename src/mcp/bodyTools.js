@@ -147,7 +147,7 @@ export async function callBodyTool(db, name, args, userId) {
       await db.deleteDocument(path, { updateTime: snapshot.updateTime });
       return response(existing, 'Documento borrado (copia completa).');
     }
-    const allowed = profile ? [...Object.keys(profileFields), 'id', 'updatedAt', 'createdAt', 'mcpKey', 'mcpCreatedAt', 'mcpRevokedAt', 'exportOptions', 'theme', 'notificationEnabled', 'restPushEnabled', 'notificationTime', 'notificationDays', 'timeZone']
+    const allowed = profile ? [...Object.keys(profileFields), 'id', 'updatedAt', 'createdAt', 'mcpKey', 'mcpCreatedAt', 'mcpRevokedAt', 'exportOptions', 'theme', 'title', 'notificationEnabled', 'restPushEnabled', 'notificationTime', 'notificationDays', 'timeZone']
       : protection ? ['id', 'userId', 'date', 'reason', 'notes', 'zone', 'createdAt', 'updatedAt']
         : ['id', 'date', 'weight', 'note', 'time', 'createdAt', 'updatedAt'];
     if (Object.keys(existing).some(k => !allowed.includes(k))) throw fail('El documento existente contiene campos incompatibles con las reglas.');

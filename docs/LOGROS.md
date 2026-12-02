@@ -561,6 +561,8 @@ graph TD
 
 El árbol de habilidades introduce una meta-progresión personal. Se compone de tres ramas principales y un nodo maestro en la cúspide. Los nodos se desbloquean al alcanzar los niveles requeridos en los logros correspondientes.
 
+> **Recompensas reales (2026-12):** cada recompensa funciona en la app. Los títulos se eligen en el árbol (botón «Usar título») y salen bajo el nombre del dashboard. Los temas (`obsidiana`, `forja`, `monocromo`, `neon`, `void_gold`; `zenith` es el de siempre) se eligen con «Usar tema» o en el selector del árbol y cambian el color de acento de toda la app (`:root[data-theme]` en `index.css`). Las mejoras se activan solas al desbloquear el nodo: llama de racha en la navegación (G1), insignia metálica en Estadísticas (T2), FC destacada en el historial y el detalle de cardio (M1), corona en la pestaña de cardio (M3) y partículas doradas en el dashboard (Cúspide). El tema y el título elegidos se guardan en `user_settings` (`theme`, `title`); si el nodo deja de cumplirse, la app vuelve al tema por defecto y quita el título. Código: `utils/achievements/rewards.js`, `context/RewardsContext.jsx`, `components/rewards/RewardPerks.jsx`.
+
 ```mermaid
 graph TD
     classDef titan fill:#1e1e24,stroke:#00EEFF,stroke-width:2px,color:#fff;

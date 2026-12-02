@@ -45,7 +45,7 @@ La cola sin conexión de entrenos (`utils/workoutPersistence.js`) se mantiene: c
 | Rutinas | Listar, crear, editar, borrar, importar desde JSON (los ejercicios que falten se crean). |
 | Plan semanal y plantillas | Leer, cambiar, activar plantilla, guardar y borrar plantillas. |
 | Peso | Pesajes y peso objetivo. |
-| Perfil y ajustes | Perfil, escala de esfuerzo, recordatorio diario y aviso de fin de descanso por push, zona horaria (preferencias de la cuenta). |
+| Perfil y ajustes | Perfil, escala de esfuerzo, recordatorio diario y aviso de fin de descanso por push, zona horaria (preferencias de la cuenta). Tema y título del árbol de logros: `theme` y `title` de `/zenith/settings` (backend PR de ajustes de recompensas). |
 | Biblioteca | Ejercicios propios: crear, editar, borrar (si está en una rutina, el backend lo archiva). |
 | Logros | Se calculan en la app con el catálogo de 36 niveles, como hoy, con el historial del plan (`/plan/versions`). Los niveles vistos se guardan en el backend (`/achievements/seen`). |
 | Avisos push | Suscripción, prueba y alarma de fin de descanso por `/zenith/push`. El backend necesita las claves VAPID del Worker (`ZENITH_VAPID_*`) para que los dispositivos ya suscritos sigan valiendo. |

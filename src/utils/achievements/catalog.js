@@ -234,33 +234,44 @@ export const TREE_BRANCHES = [
   { id: 'motor', name: 'Rama Motor', focus: 'Cardio y resistencia', icon: 'HeartPulse' },
 ];
 
+// Temas visuales que se ganan en el árbol (`reward.theme`); `zenith` es el de siempre y no exige nada.
+export const THEMES = [
+  { id: 'zenith', name: 'Zenith', swatch: ['#0A0A0B', '#00EEFF'] },
+  { id: 'obsidiana', name: 'Obsidiana Cyan', swatch: ['#020304', '#2DE2D0'] },
+  { id: 'forja', name: 'Forja Carmesí & Acero', swatch: ['#0E0E10', '#FF3B3B'] },
+  { id: 'monocromo', name: 'Monocromo Táctico', swatch: ['#0C0D0B', '#E4E6DF'] },
+  { id: 'neon', name: 'Ciber-Verde Neón', swatch: ['#050A06', '#39FF14'] },
+  { id: 'void_gold', name: 'Zenith Void & Gold', swatch: ['#050508', '#F5C542'] },
+];
+
 // Requisitos: `all` (logro y nivel mínimo), `anyOf` (n de una lista a un nivel), `after` (nodo previo de la rama),
-// `nodes` (n nodos de una lista) y `levelCount` (n logros en un nivel). Las recompensas son solo texto.
+// `nodes` (n nodos de una lista) y `levelCount` (n logros en un nivel).
+// Recompensas: título, textos (`perks`) y, si lo hay, el tema (`theme`) o la mejora visual (`perk`) que activan.
 export const TREE_NODES = [
   {
     id: 'T1', branch: 'titan', name: 'Iniciado del Hierro',
     requires: { all: [['disciplina_de_acero', 1], ['leviatan_del_volumen', 1]] },
-    reward: { title: 'Iniciado del Hierro', perks: ['Tema visual «Obsidiana Cyan»'] },
+    reward: { title: 'Iniciado del Hierro', perks: ['Tema visual «Obsidiana Cyan»'], theme: 'obsidiana' },
   },
   {
     id: 'T2', branch: 'titan', name: 'Forjador de Metales',
     requires: { after: 'T1', all: [['forja_milenaria', 2]], anyOf: { count: 2, level: 2, ids: ['trono_de_banca', 'pilar_de_la_tierra', 'levantamiento_ancestral'] } },
-    reward: { title: 'Forjador de Metales', perks: ['Badge metálico en la tarjeta de estadísticas'] },
+    reward: { title: 'Forjador de Metales', perks: ['Badge metálico en la tarjeta de estadísticas'], perk: 'metal_badge' },
   },
   {
     id: 'T3', branch: 'titan', name: 'Coloso Zenith',
     requires: { after: 'T2', all: [['tonelaje_titanico', 3]], anyOf: { count: 1, level: 4, ids: STRENGTH_BASICS } },
-    reward: { title: 'Coloso Zenith', perks: ['Tema visual «Forja Carmesí & Acero»'] },
+    reward: { title: 'Coloso Zenith', perks: ['Tema visual «Forja Carmesí & Acero»'], theme: 'forja' },
   },
   {
     id: 'G1', branch: 'centinela', name: 'Guardián de la Racha',
     requires: { all: [['fuego_semanal', 1]] },
-    reward: { title: 'Guardián de la Racha', perks: ['Llama activa en la barra de navegación'] },
+    reward: { title: 'Guardián de la Racha', perks: ['Llama activa en la barra de navegación'], perk: 'nav_flame' },
   },
   {
     id: 'G2', branch: 'centinela', name: 'El Inflexible',
     requires: { after: 'G1', all: [['arquitecto_del_habito', 2], ['bascula_implacable', 2]] },
-    reward: { title: 'El Inflexible', perks: ['Tema visual «Monocromo Táctico»'] },
+    reward: { title: 'El Inflexible', perks: ['Tema visual «Monocromo Táctico»'], theme: 'monocromo' },
   },
   {
     id: 'G3', branch: 'centinela', name: 'Constancia de Titanio',
@@ -270,21 +281,21 @@ export const TREE_NODES = [
   {
     id: 'M1', branch: 'motor', name: 'Ritmo Constante',
     requires: { all: [['devorador_de_asfalto', 1], ['resistencia_zenith', 1]] },
-    reward: { title: 'Ritmo Constante', perks: ['Ritmo cardíaco destacado en el registro de cardio'] },
+    reward: { title: 'Ritmo Constante', perks: ['Ritmo cardíaco destacado en el registro de cardio'], perk: 'cardio_heart' },
   },
   {
     id: 'M2', branch: 'motor', name: 'Motor Híbrido',
     requires: { after: 'M1', all: [['devorador_de_asfalto', 2], ['combustion_activa', 2], ['zona_aerobica_prolongada', 2]] },
-    reward: { title: 'Motor Híbrido', perks: ['Tema visual «Ciber-Verde Neón»'] },
+    reward: { title: 'Motor Híbrido', perks: ['Tema visual «Ciber-Verde Neón»'], theme: 'neon' },
   },
   {
     id: 'M3', branch: 'motor', name: 'Espartano Incansable',
     requires: { after: 'M2', all: [['devorador_de_asfalto', 3], ['resistencia_zenith', 3]] },
-    reward: { title: 'Espartano Incansable', perks: ['Corona en el resumen de cardio'] },
+    reward: { title: 'Espartano Incansable', perks: ['Corona en el resumen de cardio'], perk: 'cardio_crown' },
   },
   {
     id: 'APEX', branch: 'apex', name: 'Zenith Prime',
     requires: { nodes: { count: 2, ids: ['T3', 'G3', 'M3'] }, levelCount: { count: 4, level: 4 } },
-    reward: { title: 'Zenith Prime', perks: ['Tema visual «Zenith Void & Gold»', 'Partículas doradas en el panel de inicio'] },
+    reward: { title: 'Zenith Prime', perks: ['Tema visual «Zenith Void & Gold»', 'Partículas doradas en el panel de inicio'], theme: 'void_gold', perk: 'gold_particles' },
   },
 ];

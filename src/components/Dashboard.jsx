@@ -7,6 +7,7 @@ import { useDashboardMetrics } from '../hooks/useDashboardMetrics';
 import { useStreakProtections } from '../hooks/useStreakProtections';
 import { getAssignedRoutineIdForDate } from '../utils/routineUtils';
 import SingleUseImportModal from './workout-logger/SingleUseImportModal';
+import { GoldParticles, TitleChip } from './rewards/RewardPerks';
 import ProtectStreakModal from './streak/ProtectStreakModal';
 import { CountUp } from './ui/CountUp';
 import { useWorkouts } from '../context/WorkoutsContext';
@@ -40,6 +41,7 @@ const DashboardHeader = ({ userName, streak }) => (
         <div className="min-w-0">
             <p className="text-sm text-ink-2">{formatToday()}</p>
             <h1 className="text-2xl md:text-4xl font-display font-bold tracking-tight truncate">Hola, <span className="text-brand">{userName}</span></h1>
+            <TitleChip className="mt-1.5" />
         </div>
         {streak > 0 && (
             <div className="flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-streak/10 text-streak flex-shrink-0" title="Racha actual">
@@ -261,6 +263,7 @@ export const DashboardContent = ({
     charts = true
 }) => (
     <div className="max-w-[1400px] mx-auto px-4 md:px-8 pt-5 md:pt-10 pb-6 md:pb-16">
+        <GoldParticles />
         <DashboardHeader userName={userName} streak={metrics.currentStreak} />
 
         <div className="grid grid-cols-1 xl:grid-cols-12 gap-3 md:gap-5 items-start">

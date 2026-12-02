@@ -23,6 +23,7 @@ vi.mock('../../utils/achievementTracker', () => ({
 }));
 
 import AchievementsView from '../AchievementsView';
+import { ToastProvider } from '../ui/Toast';
 import AchievementCelebration from '../achievements/AchievementCelebration';
 import { celebrateAchievements, resetCelebrations } from '../../utils/achievements/celebrations';
 
@@ -57,8 +58,8 @@ describe('AchievementsView', () => {
     expect(screen.getByText('Conseguidos').parentElement.textContent).toContain('1 / 33');
   });
 
-  it('enseña el árbol con nodos bloqueados y recompensas como texto', async () => {
-    render(<AchievementsView />);
+  it('enseña el árbol con nodos bloqueados y sus recompensas', async () => {
+    render(<ToastProvider><AchievementsView /></ToastProvider>);
     fireEvent.click(await screen.findByRole('tab', { name: 'Árbol' }));
     expect(screen.getByRole('listitem', { name: 'Iniciado del Hierro: bloqueado' })).toBeTruthy();
     expect(screen.getByRole('listitem', { name: 'Zenith Prime: bloqueado' }).textContent).toContain('«Zenith Prime»');

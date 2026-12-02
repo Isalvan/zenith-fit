@@ -22,6 +22,7 @@ import WorkoutDetailModal from './history/WorkoutDetailModal';
 import WorkoutMergeModal from './history/WorkoutMergeModal';
 import WorkoutHeatmap from './history/WorkoutHeatmap';
 import { getWorkoutDayId, getWorkoutEffectiveDate, formatMadridDate, toMadridDateId } from './history/historyDates';
+import { HeartRateHighlight } from './rewards/RewardPerks';
 
 // Entrenos que se pintan de golpe; el resto se carga con «Cargar más».
 const PAGE_SIZE = 30;
@@ -330,7 +331,10 @@ const HistoryView = ({ onEditCardio, onEditWorkout }) => {
                   </div>
                   <div className="flex-1 min-w-0">
                     <p className="text-base font-semibold truncate">{formatRowDate(item.dateObj)}</p>
-                    <p className="num text-sm text-ink-2 truncate">{stats.filter(Boolean).join(' · ')}</p>
+                    <p className="num text-sm text-ink-2 truncate">
+                      {stats.filter(Boolean).join(' · ')}
+                      {isCardio && <HeartRateHighlight value={workout.cardioStats?.heartRate} className="ml-2" />}
+                    </p>
                   </div>
                   {isMergeMode ? (
                     <span className={`w-6 h-6 rounded-full border flex items-center justify-center shrink-0 ${isSelectedForMerge ? 'bg-accent border-accent text-black' : 'border-ink-3 text-transparent'}`}>

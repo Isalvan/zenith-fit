@@ -2,6 +2,7 @@ import React from 'react';
 import { Home, List, PieChart, Power, ClipboardList, User, Scale, TrendingUp, LogOut, Settings } from 'lucide-react';
 import { motion } from 'framer-motion';
 import { BentoMenu } from './BentoMenu';
+import { NavFlame } from '../rewards/RewardPerks';
 
 const PROGRESS_VIEWS = ['stats', 'weight'];
 const PROFILE_VIEWS = ['profile', 'export', 'achievements'];
@@ -20,6 +21,7 @@ export const Navbar = ({ onNavigate, currentView, onLogout }) => (
       </div>
       <span className="font-display font-bold tracking-tight text-lg">Zenith</span>
     </div>
+    <div className="md:hidden flex-1 flex justify-end pr-1"><NavFlame onClick={() => onNavigate('dashboard')} /></div>
 
     {/* Navegación Escritorio */}
     <div className="hidden md:flex gap-1 items-center">
@@ -45,6 +47,7 @@ export const Navbar = ({ onNavigate, currentView, onLogout }) => (
 
       <div className="w-px h-6 bg-line mx-3" aria-hidden="true"></div>
 
+      <NavFlame onClick={() => onNavigate('dashboard')} />
       <BentoMenu />
 
       <button

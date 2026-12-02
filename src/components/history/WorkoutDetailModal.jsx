@@ -7,8 +7,10 @@ import { Badge } from '../ui/Badge';
 import { Card } from '../ui/Card';
 import { getWorkoutEffectiveDate, formatMadridDate } from './historyDates';
 import { getExerciseVolume, getSetCompletionTimestamp, normalizeSet } from "../../utils/setMetrics";
+import { useRewards } from '../../context/RewardsContext';
 
 const WorkoutDetailModal = ({ isOpen, workout, onClose, onEdit, onDelete }) => {
+  const heartPerk = useRewards().hasPerk('cardio_heart');
   if (!isOpen || !workout) return null;
 
   const isCardio = workout.sessionType === 'cardio';
@@ -147,9 +149,9 @@ const WorkoutDetailModal = ({ isOpen, workout, onClose, onEdit, onDelete }) => {
                       </div>
                     )}
                     {workout.cardioStats?.heartRate > 0 && (
-                      <div className="flex items-center gap-2 text-white/70">
-                        <Heart size={14} className="text-red-400" />
-                        <span>FC Media: <strong className="text-white">{workout.cardioStats.heartRate} ppm</strong></span>
+                      <div className={`flex items-center gap-2 text-white/70 ${heartPerk ? 'col-span-full rounded-xl bg-rose-500/10 border border-rose-500/25 px-3 py-2' : ''}`}>
+                        <Heart size={heartPerk ? 18 : 14} className={heartPerk ? 'text-rose-400 heart-beat' : 'text-red-400'} fill={heartPerk ? 'currentColor' : 'none'} />
+                        <span>FC Media: <strong className={heartPerk ? 'text-rose-300 text-lg' : 'text-white'}>{workout.cardioStats.heartRate} ppm</strong></span>
                       </div>
                     )}
                     {workout.cardioStats?.steps > 0 && (

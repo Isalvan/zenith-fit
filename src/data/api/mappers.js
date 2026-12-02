@@ -139,6 +139,8 @@ export function settingsFromApi(s = {}) {
     notificationTime: s.reminder_time || '',
     notificationDays: Array.isArray(s.reminder_days) ? s.reminder_days : [],
     restPushEnabled: !!s.rest_push_enabled,
+    theme: s.theme || null,
+    title: s.title || null,
   };
 }
 
@@ -167,6 +169,8 @@ export function settingsToApi(partial = {}) {
   if ('notificationTime' in partial) out.reminder_time = nullIfBlank(partial.notificationTime);
   if ('notificationDays' in partial) out.reminder_days = days(partial.notificationDays);
   if ('restPushEnabled' in partial) out.rest_push_enabled = !!partial.restPushEnabled;
+  if ('theme' in partial) out.theme = nullIfBlank(partial.theme ? String(partial.theme).slice(0, 50) : partial.theme);
+  if ('title' in partial) out.title = nullIfBlank(partial.title ? String(partial.title).slice(0, 60) : partial.title);
   return out;
 }
 

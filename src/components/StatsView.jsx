@@ -20,6 +20,7 @@ import { toMadridDateId, startOfWeekMondayId, addDaysToDateId } from '../utils/d
 import { getWorkoutDate } from '../utils/workoutDate';
 import { getRepRangePRs } from '../utils/strengthMetrics';
 import { listWrappedMonths, monthLabel } from '../utils/monthlyWrapped';
+import { CardioCrown, MetalBadge } from './rewards/RewardPerks';
 
 // Se descargan aparte: la fuerza relativa lee los pesajes y el Wrapped solo hace falta al abrirlo
 const RelativeStrengthCard = lazy(() => import('./stats/RelativeStrengthCard'));
@@ -211,7 +212,7 @@ const StatsView = ({ embed = false, type = "volume" }) => {
                   <XAxis dataKey="name" stroke="rgba(255,255,255,0.2)" fontSize={11} tick={{ fontSize: 11 }} tickLine={false} axisLine={false} dy={10} />
                   <YAxis stroke="rgba(255,255,255,0.2)" fontSize={11} tick={{ fontSize: 11 }} tickLine={false} axisLine={false} allowDecimals={false} width={32} />
                   <Tooltip content={<CustomTooltip />} cursor={{ fill: 'rgba(255,255,255,0.05)' }} />
-                  <Bar isAnimationActive animationDuration={700} animationEasing="ease-out" dataKey="sesiones" fill="#00EEFF" radius={[4, 4, 0, 0]} barSize={20} />
+                  <Bar isAnimationActive animationDuration={700} animationEasing="ease-out" dataKey="sesiones" fill="var(--color-accent)" radius={[4, 4, 0, 0]} barSize={20} />
                 </BarChart>
               </ResponsiveContainer>
             </div>
@@ -252,15 +253,15 @@ const StatsView = ({ embed = false, type = "volume" }) => {
             <AreaChart data={chartData} margin={{ top: 10, right: 10, left: -10, bottom: 0 }}>
               <defs>
                 <linearGradient id="colorVolEmbed" x1="0" y1="0" x2="0" y2="1">
-                  <stop offset="5%" stopColor="#00EEFF" stopOpacity={0.3}/>
-                  <stop offset="95%" stopColor="#00EEFF" stopOpacity={0}/>
+                  <stop offset="5%" stopColor="var(--color-accent)" stopOpacity={0.3}/>
+                  <stop offset="95%" stopColor="var(--color-accent)" stopOpacity={0}/>
                 </linearGradient>
               </defs>
               <CartesianGrid strokeDasharray="3 3" stroke="rgba(255,255,255,0.03)" vertical={false} />
               <XAxis dataKey="name" stroke="rgba(255,255,255,0.2)" fontSize={11} tick={{ fontSize: 11 }} tickLine={false} axisLine={false} interval="preserveStartEnd" minTickGap={24} />
               <YAxis stroke="rgba(255,255,255,0.2)" fontSize={11} tick={{ fontSize: 11 }} tickLine={false} axisLine={false} tickFormatter={(v) => `${(v/1000).toFixed(1)}k`} width={40} />
               <Tooltip content={<CustomTooltip />} />
-              <Area isAnimationActive animationDuration={700} animationEasing="ease-out" type="monotone" dataKey="volumen" stroke="#00EEFF" fillOpacity={1} fill="url(#colorVolEmbed)" strokeWidth={2} />
+              <Area isAnimationActive animationDuration={700} animationEasing="ease-out" type="monotone" dataKey="volumen" stroke="var(--color-accent)" fillOpacity={1} fill="url(#colorVolEmbed)" strokeWidth={2} />
             </AreaChart>
           </ResponsiveContainer>
         </div>
@@ -275,9 +276,11 @@ const StatsView = ({ embed = false, type = "volume" }) => {
     <div className="max-w-[1400px] mx-auto px-4 md:px-8 pt-5 md:pt-10 pb-8 select-none">
       <div className="mb-5 md:mb-8 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
         <div className="text-left">
-          <h1 className="text-2xl md:text-4xl font-display font-bold tracking-tight text-white">
+          <h1 className="text-2xl md:text-4xl font-display font-bold tracking-tight text-white flex items-center gap-3 flex-wrap">
+            {activeTab === 'cardio' && <CardioCrown />}
             {activeTab === 'strength' ? 'Análisis de fuerza' : 'Análisis de cardio'}
           </h1>
+          <div className="mt-2"><MetalBadge /></div>
         </div>
 
         <div className="flex flex-col sm:flex-row gap-2 w-full sm:w-auto shrink-0">
@@ -461,15 +464,15 @@ const StatsView = ({ embed = false, type = "volume" }) => {
                                                 <stop offset="95%" stopColor="#ffffff" stopOpacity={0}/>
                                             </linearGradient>
                                             <linearGradient id="color1RM" x1="0" y1="0" x2="0" y2="1">
-                                                <stop offset="5%" stopColor="#00EEFF" stopOpacity={0.3}/>
-                                                <stop offset="95%" stopColor="#00EEFF" stopOpacity={0}/>
+                                                <stop offset="5%" stopColor="var(--color-accent)" stopOpacity={0.3}/>
+                                                <stop offset="95%" stopColor="var(--color-accent)" stopOpacity={0}/>
                                             </linearGradient>
                                         </defs>
                                         <CartesianGrid strokeDasharray="3 3" stroke="rgba(255,255,255,0.03)" vertical={false} />
                                         <XAxis dataKey="date" stroke="rgba(255,255,255,0.2)" fontSize={11} tick={{ fontSize: 11 }} tickLine={false} axisLine={false} dy={10} interval="preserveStartEnd" minTickGap={24} />
                                         <YAxis stroke="rgba(255,255,255,0.2)" fontSize={11} tick={{ fontSize: 11 }} tickLine={false} axisLine={false} domain={['dataMin - 10', 'dataMax + 10']} width={36} />
                                         <Tooltip content={<CustomTooltip />} />
-                                        <Area isAnimationActive animationDuration={700} animationEasing="ease-out" type="monotone" dataKey="theoretical1RM" name="1RM Estimado" stroke="#00EEFF" fillOpacity={1} fill="url(#color1RM)" strokeWidth={3} />
+                                        <Area isAnimationActive animationDuration={700} animationEasing="ease-out" type="monotone" dataKey="theoretical1RM" name="1RM Estimado" stroke="var(--color-accent)" fillOpacity={1} fill="url(#color1RM)" strokeWidth={3} />
                                         <Area isAnimationActive animationDuration={700} animationEasing="ease-out" type="monotone" dataKey="weight" name="Peso Máx" stroke="rgba(255,255,255,0.35)" fillOpacity={1} fill="url(#colorWeight)" strokeWidth={2} strokeDasharray="5 5" />
                                     </AreaChart>
                                 </ResponsiveContainer>
@@ -611,8 +614,8 @@ const StatsView = ({ embed = false, type = "volume" }) => {
                           <AreaChart data={cardioTimeline} margin={{ top: 10, right: 10, left: -8, bottom: 0 }}>
                             <defs>
                               <linearGradient id="colorCardioDuration" x1="0" y1="0" x2="0" y2="1">
-                                <stop offset="5%" stopColor="#00EEFF" stopOpacity={0.25}/>
-                                <stop offset="95%" stopColor="#00EEFF" stopOpacity={0}/>
+                                <stop offset="5%" stopColor="var(--color-accent)" stopOpacity={0.25}/>
+                                <stop offset="95%" stopColor="var(--color-accent)" stopOpacity={0}/>
                               </linearGradient>
                             </defs>
                             <CartesianGrid strokeDasharray="3 3" stroke="rgba(255,255,255,0.03)" vertical={false} />
@@ -622,7 +625,7 @@ const StatsView = ({ embed = false, type = "volume" }) => {
                               content={<CustomTooltip />}
                               contentStyle={{ backgroundColor: '#0A0A0A', borderColor: 'rgba(255,255,255,0.1)' }}
                             />
-                            <Area isAnimationActive animationDuration={700} animationEasing="ease-out" type="monotone" dataKey="duration" name="Duración (min)" stroke="#00EEFF" fillOpacity={1} fill="url(#colorCardioDuration)" strokeWidth={3} />
+                            <Area isAnimationActive animationDuration={700} animationEasing="ease-out" type="monotone" dataKey="duration" name="Duración (min)" stroke="var(--color-accent)" fillOpacity={1} fill="url(#colorCardioDuration)" strokeWidth={3} />
                             <Area isAnimationActive animationDuration={700} animationEasing="ease-out" type="monotone" dataKey="distance" name="Distancia (km)" stroke="rgba(255,255,255,0.4)" fill="none" strokeWidth={2} strokeDasharray="5 5" />
                           </AreaChart>
                         </ResponsiveContainer>
