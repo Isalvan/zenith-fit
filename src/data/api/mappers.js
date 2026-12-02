@@ -536,6 +536,12 @@ export function sessionInstants({ date, startTime, endTime }) {
   // La API limita una sesión a 12 horas.
   const max = new Date(startedAt).getTime() + 12 * 3600 * 1000;
   if (new Date(completedAt).getTime() > max) completedAt = new Date(max).toISOString();
+  // La API rechaza un fin futuro: con horas HH:mm, un entreno guardado en el mismo minuto en que
+  // empezó acababa un minuto después de ahora y se quedaba sin sincronizar.
+  const now = Date.now();
+  if (new Date(completedAt).getTime() > now) {
+    completedAt = new Date(Math.max(now, new Date(startedAt).getTime())).toISOString();
+  }
   return { startedAt, completedAt };
 }
 

@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import {
   bodyWeightFromApi, bodyWeightToApi, cardioWorkoutToApi, exerciseFromApi, localIso, hhmm, planFromApi, planToApi,
   protectionFromApi, protectionToApi, routineFromApi, routineToApi, sessionInstants, settingsFromApi, settingsToApi,
@@ -30,6 +30,17 @@ describe('horas del dispositivo', () => {
     const { startedAt, completedAt } = sessionInstants({ date: new Date(2026, 2, 10, 20, 0), startTime: '23:30', endTime: '00:45' });
     expect(startedAt).toBe(at(2026, 3, 10, 23, 30));
     expect(completedAt).toBe(at(2026, 3, 11, 0, 45));
+  });
+  it('un entreno guardado en el mismo minuto en que empezó no acaba en el futuro', () => {
+    vi.useFakeTimers();
+    try {
+      vi.setSystemTime(new Date(2026, 11, 2, 16, 38, 20));
+      const { startedAt, completedAt } = sessionInstants({ date: new Date(2026, 11, 2, 16, 38), startTime: '16:38', endTime: '16:38' });
+      expect(startedAt).toBe(at(2026, 12, 2, 16, 38));
+      expect(completedAt).toBe(at(2026, 12, 2, 16, 38, 20));
+    } finally {
+      vi.useRealTimers();
+    }
   });
 });
 
