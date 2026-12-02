@@ -78,11 +78,51 @@ async function parseBody(res) {
   try { return JSON.parse(text); } catch { return { message: text }; }
 }
 
+/*
+ * Lecturas compartidas: varias pantallas leen lo mismo a la vez (ajustes, plan, rutinas…)
+ * y cada una lanzaba su propio GET. Un GET idéntico en curso, o resuelto hace menos de
+ * GET_REUSE_MS, se reutiliza. Cualquier escritura vacía la caché para que lo siguiente
+ * que se lea ya incluya el cambio.
+ */
+export const GET_REUSE_MS = 1500;
+const recentGets = new Map(); // url → { promise, at }
+
+export function clearGetCache() {
+  recentGets.clear();
+}
+
 /**
  * Petición genérica. Devuelve el cuerpo JSON completo ({ data, meta, ... }).
  * Reintenta una vez ante 419 (cookie CSRF caducada).
  */
-export async function apiRequest(method, path, { body, query, fetchImpl = globalThis.fetch, retryCsrf = true, keepalive = false } = {}) {
+export async function apiRequest(method, path, options = {}) {
+  const { query, fetchImpl = globalThis.fetch } = options;
+  if (method.toUpperCase() !== 'GET') {
+    clearGetCache();
+    return sendRequest(method, path, options);
+  }
+  // Solo se comparte con el fetch real del navegador: las pruebas que inyectan uno ven cada llamada.
+  if (fetchImpl !== globalThis.fetch) return sendRequest(method, path, options);
+  const url = buildUrl(path, query);
+  const now = Date.now();
+  const cached = recentGets.get(url);
+  // Cada lector recibe su copia: así nadie modifica el resultado que ve otro.
+  if (cached && (cached.at === null || now - cached.at < GET_REUSE_MS)) return cached.promise.then(copy);
+  const entry = { promise: null, at: null };
+  entry.promise = sendRequest(method, path, options).then((result) => {
+    entry.at = Date.now();
+    return result;
+  }, (error) => {
+    if (recentGets.get(url) === entry) recentGets.delete(url);
+    throw error;
+  });
+  recentGets.set(url, entry);
+  return entry.promise.then(copy);
+}
+
+const copy = (value) => (value === null || typeof value !== 'object' ? value : structuredClone(value));
+
+async function sendRequest(method, path, { body, query, fetchImpl = globalThis.fetch, retryCsrf = true, keepalive = false } = {}) {
   const upper = method.toUpperCase();
   const headers = { Accept: 'application/json' };
   if (upper !== 'GET' && upper !== 'HEAD') {
@@ -102,7 +142,7 @@ export async function apiRequest(method, path, { body, query, fetchImpl = global
 
   if (res.status === 419 && retryCsrf) {
     await ensureCsrfCookie({ force: true, fetchImpl });
-    return apiRequest(method, path, { body, query, fetchImpl, retryCsrf: false, keepalive });
+    return sendRequest(method, path, { body, query, fetchImpl, retryCsrf: false, keepalive });
   }
 
   const parsed = await parseBody(res);

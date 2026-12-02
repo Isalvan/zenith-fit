@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { apiRequest, ApiError, getAllPages, readXsrfToken, apiErrorMessage, api } from '../api/client';
+import { apiRequest, ApiError, getAllPages, readXsrfToken, apiErrorMessage, api, clearGetCache } from '../api/client';
 
 const response = (status, body) => ({
   ok: status >= 200 && status < 300,
@@ -11,6 +11,7 @@ const response = (status, body) => ({
 afterEach(() => {
   document.cookie = 'XSRF-TOKEN=; expires=Thu, 01 Jan 1970 00:00:00 GMT';
   vi.unstubAllGlobals();
+  clearGetCache();
 });
 
 describe('cliente de la API', () => {
@@ -77,5 +78,34 @@ describe('cliente de la API', () => {
     }));
     await expect(getAllPages('/zenith/workouts')).resolves.toEqual([1, 2, 3]);
     expect(api).toBeTruthy();
+  });
+
+  it('comparte un GET idéntico entre lectores y cada uno recibe su copia', async () => {
+    const fetchMock = vi.fn(async () => response(200, { data: { unit: 'kg' } }));
+    vi.stubGlobal('fetch', fetchMock);
+    const [a, b] = await Promise.all([api.get('/zenith/settings'), api.get('/zenith/settings')]);
+    const c = await api.get('/zenith/settings');
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+    expect(a).toEqual(b);
+    a.data.unit = 'lb';
+    expect(b.data.unit).toBe('kg');
+    expect(c.data.unit).toBe('kg');
+  });
+
+  it('una escritura vacía las lecturas guardadas', async () => {
+    document.cookie = 'XSRF-TOKEN=t';
+    const fetchMock = vi.fn(async () => response(200, { data: {} }));
+    vi.stubGlobal('fetch', fetchMock);
+    await api.get('/zenith/settings');
+    await api.put('/zenith/settings', { weight_unit: 'lb' });
+    await api.get('/zenith/settings');
+    expect(fetchMock.mock.calls.filter(([, init]) => init.method === 'GET')).toHaveLength(2);
+  });
+
+  it('un GET fallido no se reutiliza', async () => {
+    let calls = 0;
+    vi.stubGlobal('fetch', vi.fn(async () => (++calls === 1 ? response(500, {}) : response(200, { data: 1 }))));
+    await expect(api.get('/zenith/plan')).rejects.toBeInstanceOf(ApiError);
+    await expect(api.get('/zenith/plan')).resolves.toEqual({ data: 1 });
   });
 });

@@ -30,11 +30,22 @@ export function onResourceChange(resources, fn) {
   return () => list.forEach((r) => listeners.get(r)?.delete(fn));
 }
 
+// Al volver a la ventana llegan juntos focus y visibilitychange, y cambiar de pestaña a menudo
+// volvía a descargar todo (también el historial completo de entrenos) cada vez. Los cambios de
+// otros dispositivos llegan por Reverb; esto es solo el respaldo, como mucho una vez cada 30 s.
+export const WINDOW_REFRESH_MS = 30_000;
+let lastWindowRefresh = Date.now();
+
 let windowHooks = false;
 function hookWindow() {
   if (windowHooks || typeof window === 'undefined') return;
   windowHooks = true;
-  const all = () => invalidate('*');
+  const all = () => {
+    const now = Date.now();
+    if (now - lastWindowRefresh < WINDOW_REFRESH_MS) return;
+    lastWindowRefresh = now;
+    invalidate('*');
+  };
   window.addEventListener('focus', all);
   window.addEventListener('online', all);
   document.addEventListener?.('visibilitychange', () => {
