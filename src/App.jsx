@@ -17,6 +17,7 @@ import { usePendingWorkoutRecovery } from './hooks/usePendingWorkoutRecovery';
 import AppLock from './components/lock/AppLock';
 import { forceDisableLock } from './utils/appLock';
 import AchievementCelebration from './components/achievements/AchievementCelebration';
+import { ensureRouteHistory, isOverlayView, navigateTo, onRouteChange, parseView } from './navigation/appRoute';
 
 // Vistas secundarias en diferido; se precargan en segundo plano tras iniciar sesión
 const viewLoaders = {
@@ -80,10 +81,13 @@ function App() {
     } catch (e) {
       console.error('Error reading draft on init', e);
     }
-    return 'dashboard';
+    // Cada pantalla tiene su dirección: al recargar se queda en ella. El registro sin
+    // borrador no tiene nada que recuperar, así que vuelve a Hoy.
+    const fromAddress = parseView(window.location.pathname);
+    return fromAddress && !isOverlayView(fromAddress) ? fromAddress : 'dashboard';
   });
   const [loggerConfig, setLoggerConfig] = useState(null);
-  const [visitedViews, setVisitedViews] = useState(() => new Set(['dashboard']));
+  const [visitedViews, setVisitedViews] = useState(() => new Set(['dashboard', currentView]));
   const [logoutModalOpen, setLogoutModalOpen] = useState(false);
   const [isLoggingOut, setIsLoggingOut] = useState(false);
   const [logoutWarning, setLogoutWarning] = useState(null);
@@ -136,13 +140,37 @@ function App() {
     return () => window.clearTimeout(timer);
   }, [user]);
 
-  const goTo = (view) => {
+  const showView = (view) => {
     if (TAB_VIEWS.includes(view)) {
       setVisitedViews((prev) => (prev.has(view) ? prev : new Set(prev).add(view)));
     }
     setCurrentView(view);
     window.scrollTo(0, 0);
   };
+
+  const goTo = (view) => {
+    showView(view);
+    navigateTo(view);
+  };
+
+  // Atrás/adelante (navegador o gesto del móvil) cambia de pantalla como los botones;
+  // salir del registro por atrás equivale a su botón Volver (el borrador sigue guardado).
+  useEffect(() => onRouteChange((view) => {
+    if (!isOverlayView(view)) setLoggerConfig(null);
+    if (TAB_VIEWS.includes(view)) {
+      setVisitedViews((prev) => (prev.has(view) ? prev : new Set(prev).add(view)));
+    }
+    setCurrentView(view);
+    window.scrollTo(0, 0);
+  }), []);
+
+  // Con la sesión abierta, la dirección apunta a la pantalla de inicio y deja Hoy debajo.
+  const userId = user?.uid;
+  useEffect(() => {
+    if (userId && window.location.pathname !== '/mcp-authorize') ensureRouteHistory(currentView);
+    // Solo al entrar: después cada cambio de pantalla actualiza la dirección.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [userId]);
 
   // Al cerrar sesión desaparece el árbol autenticado: el aviso se muestra solo y recarga al aceptarlo
   if (logoutWarning) {

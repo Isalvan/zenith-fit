@@ -51,6 +51,8 @@ describe('navegación entre pantallas', () => {
     Object.keys(mounts).forEach((k) => delete mounts[k]);
     localStorage.clear();
     window.scrollTo = vi.fn();
+    // Cada pantalla tiene su dirección: todas las pruebas empiezan en Hoy.
+    window.history.replaceState(null, '', '/');
   });
   afterEach(cleanup);
 
@@ -66,8 +68,30 @@ describe('navegación entre pantallas', () => {
     fireEvent.click(bottomBar().getByText('Hoy'));
     fireEvent.click(bottomBar().getByText('Historial'));
     expect(wrapperOf('history').hidden).toBe(false);
+    // Dos toques seguidos: la dirección acaba en la última pantalla tocada.
+    await new Promise((resolve) => setTimeout(resolve, 20));
+    expect(window.location.pathname).toBe('/historial');
     expect(mounts.history).toBe(1);
     expect(mounts.dashboard).toBe(1);
+  });
+
+  it('cada pantalla tiene su dirección y atrás vuelve a Hoy', async () => {
+    render(<App />);
+    fireEvent.click(bottomBar().getByText('Historial'));
+    await screen.findByTestId('view-history');
+    expect(window.location.pathname).toBe('/historial');
+    fireEvent.click(bottomBar().getByText('Rutinas'));
+    await screen.findByTestId('view-routines');
+    expect(window.location.pathname).toBe('/rutinas');
+    window.history.back();
+    await vi.waitFor(() => expect(wrapperOf('dashboard').hidden).toBe(false));
+    expect(window.location.pathname).toBe('/');
+  });
+
+  it('abre en la pantalla de la dirección', async () => {
+    window.history.replaceState(null, '', '/peso');
+    render(<App />);
+    expect((await screen.findByTestId('view-weight')).parentElement.hidden).toBe(false);
   });
 
   it('avisa al inicio de cuándo vuelve a estar visible', async () => {
