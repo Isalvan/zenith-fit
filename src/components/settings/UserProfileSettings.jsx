@@ -279,9 +279,9 @@ const UserProfileSettings = ({
           </p>
 
           <div className="p-4 rounded-2xl bg-surface border border-line space-y-3">
-            <div className="flex items-center justify-between">
+            <div className="flex flex-wrap items-center justify-between gap-2">
               <span className="text-xs font-semibold text-white/70">Permisos (Scopes)</span>
-              <div className="flex gap-2">
+              <div className="flex flex-wrap gap-2">
                 <span className="px-2 py-1 rounded-md bg-accent/20 text-accent text-xs font-bold">Lectura (Perfil/Historial/Rutinas)</span>
                 <span className="px-2 py-1 rounded-md bg-surface-3 text-white/80 text-xs font-bold">Escritura (Crear/Editar Rutinas)</span>
               </div>
