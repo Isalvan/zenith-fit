@@ -300,7 +300,7 @@ function App() {
             </>
           )}
 
-          <main id="main-content" className={`relative z-[1] ${!isLoggerView ? "pb-[calc(4rem+var(--safe-bottom))] md:pb-0" : ""}`}>
+          <main id="main-content" className={`relative ${!isLoggerView ? "pb-[calc(4rem+var(--safe-bottom))] md:pb-0" : ""}`}>
             {!isLoggerView && <ProgressTabs onNavigate={goTo} currentView={currentView} />}
 
             {TAB_VIEWS.filter((view) => visitedViews.has(view)).map((view) => (

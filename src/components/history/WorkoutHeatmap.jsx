@@ -215,8 +215,16 @@ export const WorkoutHeatmap = ({
                 </div>
             </div>
 
-            {/* Contenedor con scroll horizontal suave */}
-            <div className="overflow-x-auto py-6 no-scrollbar">
+            {/* Contenedor con scroll horizontal suave; en el móvil abre en las semanas más recientes */}
+            <div
+                className="overflow-x-auto py-6 no-scrollbar"
+                ref={(el) => {
+                    if (el && !el.dataset.scrolledToEnd) {
+                        el.scrollLeft = el.scrollWidth;
+                        el.dataset.scrolledToEnd = '1';
+                    }
+                }}
+            >
                 <div className="inline-block min-w-[780px]">
                     {/* Fila de etiquetas de meses */}
                     <div className="flex text-xs font-semibold text-ink-2 mb-2 pl-6 relative h-4">

@@ -697,7 +697,7 @@ export const WeeklyPlanner = ({ routines }) => {
                   )}
                 </button>
               ) : (
-                <div className="w-full relative z-[120]">
+                <div className="w-full relative z-[90]">
                   <Card className="absolute top-0 left-0 w-full min-w-[200px] p-2 bg-black/95 border-accent/40 shadow-[0_20px_50px_rgba(0,0,0,0.8)] backdrop-blur-xl">
                     <p className="text-xs font-semibold text-ink-2 mb-2 px-2">Selecciona rutina</p>
                     <div className="space-y-1 max-h-[200px] overflow-y-auto pr-1 custom-scrollbar">

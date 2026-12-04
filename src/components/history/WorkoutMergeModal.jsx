@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useMemo } from 'react';
+import { motion, AnimatePresence } from 'framer-motion';
 import { sheetMotion } from '../ui/motionPresets';
 import { toSentenceCase } from '../../utils/formatText';
 import { X, ArrowRight, ArrowLeft, GitMerge, Check, Trash2, Calendar, Clock, FileText, Dumbbell, Activity, Plus, Sparkles, AlertTriangle } from 'lucide-react';
@@ -265,17 +266,17 @@ const WorkoutMergeModal = ({ isOpen, workoutA, workoutB, onClose, onMergeComplet
           className="relative w-full max-w-6xl bg-[#09090B] border border-accent/30 rounded-2xl p-4 md:p-8 shadow-[0_30px_90px_rgba(0,0,0,0.95)] max-h-[94vh] flex flex-col overflow-hidden text-left"
         >
           {/* Header */}
-          <div className="flex items-center justify-between pb-4 border-b border-line shrink-0">
-            <div className="flex items-center gap-3">
-              <div className="p-3 bg-accent/10 rounded-2xl text-accent border border-accent/20">
+          <div className="flex items-center justify-between gap-2 pb-4 border-b border-line shrink-0">
+            <div className="flex items-center gap-3 min-w-0">
+              <div className="hidden sm:block p-3 bg-accent/10 rounded-2xl text-accent border border-accent/20">
                 <GitMerge size={22} />
               </div>
-              <div>
+              <div className="min-w-0">
                 <div className="flex items-center gap-2">
-                  <h2 className="text-xl md:text-2xl font-display font-semibold tracking-tight text-white">
+                  <h2 className="text-lg md:text-2xl font-display font-semibold tracking-tight text-white">
                     Fusión de sesiones
                   </h2>
-                  <Badge variant="primary" className="text-xs font-semibold bg-accent/20 text-accent">
+                  <Badge variant="primary" className="hidden sm:inline-flex text-xs font-semibold bg-accent/20 text-accent">
                     Matrix diff
                   </Badge>
                 </div>
@@ -285,9 +286,10 @@ const WorkoutMergeModal = ({ isOpen, workoutA, workoutB, onClose, onMergeComplet
               </div>
             </div>
 
-            <div className="flex items-center gap-2">
+            <div className="flex items-center gap-2 shrink-0">
               <Button
                 variant="secondary"
+                ariaLabel="Reproponer fusión inteligente"
                 onClick={() => {
                   generateSmartProposal();
                   toast("Propuesta inteligente recalculada", 'success');
@@ -295,10 +297,11 @@ const WorkoutMergeModal = ({ isOpen, workoutA, workoutB, onClose, onMergeComplet
                 icon={Sparkles}
                 className="text-xs py-2 px-3 bg-accent/10 border-accent/30 text-accent hover:bg-accent hover:text-black font-semibold "
               >
-                REPROPONER FUSIÓN INTELIGENTE
+                <span className="hidden sm:inline">REPROPONER FUSIÓN INTELIGENTE</span>
               </Button>
               <button
                 onClick={onClose}
+                aria-label="Cerrar"
                 className="p-2.5 rounded-full bg-surface-2 hover:bg-surface-3 text-ink-2 hover:text-white transition-colors cursor-pointer"
               >
                 <X size={20} />
