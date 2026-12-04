@@ -421,7 +421,8 @@ describeWithEmulator('firestore.rules strict schema validation', () => {
                 }
             }
             await assertFails(updateDoc(ref, { exercises: null }));
-        });
+        // ~40 escrituras de un entreno de 1.500 series en el emulador: en CI rozan los 5 s por defecto.
+        }, 30000);
 
         it('rejects workout with unknown fields or invalid types', async () => {
             const ref = workoutRef();
