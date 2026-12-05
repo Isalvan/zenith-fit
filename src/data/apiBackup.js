@@ -5,7 +5,9 @@
  * Exportar lee todo por los repositorios. Importar añade lo que no existe, sin
  * sobrescribir: los entrenos viajan con su id como client_id (repetir la importación
  * no los duplica) y las rutinas nuevas reciben id del backend, así que el plan y las
- * plantillas se traducen a los ids nuevos.
+ * plantillas se traducen a los ids nuevos. Como el backend no guarda el id de origen de
+ * una rutina, al reimportar se reconocen por id o, si no, por nombre (igual que las
+ * plantillas y los ejercicios propios).
  */
 import { createApiWorkout, loadApiWorkouts } from './repos/workouts';
 import { createRoutine, listRoutines } from './repos/routines';
@@ -35,7 +37,10 @@ export async function exportApiRecords(uid) {
   };
 }
 
-/** Qué hay ya en la cuenta, por colección (ids y, para los entrenos, también su client_id). */
+/**
+ * Qué hay ya en la cuenta, por colección (ids y, para los entrenos, también su client_id).
+ * `routineIds` traduce el id de cada rutina de la copia que ya existe al id que tiene en el backend.
+ */
 export async function existingApiIds(uid, parsed) {
   const current = await exportApiRecords(uid);
   const existing = Object.fromEntries(BACKUP_COLLECTIONS.map((name) => [name, new Set()]));
@@ -44,8 +49,14 @@ export async function existingApiIds(uid, parsed) {
   const exerciseNames = new Set(current.custom_exercises.map((ex) => nameKey(ex.name)));
   const templateNames = new Set(current.weekly_templates.map((t) => nameKey(t.name)));
   parsed.workouts.forEach((w) => { if (workoutIds.has(w.id) || (w.clientId && workoutIds.has(w.clientId))) existing.workouts.add(w.id); });
-  const routineIds = ids('routines');
-  parsed.routines.forEach((r) => { if (routineIds.has(r.id)) existing.routines.add(r.id); });
+  const routineById = new Set(current.routines.map((r) => r.id));
+  const routineByName = new Map();
+  current.routines.forEach((r) => { if (!routineByName.has(nameKey(r.name))) routineByName.set(nameKey(r.name), r.id); });
+  const routineIds = new Map();
+  parsed.routines.forEach((r) => {
+    const match = routineById.has(r.id) ? r.id : routineByName.get(nameKey(r.name));
+    if (match) { existing.routines.add(r.id); routineIds.set(r.id, match); }
+  });
   parsed.custom_exercises.forEach((ex) => { if (exerciseNames.has(nameKey(ex.name))) existing.custom_exercises.add(ex.id); });
   parsed.weekly_templates.forEach((t) => { if (templateNames.has(nameKey(t.name))) existing.weekly_templates.add(t.id); });
   const weightIds = ids('weight_logs');
@@ -53,7 +64,7 @@ export async function existingApiIds(uid, parsed) {
   const protectionIds = ids('streak_protections');
   parsed.streak_protections.forEach((p) => { if (protectionIds.has(p.id)) existing.streak_protections.add(p.id); });
   if (current.weekly_plans.length) parsed.weekly_plans.forEach((p) => existing.weekly_plans.add(p.id));
-  return existing;
+  return Object.assign(existing, { routineIds });
 }
 
 const mapWeeks = (weeks, routineIds) => Object.fromEntries(Object.entries(weeks || {}).map(([index, week]) => {
@@ -64,14 +75,17 @@ const mapWeeks = (weeks, routineIds) => Object.fromEntries(Object.entries(weeks 
   return [index, out];
 }));
 
-/** Añade los documentos nuevos (resultado de selectNewBackupDocuments). Devuelve cuántos se añadieron. */
-export async function importApiDocuments(uid, documents, existingRoutineIds = []) {
+/**
+ * Añade los documentos nuevos (resultado de selectNewBackupDocuments). Devuelve cuántos se añadieron.
+ * `existingRoutineIds`: el `routineIds` de existingApiIds (id de la copia → id en el backend).
+ */
+export async function importApiDocuments(uid, documents, existingRoutineIds = new Map()) {
   let added = 0;
   for (const ex of documents.custom_exercises) {
     await createCustomExercise(uid, { name: ex.name, muscle: ex.muscle, type: ex.type, ...(ex.rest ? { rest: ex.rest } : {}) });
     added++;
   }
-  const routineIds = new Map(existingRoutineIds.map((id) => [id, id]));
+  const routineIds = new Map(existingRoutineIds instanceof Map ? existingRoutineIds : existingRoutineIds.map((id) => [id, id]));
   for (const routine of documents.routines) {
     const { id } = await createRoutine(uid, routine);
     if (id) routineIds.set(routine.id, id);

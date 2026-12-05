@@ -90,7 +90,7 @@ const ExportView = () => {
         const count = BACKUP_COLLECTIONS.reduce((sum, name) => sum + newDocuments[name].length, 0);
         const accepted = await confirm({ title: 'Importar copia JSON', message: `${totals}\n\nSe añadirán ${count} documentos sin sobrescribir los existentes.`, confirmLabel: 'Importar' });
         if (!accepted) return;
-        const added = await importApiDocuments(uid, newDocuments, [...existing.routines]);
+        const added = await importApiDocuments(uid, newDocuments, existing.routineIds);
         toast(`Importación completada: ${added} documentos añadidos.`, 'success');
         return;
       }
