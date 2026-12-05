@@ -1,3 +1,4 @@
+import { hubUrl } from '../data/source';
 import React, { useEffect, useRef, useState } from 'react';
 import { ArrowRight, Trophy } from 'lucide-react';
 import { ALLOWED_EMAILS } from '../shared/allowedUsers';
@@ -484,7 +485,7 @@ const Footer = () => (
         <span className="font-display font-bold text-white">Zenith Fit</span> · Hecha para entrenar, no para enseñarla.
       </p>
       <p>
-        Parte de <a href="https://aether-hub-1234.web.app" className="lp-link text-ink-2">Aether Hub</a>
+        Parte de <a href={hubUrl()} className="lp-link text-ink-2">Aether Hub</a>
       </p>
     </div>
   </footer>

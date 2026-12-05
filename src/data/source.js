@@ -46,3 +46,6 @@ export function setDataSource(source) {
 export function resetDataSourceCache() {
   cached = null;
 }
+
+/** Aether Hub de cada modo: con aether-backend, el del VPS (misma sesión); con Firebase, el de siempre. */
+export const hubUrl = () => (isApiMode() ? 'https://aetherhub.es' : 'https://aether-hub-1234.web.app');
