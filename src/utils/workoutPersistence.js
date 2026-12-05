@@ -187,12 +187,15 @@ export async function saveWorkoutEdit({ id, userId, data, base, timeoutMs, onCon
 
 export async function saveNewWorkout({ id, userId, kind, data, sessionDate, draft = null, timeoutMs, onConfirmed }) {
   const key = PENDING_PREFIX + id;
+  const apiMode = isApiMode();
+  // El reintento manual de un cardio puede coincidir con la recuperación de la misma copia.
+  if (apiMode && kind === 'cardio' && activeWrites.has(key)) return 'queued';
   const backup = migrateBackup({ id, userId, kind, data, dateMs: sessionDate.getTime(), draft, savedAt: Date.now() });
   localStorage.setItem(key, JSON.stringify(backup));
   notifyWorkoutPersistence();
   void requestPersistentStorage(localStorage);
   try {
-    const write = isApiMode()
+    const write = apiMode
       ? createApiWorkout(backup.data, new Date(backup.dateMs), id)
       : setDoc(doc(db, 'workouts', id), workoutData(backup, { Timestamp, serverTimestamp }));
     activeWrites.add(key);

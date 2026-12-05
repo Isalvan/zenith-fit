@@ -12,6 +12,11 @@
 export const API_BASE = (import.meta.env?.VITE_API_BASE_URL || '').replace(/\/$/, '');
 export const API_PREFIX = '/api/v1';
 
+// Distingue sesiones aunque se vuelva a entrar con el mismo usuario.
+let sessionRevision = 0;
+export const getApiSessionRevision = () => sessionRevision;
+export const advanceApiSessionRevision = () => { sessionRevision++; };
+
 export class ApiError extends Error {
   constructor(status, body, message) {
     super(message || body?.message || `HTTP ${status}`);
@@ -86,10 +91,12 @@ async function parseBody(res) {
  * Reintenta una vez ante 419 (cookie CSRF caducada).
  */
 export async function apiRequest(method, path, { body, query, fetchImpl = globalThis.fetch, retryCsrf = true, keepalive = false } = {}) {
+  const revision = getApiSessionRevision();
   const upper = method.toUpperCase();
   const headers = { Accept: 'application/json' };
   if (upper !== 'GET' && upper !== 'HEAD') {
     await ensureCsrfCookie({ fetchImpl });
+    if (revision !== getApiSessionRevision()) throw new Error('La sesión de Zenith ha cambiado.');
     const token = readXsrfToken();
     if (token) headers['X-XSRF-TOKEN'] = token;
   }
@@ -103,15 +110,19 @@ export async function apiRequest(method, path, { body, query, fetchImpl = global
     ...(keepalive ? { keepalive: true } : {}),
   });
 
-  if (res.status === 419 && retryCsrf) {
+  if (res.status === 419 && retryCsrf && revision === getApiSessionRevision()) {
     await ensureCsrfCookie({ force: true, fetchImpl });
-    return apiRequest(method, path, { body, query, fetchImpl, retryCsrf: false, keepalive });
+    if (revision === getApiSessionRevision()) {
+      return apiRequest(method, path, { body, query, fetchImpl, retryCsrf: false, keepalive });
+    }
   }
 
   const parsed = await parseBody(res);
   if (!res.ok) {
-    const error = new ApiError(res.status, parsed);
-    if (res.status === 401) globalThis.window?.dispatchEvent(new CustomEvent('zenith:api-unauthenticated'));
+    const error = Object.assign(new ApiError(res.status, parsed), { path });
+    if (res.status === 401 && revision === getApiSessionRevision()) {
+      globalThis.window?.dispatchEvent(new CustomEvent('zenith:api-unauthenticated'));
+    }
     throw error;
   }
   return parsed;

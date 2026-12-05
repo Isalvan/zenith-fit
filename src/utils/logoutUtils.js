@@ -73,13 +73,29 @@ export function setupLogoutListener(onLogoutCallback) {
  *
  * @param {Object} options
  * @param {boolean} [options.forceWipe=false] - Si es true, borra IndexedDB y todo el almacenamiento local.
- * @returns {Promise<{ success: boolean, indexedDbCleared: boolean, warningMessage: string | null }>}
+ * @returns {Promise<{ success: boolean, indexedDbCleared: boolean, warningMessage: string | null, errorMessage?: string }>}
  */
 export async function logoutAndClearData({ forceWipe = false } = {}) {
   let indexedDbCleared = false;
   let warningMessage = null;
+  const apiMode = isApiMode();
 
-  // 1. Notificar a otras pestañas para que liberen conexiones
+  // En API, el servidor debe confirmar el cierre antes de limpiar o avisar a otras pestañas.
+  if (apiMode) {
+    try {
+      await logoutApi();
+    } catch (err) {
+      console.warn('Error al cerrar la sesión:', err);
+      return {
+        success: false,
+        indexedDbCleared,
+        warningMessage,
+        errorMessage: 'No se pudo cerrar la sesión. Comprueba tu conexión e inténtalo de nuevo.',
+      };
+    }
+  }
+
+  // Notificar a otras pestañas para que liberen conexiones
   try {
     if (typeof BroadcastChannel !== 'undefined') {
       const bc = new BroadcastChannel(AUTH_CHANNEL_NAME);
@@ -90,15 +106,15 @@ export async function logoutAndClearData({ forceWipe = false } = {}) {
     console.warn('Error enviando señal broadcast de logout:', err);
   }
 
-  // 2. Cerrar sesión (Firebase Auth o aether-backend)
-  try {
-    if (isApiMode()) await logoutApi();
-    else await signOut(auth);
-  } catch (err) {
-    console.warn('Error al cerrar la sesión:', err);
+  if (!apiMode) {
+    try {
+      await signOut(auth);
+    } catch (err) {
+      console.warn('Error al cerrar la sesión:', err);
+    }
   }
 
-  // 3. Borrar localStorage y sessionStorage (borra drafts, presets, etc.)
+  // Borrar localStorage y sessionStorage (borra drafts, presets, etc.)
   try {
     clearLocalStorageKeepingSource();
     sessionStorage.clear();
@@ -106,7 +122,7 @@ export async function logoutAndClearData({ forceWipe = false } = {}) {
     console.warn('Error al borrar almacenamiento local:', err);
   }
 
-  // 4. Si se solicitó wipe o dispositivo compartido, terminar SDK e intentar borrar IndexedDB
+  // Si se solicitó wipe o dispositivo compartido, terminar SDK e intentar borrar IndexedDB
   if (forceWipe) {
     try {
       await terminate(db);

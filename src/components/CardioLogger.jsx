@@ -4,6 +4,8 @@ import { Save, ChevronLeft, Activity, Calendar, Footprints, Heart, Flame, Clock,
 import { motion } from 'framer-motion';
 import { db } from '../firebase';
 import { authSession } from '../data/session';
+import { API_CARDIO_MAX_DURATION_MINUTES } from '../data/api/mappers';
+import { isApiMode } from '../data/source';
 import { updateCardioWorkout } from '../data/repos/workouts';
 import { serverTimestamp, doc, updateDoc } from 'firebase/firestore';
 import { newWorkoutId, saveNewWorkout, settleOrQueue } from '../utils/workoutPersistence';
@@ -32,17 +34,18 @@ const FIELD_RULES = {
     steps: { label: 'Los pasos', min: 0, max: 200000, unit: 'pasos', optional: true },
 };
 
-const validateCardioFields = (values) => {
+const validateCardioFields = (values, durationMax) => {
     const errors = {};
     for (const [key, rule] of Object.entries(FIELD_RULES)) {
+        const max = key === 'duration' ? durationMax : rule.max;
         const raw = String(values[key] ?? '').trim();
         if (raw === '') {
             if (!rule.optional) errors[key] = `${rule.label} es obligatoria`;
             continue;
         }
         const num = Number(raw);
-        if (!Number.isFinite(num) || num < rule.min || num > rule.max) {
-            errors[key] = `${rule.label} debe estar entre ${rule.min} y ${rule.max} ${rule.unit}`;
+        if (!Number.isFinite(num) || num < rule.min || num > max) {
+            errors[key] = `${rule.label} debe estar entre ${rule.min} y ${max} ${rule.unit}`;
         }
     }
     return errors;
@@ -53,6 +56,10 @@ const FieldError = ({ message }) => (message ? <p role="alert" className="text-x
 const CardioLogger = ({ onBack, editData = null }) => {
     const toast = useToast();
     const [isSaving, setIsSaving] = useState(false);
+    const [apiForm] = useState(() => isApiMode()
+        ? { base: editData, clientId: editData?.id ? null : newWorkoutId() }
+        : null);
+    const durationMax = apiForm ? API_CARDIO_MAX_DURATION_MINUTES : FIELD_RULES.duration.max;
 
     const [type, setType] = useState(editData?.cardioStats?.type || 'Correr');
     const [duration, setDuration] = useState(editData?.cardioStats?.duration || '');
@@ -73,7 +80,7 @@ const CardioLogger = ({ onBack, editData = null }) => {
             toast("Debes ingresar el tipo y la duración al menos", 'warning');
             return;
         }
-        const fieldErrors = validateCardioFields({ duration, distance, calories, heartRate, steps });
+        const fieldErrors = validateCardioFields({ duration, distance, calories, heartRate, steps }, durationMax);
         setErrors(fieldErrors);
         if (Object.keys(fieldErrors).length > 0) return;
 
@@ -97,14 +104,16 @@ const CardioLogger = ({ onBack, editData = null }) => {
 
         try {
             const result = editData?.id
-                ? await updateCardioWorkout(editData.id, dataToSave, () => settleOrQueue(updateDoc(doc(db, 'workouts', editData.id), { ...dataToSave, updatedAt: serverTimestamp() })))
-                : await saveNewWorkout({ id: newWorkoutId(), userId: dataToSave.userId, kind: 'cardio', data: dataToSave, sessionDate: new Date() });
+                ? await updateCardioWorkout(editData.id, dataToSave, () => settleOrQueue(updateDoc(doc(db, 'workouts', editData.id), { ...dataToSave, updatedAt: serverTimestamp() })), apiForm?.base)
+                : await saveNewWorkout({ id: apiForm?.clientId ?? newWorkoutId(), userId: dataToSave.userId, kind: 'cardio', data: dataToSave, sessionDate: new Date() });
             if (result === 'queued') toast('Guardado en el dispositivo. Se sincronizará al recuperar la conexión.', 'info');
             else toast("Sesión de cardio guardada", 'success');
             if (onBack) onBack();
         } catch (err) {
             console.error(err);
-            toast("Error al guardar la sesión", 'error');
+            toast(apiForm && editData?.id && err?.status === 409
+                ? 'La sesión de cardio cambió en otro dispositivo. Recarga la página y vuelve a intentarlo.'
+                : 'Error al guardar la sesión', 'error');
         } finally {
             setIsSaving(false);
         }
@@ -156,6 +165,7 @@ const CardioLogger = ({ onBack, editData = null }) => {
                             className="zenith-input w-full text-xl py-4" 
                             placeholder="ej. 30" 
                             value={duration}
+                            max={apiForm ? durationMax : undefined}
                             onChange={(e) => { setDuration(e.target.value); setErrors((prev) => ({ ...prev, duration: undefined })); }}
                             aria-invalid={!!errors.duration}
                         />

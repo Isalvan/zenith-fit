@@ -16,6 +16,7 @@ import { logoutAndClearData, setupLogoutListener } from './utils/logoutUtils';
 import { usePendingWorkoutRecovery } from './hooks/usePendingWorkoutRecovery';
 import AppLock from './components/lock/AppLock';
 import { forceDisableLock } from './utils/appLock';
+import { isApiMode } from './data/source';
 import AchievementCelebration from './components/achievements/AchievementCelebration';
 import { ensureRouteHistory, isOverlayView, navigateTo, onRouteChange, parseView } from './navigation/appRoute';
 
@@ -91,6 +92,7 @@ function App() {
   const [logoutModalOpen, setLogoutModalOpen] = useState(false);
   const [isLoggingOut, setIsLoggingOut] = useState(false);
   const [logoutWarning, setLogoutWarning] = useState(null);
+  const [logoutError, setLogoutError] = useState(null);
   const [loginRequested, setLoginRequested] = useState(wantsLogin);
 
   useEffect(() => {
@@ -114,9 +116,17 @@ function App() {
     }
   }, [user]);
 
-  const handleConfirmLogout = async (forceWipe) => {
+  const handleConfirmLogout = async (forceWipe, forgotPin = false) => {
+    if (isLoggingOut) return;
     setIsLoggingOut(true);
+    setLogoutError(null);
+    if (forgotPin && !isApiMode()) forceDisableLock();
     const res = await logoutAndClearData({ forceWipe });
+    if (!res.success) {
+      setLogoutError({ message: res.errorMessage, forgotPin, forceWipe });
+      setIsLoggingOut(false);
+      return;
+    }
     if (res.warningMessage) {
       setLogoutWarning(res.warningMessage);
       return;
@@ -125,11 +135,7 @@ function App() {
   };
 
   // «He olvidado el PIN»: cierra la sesión y quita el bloqueo
-  const handleForgotPin = async () => {
-    forceDisableLock();
-    await logoutAndClearData({ forceWipe: false });
-    window.location.reload();
-  };
+  const handleForgotPin = () => handleConfirmLogout(false, true);
 
   // Precarga el código del resto de pantallas para que la primera visita no espere a la red
   useEffect(() => {
@@ -258,7 +264,10 @@ function App() {
   }
 
   const isLoggerView = currentView === 'logger' || currentView === 'cardio';
-  const requestLogout = () => setLogoutModalOpen(true);
+  const requestLogout = () => {
+    setLogoutError(null);
+    setLogoutModalOpen(true);
+  };
 
   const startLogger = (config = null) => {
     setLoggerConfig(config);
@@ -285,9 +294,13 @@ function App() {
   };
 
   return (
-    <ToastProvider>
+    <ToastProvider key={isApiMode() ? user.uid : undefined}>
       <ConfirmProvider>
-        <AppLock onForgotPin={handleForgotPin} />
+        <AppLock
+          onForgotPin={handleForgotPin}
+          isLoggingOut={isLoggingOut}
+          logoutError={logoutError?.forgotPin ? logoutError.message : null}
+        />
         <PendingWorkoutRecovery user={user} />
         <div className="min-h-screen bg-background text-white selection:bg-accent/30 font-sans overflow-x-hidden">
           <div className="app-glow" aria-hidden="true" />
@@ -331,6 +344,7 @@ function App() {
             onClose={() => setLogoutModalOpen(false)}
             onConfirmLogout={handleConfirmLogout}
             isLoggingOut={isLoggingOut}
+            error={logoutError?.forgotPin === false ? logoutError : null}
           />
         </div>
       </ConfirmProvider>
