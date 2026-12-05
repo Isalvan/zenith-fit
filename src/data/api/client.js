@@ -37,9 +37,12 @@ export function codeForStatus(status) {
   return 'unknown';
 }
 
-export function readXsrfToken(cookie = globalThis.document?.cookie || '') {
-  const match = cookie.split(/;\s*/).find((part) => part.startsWith('XSRF-TOKEN='));
-  return match ? decodeURIComponent(match.slice('XSRF-TOKEN='.length)) : null;
+// Nombre de la cookie CSRF del backend (SESSION_XSRF_COOKIE): el sandbox usa otro para no pisar la de prod en .aetherhub.es.
+export const XSRF_COOKIE_NAME = import.meta.env.VITE_XSRF_COOKIE_NAME || 'XSRF-TOKEN';
+
+export function readXsrfToken(cookie = globalThis.document?.cookie || '', name = XSRF_COOKIE_NAME) {
+  const match = cookie.split(/;\s*/).find((part) => part.startsWith(`${name}=`));
+  return match ? decodeURIComponent(match.slice(name.length + 1)) : null;
 }
 
 let csrfPromise = null;

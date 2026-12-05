@@ -17,6 +17,7 @@ describe('cliente de la API', () => {
   it('lee y decodifica la cookie XSRF-TOKEN', () => {
     expect(readXsrfToken('a=1; XSRF-TOKEN=abc%3D%3D; b=2')).toBe('abc==');
     expect(readXsrfToken('a=1')).toBeNull();
+    expect(readXsrfToken('XSRF-TOKEN=prod; AETHER-SANDBOX-XSRF=sand%3D', 'AETHER-SANDBOX-XSRF')).toBe('sand=');
   });
 
   it('pide la cookie CSRF y manda X-XSRF-TOKEN en escrituras', async () => {
