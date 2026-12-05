@@ -19,6 +19,8 @@ vi.mock('firebase/firestore', () => {
 
 import { setDoc } from 'firebase/firestore';
 import { checkAchievements } from '../achievementTracker';
+import { addDaysToDateId, daysBetweenDateIds } from '../dateUtils';
+import { setDataSource } from '../../data/source';
 import { resetCelebrations, subscribeCelebrations } from '../achievements/celebrations';
 
 const SEEN_PATH = 'users/u1/stats/achievements';
@@ -41,7 +43,11 @@ describe('checkAchievements', () => {
     subscribeCelebrations((items) => celebrated.push(...items));
   });
 
-  afterEach(() => vi.useRealTimers());
+  afterEach(() => {
+    setDataSource('firestore');
+    vi.unstubAllGlobals();
+    vi.useRealTimers();
+  });
 
   it('detecta niveles nuevos, los celebra y guarda solo lo visto', async () => {
     store.docs[SEEN_PATH] = { seen: { trono_de_banca: 1 } };
@@ -79,5 +85,44 @@ describe('checkAchievements', () => {
   it('no hace nada sin usuario', async () => {
     expect(await checkAchievements(null, {})).toBeNull();
     expect(setDoc).not.toHaveBeenCalled();
+  });
+
+  it('desbloquea Escudo Táctico con justificantes antiguos en tramos desde la primera semana', async () => {
+    setDataSource('api');
+    const protections = ['2024-01-02', '2024-01-01'].map((date) => ({ id: date, date, reason: 'sick' }));
+    const plan = { weeks_count: 1, start_date: '2024-01-01', weeks: [{ 1: 'r1', 2: 'r1', 3: 'r1' }] };
+    const ranges = [];
+    vi.stubGlobal('fetch', vi.fn(async (url, init) => {
+      const { pathname, searchParams } = new URL(url, 'http://localhost');
+      let payload;
+      if (pathname.endsWith('/sanctum/csrf-cookie')) return { status: 204, ok: true };
+      if (pathname.endsWith('/streak-protections')) {
+        const from = searchParams.get('from');
+        const to = searchParams.get('to');
+        ranges.push({ from, to });
+        if (daysBetweenDateIds(from, to) > 399) return { status: 422, ok: false, text: async () => '{}' };
+        payload = { data: protections.filter(({ date }) => date >= from && date <= to) };
+      } else if (pathname.endsWith('/workouts')) {
+        payload = { data: [{ id: 'old', session_type: 'strength', started_at: '2024-01-03T10:00:00Z' }] };
+      } else if (pathname.endsWith('/plan')) {
+        payload = { data: plan };
+      } else if (pathname.endsWith('/achievements/seen')) {
+        payload = init.method === 'PUT' ? JSON.parse(init.body) : { seen: {} };
+      } else if (/\/(exercises|body-weight|plan\/versions)$/.test(pathname)) {
+        payload = { data: [] };
+      } else {
+        throw new Error(`Petición inesperada: ${pathname}`);
+      }
+      return { status: 200, ok: true, text: async () => JSON.stringify(payload) };
+    }));
+
+    expect(await checkAchievements('u1')).toContainEqual({ id: 'escudo_tactico', level: 1, previousLevel: 0 });
+    expect(ranges.length).toBeGreaterThan(1);
+    expect(ranges[0].to).toBe('2026-10-21');
+    expect(ranges.at(-1).from).toBe('2024-01-01');
+    ranges.forEach(({ from, to }, index) => {
+      expect(daysBetweenDateIds(from, to)).toBeLessThanOrEqual(399);
+      if (index > 0) expect(to).toBe(addDaysToDateId(ranges[index - 1].from, -1));
+    });
   });
 });

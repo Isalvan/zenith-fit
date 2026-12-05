@@ -53,16 +53,31 @@ const toClock = (value) => {
 const clockMinutes = (clock) => Number(clock.slice(0, 2)) * 60 + Number(clock.slice(3, 5));
 
 // --- Entrenos ---
+const workoutType = (raw) => raw.sessionType === 'cardio' ? 'cardio'
+  : raw.sessionType == null || raw.sessionType === 'strength' ? 'strength' : 'other';
+const workoutDate = (raw) => toDate(raw.date) || toDate(raw.createdAt);
+
+// El plan cuenta la semana completa, incluso los días anteriores al primer entreno.
+export function firstPlanWeek(workouts) {
+  let first = null;
+  for (const raw of workouts || []) {
+    if (!raw || workoutType(raw) === 'other') continue;
+    const date = workoutDate(raw);
+    if (date && (!first || date < first)) first = date;
+  }
+  return first ? mondayOf(toMadridDateId(first)) : null;
+}
+
 // Fecha efectiva = date ?? createdAt, agrupada en el calendario de Madrid
 const prepareWorkouts = (workouts) => (Array.isArray(workouts) ? workouts : [])
   .map((raw, index) => {
     if (!raw) return null;
-    const at = toDate(raw.date) || toDate(raw.createdAt);
+    const at = workoutDate(raw);
     if (!at) return null;
     const dayId = toMadridDateId(at);
     return {
       raw, index, time: at.getTime(), dayId, weekId: mondayOf(dayId),
-      type: raw.sessionType === 'cardio' ? 'cardio' : raw.sessionType == null || raw.sessionType === 'strength' ? 'strength' : 'other',
+      type: workoutType(raw),
       exercises: Array.isArray(raw.exercises) ? raw.exercises.filter(Boolean) : [],
       cardio: raw.cardioStats || {},
     };

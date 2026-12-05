@@ -10,15 +10,26 @@ import { protectionFromApi, protectionToApi } from '../api/mappers';
 import { invalidate, subscribeResource } from '../api/live';
 import { addDaysToDateId, toMadridDateId } from '../../utils/dateUtils';
 
-// La API limita la consulta a 400 días: se cubre el último año y el siguiente mes.
-async function loadApiProtections() {
+// La API admite 400 días inclusivos por consulta y devuelve los más recientes primero.
+async function loadApiProtections(from, to) {
+  const protections = [];
+  for (let end = to; end >= from;) {
+    const earliest = addDaysToDateId(end, -399);
+    const start = earliest < from ? from : earliest;
+    const res = await api.get('/zenith/streak-protections', { from: start, to: end });
+    protections.push(...(res?.data || []).map(protectionFromApi));
+    end = addDaysToDateId(start, -1);
+  }
+  return protections;
+}
+
+function loadRecentApiProtections() {
   const today = toMadridDateId(new Date());
-  const res = await api.get('/zenith/streak-protections', { from: addDaysToDateId(today, -365), to: addDaysToDateId(today, 34) });
-  return (res?.data || []).map(protectionFromApi);
+  return loadApiProtections(addDaysToDateId(today, -365), addDaysToDateId(today, 34));
 }
 
 export function subscribeProtections(uid, onData, onError) {
-  if (isApiMode()) return subscribeResource('streak_protections', loadApiProtections, onData, onError);
+  if (isApiMode()) return subscribeResource('streak_protections', loadRecentApiProtections, onData, onError);
   const q = query(collection(db, COLLECTIONS.STREAK_PROTECTIONS, uid, 'entries'), orderBy('date', 'desc'));
   return onSnapshot(q, (snap) => onData(snap.docs.map((d) => {
     const data = d.data();
@@ -70,8 +81,10 @@ export async function deleteProtectionDoc(uid, dateId) {
   await deleteDoc(ref(uid, dateId));
 }
 
-export async function listProtections(uid) {
-  if (isApiMode()) return loadApiProtections();
+export async function listProtections(uid, { from } = {}) {
+  if (isApiMode()) return from
+    ? loadApiProtections(from, toMadridDateId(new Date()))
+    : loadRecentApiProtections();
   const { getDocs } = await import('firebase/firestore');
   const snap = await getDocs(collection(db, COLLECTIONS.STREAK_PROTECTIONS, uid, 'entries'));
   return snap.docs.map((d) => ({ id: d.id, ...d.data() }));

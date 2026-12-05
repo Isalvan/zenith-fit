@@ -61,8 +61,13 @@ export async function createApiWorkout(data, sessionDate, clientId, { replaces }
   if (data.sessionType === 'cardio') {
     res = await api.post('/zenith/workouts/cardio', cardioWorkoutToApi(workout));
   } else {
-    const resolveId = await prepareResolver(snapshotsOf(data.exercises));
-    const body = strengthWorkoutToApi(workout, resolveId);
+    // El backend actual toma la escala del ajuste de la cuenta al crear la sesión.
+    // Puede haber cambiado desde que se escribió el borrador o se encoló el entreno.
+    const [resolveId, settings] = await Promise.all([
+      prepareResolver(snapshotsOf(data.exercises)),
+      data.effortScale ? api.get('/zenith/settings') : null,
+    ]);
+    const body = strengthWorkoutToApi(workout, resolveId, { storedEffortScale: settings?.data?.effort_scale });
     // Fusión: el backend borra los sustituidos en la misma transacción (como el writeBatch de Firestore).
     if (replaces?.length) body.replaces = replaces;
     res = await api.post('/zenith/workouts/log', body);
@@ -81,13 +86,13 @@ export async function getApiWorkout(id) {
  * Reemplaza el documento de un entreno. La interfaz no conserva los ids de filas
  * y series, así que el backend recrea las series (sus completed_at viajan en el cuerpo).
  */
-export async function replaceApiWorkout(id, data, version) {
+export async function replaceApiWorkout(id, data, version, { storedEffortScale } = {}) {
   let res;
   if (data.sessionType === 'cardio') {
     res = await api.put(`/zenith/workouts/${id}/cardio`, cardioWorkoutToApi(data, { version }));
   } else {
     const resolveId = await prepareResolver(snapshotsOf(data.exercises));
-    res = await api.put(`/zenith/workouts/${id}`, strengthWorkoutToApi(data, resolveId, { version }));
+    res = await api.put(`/zenith/workouts/${id}`, strengthWorkoutToApi(data, resolveId, { version, storedEffortScale }));
   }
   invalidate('workouts', 'streak', 'personal_bests');
   return res?.data;

@@ -11,6 +11,7 @@ import {
 import { db } from '../../firebase';
 import { isApiMode } from '../source';
 import { api } from '../api/client';
+import { getApiUser } from '../api/session';
 import { planFromApi, planToApi, planVersionFromApi, templateFromApi } from '../api/mappers';
 import { invalidate, subscribeResource } from '../api/live';
 import { BASELINE_MONDAY, baselineWeeklyPlan, currentWeeklyPlan, decideWeeklyPlanChange } from '../../utils/weeklyPlanVersions';
@@ -23,6 +24,19 @@ async function loadApiPlan() {
   // Sin plan guardado la API devuelve uno por defecto sin fecha: para la interfaz es «sin plan», como en Firestore.
   if (!data || (data.updated_at === null && !data.pending)) return null;
   return planFromApi(data);
+}
+
+const planWrites = new Map();
+
+function queueApiPlanWrite(uid, write) {
+  const pending = (planWrites.get(uid) || Promise.resolve()).catch(() => {}).then(() => {
+    if (getApiUser()?.uid !== uid) throw new Error('La sesión ha cambiado.');
+    return write();
+  });
+  planWrites.set(uid, pending);
+  return pending.finally(() => {
+    if (planWrites.get(uid) === pending) planWrites.delete(uid);
+  });
 }
 
 /** Historial del plan (forma de versions/ en Firestore: id = lunes de entrada en vigor). */
@@ -58,11 +72,19 @@ export async function activateDuePendingPlan(uid) {
 
 export async function savePlan(uid, newPlan) {
   if (isApiMode()) {
-    const current = await loadApiPlan();
-    const decision = decideWeeklyPlanChange(current, newPlan);
-    await api.put('/zenith/plan', planToApi(decision.plan, { effectiveFrom: decision.effectiveFrom }));
-    invalidate('plan');
-    return;
+    return queueApiPlanWrite(uid, async () => {
+      const current = await loadApiPlan();
+      const now = new Date();
+      const pending = current?.pendingPlan;
+      const editable = pending?.effectiveFrom > toMadridDateId(now)
+        ? normalizeWeeklyPlan(pending.plan)
+        : currentWeeklyPlan(current, now);
+      const proposed = typeof newPlan === 'function' ? newPlan(editable) : newPlan;
+      const decision = decideWeeklyPlanChange(current, proposed, now);
+      if (getApiUser()?.uid !== uid) throw new Error('La sesión ha cambiado.');
+      await api.put('/zenith/plan', planToApi(decision.plan, { effectiveFrom: decision.effectiveFrom }));
+      invalidate('plan');
+    });
   }
   const planRef = doc(db, 'weekly_plans', uid);
   await runTransaction(db, async (transaction) => {
@@ -84,9 +106,10 @@ export async function savePlan(uid, newPlan) {
 
 export async function discardPendingPlan(uid) {
   if (isApiMode()) {
-    await api.delete('/zenith/plan/pending');
-    invalidate('plan');
-    return;
+    return queueApiPlanWrite(uid, async () => {
+      await api.delete('/zenith/plan/pending');
+      invalidate('plan');
+    });
   }
   const ref = doc(db, 'weekly_plans', uid);
   await runTransaction(db, async (transaction) => {

@@ -1,9 +1,10 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { GitBranch, Layers, Trophy } from 'lucide-react';
 import { authSession } from '../data/session';
+import { isApiMode } from '../data/source';
 import { useWorkouts } from '../context/WorkoutsContext';
-import { loadAchievementExtras, subscribeSeenLevels } from '../utils/achievementTracker';
-import { evaluateAchievements } from '../utils/achievements/engine';
+import { loadAchievementExtras, subscribeApiAchievementExtras, subscribeSeenLevels } from '../utils/achievementTracker';
+import { evaluateAchievements, firstPlanWeek } from '../utils/achievements/engine';
 import { FAMILIES } from '../utils/achievements/catalog';
 import AchievementCard from './achievements/AchievementCard';
 import SkillTree from './achievements/SkillTree';
@@ -28,19 +29,29 @@ const AchievementsView = () => {
   const [extras, setExtras] = useState(null);
   const [seenState, setSeenState] = useState({ seen: {}, initialized: false });
   const [tab, setTab] = useState('logros');
-  const [now] = useState(() => new Date());
+  const [now, setNow] = useState(() => new Date());
   const uid = authSession.currentUser?.uid;
+  const apiMode = isApiMode();
+  const from = useMemo(() => apiMode ? firstPlanWeek(workouts) : null, [apiMode, workouts]);
+  const waitingForHistory = apiMode && workoutsLoading;
 
   useEffect(() => {
-    if (!uid) return undefined;
+    if (!uid || waitingForHistory) return undefined;
+    if (apiMode) {
+      return subscribeApiAchievementExtras(uid, from, (data) => {
+        setExtras(data);
+        setNow(new Date());
+      });
+    }
     let active = true;
     loadAchievementExtras(uid).then((data) => { if (active) setExtras(data); });
-    // Solo se lee lo ya visto (para marcar «Nuevo»); lo marca como visto la celebración al guardar un entreno
-    const unsubscribe = subscribeSeenLevels(uid, setSeenState);
-    return () => {
-      active = false;
-      unsubscribe();
-    };
+    return () => { active = false; };
+  }, [uid, apiMode, from, waitingForHistory]);
+
+  // Solo se lee lo ya visto (para marcar «Nuevo»); lo marca como visto la celebración al guardar un entreno.
+  useEffect(() => {
+    if (!uid) return undefined;
+    return subscribeSeenLevels(uid, setSeenState);
   }, [uid]);
 
   const result = useMemo(

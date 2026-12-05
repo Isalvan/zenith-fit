@@ -190,6 +190,35 @@ describe('entrenamientos', () => {
     expect(body.exercises[0].sets[0].completed_at).toBe('2026-10-14T16:20:00.000Z');
   });
 
+  it('conserva RIR 0 y 0,5 en series, objetivos y drops al guardar y editar', () => {
+    const workout = {
+      effortScale: 'RIR',
+      date: new Date('2026-10-14T16:00:00Z'),
+      exercises: [{ sets: [{
+        reps: 8, rpe: 0, targetRpe: '0,5', setKind: 'dropset',
+        drops: [{ reps: 6, rpe: '0,5', targetRpe: 0 }, { rpe: null }],
+      }] }],
+    };
+    const body = strengthWorkoutToApi(workout, () => U(1));
+    const [set] = body.exercises[0].sets;
+    expect(body.effort_scale).toBe('rir');
+    expect(set).toMatchObject({ rpe: 0, target_rpe: 0.5, drops: [
+      { rpe: 0.5, target_rpe: 0 }, { rpe: null },
+    ] });
+    const read = workoutFromApi(body);
+    expect(read).toMatchObject({ effortScale: 'RIR', exercises: [{ sets: [{
+      effortScale: 'RIR', rpe: 0, targetRpe: 0.5, drops: [{ rpe: 0.5, targetRpe: 0 }, { rpe: null }],
+    }] }] });
+    const converted = strengthWorkoutToApi(read, () => U(1), { version: 2, storedEffortScale: 'rpe' });
+    expect(converted).toMatchObject({ version: 2, effort_scale: 'rpe', exercises: [{ sets: [{
+      rpe: 10, target_rpe: 9.5, drops: [{ rpe: 9.5, target_rpe: 10 }, { rpe: null }],
+    }] }] });
+    const restored = strengthWorkoutToApi(workoutFromApi(converted), () => U(1), { storedEffortScale: 'rir' });
+    expect(restored.exercises[0].sets[0]).toMatchObject({
+      rpe: 0, target_rpe: 0.5, drops: [{ rpe: 0.5, target_rpe: 0 }, { rpe: null }],
+    });
+  });
+
   it('una serie vacía no lleva completed_at y un calentamiento no puede ser descendente', () => {
     const body = strengthWorkoutToApi({
       date: new Date(2026, 9, 14, 18, 0), startTime: '18:00', endTime: '19:00',

@@ -125,7 +125,8 @@ export async function commitApiWorkoutEdit(backup, deps = {}) {
   const result = backup.base?.version === current.version
     ? { data: { ...backup.data }, conflicts: 0 }
     : mergeWorkout3(backup.base, backup.data, current);
-  await apiDeps.replaceApiWorkout(backup.id, { ...current, ...result.data, sessionType: current.sessionType }, current.version);
+  await apiDeps.replaceApiWorkout(backup.id, { ...current, ...result.data, sessionType: current.sessionType },
+    current.version, { storedEffortScale: current.effortScale });
   return result.conflicts;
 }
 

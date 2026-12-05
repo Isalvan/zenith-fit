@@ -451,7 +451,7 @@ export const CARDIO_TO_API = {
 };
 export const CARDIO_FROM_API = Object.fromEntries(Object.entries(CARDIO_TO_API).map(([k, v]) => [v, k]));
 
-function setFromApi(s) {
+function setFromApi(s, effortScale) {
   return {
     id: s.id,
     setKind: s.set_kind || 'normal',
@@ -460,6 +460,7 @@ function setFromApi(s) {
     reps: s.reps ?? 0,
     rpe: s.rpe ?? null,
     targetRpe: s.target_rpe ?? null,
+    ...(effortScale ? { effortScale } : {}),
     timestamp: s.completed_at ? hhmmss(s.completed_at) : null,
     completedAt: s.completed_at || null,
     drops: [...(s.drops || [])].sort((a, b) => a.position - b.position).map((d) => ({
@@ -512,7 +513,7 @@ export function workoutFromApi(w) {
       muscle: codeToMuscle(ex.muscle_code),
       type: codeToEquipment(ex.equipment_code),
       ...(ex.notes ? { notes: ex.notes } : {}),
-      sets: [...(ex.sets || [])].sort((a, b) => a.position - b.position).map(setFromApi),
+      sets: [...(ex.sets || [])].sort((a, b) => a.position - b.position).map((s) => setFromApi(s, base.effortScale)),
     }));
   } else {
     base.exercisesCount = w.exercises_count ?? 0;
@@ -552,7 +553,23 @@ export function toIsoOrNull(value) {
   return Number.isNaN(date.getTime()) ? null : date.toISOString();
 }
 
-function setToApi(s, { dateId, keepIds }) {
+// El documento de fuerza guarda el esfuerzo en la escala de la sesión, con un decimal.
+function workoutEffortScale(value) {
+  const scale = upper(value);
+  if (scale === 'RPE' || scale === 'RIR') return scale.toLowerCase();
+  return undefined;
+}
+
+function workoutEffortToApi(value, convertScale) {
+  const effort = toNumberOrNull(value);
+  if (effort === null) return null;
+  const tenths = Math.round(Math.min(10, Math.max(0, effort)) * 10);
+  return (convertScale ? 100 - tenths : tenths) / 10;
+}
+
+function setToApi(s, { dateId, keepIds, inputScale, outputScale }) {
+  const scale = workoutEffortScale(s.effortScale) || inputScale;
+  const convertScale = !!scale && !!outputScale && scale !== outputScale;
   const setType = ['W', 'R', 'F'].includes(s.setType) ? s.setType : 'R';
   const setKind = s.setKind === 'dropset' && setType !== 'W' ? 'dropset' : 'normal';
   const reps = intOrNull(s.reps);
@@ -564,15 +581,16 @@ function setToApi(s, { dateId, keepIds }) {
     set_kind: setKind,
     weight_kg: kgOrNull(s.weight),
     reps: reps && reps > 0 ? reps : null,
-    rpe: rpeOrNull(s.rpe),
-    target_rpe: rpeOrNull(s.targetRpe),
+    rpe: workoutEffortToApi(s.rpe, convertScale),
+    target_rpe: workoutEffortToApi(s.targetRpe, convertScale),
     ...(completedAt && reps > 0 ? { completed_at: completedAt } : {}),
     ...(setKind === 'dropset' ? {
       drops: (s.drops || []).slice(0, 14).map((d) => ({
         ...(keepIds && isUuid(d.id) ? { id: d.id } : {}),
         weight_kg: kgOrNull(d.weight),
         reps: intOrNull(d.reps) || null,
-        rpe: rpeOrNull(d.rpe),
+        rpe: workoutEffortToApi(d.rpe, convertScale),
+        ...(d.targetRpe == null ? {} : { target_rpe: workoutEffortToApi(d.targetRpe, convertScale) }),
       })),
     } : {}),
   };
@@ -582,19 +600,22 @@ function setToApi(s, { dateId, keepIds }) {
  * Entreno de fuerza (forma de Firestore) → cuerpo de /workouts/log (sin version)
  * o de PUT /workouts/{id} (con version y conservando ids).
  */
-export function strengthWorkoutToApi(workout, resolveId, { version, keepIds = false } = {}) {
+export function strengthWorkoutToApi(workout, resolveId, { version, keepIds = false, storedEffortScale } = {}) {
   const date = workout.date instanceof Date ? workout.date : new Date(workout.date || Date.now());
   const { startedAt, completedAt } = sessionInstants({ date, startTime: workout.startTime, endTime: workout.endTime });
   const dateId = localDateId(new Date(startedAt));
+  const inputScale = workoutEffortScale(workout.effortScale);
+  const outputScale = workoutEffortScale(storedEffortScale) || inputScale;
   const body = {
     name: String(workout.name || workout.title || 'Entrenamiento').trim().slice(0, 200),
     notes: workout.notes || null,
     started_at: startedAt,
+    ...(outputScale ? { effort_scale: outputScale } : {}),
     exercises: (workout.exercises || []).slice(0, 50).map((ex) => ({
       ...(keepIds && isUuid(ex.rowId) ? { id: ex.rowId } : {}),
       exercise_id: ex.backendExerciseId && keepIds ? ex.backendExerciseId : resolveId(ex),
       notes: ex.notes || null,
-      sets: (ex.sets || []).slice(0, 30).map((s) => setToApi(s, { dateId, keepIds })),
+      sets: (ex.sets || []).slice(0, 30).map((s) => setToApi(s, { dateId, keepIds, inputScale, outputScale })),
     })).filter((ex) => ex.exercise_id),
   };
   const routineName = typeof workout.routineName === 'string' ? workout.routineName.trim().slice(0, 200) : '';

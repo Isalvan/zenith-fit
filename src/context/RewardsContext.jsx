@@ -1,9 +1,10 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import { onSessionChange } from '../data/session';
+import { isApiMode } from '../data/source';
 import { mergeSettings, subscribeSettings } from '../data/repos/settings';
 import { useWorkouts } from './WorkoutsContext';
-import { loadAchievementExtras } from '../utils/achievementTracker';
-import { evaluateAchievements } from '../utils/achievements/engine';
+import { loadAchievementExtras, subscribeApiAchievementExtras } from '../utils/achievementTracker';
+import { evaluateAchievements, firstPlanWeek } from '../utils/achievements/engine';
 import { DEFAULT_THEME, resolveTheme, resolveTitle, unlockedRewards } from '../utils/achievements/rewards';
 import { applyTheme } from '../utils/achievements/themeDom';
 
@@ -23,6 +24,8 @@ export const RewardsProvider = ({ children }) => {
   const [extras, setExtras] = useState(null);
   const [choice, setChoice] = useState({ theme: null, title: null, loaded: false });
   const lastExtras = useRef(0);
+  const apiMode = isApiMode();
+  const from = useMemo(() => apiMode ? firstPlanWeek(workouts) : null, [apiMode, workouts]);
 
   const lastUid = useRef(null);
 
@@ -46,15 +49,20 @@ export const RewardsProvider = ({ children }) => {
     }), () => setChoice((c) => ({ ...c, loaded: true })));
   }, [uid]);
 
-  // Cada cambio en los entrenos puede desbloquear algo; los demás datos se refrescan con calma.
   useEffect(() => {
-    if (!uid || loading) return undefined;
+    if (!apiMode || !uid || loading) return undefined;
+    return subscribeApiAchievementExtras(uid, from, setExtras);
+  }, [apiMode, uid, loading, from]);
+
+  // En Firestore los demás datos se refrescan con calma.
+  useEffect(() => {
+    if (apiMode || !uid || loading) return undefined;
     if (Date.now() - lastExtras.current < EXTRAS_TTL && extras) return undefined;
     let active = true;
     lastExtras.current = Date.now();
     loadAchievementExtras(uid).then((data) => { if (active) setExtras(data); }).catch(() => {});
     return () => { active = false; };
-  }, [uid, loading, workouts, extras]);
+  }, [apiMode, uid, loading, workouts, extras]);
 
   const rewards = useMemo(() => {
     if (!uid || loading || !extras) return null;

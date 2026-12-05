@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import React from 'react';
-import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 const mocks = vi.hoisted(() => ({ toast: vi.fn(), transaction: vi.fn(), data: null, writes: [], deletes: [] }));
@@ -19,6 +19,8 @@ vi.mock('firebase/firestore', async importOriginal => ({
 vi.mock('../ui/Toast', () => ({ useToast: () => mocks.toast }));
 vi.mock('../ui/ConfirmDialog', () => ({ useConfirm: () => vi.fn(async () => true) }));
 import { WeeklyPlanner } from '../RoutinesView';
+import { setDataSource } from '../../data/source';
+import { refreshApiSession } from '../../data/api/session';
 
 const plan = { weeksCount: 1, startDate: '2026-01-01', manualActiveWeek: null, weeks: { 0: { 1: 'r1' } } };
 beforeEach(() => {
@@ -33,7 +35,13 @@ beforeEach(() => {
     delete: ref => mocks.deletes.push(ref),
   }));
 });
-afterEach(() => { cleanup(); vi.clearAllMocks(); vi.useRealTimers(); });
+afterEach(() => {
+  cleanup();
+  setDataSource('firestore');
+  vi.unstubAllGlobals();
+  vi.clearAllMocks();
+  vi.useRealTimers();
+});
 
 describe('plan semanal: guardado versionado', () => {
   it('si falla el guardado revierte el estado local y avisa', async () => {
@@ -83,5 +91,61 @@ describe('plan semanal: guardado versionado', () => {
     fireEvent.click(screen.getByRole('switch', { name: 'Semana de descarga' }));
     await waitFor(() => expect(mocks.writes.some(w => w.data.weeks?.[0]?.deload === true)).toBe(true));
     expect(mocks.writes.find(w => w.ref === 'weekly_plans/u1').data).not.toHaveProperty('pendingPlan');
+  });
+
+  it('serializa las ediciones API sobre el último plan pendiente confirmado', async () => {
+    const routine = '01920001-0000-7000-8000-000000000000';
+    const other = '01920002-0000-7000-8000-000000000000';
+    let remote = { weeks_count: 1, start_date: '2026-01-01', weeks: [{ 1: routine }], updated_at: '2026-10-19T10:00:00Z' };
+    const writes = [];
+    let releaseFirst;
+    const firstWrite = new Promise((resolve) => { releaseFirst = resolve; });
+    const response = (data) => ({ status: 200, ok: true, text: async () => JSON.stringify(data) });
+    vi.stubGlobal('fetch', vi.fn(async (url, init) => {
+      const { pathname } = new URL(url, window.location.origin);
+      if (pathname.endsWith('/auth/me')) return response({ user: { id: 'api-u1' } });
+      if (pathname.endsWith('/csrf-cookie')) return { status: 204, ok: true };
+      if (pathname.endsWith('/plan-templates')) return response({ data: [] });
+      if (pathname.endsWith('/plan')) {
+        if (init.method === 'PUT') {
+          const body = JSON.parse(init.body);
+          writes.push(body);
+          if (writes.length === 1) {
+            await firstWrite;
+            remote = { ...remote, pending: { ...body, weeks: [{ ...body.weeks[0], 2: other }] } };
+          } else {
+            remote = { ...remote, pending: body };
+          }
+        }
+        return response({ data: remote });
+      }
+      throw new Error(`Petición inesperada: ${pathname}`);
+    }));
+    setDataSource('api');
+    await refreshApiSession();
+    render(<WeeklyPlanner routines={[{ id: routine, name: 'Rutina' }, { id: other, name: 'Otra' }]} />);
+
+    await within(screen.getByText('Lunes').parentElement).findByRole('button', { name: /Rutina/ });
+    const assign = (day) => {
+      const row = screen.getByText(day).parentElement;
+      fireEvent.click(row.querySelector('button'));
+      fireEvent.click(within(row).getByRole('button', { name: 'Rutina' }));
+    };
+    assign('Miércoles');
+    await waitFor(() => expect(writes).toHaveLength(1));
+    try {
+      assign('Viernes');
+      await act(async () => {});
+      expect(writes).toHaveLength(1);
+    } finally {
+      releaseFirst();
+    }
+
+    await waitFor(() => expect(writes).toHaveLength(2));
+    expect(writes[1]).toMatchObject({
+      effective_from: '2026-10-26',
+      weeks: [{ 1: routine, 2: other, 3: routine, 5: routine }],
+    });
+    await within(screen.getByText('Viernes').parentElement).findByRole('button', { name: /Rutina/ });
   });
 });
