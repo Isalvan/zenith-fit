@@ -302,6 +302,30 @@ service cloud.firestore {
           && (data.get('syncedAt', null) == null || data.syncedAt is timestamp);
     }
 
+    // Constantes de un entreno (Health Connect): resumen + una muestra por minuto (6 h como mucho).
+    function isOptVitalsMap(data, key, minVal, maxVal) {
+      return data.get(key, null) == null || (data[key] is map
+        && data[key].keys().hasOnly(['avg', 'min', 'max', 'series'])
+        && isOptNum(data[key], 'avg', minVal, maxVal)
+        && isOptNum(data[key], 'min', minVal, maxVal)
+        && isOptNum(data[key], 'max', minVal, maxVal)
+        && (data[key].get('series', null) == null || isList(data[key].series, 0, 360)));
+    }
+
+    function isValidWorkoutVitalsData(workoutId) {
+      let data = request.resource.data;
+      return data.keys().hasOnly(['workoutId', 'date', 'start', 'end', 'heartRate', 'spo2', 'exercises', 'source', 'syncedAt'])
+          && data.workoutId == workoutId
+          && data.date is string && data.date.matches('[0-9]{4}-[0-9]{2}-[0-9]{2}')
+          && isOptStr(data, 'start', 0, 40)
+          && isOptStr(data, 'end', 0, 40)
+          && isOptVitalsMap(data, 'heartRate', 20, 250)
+          && isOptVitalsMap(data, 'spo2', 50, 100)
+          && isOptList(data, 'exercises', 0, 50)
+          && (data.get('source', null) == null || data.source == 'health_connect')
+          && (data.get('syncedAt', null) == null || data.syncedAt is timestamp);
+    }
+
     // Weight Log Entry schema validation
     function isValidWeightLogEntryData() {
       let data = request.resource.data;
@@ -442,6 +466,12 @@ service cloud.firestore {
     match /health_daily/{uid}/days/{dayId} {
       allow read, delete: if isDocOwner(uid);
       allow create, update: if isDocOwner(uid) && isValidHealthDayData(dayId);
+    }
+
+    // Constantes de cada entreno: workout_vitals/{uid}/workouts/{workoutId}
+    match /workout_vitals/{uid}/workouts/{workoutId} {
+      allow read, delete: if isDocOwner(uid);
+      allow create, update: if isDocOwner(uid) && isValidWorkoutVitalsData(workoutId);
     }
 
     // Streak protections entries (subcollection keyed by UID → entries → YYYY-MM-DD)

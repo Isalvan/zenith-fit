@@ -56,6 +56,8 @@ const HistoryView = ({ onEditCardio, onEditWorkout }) => {
   const handleDelete = async (id) => {
     try {
       await deleteDoc(doc(db, 'workouts', id));
+      // Sus constantes del reloj ya no pintan nada; si falla, se quedan huérfanas sin más.
+      if (auth.currentUser) deleteDoc(doc(db, 'workout_vitals', auth.currentUser.uid, 'workouts', id)).catch(() => {});
       setDeleteConfirm(null);
       if (selectedWorkout?.id === id) setSelectedWorkout(null);
       toast("Sesión eliminada", 'success');
@@ -95,7 +97,10 @@ const HistoryView = ({ onEditCardio, onEditWorkout }) => {
       // Todo o nada: la sesión fusionada y el borrado de las originales van en un solo lote.
       const batch = writeBatch(db);
       batch.set(doc(collection(db, 'workouts')), { ...mergedData, userId: auth.currentUser.uid });
-      (deleteIds || []).forEach((delId) => batch.delete(doc(db, 'workouts', delId)));
+      (deleteIds || []).forEach((delId) => {
+        batch.delete(doc(db, 'workouts', delId));
+        batch.delete(doc(db, 'workout_vitals', auth.currentUser.uid, 'workouts', delId));
+      });
       await batch.commit();
 
       toast("¡Sesión fusionada guardada con éxito!", 'success');

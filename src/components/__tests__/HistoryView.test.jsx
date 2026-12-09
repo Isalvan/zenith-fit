@@ -12,7 +12,8 @@ const mocks = vi.hoisted(() => ({
 vi.mock('../../firebase', () => ({ db: {}, auth: { currentUser: { uid: 'u1' } } }));
 vi.mock('firebase/firestore', () => ({
   collection: vi.fn(() => 'workouts'),
-  doc: vi.fn((a, b, id) => (id ? `workouts/${id}` : 'workouts/new')),
+  doc: vi.fn((a, ...path) => (path.length ? path.join('/') : 'workouts/new')),
+  onSnapshot: vi.fn(() => () => {}),
   writeBatch: vi.fn(() => mocks.batch),
   addDoc: mocks.addDoc,
   deleteDoc: mocks.deleteDoc,
@@ -90,7 +91,10 @@ describe('HistoryView', () => {
     fireEvent.click(await screen.findByText('confirmar-fusion'));
     await waitFor(() => expect(mocks.batch.commit).toHaveBeenCalledTimes(1));
     expect(mocks.batch.set).toHaveBeenCalledWith('workouts/new', expect.objectContaining({ name: 'fusion', userId: 'u1' }));
-    expect(mocks.batch.delete).toHaveBeenCalledTimes(2);
+    // Cada original se borra junto con sus constantes del reloj, en el mismo lote.
+    expect(mocks.batch.delete.mock.calls.map(([ref]) => ref).sort()).toEqual([
+      'workout_vitals/u1/workouts/a', 'workout_vitals/u1/workouts/b', 'workouts/a', 'workouts/b',
+    ]);
     expect(mocks.addDoc).not.toHaveBeenCalled();
     expect(mocks.deleteDoc).not.toHaveBeenCalled();
   });

@@ -4,17 +4,23 @@
  *
  * Health Connect no tiene API web: estos datos solo se pueden leer desde una app instalada.
  */
-import { doc, getDoc, setDoc, writeBatch, serverTimestamp } from 'firebase/firestore';
+import {
+    collection, doc, getDoc, getDocs, query, setDoc, Timestamp, where, writeBatch, serverTimestamp,
+} from 'firebase/firestore';
 import { db } from '../firebase';
 import { isNativeApp } from './platform';
 import {
     bucketsByDay, samplesByDay, sleepByDay, weightByDay, buildDailyDocs,
     syncWindow, chunkRange, importedWorkoutId, workoutToCardio, isStrengthWorkout,
 } from '../utils/healthDaily';
+import { buildWorkoutVitals, workoutsToMatch } from '../utils/workoutVitals';
 import { toDateId } from '../utils/dateUtils';
 import { saveNewWorkout } from '../utils/workoutPersistence';
 
 export const HEALTH_DAILY = 'health_daily';
+export const WORKOUT_VITALS = 'workout_vitals';
+/** Hasta dónde se buscan constantes de entrenos antiguos en una sincronización completa. */
+const VITALS_MAX_DAYS = 60;
 
 export const READ_TYPES = [
     'steps', 'distance', 'calories', 'heartRate', 'restingHeartRate', 'oxygenSaturation',
@@ -150,10 +156,47 @@ export function syncHealth(uid, { force = false } = {}) {
             await batch.commit();
         }
         const weights = await importWeights(uid, allWeights);
+        const vitals = await syncWorkoutVitals(Health, uid, { from: start, to: end }).catch((error) => {
+            console.error('Constantes de entrenos:', error);
+            return 0;
+        });
         localStorage.setItem(lastSyncKey(uid), String(end.getTime()));
-        return { state: 'ready', days: docs.length, weights };
+        return { state: 'ready', days: docs.length, weights, vitals };
     })().finally(() => { running = null; });
     return running;
+}
+
+/* ─── Constantes de cada entreno ─────────────────────────────────────── */
+
+/** Pulso y SpO2 de una ventana de tiempo. */
+async function readVitalSamples(Health, window) {
+    const range = { startDate: iso(window.start), endDate: iso(window.end), limit: SAMPLE_LIMIT, ascending: true };
+    const [hr, spo2] = await Promise.all([
+        safe(Health.readSamples({ ...range, dataType: 'heartRate' })),
+        safe(Health.readSamples({ ...range, dataType: 'oxygenSaturation' })),
+    ]);
+    return { heartRate: hr?.samples || [], spo2: spo2?.samples || [] };
+}
+
+/**
+ * Cruza los entrenos de Zenith del rango con el pulso y el oxígeno del reloj y guarda
+ * workout_vitals/{uid}/workouts/{id}. Repite los últimos días (el reloj sube datos tarde):
+ * cada vez se reescribe el documento entero con lo que haya.
+ */
+export async function syncWorkoutVitals(Health, uid, { from, to = new Date() }) {
+    const since = new Date(Math.max(from.getTime(), to.getTime() - VITALS_MAX_DAYS * 86400000));
+    // Un día de margen: `date` es el inicio del entreno y la ventana se mira por su final.
+    const snap = await getDocs(query(collection(db, 'workouts'),
+        where('userId', '==', uid), where('date', '>=', Timestamp.fromDate(new Date(since.getTime() - 86400000)))));
+    const workouts = snap.docs.map((d) => ({ id: d.id, ...d.data() }));
+    let saved = 0;
+    for (const { workout, window } of workoutsToMatch(workouts, { from: since, to })) {
+        const vitals = buildWorkoutVitals(workout, await readVitalSamples(Health, window), window);
+        if (!vitals) continue;
+        await setDoc(doc(db, WORKOUT_VITALS, uid, 'workouts', workout.id), { ...vitals, source: 'health_connect', syncedAt: serverTimestamp() });
+        saved += 1;
+    }
+    return saved;
 }
 
 /* ─── Entrenos del reloj ──────────────────────────────────────────────── */

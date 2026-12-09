@@ -957,3 +957,52 @@ describeWithEmulator('salud diaria de Health Connect', () => {
         await assertFails(setDoc(ref(db), valid({ source: 'otra' })));
     });
 });
+
+describeWithEmulator('constantes de cada entreno', () => {
+    let env;
+    const workoutId = 'w-123';
+    const valid = (overrides = {}) => ({
+        workoutId, date: '2026-12-10',
+        start: '2026-12-10T17:00:00.000Z', end: '2026-12-10T18:00:00.000Z',
+        heartRate: { avg: 128, min: 90, max: 172, series: [{ m: 0, v: 95 }, { m: 1, v: 110 }] },
+        spo2: { avg: 96.5, min: 94, max: 98, series: [{ m: 30, v: 97 }] },
+        exercises: [{ index: 0, name: 'Press banca', avg: 120, max: 150 }],
+        source: 'health_connect', syncedAt: serverTimestamp(),
+        ...overrides,
+    });
+    beforeAll(async () => {
+        env = await rulesTesting.initializeTestEnvironment({ projectId: 'zenithfit-vitals-rules-test',
+            firestore: { rules: await readFile('firestore.rules', 'utf8') } });
+    });
+    beforeEach(async () => env.clearFirestore());
+    afterAll(async () => env?.cleanup());
+    const as = (uid = ownerId) => env.authenticatedContext(uid, googleClaims).firestore();
+    const ref = (db, uid = ownerId, id = workoutId) => doc(db, 'workout_vitals', uid, 'workouts', id);
+
+    it('el dueño guarda, reescribe, lee y borra las constantes de su entreno', async () => {
+        const db = as();
+        await assertSucceeds(setDoc(ref(db), valid()));
+        await assertSucceeds(setDoc(ref(db), valid({ spo2: null })));
+        await assertSucceeds(getDoc(ref(db)));
+        await assertSucceeds(deleteDoc(ref(db)));
+    });
+
+    it('nadie más las lee ni las escribe', async () => {
+        await env.withSecurityRulesDisabled(async (ctx) => setDoc(ref(ctx.firestore()), valid({ syncedAt: null })));
+        const other = env.authenticatedContext('otro', googleClaims).firestore();
+        await assertFails(getDoc(ref(other)));
+        await assertFails(setDoc(ref(other), valid()));
+        await assertFails(getDoc(ref(env.unauthenticatedContext().firestore())));
+    });
+
+    it('rechaza claves desconocidas, ids que no cuadran, valores imposibles y series enormes', async () => {
+        const db = as();
+        await assertFails(setDoc(ref(db), valid({ isAdmin: true })));
+        await assertFails(setDoc(ref(db), valid({ workoutId: 'otro' })));
+        await assertFails(setDoc(ref(db), valid({ date: 'hoy' })));
+        await assertFails(setDoc(ref(db), valid({ heartRate: { avg: 400 } })));
+        await assertFails(setDoc(ref(db), valid({ spo2: { avg: 96, extra: 1 } })));
+        await assertFails(setDoc(ref(db), valid({ heartRate: { avg: 120, series: Array.from({ length: 361 }, (_, m) => ({ m, v: 120 })) } })));
+        await assertFails(setDoc(ref(db), valid({ source: 'otra' })));
+    });
+});

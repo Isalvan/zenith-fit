@@ -7,9 +7,13 @@ import { Badge } from '../ui/Badge';
 import { Card } from '../ui/Card';
 import { getWorkoutEffectiveDate, formatMadridDate } from './historyDates';
 import { getExerciseVolume, getSetCompletionTimestamp, normalizeSet } from "../../utils/setMetrics";
+import { useWorkoutVitals } from '../../hooks/useWorkoutVitals';
+import WorkoutVitalsCard from './WorkoutVitalsCard';
 
 const WorkoutDetailModal = ({ isOpen, workout, onClose, onEdit, onDelete }) => {
+  const vitals = useWorkoutVitals(isOpen ? workout?.id : null);
   if (!isOpen || !workout) return null;
+  const exerciseHr = new Map((vitals?.exercises || []).map((e) => [e.index, e]));
 
   const isCardio = workout.sessionType === 'cardio';
 
@@ -131,6 +135,7 @@ const WorkoutDetailModal = ({ isOpen, workout, onClose, onEdit, onDelete }) => {
 
           {/* Content Body */}
           <div className="space-y-4">
+            <WorkoutVitalsCard vitals={vitals} />
             {isCardio ? (
               <div className="space-y-4">
                 <Card className="p-5 border-line bg-surface space-y-3">
@@ -209,6 +214,11 @@ const WorkoutDetailModal = ({ isOpen, workout, onClose, onEdit, onDelete }) => {
                           {lastSetTime && lastSetTime !== firstSetTime && (
                             <span className="num text-xs font-medium text-accent/80 bg-accent/10 px-2 py-0.5 rounded-md flex items-center gap-1 whitespace-nowrap">
                               <Clock size={10} /> Fin {lastSetTime}
+                            </span>
+                          )}
+                          {exerciseHr.get(exIdx)?.name === String(ex.name || '').slice(0, 200) && (
+                            <span className="num text-xs font-medium text-red-300 bg-red-500/10 px-2 py-0.5 rounded-md flex items-center gap-1 whitespace-nowrap" title="Pulso medio y máximo durante este ejercicio">
+                              <Heart size={10} /> {exerciseHr.get(exIdx).avg} lpm · máx. {exerciseHr.get(exIdx).max}
                             </span>
                           )}
                           {ex.muscle && <Badge variant="primary" className="text-xs">{toSentenceCase(ex.muscle)}</Badge>}
