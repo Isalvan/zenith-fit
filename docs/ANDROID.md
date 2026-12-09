@@ -22,6 +22,22 @@ Solo lectura: pasos, distancia, calorías activas, pulso (medio, mínimo y máxi
 - Entrenos de cardio del reloj: aparecen en **Salud** con un botón **Añadir**; se guardan como cardio con id `hc-…`, así no se duplican. Los de fuerza no se ofrecen (Zenith los registra serie a serie).
 - Política de privacidad que enseña Health Connect: `public/privacypolicy.html`.
 
+## Modo API (aether-backend en el VPS)
+
+Con la fuente de datos en `api` (`?source=api` o `VITE_DATA_SOURCE=api`), todo pasa por `src/data/repos/health.js`:
+
+- Resumen diario → `PUT /api/v1/zenith/health/days` (hasta 400 días por petición, fusión por día) y lectura con `GET /api/v1/zenith/health/days`; tabla `zenith_health_days`. Los cambios llegan a otros dispositivos por tiempo real (recurso `health`).
+- Peso → `PUT /api/v1/zenith/body-weight/{fecha}`, solo si ese día no hay pesaje.
+- Entrenos del reloj → `POST /api/v1/zenith/workouts/cardio` con `client_id = hc-…`: reenviar no duplica.
+- Login: en la app no hay redirección; Android da un ID token y se envía a `POST /api/v1/auth/google/id-token`.
+- Lo ya guardado en Firestore pasa al backend con `zenith:import` (colección opcional `health_days`).
+
+Requisitos para la app en modo API (en el servidor, los pone Alvaro):
+
+- `GOOGLE_ID_TOKEN_AUDIENCES` del backend debe incluir el *client ID web* del proyecto de Firebase de Zenith (el `aud` del token que da Android).
+- Compilar con `VITE_API_BASE_URL` absoluta (p. ej. `https://api.aetherhub.es`) y `VITE_DATA_SOURCE=api`.
+- Cookies de sesión: el WebView sirve la app desde `server.hostname` de `capacitor.config.json`. Para que las cookies de Sanctum sean del mismo sitio que la API, ese host debe ser un subdominio de `aetherhub.es` (p. ej. `zenith.aetherhub.es`) e ir en `SANCTUM_STATEFUL_DOMAINS` y CORS del backend. Con `zenithfit-gym.web.app` la sesión no se guardaría.
+
 ## Puesta en marcha (una vez)
 
 1. **Reglas de Firestore**: `npm run deploy:rules` (añaden `health_daily`). Sin esto la sincronización falla con permiso denegado.

@@ -21,3 +21,15 @@ export async function signOutOfGoogle() {
     const { FirebaseAuthentication } = await import('@capacitor-firebase/authentication');
     await FirebaseAuthentication.signOut().catch(() => undefined);
 }
+
+/**
+ * Solo en la app: pide a Android un ID token de Google sin pasar por Firebase. En modo API lo
+ * comprueba aether-backend en POST /api/v1/auth/google/id-token (Google bloquea su página dentro del WebView).
+ */
+export async function nativeGoogleIdToken() {
+    const { FirebaseAuthentication } = await import('@capacitor-firebase/authentication');
+    const result = await FirebaseAuthentication.signInWithGoogle();
+    const idToken = result.credential?.idToken;
+    if (!idToken) throw new Error('Google no ha devuelto credenciales.');
+    return idToken;
+}

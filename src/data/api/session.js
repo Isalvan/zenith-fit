@@ -4,6 +4,7 @@
  * no tengan que distinguir la fuente.
  */
 import { api, ApiError, ensureCsrfCookie, API_BASE, API_PREFIX } from './client';
+import { isNativeApp } from '../../native/platform';
 
 let currentUser = null;
 let resolved = false;
@@ -105,7 +106,15 @@ export function googleRedirectUrl() {
 const RETURN_KEY = 'zenith.returnAfterLogin';
 
 // Google vuelve siempre a la misma URL: la pantalla de consentimiento del MCP perdería su query.
-export function startGoogleLogin() {
+// En la app Android no hay redirección: Android da un ID token y la sesión se abre aquí mismo.
+export async function startGoogleLogin() {
+  if (isNativeApp()) {
+    const { nativeGoogleIdToken } = await import('../../native/googleSignIn');
+    const idToken = await nativeGoogleIdToken();
+    await ensureCsrfCookie({ force: true });
+    await api.post('/auth/google/id-token', { id_token: idToken, intent: 'login' });
+    return refreshApiSession();
+  }
   try {
     if (globalThis.location?.pathname === '/mcp-authorize') globalThis.sessionStorage?.setItem(RETURN_KEY, globalThis.location.href);
   } catch { /* Sin almacenamiento */ }

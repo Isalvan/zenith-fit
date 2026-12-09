@@ -3,7 +3,7 @@ import {
     Footprints, Moon, HeartPulse, Heart, Droplets, Activity, Flame, Route, RefreshCw, Smartphone, Plus, Watch, Settings2,
 } from 'lucide-react';
 import { ResponsiveContainer, BarChart, Bar, XAxis, YAxis, Tooltip, LineChart, Line } from 'recharts';
-import { auth } from '../firebase';
+import { authSession } from '../data/session';
 import { Card } from './ui/Card';
 import { Button } from './ui/Button';
 import { useToast } from './ui/Toast';
@@ -86,7 +86,7 @@ const TrendChart = ({ title, data, dataKey, kind = 'bar', format = fmtInt, color
 /** Sincronización y entrenos del reloj: solo en la app Android. */
 const NativePanel = ({ onSynced }) => {
     const toast = useToast();
-    const uid = auth.currentUser?.uid;
+    const uid = authSession.currentUser?.uid;
     const [status, setStatus] = useState(null);
     const [busy, setBusy] = useState(false);
     const [workouts, setWorkouts] = useState(null);

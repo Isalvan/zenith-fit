@@ -1,20 +1,19 @@
 /**
  * Health Connect (solo en la app Android). Lee del móvil lo que guardan el reloj y otras apps
- * y lo deja en Firestore como un resumen por día: health_daily/{uid}/days/{YYYY-MM-DD}.
+ * y lo guarda como un resumen por día: en Firestore (health_daily/{uid}/days/{YYYY-MM-DD}) o,
+ * en modo API, en aether-backend (/zenith/health/days). Ver src/data/repos/health.js.
  *
  * Health Connect no tiene API web: estos datos solo se pueden leer desde una app instalada.
  */
-import { doc, getDoc, setDoc, writeBatch, serverTimestamp } from 'firebase/firestore';
-import { db } from '../firebase';
 import { isNativeApp } from './platform';
+import { importedWorkoutIds, saveHealthDays } from '../data/repos/health';
+import { listBodyWeight, upsertBodyWeight } from '../data/repos/bodyWeight';
 import {
     bucketsByDay, samplesByDay, sleepByDay, weightByDay, buildDailyDocs,
     syncWindow, chunkRange, importedWorkoutId, workoutToCardio, isStrengthWorkout,
 } from '../utils/healthDaily';
 import { toDateId } from '../utils/dateUtils';
 import { saveNewWorkout } from '../utils/workoutPersistence';
-
-export const HEALTH_DAILY = 'health_daily';
 
 export const READ_TYPES = [
     'steps', 'distance', 'calories', 'heartRate', 'restingHeartRate', 'oxygenSaturation',
@@ -106,12 +105,13 @@ async function readRange(Health, start, end) {
 
 /** Un pesaje del reloj o la báscula solo se apunta si ese día no hay ya uno en Zenith. */
 async function importWeights(uid, weights) {
+    const dates = Object.keys(weights);
+    if (!dates.length) return 0;
+    const existing = new Set((await listBodyWeight(uid)).map((e) => e.date || e.id));
     let added = 0;
-    for (const [date, weight] of Object.entries(weights)) {
-        const ref = doc(db, 'weight_logs', uid, 'entries', date);
-        const existing = await getDoc(ref).catch(() => null);
-        if (!existing || existing.exists()) continue;
-        await setDoc(ref, { date, weight, note: 'Health Connect', time: '', createdAt: serverTimestamp(), updatedAt: serverTimestamp() });
+    for (const date of dates) {
+        if (existing.has(date)) continue;
+        await upsertBodyWeight(uid, { id: date, weight: weights[date], note: 'Health Connect', time: '', isNew: true });
         added += 1;
     }
     return added;
@@ -142,13 +142,7 @@ export function syncHealth(uid, { force = false } = {}) {
         }
 
         const docs = [...allDocs.values()];
-        for (let i = 0; i < docs.length; i += 400) {
-            const batch = writeBatch(db);
-            for (const d of docs.slice(i, i + 400)) {
-                batch.set(doc(db, HEALTH_DAILY, uid, 'days', d.date), { ...d, source: 'health_connect', syncedAt: serverTimestamp() }, { merge: true });
-            }
-            await batch.commit();
-        }
+        await saveHealthDays(uid, docs);
         const weights = await importWeights(uid, allWeights);
         localStorage.setItem(lastSyncKey(uid), String(end.getTime()));
         return { state: 'ready', days: docs.length, weights };
@@ -164,15 +158,9 @@ export async function listWatchWorkouts(uid, { days = 14 } = {}) {
     const end = new Date();
     const start = new Date(end.getTime() - days * 86400000);
     const { workouts = [] } = await Health.queryWorkouts({ startDate: iso(start), endDate: iso(end), limit: 200, ascending: false });
-    const pending = [];
-    for (const w of workouts) {
-        if (isStrengthWorkout(w)) continue;
-        const id = importedWorkoutId(w);
-        const existing = await getDoc(doc(db, 'workouts', id)).catch(() => null);
-        if (existing?.exists()) continue;
-        pending.push({ ...w, id, date: toDateId(new Date(w.startDate)) });
-    }
-    return pending;
+    const cardio = workouts.filter((w) => !isStrengthWorkout(w)).map((w) => ({ ...w, id: importedWorkoutId(w), date: toDateId(new Date(w.startDate)) }));
+    const done = await importedWorkoutIds(cardio.map((w) => w.id));
+    return cardio.filter((w) => !done.has(w.id));
 }
 
 const average = (samples) => {

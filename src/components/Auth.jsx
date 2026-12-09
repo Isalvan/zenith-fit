@@ -31,6 +31,17 @@ const ApiLogin = ({ loading, setLoading, setError }) => {
     }
   };
 
+  // Web: redirección al backend. App Android: ID token nativo (puede fallar aquí mismo).
+  const googleLogin = async () => {
+    setError('');
+    try {
+      await startGoogleLogin();
+    } catch (err) {
+      console.error(err);
+      setError(apiErrorMessage(err, 'No se pudo iniciar sesión con Google.'));
+    }
+  };
+
   return (
     <div className="space-y-4">
       <form onSubmit={submit} className="space-y-3">
@@ -52,7 +63,7 @@ const ApiLogin = ({ loading, setLoading, setError }) => {
         </button>
       </form>
       <button
-        type="button" onClick={startGoogleLogin} disabled={loading}
+        type="button" onClick={googleLogin} disabled={loading}
         className="w-full h-12 rounded-xl bg-white text-black text-sm font-semibold flex items-center justify-center gap-3 cursor-pointer"
       >
         <Chrome size={20} strokeWidth={2.5} /> Acceder con Google
