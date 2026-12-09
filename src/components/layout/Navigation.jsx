@@ -1,9 +1,9 @@
 import React from 'react';
-import { Home, List, PieChart, Power, ClipboardList, User, Scale, TrendingUp, LogOut, Settings } from 'lucide-react';
+import { Home, List, PieChart, Power, ClipboardList, User, Scale, TrendingUp, LogOut, Settings, HeartPulse } from 'lucide-react';
 import { motion } from 'framer-motion';
 import { BentoMenu } from './BentoMenu';
 
-const PROGRESS_VIEWS = ['stats', 'weight'];
+const PROGRESS_VIEWS = ['stats', 'weight', 'health'];
 const PROFILE_VIEWS = ['profile', 'export', 'achievements'];
 
 export const Navbar = ({ onNavigate, currentView, onLogout }) => (
@@ -29,6 +29,7 @@ export const Navbar = ({ onNavigate, currentView, onLogout }) => (
         { id: 'history', label: 'Historial', icon: List },
         { id: 'stats', label: 'Análisis', icon: PieChart },
         { id: 'weight', label: 'Peso', icon: Scale },
+        { id: 'health', label: 'Salud', icon: HeartPulse },
         { id: 'profile', label: 'Perfil', icon: User },
         { id: 'export', label: 'Ajustes', icon: Settings },
       ].map((item) => (
@@ -108,15 +109,16 @@ export const BottomBar = ({ onNavigate, currentView }) => {
   );
 };
 
-/* Selector Análisis / Peso bajo la pestaña Progreso (solo móvil) */
+/* Selector Análisis / Peso / Salud bajo la pestaña Progreso (solo móvil) */
 export const ProgressTabs = ({ onNavigate, currentView }) => {
   if (!PROGRESS_VIEWS.includes(currentView)) return null;
   return (
     <div className="md:hidden px-4 pt-4">
-      <div className="grid grid-cols-2 gap-1 p-1 rounded-xl bg-surface border border-line" role="tablist">
+      <div className="grid grid-cols-3 gap-1 p-1 rounded-xl bg-surface border border-line" role="tablist">
         {[
           { id: 'stats', label: 'Análisis' },
           { id: 'weight', label: 'Peso' },
+          { id: 'health', label: 'Salud' },
         ].map((tab) => (
           <button
             key={tab.id}

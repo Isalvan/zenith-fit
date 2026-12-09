@@ -1,0 +1,19 @@
+{
+  "appId": "com.isalvan.zenithfit",
+  "appName": "Zenith",
+  "webDir": "dist",
+  "server": {
+    "hostname": "zenithfit-gym.web.app",
+    "androidScheme": "https"
+  },
+  "backgroundColor": "#000000",
+  "android": {
+    "allowMixedContent": false
+  },
+  "plugins": {
+    "FirebaseAuthentication": {
+      "skipNativeAuth": true,
+      "providers": ["google.com"]
+    }
+  }
+}

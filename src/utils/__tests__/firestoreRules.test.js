@@ -908,3 +908,52 @@ describeWithEmulator('firestore.rules MCP OAuth consent', () => {
         expect(inRules).toEqual([...ALLOWED_EMAILS].sort());
     });
 });
+
+describeWithEmulator('salud diaria de Health Connect', () => {
+    let env;
+    const day = '2026-12-07';
+    const valid = (overrides = {}) => ({
+        date: day, steps: 9123, distanceKm: 6.54, activeKcal: 420,
+        heartRate: { avg: 72, min: 48, max: 160 }, restingHr: 52, hrv: 41,
+        spo2: { avg: 96.4, min: 91 }, respRate: 14.2, vo2max: 44.1,
+        sleep: { minutes: 440, inBedMinutes: 480, start: '2026-12-06T22:30:00.000Z', end: '2026-12-07T06:30:00.000Z', deep: 90, rem: 110, light: 240, awake: 40 },
+        source: 'health_connect', syncedAt: serverTimestamp(),
+        ...overrides,
+    });
+    beforeAll(async () => {
+        env = await rulesTesting.initializeTestEnvironment({ projectId: 'zenithfit-health-rules-test',
+            firestore: { rules: await readFile('firestore.rules', 'utf8') } });
+    });
+    beforeEach(async () => env.clearFirestore());
+    afterAll(async () => env?.cleanup());
+    const as = (uid = ownerId) => env.authenticatedContext(uid, googleClaims).firestore();
+    const ref = (db, uid = ownerId, id = day) => doc(db, 'health_daily', uid, 'days', id);
+
+    it('el dueño guarda, actualiza con merge, lee y borra su día', async () => {
+        const db = as();
+        await assertSucceeds(setDoc(ref(db), valid()));
+        await assertSucceeds(setDoc(ref(db), { date: day, steps: 10000, syncedAt: serverTimestamp() }, { merge: true }));
+        await assertSucceeds(getDoc(ref(db)));
+        await assertSucceeds(deleteDoc(ref(db)));
+    });
+
+    it('nadie más lee ni escribe el día de otro', async () => {
+        await env.withSecurityRulesDisabled(async (ctx) => setDoc(ref(ctx.firestore()), valid({ syncedAt: null })));
+        const other = env.authenticatedContext('otro', googleClaims).firestore();
+        await assertFails(getDoc(ref(other)));
+        await assertFails(setDoc(ref(other), valid()));
+        await assertFails(getDoc(ref(env.unauthenticatedContext().firestore())));
+    });
+
+    it('rechaza claves desconocidas, fechas que no cuadran y valores imposibles', async () => {
+        const db = as();
+        await assertFails(setDoc(ref(db), valid({ isAdmin: true })));
+        await assertFails(setDoc(ref(db), valid({ date: '2026-12-08' })));
+        await assertFails(setDoc(ref(db, ownerId, 'hoy'), valid({ date: 'hoy' })));
+        await assertFails(setDoc(ref(db), valid({ steps: -1 })));
+        await assertFails(setDoc(ref(db), valid({ spo2: { avg: 120 } })));
+        await assertFails(setDoc(ref(db), valid({ heartRate: { avg: 70, extra: 1 } })));
+        await assertFails(setDoc(ref(db), valid({ sleep: { minutes: 3000 } })));
+        await assertFails(setDoc(ref(db), valid({ source: 'otra' })));
+    });
+});

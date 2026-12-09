@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { DRAFT_KEY, PERSISTENCE_EVENT } from '../../utils/workoutPersistence';
+import { isNativeApp } from '../../native/platform';
 
 export function ServiceWorkerUpdate() {
   const [available, setAvailable] = useState(false);
@@ -9,7 +10,9 @@ export function ServiceWorkerUpdate() {
   useEffect(() => {
     let active = true;
     // El plugin deja de inyectar el registro automático al encontrar este módulo.
-    if (import.meta.env.PROD) import('virtual:pwa-register').then(({ registerSW }) => {
+    // La app Android lleva los archivos dentro del APK y se actualiza con builds nuevas:
+    // el service worker solo serviría una versión antigua guardada.
+    if (import.meta.env.PROD && !isNativeApp()) import('virtual:pwa-register').then(({ registerSW }) => {
       if (!active) return;
       update.current = registerSW({ onNeedRefresh: () => setAvailable(true) });
     }).catch(error => console.error(error));
