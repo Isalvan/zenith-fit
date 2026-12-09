@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { auth, googleProvider } from '../firebase';
-import { signInWithPopup, signOut, setPersistence, browserLocalPersistence, browserSessionPersistence } from 'firebase/auth';
+import { signOut, setPersistence, browserLocalPersistence, browserSessionPersistence } from 'firebase/auth';
+import { signInWithGoogle } from '../native/googleSignIn';
 import { Chrome, Hexagon, AlertCircle, ShieldCheck, Monitor, Laptop, ArrowLeft } from 'lucide-react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { Card } from './ui/Card';
@@ -75,7 +76,7 @@ const Auth = ({ onBack }) => {
       await setPersistence(auth, persistence);
       sessionStorage.setItem('zenith_shared_device', rememberDevice ? 'false' : 'true');
 
-      const result = await signInWithPopup(auth, googleProvider);
+      const result = await signInWithGoogle(auth, googleProvider);
       if (result.user && !isAuthorizedUser(result.user)) {
         await signOut(auth);
         setError('Aplicación privada. Este usuario no está autorizado.');

@@ -1,7 +1,8 @@
 import { initializeApp, getApps, getApp } from "firebase/app";
 import { initializeAppCheck, ReCaptchaEnterpriseProvider } from "firebase/app-check";
 import { resolveAppCheckConfig } from "./utils/appCheckConfig";
-import { getAuth, GoogleAuthProvider } from "firebase/auth";
+import { getAuth, initializeAuth, indexedDBLocalPersistence, GoogleAuthProvider } from "firebase/auth";
+import { isNativeApp } from "./native/platform";
 import { initializeFirestore, persistentLocalCache, persistentMultipleTabManager } from "firebase/firestore";
 
 const firebaseConfig = {
@@ -33,7 +34,9 @@ if (appCheckConfig.enabled && typeof window !== 'undefined') {
   }
 }
 
-export const auth = getAuth(app);
+// En la app Android no hay ventanas emergentes de Google (el login es nativo): sin el resolver de popups
+// que trae getAuth y con la sesión en IndexedDB, como en la app de Flowt.
+export const auth = isNativeApp() ? initializeAuth(app, { persistence: indexedDBLocalPersistence }) : getAuth(app);
 export const googleProvider = new GoogleAuthProvider();
 
 // FORZAMOS LONG POLLING y HABILITAMOS OFFLINE CACHE: 

@@ -1,0 +1,101 @@
+name: Zenith Android
+
+# Construye la app Android desde la misma build web que Hosting (la config de Firebase va en src/firebase.js).
+# - Pull requests that touch the app: compile check only (no secrets needed).
+# - main and manual runs: a signed APK published as the "android" pre-release, so the
+#   phone can download <repo>/releases/tag/android and install it.
+#
+# Repository secrets (Settings → Secrets and variables → Actions), see docs/ANDROID.md:
+#   GOOGLE_SERVICES_JSON        contents of google-services.json for androidAppId (com.isalvan.zenithfit)
+#   ANDROID_KEYSTORE_BASE64     the signing keystore, base64-encoded
+#   ANDROID_KEYSTORE_PASSWORD   its password (also used for the key)
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+    paths:
+      - 'android/**'
+      - 'capacitor.config.json'
+      - 'src/native/**'
+      - 'package.json'
+      - 'package-lock.json'
+      - '.github/workflows/android-apk.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: android-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  apk:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      contents: write
+    env:
+      # Publish only from main (pushes or manual runs), and only once the signing secrets exist (see docs/ANDROID.md).
+      # A manual run on any other branch only checks that it builds: it never replaces the public APK.
+      PUBLISH: ${{ github.event_name != 'pull_request' && github.ref == 'refs/heads/main' && secrets.ANDROID_KEYSTORE_BASE64 != '' && secrets.GOOGLE_SERVICES_JSON != '' }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with:
+          node-version: '22'
+          cache: npm
+      - uses: actions/setup-java@cf277c60eb25467037889841efdb72551f06f6c3 # v4
+        with:
+          distribution: temurin
+          java-version: '21'
+      - name: Note missing signing secrets
+        if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main' && env.PUBLISH != 'true'
+        run: echo "::notice::Sin GOOGLE_SERVICES_JSON y ANDROID_KEYSTORE_BASE64 solo se comprueba que compila; no se publica el APK. Ver docs/ANDROID.md."
+      - name: Build the web app and copy it into Android
+        run: |
+          npm ci
+          npm run build
+          npx cap sync android
+      - name: Add Firebase config and signing key
+        if: env.PUBLISH == 'true'
+        env:
+          GOOGLE_SERVICES_JSON: ${{ secrets.GOOGLE_SERVICES_JSON }}
+          ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+        run: |
+          if [ -z "$GOOGLE_SERVICES_JSON" ] || [ -z "$ANDROID_KEYSTORE_BASE64" ]; then
+            echo "::error::Faltan los secretos GOOGLE_SERVICES_JSON y ANDROID_KEYSTORE_BASE64. Ver docs/ANDROID.md."
+            exit 1
+          fi
+          printf '%s' "$GOOGLE_SERVICES_JSON" > android/app/google-services.json
+          printf '%s' "$ANDROID_KEYSTORE_BASE64" | base64 -d > "$RUNNER_TEMP/zenith.jks"
+          echo "ZENITH_KEYSTORE_FILE=$RUNNER_TEMP/zenith.jks" >> "$GITHUB_ENV"
+      - name: Compile (pull request)
+        if: env.PUBLISH != 'true'
+        working-directory: android
+        run: ./gradlew --no-daemon assembleDebug
+      - name: Build signed APK
+        if: env.PUBLISH == 'true'
+        working-directory: android
+        env:
+          ZENITH_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          ZENITH_VERSION_CODE: ${{ github.run_number }}
+          ZENITH_VERSION_NAME: 1.0.${{ github.run_number }}
+        run: |
+          ./gradlew --no-daemon assembleRelease
+          cp app/build/outputs/apk/release/app-release.apk "$RUNNER_TEMP/zenith.apk"
+      - name: Publish the "android" pre-release
+        if: env.PUBLISH == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release delete android --cleanup-tag --yes || true
+          gh release create android "$RUNNER_TEMP/zenith.apk" \
+            --target "$GITHUB_SHA" --prerelease \
+            --title "Zenith para Android (build ${{ github.run_number }})" \
+            --notes "APK de Zenith generado desde ${GITHUB_SHA::7}. Ábrelo desde el móvil, descarga zenith.apk e instálalo encima de la versión anterior."

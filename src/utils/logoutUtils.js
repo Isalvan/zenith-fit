@@ -1,4 +1,5 @@
 import { signOut } from 'firebase/auth';
+import { signOutOfGoogle } from '../native/googleSignIn';
 import { terminate, clearIndexedDbPersistence } from 'firebase/firestore';
 import { auth, db } from '../firebase';
 import { DATA_SOURCE_KEY, isApiMode } from '../data/source';
@@ -97,6 +98,8 @@ export async function logoutAndClearData({ forceWipe = false } = {}) {
   } catch (err) {
     console.warn('Error al cerrar la sesión:', err);
   }
+  // En la app Android, olvida también la cuenta de Google del móvil.
+  await signOutOfGoogle();
 
   // 3. Borrar localStorage y sessionStorage (borra drafts, presets, etc.)
   try {

@@ -6,6 +6,8 @@ import Auth from './components/Auth';
 import { Navbar, BottomBar, ProgressTabs } from './components/layout/Navigation';
 import { useAuth } from './hooks/useAuth';
 import { useNotifications } from './hooks/useNotifications';
+import { useHealthSync } from './hooks/useHealthSync';
+import { isNativeApp } from './native/platform';
 import ErrorBoundary from './components/ErrorBoundary';
 import { ToastProvider } from './components/ui/Toast';
 import ConfirmDialog, { ConfirmProvider } from './components/ui/ConfirmDialog';
@@ -28,6 +30,7 @@ const viewLoaders = {
   routines: () => import('./components/RoutinesView'),
   profile: () => import('./components/ProfileView'),
   weight: () => import('./components/WeightView'),
+  health: () => import('./components/HealthView'),
   achievements: () => import('./components/AchievementsView'),
   cardio: () => import('./components/CardioLogger'),
 };
@@ -38,6 +41,7 @@ const ExportView = lazy(viewLoaders.export);
 const RoutinesView = lazy(viewLoaders.routines);
 const ProfileView = lazy(viewLoaders.profile);
 const WeightView = lazy(viewLoaders.weight);
+const HealthView = lazy(viewLoaders.health);
 const AchievementsView = lazy(viewLoaders.achievements);
 const CardioLogger = lazy(viewLoaders.cardio);
 const McpAuthorize = lazy(() => import('./components/McpAuthorize'));
@@ -46,13 +50,14 @@ const Landing = lazy(() => import('./components/Landing'));
 // Sin sesión se enseña la landing, salvo a quien ya viene a entrar: enlace #entrar,
 // consentimiento del MCP o la app instalada (ahí la landing solo estorba)
 const wantsLogin = () =>
-  window.location.hash === '#entrar'
+  isNativeApp()
+  || window.location.hash === '#entrar'
   || window.location.pathname === '/mcp-authorize'
   || window.matchMedia?.('(display-mode: standalone)').matches === true
   || window.navigator.standalone === true;
 
 // Pantallas principales: una vez visitadas siguen montadas (ocultas), así volver a ellas es inmediato
-const TAB_VIEWS = ['dashboard', 'routines', 'stats', 'history', 'weight', 'profile', 'export', 'achievements'];
+const TAB_VIEWS = ['dashboard', 'routines', 'stats', 'history', 'weight', 'health', 'profile', 'export', 'achievements'];
 
 // Reintenta o recupera entrenos guardados sin conexión que no llegaron al servidor
 const PendingWorkoutRecovery = ({ user }) => {
@@ -69,6 +74,7 @@ const ViewLoadingFallback = () => (
 function App() {
   const { user, loading } = useAuth();
   useNotifications(user);
+  useHealthSync(user);
   const [currentView, setCurrentView] = useState(() => {
     try {
       const draft = localStorage.getItem('zenith_workout_draft');
@@ -279,6 +285,7 @@ function App() {
       case 'export': return <ExportView />;
       case 'profile': return <ProfileView onLogout={requestLogout} />;
       case 'weight': return <WeightView />;
+      case 'health': return <HealthView />;
       case 'achievements': return <AchievementsView />;
       default: return null;
     }
