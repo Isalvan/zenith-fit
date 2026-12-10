@@ -3,10 +3,26 @@ import { motion, AnimatePresence } from 'framer-motion';
 import { Power, Trash2, X, ShieldAlert, Monitor } from 'lucide-react';
 import { Card } from './Card';
 import { sheetMotion } from './motionPresets';
+import { isApiMode } from '../../data/source';
+import { authSession } from '../../data/session';
+import { pendingCount } from '../../data/offline/outbox';
+import { getPendingWorkoutIds } from '../../utils/workoutPersistence';
+
+// Lo guardado en el dispositivo que aún no ha subido se pierde al cerrar sesión.
+function countUnsynced() {
+  try {
+    const uid = authSession.currentUser?.uid;
+    if (!uid) return 0;
+    return getPendingWorkoutIds(uid).length + (isApiMode() ? pendingCount(uid) : 0);
+  } catch {
+    return 0;
+  }
+}
 
 export const LogoutModal = ({ isOpen, onClose, onConfirmLogout, isLoggingOut, error }) => {
   if (!isOpen) return null;
 
+  const unsynced = countUnsynced();
   const isSharedDevice = typeof sessionStorage !== 'undefined' && sessionStorage.getItem('zenith_shared_device') === 'true';
 
   return (
@@ -44,6 +60,15 @@ export const LogoutModal = ({ isOpen, onClose, onConfirmLogout, isLoggingOut, er
                 <Monitor size={16} className="text-amber-400 shrink-0" />
                 <p className="text-xs text-amber-300/90 font-bold ">
                   Modo Dispositivo Compartido activo. Se recomienda borrar los datos locales.
+                </p>
+              </div>
+            )}
+
+            {unsynced > 0 && (
+              <div role="alert" className="mb-4 p-3.5 rounded-2xl bg-red-500/10 border border-red-500/20 flex items-center gap-3">
+                <ShieldAlert size={16} className="text-red-400 shrink-0" />
+                <p className="text-xs text-red-300/90 font-bold">
+                  {unsynced === 1 ? 'Hay 1 cambio sin subir' : `Hay ${unsynced} cambios sin subir`}. Conéctate y espera a que se sincronice antes de cerrar sesión, o se perderá.
                 </p>
               </div>
             )}
