@@ -18,6 +18,7 @@ import { getTimeZone, isPushSupported, sendTestPushWithApi, subscribeToPush, uns
 import { PUSH_API_URL } from '../../utils/pushConfig';
 import AppLockSetting from '../lock/AppLockSetting';
 import { cancelRestPush } from '../../utils/restPush';
+import { isNativeApp } from '../../native/platform';
 
 const DAYS = [
     { id: 1, label: 'L' },
@@ -113,6 +114,28 @@ const UserProfileSettings = ({
   const handleToggleNotifications = async (rest = false) => {
     if (!authSession.currentUser || pushBusy) return;
     const enabled = !(rest ? restPushEnabled : notificationEnabled);
+    if (rest && isNativeApp()) {
+      // En la app Android el aviso de descanso es una notificación local: no necesita Web Push.
+      setPushBusy(true);
+      try {
+        if (enabled) {
+          const { requestNativeRestPermission } = await import('../../native/restAlarm');
+          if (!(await requestNativeRestPermission())) {
+            toast('Activa las notificaciones de Zenith en los ajustes del móvil.', 'warning');
+            return;
+          }
+        } else {
+          await cancelRestPush();
+        }
+        await mergeSettings(authSession.currentUser.uid, { restPushEnabled: enabled });
+        setRestPushEnabled(enabled);
+      } catch {
+        toast('No se pudo cambiar el aviso de descanso.', 'error');
+      } finally {
+        setPushBusy(false);
+      }
+      return;
+    }
     if (enabled && !isPushSupported()) {
       toast('Este navegador no admite notificaciones. En iPhone, añade Zenith a la pantalla de inicio.', 'warning');
       return;

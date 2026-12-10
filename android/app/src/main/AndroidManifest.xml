@@ -39,6 +39,8 @@
     <!-- Permissions -->
 
     <uses-permission android:name="android.permission.INTERNET" />
+    <!-- Aviso de fin de descanso: alarma exacta local (APK propio, no va a Google Play). -->
+    <uses-permission android:name="android.permission.USE_EXACT_ALARM" />
 
     <!-- Health Connect: Zenith solo lee. Historial de más de 30 días con permiso aparte. -->
     <uses-permission android:name="android.permission.health.READ_HEALTH_DATA_HISTORY" />

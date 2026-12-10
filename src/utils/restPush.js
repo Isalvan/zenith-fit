@@ -3,6 +3,10 @@ import { PUSH_API_URL } from './pushConfig';
 import { isPushSupported } from './pushSubscription';
 import { isApiMode } from '../data/source';
 import { api } from '../data/api/client';
+import { isNativeApp } from '../native/platform';
+
+// En la app Android el aviso es una notificación local del móvil: sin red y sin servidor.
+const nativeAlarm = () => import('../native/restAlarm');
 
 const queues = new Map();
 const keyFor = uid => `zenith-rest-fireAt:${uid}`;
@@ -65,6 +69,7 @@ async function post(user, path, data = {}, isCurrent = () => true) {
 }
 
 export function cancelRestPush() {
+  if (isNativeApp()) return nativeAlarm().then((m) => m.cancelNativeRestAlarm()).catch(warn);
   const user = authSession.currentUser;
   if (!user) return Promise.resolve();
   return enqueue(user.uid, async () => {
@@ -95,6 +100,19 @@ export function createRestPushController() {
       const fireAt = completedAt + targetSeconds * 1000;
       if (!enabled || !active || completedAt === null || fireAt < Date.now() + 5000 || fireAt > Date.now() + 900_000) {
         cancel(false);
+        return;
+      }
+      if (user && isNativeApp()) {
+        if (lastFireAt === fireAt) return;
+        const revision = version;
+        timer = setTimeout(() => {
+          if (revision !== version) return;
+          requested = true;
+          void nativeAlarm()
+            .then((m) => m.scheduleNativeRestAlarm({ fireAt, exerciseName, targetSeconds }))
+            .then((scheduled) => { if (scheduled && revision === version) lastFireAt = fireAt; })
+            .catch(warn);
+        }, 300);
         return;
       }
       if (!user || !isPushSupported() || Notification.permission !== 'granted') {
