@@ -4,6 +4,7 @@ import { Reorder, useDragControls } from 'framer-motion';
 import { EXERCISES as STATIC_EXERCISES } from '../db/exercises';
 import { getExerciseDisplayName } from '../db/exerciseVisuals';
 import { authSession } from '../data/session';
+import { isApiMode } from '../data/source';
 import { subscribeSettings } from '../data/repos/settings';
 import { subscribeCustomExercises, createCustomExerciseWithRef } from '../data/repos/customExercises';
 import { updateRoutineWrite } from '../data/repos/routines';
@@ -143,6 +144,8 @@ const WorkoutLogger = ({ onBack, editData = null, config = null }) => {
     }, () => console.warn('No se pudo leer el ajuste de descanso.'));
   }, [isEditingRoutine]);
   const actualEditData = editData || config?.editData || (isEditingRoutine ? routineData : null);
+  const apiMode = isApiMode();
+  const workoutEffortScale = apiMode && !isEditingRoutine ? actualEditData?.effortScale : undefined;
   const editBase = useRef(null);
   // Solo el entreno en curso es dueño del borrador compartido.
   const ownsActiveDraft = !actualEditData && !isEditingRoutine;
@@ -756,7 +759,13 @@ const WorkoutLogger = ({ onBack, editData = null, config = null }) => {
       setEndTime(finalEndTime);
     }
 
-    const activeEffortScale = localStorage.getItem('zenith_effort_scale') || 'RPE';
+    const activeEffortScale = workoutEffortScale || localStorage.getItem('zenith_effort_scale') || 'RPE';
+    const effortToSave = (value) => {
+      if (isEditingRoutine) return value;
+      const effort = getValOrFallback(value);
+      if (effort === null) return null;
+      return Number(apiMode && typeof effort === 'string' ? effort.replace(',', '.') : effort);
+    };
 
     const dataToSave = {
       userId: authSession.currentUser.uid,
@@ -792,7 +801,7 @@ const WorkoutLogger = ({ onBack, editData = null, config = null }) => {
               setType: norm.setType,
               weight: isEditingRoutine ? norm.weight : (Number(norm.weight) || 0),
               reps: isEditingRoutine ? norm.reps : (Number(norm.reps) || 0),
-              rpe: isEditingRoutine ? norm.rpe : (norm.rpe !== '' && norm.rpe !== null && norm.rpe !== undefined ? Number(norm.rpe) : null),
+              rpe: effortToSave(norm.rpe),
               targetRpe: getValOrFallback(norm.targetRpe, null),
               effortScale: activeEffortScale,
               timestamp: norm.timestamp || null,
@@ -801,7 +810,7 @@ const WorkoutLogger = ({ onBack, editData = null, config = null }) => {
                 id: d.id,
                 weight: isEditingRoutine ? d.weight : (Number(d.weight) || 0),
                 reps: isEditingRoutine ? d.reps : (Number(d.reps) || 0),
-                rpe: isEditingRoutine ? d.rpe : (d.rpe !== '' && d.rpe !== null && d.rpe !== undefined ? Number(d.rpe) : null),
+                rpe: effortToSave(d.rpe),
                 targetRpe: getValOrFallback(d.targetRpe, null),
               }))
             };
@@ -862,6 +871,7 @@ const WorkoutLogger = ({ onBack, editData = null, config = null }) => {
     return (
       <ActiveSession
         restBar={restBar}
+        effortScale={workoutEffortScale}
         exercises={exercises}
         onUpdateSet={updateSet}
         onAddSet={addSet}
@@ -1016,6 +1026,7 @@ const WorkoutLogger = ({ onBack, editData = null, config = null }) => {
             {exercises.map((ex) => (
               <ExerciseCard
                 key={ex.id}
+                effortScale={workoutEffortScale}
                 exercise={ex}
                 isExpanded={expandedIds.has(ex.id)}
                 onToggle={() => toggleExpanded(ex.id)}

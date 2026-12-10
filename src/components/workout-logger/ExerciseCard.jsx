@@ -162,6 +162,7 @@ const useLongPress = (callback, ms = 450) => {
 
 export const ExerciseCard = ({
   exercise,
+  effortScale = localStorage.getItem('zenith_effort_scale') || 'RPE',
   isExpanded = true,
   onToggle,
   onAddSet,
@@ -191,13 +192,12 @@ export const ExerciseCard = ({
   const longPress = useLongPress(onRequestReorder);
   const confirm = useConfirm();
 
-  const effortScale = localStorage.getItem('zenith_effort_scale') || 'RPE';
   const labelScale = isEditingRoutine ? `${effortScale} objetivo` : effortScale;
   const hasAlternatives = exercise.alternatives && exercise.alternatives.length > 0;
   const summary = getExerciseSummary(exercise, isEditingRoutine);
   const lastSets = (!isEditingRoutine && historyData?.allWorkouts?.[0]?.sets) || [];
   const diff = !isEditingRoutine ? compareWithLast(exercise.sets, lastSets) : null;
-  const suggestion = !isEditingRoutine ? suggestNextLoad(lastSets, { targetReps: exercise.targetReps, effortScale: localStorage.getItem('zenith_effort_scale') || 'RPE' }) : null;
+  const suggestion = !isEditingRoutine ? suggestNextLoad(lastSets, { targetReps: exercise.targetReps, effortScale }) : null;
   const diffColor = { up: 'text-green-400', down: 'text-red-400', eq: 'text-ink-2' };
 
   const closeMenu = () => {

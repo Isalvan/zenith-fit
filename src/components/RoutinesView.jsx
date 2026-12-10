@@ -262,11 +262,11 @@ export const WeeklyPlanner = ({ routines }) => {
 
     // Plan vigente (y, con Firestore, el pendiente)
     const unsubPlan = subscribePlan(uid, (data) => {
-      if (!data) return;
-      const due = data.pendingPlan?.effectiveFrom <= toMadridDateId(new Date());
+      if (!data && !isApiMode()) return;
+      const due = data?.pendingPlan?.effectiveFrom <= toMadridDateId(new Date());
       setActivePlan(currentWeeklyPlan(data));
-      setPendingPlan(due ? null : data.pendingPlan || null);
-      setPlanData(due ? currentWeeklyPlan(data) : normalizeWeeklyPlan(data.pendingPlan?.plan || data));
+      setPendingPlan(due ? null : data?.pendingPlan || null);
+      setPlanData(due ? currentWeeklyPlan(data) : normalizeWeeklyPlan(data?.pendingPlan?.plan || data));
       if (due) {
         activateDuePendingPlan(uid).catch(() => toast('Error al activar los cambios pendientes', 'error'));
       }
@@ -279,7 +279,7 @@ export const WeeklyPlanner = ({ routines }) => {
 
   const activeWeekIndex = getCurrentCycleWeek(activePlan, new Date());
 
-  const savePlanToFirestore = async (newPlan) => {
+  const savePlanChange = async (newPlan) => {
     if (!authSession.currentUser) return false;
     try {
       await savePlan(authSession.currentUser.uid, newPlan);
@@ -291,64 +291,57 @@ export const WeeklyPlanner = ({ routines }) => {
     }
   };
 
-  // Guarda el plan; si falla, devuelve el estado local al anterior y avisa con false.
-  const commitPlan = async (updatedPlan, previousPlan) => {
+  const commitPlan = async (change, previousPlan) => {
+    // En API la suscripción muestra el plan confirmado y el repo aplica cada cambio sobre él.
+    if (isApiMode()) return savePlanChange(change);
+    const updatedPlan = change(previousPlan);
     setPlanData(updatedPlan);
-    const saved = await savePlanToFirestore(updatedPlan);
+    const saved = await savePlanChange(updatedPlan);
     if (!saved) setPlanData(previousPlan);
     return saved;
   };
 
   const updateWeeksCount = async (count) => {
     const num = Math.max(1, Math.min(12, Number(count) || 1));
-    const newWeeks = { ...planData.weeks };
-    for (let i = 0; i < num; i++) {
-      if (!newWeeks[i]) {
-        newWeeks[i] = { 0: null, 1: null, 2: null, 3: null, 4: null, 5: null, 6: null };
+    const change = (plan) => {
+      const weeks = { ...plan.weeks };
+      for (let i = 0; i < num; i++) {
+        weeks[i] ??= { 0: null, 1: null, 2: null, 3: null, 4: null, 5: null, 6: null };
       }
-    }
-    const updated = {
-      ...planData,
-      weeksCount: num,
-      weeks: newWeeks
+      return { ...plan, weeksCount: num, weeks };
     };
     const previousTab = selectedWeekTab;
     if (selectedWeekTab >= num) {
       setSelectedWeekTab(0);
     }
-    if (!(await commitPlan(updated, planData))) {
+    if (!(await commitPlan(change, planData))) {
       setSelectedWeekTab(previousTab);
       return;
     }
     toast(`Plan cambiado a ${num} semana(s)`, "success");
   };
 
-  const assignRoutineToDay = async (dayId, routineId) => {
+  const changeWeek = (change) => {
     const weekIdx = selectedWeekTab;
-    const currentWeekSchedule = planData.weeks[weekIdx] || { 0: null, 1: null, 2: null, 3: null, 4: null, 5: null, 6: null };
-    const updatedWeek = { ...currentWeekSchedule, [dayId]: routineId };
-    
-    const updatedWeeks = { ...planData.weeks, [weekIdx]: updatedWeek };
-    const updatedPlan = { ...planData, weeks: updatedWeeks };
-    
+    return commitPlan((plan) => ({
+      ...plan,
+      weeks: { ...plan.weeks, [weekIdx]: change(plan.weeks[weekIdx]) },
+    }), planData);
+  };
+
+  const assignRoutineToDay = async (dayId, routineId) => {
     setEditingDay(null);
-    await commitPlan(updatedPlan, planData);
+    await changeWeek((week) => ({ ...week, [dayId]: routineId }));
   };
 
   const setManualActiveWeek = async (weekIdx) => {
-    const updatedPlan = { ...planData, manualActiveWeek: weekIdx };
-    if (!(await commitPlan(updatedPlan, planData))) return;
+    if (!(await commitPlan((plan) => ({ ...plan, manualActiveWeek: weekIdx }), planData))) return;
     toast(`Semana ${weekIdx + 1} establecida como activa`, "success");
   };
 
   const resetToAutomaticCycle = async () => {
-    const today = new Date();
-    const updatedPlan = {
-      ...planData,
-      manualActiveWeek: null,
-      startDate: toMadridDateId(today)
-    };
-    if (!(await commitPlan(updatedPlan, planData))) return;
+    const startDate = toMadridDateId(new Date());
+    if (!(await commitPlan((plan) => ({ ...plan, manualActiveWeek: null, startDate }), planData))) return;
     toast("Ciclo automático reiniciado desde hoy", "success");
   };
 
@@ -393,7 +386,7 @@ export const WeeklyPlanner = ({ routines }) => {
 
         newPlan = { ...normalizeWeeklyPlan(newPlan), startDate: toMadridDateId(new Date()), manualActiveWeek: null };
 
-        if (!(await commitPlan(newPlan, planData))) return;
+        if (!(await commitPlan(() => newPlan, planData))) return;
         setSelectedWeekTab(0);
         toast("Plantilla activada correctamente", "success");
       } catch (e) {
@@ -670,8 +663,7 @@ export const WeeklyPlanner = ({ routines }) => {
 
       <label className="flex items-center gap-2 mb-4 text-sm">
         <input type="checkbox" role="switch" checked={activeWeekSchedule.deload === true}
-          onChange={event => commitPlan({ ...planData, weeks: { ...planData.weeks,
-            [selectedWeekTab]: { ...activeWeekSchedule, deload: event.target.checked } } }, planData)} />
+          onChange={() => changeWeek((week) => ({ ...week, deload: week?.deload !== true }))} />
         Semana de descarga
       </label>
       {/* Days Grid for selectedWeekTab */}

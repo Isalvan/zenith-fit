@@ -1,6 +1,6 @@
 import { collection, doc, getDoc, getDocs, onSnapshot, query, setDoc, where } from 'firebase/firestore';
 import { db } from '../firebase';
-import { evaluateAchievements, getUnseenLevels, mergeSeen } from './achievements/engine';
+import { evaluateAchievements, firstPlanWeek, getUnseenLevels, mergeSeen } from './achievements/engine';
 import { celebrateAchievements } from './achievements/celebrations';
 import { isApiMode } from '../data/source';
 import { listBodyWeight } from '../data/repos/bodyWeight';
@@ -25,22 +25,27 @@ const readList = async (ref, label) => {
 };
 
 // Datos de logros que no son entrenos: pesajes, protecciones y plan semanal con sus versiones
-async function loadApiAchievementExtras(uid) {
+async function loadApiAchievementExtras(uid, from) {
   const safe = (promise, label, fallback) => promise.catch((err) => {
     console.warn(`Logros: no se pudo leer ${label}`, err);
     return fallback;
   });
   const [weightLogs, protections, weeklyPlan, planVersions] = await Promise.all([
     safe(listBodyWeight(uid), 'peso', []),
-    safe(listProtections(uid), 'justificantes', []),
+    from ? safe(listProtections(uid, { from }), 'justificantes', []) : [],
     safe(getPlan(uid), 'plan', null),
     safe(listPlanVersions(), 'weekly_plans/versions', []),
   ]);
   return { weightLogs, protections, weeklyPlan, planVersions };
 }
 
-export async function loadAchievementExtras(uid) {
-  if (isApiMode()) return loadApiAchievementExtras(uid);
+export function subscribeApiAchievementExtras(uid, from, onData) {
+  return subscribeResource(['body_weight', 'streak_protections', 'plan', 'routines'],
+    () => loadApiAchievementExtras(uid, from), onData);
+}
+
+export async function loadAchievementExtras(uid, { from } = {}) {
+  if (isApiMode()) return loadApiAchievementExtras(uid, from);
   const planRef = doc(db, 'weekly_plans', uid);
   const [weightLogs, protections, planVersions, weeklyPlan] = await Promise.all([
     readList(collection(db, 'weight_logs', uid, 'entries'), 'weight_logs'),
@@ -104,10 +109,14 @@ const loadWorkouts = async (uid) => {
 export const checkAchievements = async (uid, workoutData) => {
   if (!uid) return null;
   try {
-    const [workouts, extras, seenState] = await Promise.all([loadWorkouts(uid), loadAchievementExtras(uid), loadSeenLevels(uid)]);
+    const apiMode = isApiMode();
+    const [workouts, firestoreExtras, seenState] = await Promise.all([
+      loadWorkouts(uid), apiMode ? null : loadAchievementExtras(uid), loadSeenLevels(uid),
+    ]);
     // Si la lectura aún no trae el entreno recién guardado, se añade (solo si tiene id: sin id no se puede deduplicar)
     if (workoutData?.id && !workouts.some((w) => w.id === workoutData.id)) workouts.push(workoutData);
 
+    const extras = apiMode ? await loadApiAchievementExtras(uid, firstPlanWeek(workouts)) : firestoreExtras;
     const result = evaluateAchievements({ workouts, ...extras, now: new Date() });
 
     // Primera vez con el sistema nuevo: el historial previo se da por visto, sin celebrarlo de golpe

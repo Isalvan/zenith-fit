@@ -12,6 +12,7 @@ import { getExerciseGroupingKey } from '../../utils/exerciseResolution';
 
 const ActiveSession = ({
     exercises,
+    effortScale = localStorage.getItem('zenith_effort_scale') || 'RPE',
     onUpdateSet,
     onComplete,
     onAddSet,
@@ -319,7 +320,7 @@ const ActiveSession = ({
                   )}
                   {/* Muestra el objetivo correspondiente a CADA entrada (principal o drop) */}
                   <div className="flex flex-col gap-1 items-end">
-                    <span className="text-xs font-semibold text-ink-2 ">Target {localStorage.getItem('zenith_effort_scale') || 'RPE'}</span>
+                    <span className="text-xs font-semibold text-ink-2 ">Target {effortScale}</span>
                     <div className="text-xl font-display font-semibold text-accent">{getValOrFallback(currentEntry.targetRpe, '-')}</div>
                   </div>
                 </div>
@@ -365,14 +366,14 @@ const ActiveSession = ({
                   </div>
 
                   <div className="bg-surface-2 p-4 rounded-2xl border border-line focus-within:border-accent/50 transition-colors">
-                    <label className="block text-xs font-semibold text-ink-2 mb-2 text-center">Tu {localStorage.getItem('zenith_effort_scale') || 'RPE'} real</label>
+                    <label className="block text-xs font-semibold text-ink-2 mb-2 text-center">Tu {effortScale} real</label>
                     <Input
                       id="focus-rpe"
                       type="tel"
                       inputMode="decimal"
                       pattern="[0-9.,]*"
                       enterKeyHint="next"
-                      placeholder={localStorage.getItem('zenith_effort_scale') === 'RIR' ? "Ej: 2" : "Ej: 8"}
+                      placeholder={effortScale === 'RIR' ? "Ej: 2" : "Ej: 8"}
                       className="text-center text-2xl font-display font-semibold bg-transparent border-none focus:ring-0 p-0 h-10 text-accent"
                       value={isDrop ? (currentEntry.drop.rpe ?? '') : (currentEntry.set.rpe ?? '')}
                       onChange={(e) => {
