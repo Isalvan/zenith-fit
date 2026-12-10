@@ -16,7 +16,7 @@ import { loadCatalog, prepareResolver, snapshotsOf } from '../api/catalog';
 import { invalidate, subscribeResource } from '../api/live';
 import { getApiUser } from '../api/session';
 import { enqueue, registerOutboxHandler } from '../offline/outbox';
-import { kvGet } from '../offline/kv';
+import { kvGet, kvSet } from '../offline/kv';
 
 const LEGACY_CACHE_KEY = 'zenith.apiWorkoutCache.v1';
 
@@ -47,8 +47,57 @@ export async function loadApiWorkouts() {
   return items.map((w) => withFrontIds(workoutFromApi(w), catalog));
 }
 
+/* ─── Sincronización por cambios ───────────────────────────────────── */
+
+// Con el historial ya en el dispositivo, solo se piden las sesiones cambiadas y las borradas
+// desde la última vez (con margen por desfase de relojes). Una vez al día, todo de nuevo.
+const SYNC_MARGIN_MS = 5 * 60 * 1000;
+const FULL_SYNC_EVERY_MS = 24 * 60 * 60 * 1000;
+const syncKey = (uid) => `${uid}:workouts:sync`;
+
+const sortWorkouts = (list) => [...list].sort((a, b) => b.createdAt - a.createdAt);
+
+export function mergeWorkoutChanges(cached, changed, deleted) {
+  const gone = new Set(deleted.flatMap((d) => [d.id, d.client_id].filter(Boolean)));
+  const byId = new Map(cached.filter((w) => !gone.has(w.id)).map((w) => [w.id, w]));
+  changed.forEach((w) => byId.set(w.id, w));
+  return sortWorkouts([...byId.values()]);
+}
+
+export async function loadApiWorkoutsIncremental({ now = () => Date.now() } = {}) {
+  const uid = getApiUser()?.uid;
+  const startedAt = now();
+  const [cached, meta] = uid
+    ? await Promise.all([kvGet(`${uid}:workouts`).catch(() => null), kvGet(syncKey(uid)).catch(() => null)])
+    : [null, null];
+  const full = async () => {
+    const list = await loadApiWorkouts();
+    if (uid) await kvSet(syncKey(uid), { at: startedAt, fullAt: startedAt });
+    return list;
+  };
+  if (!uid || !Array.isArray(cached?.data) || !meta?.at || startedAt - (meta.fullAt || 0) > FULL_SYNC_EVERY_MS) return full();
+
+  const since = new Date(meta.at - SYNC_MARGIN_MS).toISOString();
+  let deleted;
+  try {
+    deleted = (await api.get('/zenith/workouts/deleted', { since }))?.data || [];
+  } catch (error) {
+    // Un backend sin ese endpoint (404) obliga a la carga completa.
+    if (error?.status === 404 || error?.status === 405) return full();
+    throw error;
+  }
+  if (deleted.length >= 1000) return full();
+  const [items, catalog] = await Promise.all([
+    getAllPages('/zenith/workouts', { include: 'exercises', updated_since: since }, { perPage: 100 }),
+    loadCatalog(),
+  ]);
+  const changed = items.map((w) => withFrontIds(workoutFromApi(w), catalog));
+  await kvSet(syncKey(uid), { at: startedAt, fullAt: meta.fullAt });
+  return mergeWorkoutChanges(cached.data, changed, deleted);
+}
+
 export function subscribeApiWorkouts(onData, onError) {
-  return subscribeResource(['workouts', 'exercises'], () => loadApiWorkouts(), onData, onError, { cacheKey: 'workouts' });
+  return subscribeResource(['workouts', 'exercises'], () => loadApiWorkoutsIncremental(), onData, onError, { cacheKey: 'workouts' });
 }
 
 /** Ids de la API de los entrenos creados en este dispositivo (client_id → id del backend). */
