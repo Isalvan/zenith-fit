@@ -2,6 +2,7 @@ import { useEffect } from 'react';
 import { useToast } from '../components/ui/Toast';
 import { recoverPendingWorkouts } from '../utils/workoutPersistence';
 import { workoutConflictMessage } from '../utils/workoutMerge3';
+import { OUTBOX_FAILED_EVENT } from '../data/offline/outbox';
 
 export function usePendingWorkoutRecovery(user) {
   const toast = useToast();
@@ -24,8 +25,13 @@ export function usePendingWorkoutRecovery(user) {
     const onMerge = ({ detail }) => {
       if (detail.userId === userId) toast(workoutConflictMessage(detail.conflicts), 'warning');
     };
+    const onOutboxFailed = ({ detail }) => {
+      if (detail.uid !== userId) return;
+      toast(detail.message ? `No se pudo guardar un cambio: ${detail.message}` : 'No se pudo guardar un cambio hecho sin conexión.', 'error');
+    };
     recover();
     const timer = window.setInterval(recover, 60000);
+    window.addEventListener(OUTBOX_FAILED_EVENT, onOutboxFailed);
     window.addEventListener('online', recover);
     window.addEventListener('zenith:workout-sync-failed', onFailed);
     window.addEventListener('zenith:workout-merge', onMerge);
@@ -33,6 +39,7 @@ export function usePendingWorkoutRecovery(user) {
       active = false;
       clearInterval(timer);
       window.removeEventListener('online', recover);
+      window.removeEventListener(OUTBOX_FAILED_EVENT, onOutboxFailed);
       window.removeEventListener('zenith:workout-sync-failed', onFailed);
       window.removeEventListener('zenith:workout-merge', onMerge);
     };

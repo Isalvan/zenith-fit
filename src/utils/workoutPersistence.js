@@ -3,7 +3,8 @@ import { db } from '../firebase';
 import { mergeWorkout3, sameWorkoutVersion } from './workoutMerge3';
 import { getExerciseVolume } from './setMetrics';
 import { isApiMode } from '../data/source';
-import { createApiWorkout, getApiWorkout, replaceApiWorkout } from '../data/repos/workouts';
+import { backendWorkoutId, createApiWorkout, getApiWorkout, replaceApiWorkout } from '../data/repos/workouts';
+import { isNetworkError } from '../data/offline/network';
 
 export const PENDING_PREFIX = 'zenith_workout_pending_';
 export const DRAFT_KEY = 'zenith_workout_draft';
@@ -40,6 +41,8 @@ export function getPendingWorkoutIds(userId, storage = localStorage, prefix = PE
 }
 
 export function isPermanentWorkoutError(error) {
+  // Sesión caducada o sin red: se reintenta al volver a entrar o al recuperar la conexión.
+  if (error?.status === 401 || error?.status === 419 || isNetworkError(error)) return false;
   const code = (error?.code || error?.message || '').replace(/^firestore\//, '');
   return ['permission-denied', 'invalid-argument', 'unauthenticated', 'not-found', 'unimplemented'].includes(code);
 }
@@ -121,11 +124,13 @@ const activeWrites = new Set();
 /** Con la API, la versión del documento sustituye a la transacción de Firestore. */
 export async function commitApiWorkoutEdit(backup, deps = {}) {
   const apiDeps = { getApiWorkout, replaceApiWorkout, ...deps };
-  const current = await apiDeps.getApiWorkout(backup.id);
+  // Un entreno creado en este dispositivo se edita por su id del backend.
+  const id = backendWorkoutId(backup.id);
+  const current = await apiDeps.getApiWorkout(id);
   const result = backup.base?.version === current.version
     ? { data: { ...backup.data }, conflicts: 0 }
     : mergeWorkout3(backup.base, backup.data, current);
-  await apiDeps.replaceApiWorkout(backup.id, { ...current, ...result.data, sessionType: current.sessionType },
+  await apiDeps.replaceApiWorkout(id, { ...current, ...result.data, sessionType: current.sessionType },
     current.version, { storedEffortScale: current.effortScale });
   return result.conflicts;
 }
@@ -165,6 +170,8 @@ function startEditWrite(key, backup, api, onConflicts) {
     activeWrites.delete(key);
     const unsyncable = retainFailure(key, backup, error, api.storage);
     notifyWorkoutPersistence();
+    // Sin red no es un fallo: la copia sigue en cola y se reintenta sola.
+    if (isApiMode() && !isPermanentWorkoutError(error) && !unsyncable) return;
     globalThis.window?.dispatchEvent(new CustomEvent('zenith:workout-sync-failed', {
       detail: { id: backup.id, userId: backup.userId, unsyncable }
     }));
@@ -172,7 +179,107 @@ function startEditWrite(key, backup, api, onConflicts) {
   return write;
 }
 
+/* ─── Modo API: guardar primero en el dispositivo y enviar en segundo plano ─── */
+
+// Altas en vuelo (clave → promesa) y altas recién confirmadas que el listado del
+// backend aún no trae: la interfaz las sigue viendo sin parpadeos.
+const activeCreates = new Map();
+const confirmedCreates = new Map();
+const CONFIRMED_TTL_MS = 5 * 60 * 1000;
+
+const readBackup = (key, storage = localStorage) => {
+  try { return JSON.parse(storage.getItem(key)); } catch { return null; }
+};
+
+/** Entrenos del dispositivo pendientes de subir o recién subidos (para pintarlos ya). */
+export function getLocalWorkoutBackups(userId, storage = globalThis.localStorage) {
+  if (!storage) return [];
+  const now = Date.now();
+  for (const [id, entry] of confirmedCreates) if (now - entry.at > CONFIRMED_TTL_MS) confirmedCreates.delete(id);
+  const pending = getPendingWorkoutIds(userId, storage).map(id => ({ ...readBackup(PENDING_PREFIX + id, storage), pending: true }))
+    .filter(backup => backup?.id);
+  const confirmed = [...confirmedCreates.values()].filter(entry => entry.backup.userId === userId && !pending.some(b => b.id === entry.backup.id))
+    .map(entry => ({ ...entry.backup, pending: false }));
+  return [...pending, ...confirmed];
+}
+
+/** El listado del backend ya trae ese entreno: deja de hacer falta la copia confirmada. */
+export function forgetConfirmedWorkouts(ids) {
+  ids.forEach(id => confirmedCreates.delete(id));
+}
+
+/**
+ * Borra un entreno que todavía no ha salido del dispositivo. Devuelve true si era
+ * solo local (no hay nada que borrar en el backend).
+ */
+export function discardPendingWorkout(id) {
+  const key = PENDING_PREFIX + id;
+  const backup = readBackup(key);
+  confirmedCreates.delete(id);
+  if (!backup) return false;
+  if (backup.operation === 'edit') {
+    localStorage.removeItem(key);
+    notifyWorkoutPersistence();
+    return false;
+  }
+  if (activeWrites.has(key)) return false;
+  localStorage.removeItem(key);
+  localStorage.removeItem(UNSYNCABLE_PREFIX + id);
+  notifyWorkoutPersistence();
+  return true;
+}
+
+function startApiCreate(key, backup, onConfirmed) {
+  activeWrites.add(key);
+  const write = Promise.resolve()
+    .then(() => createApiWorkout(backup.data, new Date(backup.dateMs), backup.id))
+    .then(() => {
+      localStorage.removeItem(key);
+      localStorage.removeItem(UNSYNCABLE_PREFIX + backup.id);
+      confirmedCreates.set(backup.id, { backup, at: Date.now() });
+      notifyWorkoutPersistence();
+      if (onConfirmed) Promise.resolve().then(onConfirmed).catch(error => console.error(error));
+      return 'synced';
+    }, error => {
+      if (isNetworkError(error) || error?.status === 401 || error?.status === 419) return 'queued';
+      const unsyncable = retainFailure(key, backup, error, localStorage);
+      notifyWorkoutPersistence();
+      globalThis.window?.dispatchEvent(new CustomEvent('zenith:workout-sync-failed', {
+        detail: { id: backup.id, kind: backup.kind, userId: backup.userId, unsyncable }
+      }));
+      return 'failed';
+    })
+    .finally(() => {
+      activeWrites.delete(key);
+      activeCreates.delete(key);
+    });
+  activeCreates.set(key, write);
+  return write;
+}
+
+async function saveApiWorkoutEdit({ id, userId, data, base, onConflicts }) {
+  const key = PENDING_PREFIX + id;
+  const existing = readBackup(key);
+  if (existing && existing.operation !== 'edit') {
+    // Editar un entreno que aún no ha subido: se corrige la copia pendiente.
+    if (activeCreates.has(key)) {
+      void activeCreates.get(key).then(() => saveApiWorkoutEdit({ id, userId, data, base, onConflicts }));
+      return 'local';
+    }
+    localStorage.setItem(key, JSON.stringify({ ...existing, data: { ...existing.data, ...data }, savedAt: Date.now() }));
+    notifyWorkoutPersistence();
+    return globalThis.navigator?.onLine === false ? 'queued' : 'local';
+  }
+  const backup = migrateBackup({ id, userId, operation: 'edit', data, base: existing?.base ?? base, savedAt: Date.now() });
+  localStorage.setItem(key, JSON.stringify(backup));
+  notifyWorkoutPersistence();
+  if (globalThis.navigator?.onLine === false) return 'queued';
+  if (!activeWrites.has(key)) void startEditWrite(key, backup, { storage: localStorage }, onConflicts).catch(() => {});
+  return 'local';
+}
+
 export async function saveWorkoutEdit({ id, userId, data, base, timeoutMs, onConflicts }) {
+  if (isApiMode()) return saveApiWorkoutEdit({ id, userId, data, base, onConflicts });
   const key = PENDING_PREFIX + id;
   const backup = migrateBackup({ id, userId, operation: 'edit', data, base, savedAt: Date.now() });
   localStorage.setItem(key, JSON.stringify(backup));
@@ -195,6 +302,14 @@ export async function saveNewWorkout({ id, userId, kind, data, sessionDate, draf
   localStorage.setItem(key, JSON.stringify(backup));
   notifyWorkoutPersistence();
   void requestPersistentStorage(localStorage);
+  if (apiMode) {
+    // Guardado instantáneo: la copia del dispositivo ya es el entreno; se sube en segundo plano.
+    // Los logros se calculan en el dispositivo: no esperan a que el entreno suba.
+    if (onConfirmed) Promise.resolve().then(onConfirmed).catch(error => console.error(error));
+    if (globalThis.navigator?.onLine === false) return 'queued';
+    void startApiCreate(key, backup);
+    return 'local';
+  }
   try {
     const write = apiMode
       ? createApiWorkout(backup.data, new Date(backup.dateMs), id)
@@ -219,6 +334,12 @@ export async function saveNewWorkout({ id, userId, kind, data, sessionDate, draf
     notifyWorkoutPersistence();
     throw error;
   }
+}
+
+function restoreAttempt(key, backup, storage) {
+  if (!storage.getItem(key)) return;
+  backup.attempts = Math.max(0, (backup.attempts || 1) - 1);
+  storage.setItem(key, JSON.stringify(backup));
 }
 
 const recoveries = new Map();
@@ -252,6 +373,19 @@ async function recover({ userId, deps }) {
     backup.attempts++;
     api.storage.setItem(key, JSON.stringify(backup));
     try {
+      if (backup.operation === 'edit' && isApiMode() && !deps.runTransaction) {
+        try {
+          await startEditWrite(key, backup, api);
+          summary.retried++;
+        } catch (error) {
+          if (isPermanentWorkoutError(error)) summary.unsyncable++;
+          else {
+            restoreAttempt(key, backup, api.storage);
+            summary.pending++;
+          }
+        }
+        continue;
+      }
       if (backup.operation === 'edit') {
         const result = await settleOrQueue(startEditWrite(key, backup, api));
         if (result === 'queued') summary.pending++;
@@ -265,7 +399,16 @@ async function recover({ userId, deps }) {
           await createApiWorkout(backup.data, new Date(backup.dateMs), backup.id);
           api.storage.removeItem(key);
           api.storage.removeItem(UNSYNCABLE_PREFIX + backup.id);
+          confirmedCreates.set(backup.id, { backup, at: Date.now() });
           summary.retried++;
+        } catch (error) {
+          if (!isPermanentWorkoutError(error)) {
+            // Sin red o sesión caducada: no gasta intento.
+            restoreAttempt(key, backup, api.storage);
+            summary.pending++;
+            continue;
+          }
+          throw error;
         } finally {
           activeWrites.delete(key);
         }
@@ -310,6 +453,12 @@ async function recover({ userId, deps }) {
 
 export async function synchronizeWorkouts(userId) {
   const summary = await recoverPendingWorkouts({ userId });
+  if (isApiMode()) {
+    const { flushOutbox } = await import('../data/offline/outbox');
+    const outbox = await flushOutbox(userId);
+    summary.unsyncable += outbox.failed;
+    summary.pending += outbox.pending;
+  }
   if (!isApiMode()) await waitForPendingWrites(db);
   return summary;
 }

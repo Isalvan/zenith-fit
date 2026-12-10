@@ -13,7 +13,13 @@ import { isApiMode } from '../source';
 import { api } from '../api/client';
 import { getApiUser } from '../api/session';
 import { planFromApi, planToApi, planVersionFromApi, templateFromApi } from '../api/mappers';
-import { invalidate, subscribeResource } from '../api/live';
+import { invalidate, loadCached, subscribeResource } from '../api/live';
+import { isOnline, offlineError } from '../offline/network';
+
+// El plan se decide con la versión vigente del backend: cambiarlo necesita conexión.
+const requireOnline = () => {
+  if (!isOnline()) throw offlineError('Necesitas conexión para cambiar el plan semanal.');
+};
 import { BASELINE_MONDAY, baselineWeeklyPlan, currentWeeklyPlan, decideWeeklyPlanChange } from '../../utils/weeklyPlanVersions';
 import { normalizeWeeklyPlan } from '../../utils/routineUtils';
 import { toMadridDateId } from '../../utils/dateUtils';
@@ -41,18 +47,20 @@ function queueApiPlanWrite(uid, write) {
 
 /** Historial del plan (forma de versions/ en Firestore: id = lunes de entrada en vigor). */
 export async function listPlanVersions() {
-  const res = await api.get('/zenith/plan/versions');
-  return (res?.data || []).map(planVersionFromApi);
+  return loadCached('plan_versions', async () => {
+    const res = await api.get('/zenith/plan/versions');
+    return (res?.data || []).map(planVersionFromApi);
+  });
 }
 
 /** onData recibe el documento del plan (forma de Firestore) o null si no hay. */
 export function subscribePlan(uid, onData, onError) {
-  if (isApiMode()) return subscribeResource(['plan', 'routines'], loadApiPlan, onData, onError);
+  if (isApiMode()) return subscribeResource(['plan', 'routines'], loadApiPlan, onData, onError, { cacheKey: 'plan' });
   return onSnapshot(doc(db, 'weekly_plans', uid), (snapshot) => onData(snapshot.exists() ? snapshot.data() : null), onError);
 }
 
 export async function getPlan(uid) {
-  if (isApiMode()) return loadApiPlan();
+  if (isApiMode()) return loadCached('plan', loadApiPlan);
   const snap = await getDoc(doc(db, 'weekly_plans', uid));
   return snap.exists() ? snap.data() : null;
 }
@@ -72,6 +80,7 @@ export async function activateDuePendingPlan(uid) {
 
 export async function savePlan(uid, newPlan) {
   if (isApiMode()) {
+    requireOnline();
     return queueApiPlanWrite(uid, async () => {
       const current = await loadApiPlan();
       const now = new Date();
@@ -106,6 +115,7 @@ export async function savePlan(uid, newPlan) {
 
 export async function discardPendingPlan(uid) {
   if (isApiMode()) {
+    requireOnline();
     return queueApiPlanWrite(uid, async () => {
       await api.delete('/zenith/plan/pending');
       invalidate('plan');
@@ -129,19 +139,20 @@ async function loadApiTemplates() {
 }
 
 export async function listTemplates(uid) {
-  if (isApiMode()) return loadApiTemplates();
+  if (isApiMode()) return loadCached('plan_templates', loadApiTemplates);
   const snap = await getDocs(query(collection(db, 'weekly_templates'), where('userId', '==', uid)));
   return snap.docs.map((d) => ({ id: d.id, ...d.data() }));
 }
 
 export function subscribeTemplates(uid, onData, onError) {
-  if (isApiMode()) return subscribeResource(['plan_templates', 'routines'], loadApiTemplates, onData, onError);
+  if (isApiMode()) return subscribeResource(['plan_templates', 'routines'], loadApiTemplates, onData, onError, { cacheKey: 'plan_templates' });
   const q = query(collection(db, 'weekly_templates'), where('userId', '==', uid));
   return onSnapshot(q, (snap) => onData(snap.docs.map((d) => ({ id: d.id, ...d.data() }))), onError);
 }
 
 export async function createTemplate(uid, { name, weeksCount, weeks }) {
   if (isApiMode()) {
+    requireOnline();
     const plan = planToApi({ weeksCount, weeks });
     await api.post('/zenith/plan-templates', { name: String(name).trim().slice(0, 160), weeks_count: plan.weeks_count, weeks: plan.weeks, deload_weeks: plan.deload_weeks });
     invalidate('plan_templates');
@@ -152,6 +163,7 @@ export async function createTemplate(uid, { name, weeksCount, weeks }) {
 
 export async function deleteTemplate(id) {
   if (isApiMode()) {
+    requireOnline();
     await api.delete(`/zenith/plan-templates/${id}`);
     invalidate('plan_templates');
     return;

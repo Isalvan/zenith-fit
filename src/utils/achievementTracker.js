@@ -8,8 +8,19 @@ import { listProtections } from '../data/repos/streakProtections';
 import { getPlan, listPlanVersions } from '../data/repos/plan';
 import { loadApiWorkouts } from '../data/repos/workouts';
 import { api } from '../data/api/client';
-import { invalidate, subscribeResource } from '../data/api/live';
+import { loadCached, subscribeResource } from '../data/api/live';
 import { readExtra, writeExtras } from '../data/repos/localExtras';
+import { enqueue, registerOutboxHandler } from '../data/offline/outbox';
+import { kvGet } from '../data/offline/kv';
+import { getLocalWorkoutBackups } from './workoutPersistence';
+import { overlayLocalWorkouts } from './workoutOverlay';
+
+// Lo ya celebrado se apunta al momento en el dispositivo y se sube cuando haya red.
+registerOutboxHandler('achievements.seen', {
+  apply: { achievements_seen: (state, { seen }) => ({ seen: { ...(state?.seen || {}), ...seen }, initialized: true }) },
+  invalidates: ['achievements'],
+  run: ({ seen }) => api.put('/zenith/achievements/seen', { seen }),
+});
 
 // Única persistencia de logros: el nivel ya enseñado de cada uno. Nunca contadores.
 const seenRef = (uid) => doc(db, 'users', uid, 'stats', 'achievements');
@@ -61,34 +72,37 @@ export async function loadAchievementExtras(uid, { from } = {}) {
 
 // Lee el mapa de vistos; `initialized` es false si aún no existe (documento antiguo o vacío)
 export async function loadSeenLevels(uid) {
-  if (isApiMode()) {
-    const res = await api.get('/zenith/achievements/seen');
-    let seen = res?.seen;
-    // Lo visto que guardaron versiones anteriores en el dispositivo se sube una vez.
-    const local = readExtra('achievementsSeen', null);
-    if (local && typeof local === 'object' && Object.keys(local).length) {
-      seen = { ...(seen && typeof seen === 'object' ? seen : {}) };
-      Object.entries(local).forEach(([id, level]) => {
-        if (Number.isInteger(level) && level > (seen[id] || 0)) seen[id] = level;
-      });
-      await api.put('/zenith/achievements/seen', { seen });
-      writeExtras({ achievementsSeen: null });
-    }
-    return seen && typeof seen === 'object' ? { seen, initialized: true } : { seen: {}, initialized: false };
-  }
+  if (isApiMode()) return loadCached('achievements_seen', () => loadApiSeenLevels());
   const snap = await getDoc(seenRef(uid));
   const seen = snap.exists() ? snap.data()?.seen : null;
   return seen && typeof seen === 'object' ? { seen, initialized: true } : { seen: {}, initialized: false };
 }
 
+async function loadApiSeenLevels() {
+  const res = await api.get('/zenith/achievements/seen');
+  let seen = res?.seen;
+  // Lo visto que guardaron versiones anteriores en el dispositivo se sube una vez.
+  const local = readExtra('achievementsSeen', null);
+  if (local && typeof local === 'object' && Object.keys(local).length) {
+    seen = { ...(seen && typeof seen === 'object' ? seen : {}) };
+    Object.entries(local).forEach(([id, level]) => {
+      if (Number.isInteger(level) && level > (seen[id] || 0)) seen[id] = level;
+    });
+    await api.put('/zenith/achievements/seen', { seen });
+    writeExtras({ achievementsSeen: null });
+  }
+  return seen && typeof seen === 'object' ? { seen, initialized: true } : { seen: {}, initialized: false };
+}
+
 // Sobrescribe el documento entero: así desaparecen los contadores del tracker antiguo
-export const saveSeenLevels = (uid, seen) => (isApiMode()
-  ? api.put('/zenith/achievements/seen', { seen }).then(() => invalidate('achievements'))
-  : setDoc(seenRef(uid), { seen }));
+export const saveSeenLevels = async (uid, seen) => {
+  if (!isApiMode()) return setDoc(seenRef(uid), { seen });
+  enqueue(uid, 'achievements.seen', { seen });
+};
 
 /** Como onSnapshot del documento de vistos: llama con { seen, initialized } y devuelve la baja. */
 export function subscribeSeenLevels(uid, onData) {
-  if (isApiMode()) return subscribeResource('achievements', () => loadSeenLevels(uid), onData, () => {});
+  if (isApiMode()) return subscribeResource('achievements', () => loadApiSeenLevels(), onData, () => {}, { cacheKey: 'achievements_seen' });
   return onSnapshot(seenRef(uid), (snap) => {
     const seen = snap.exists() ? snap.data()?.seen : null;
     onData(seen && typeof seen === 'object' ? { seen, initialized: true } : { seen: {}, initialized: false });
@@ -96,7 +110,12 @@ export function subscribeSeenLevels(uid, onData) {
 }
 
 const loadWorkouts = async (uid) => {
-  if (isApiMode()) return loadApiWorkouts();
+  if (isApiMode()) {
+    // Lo que ya hay en el dispositivo más lo guardado aquí sin subir: los logros salen al momento, con o sin red.
+    const cached = await kvGet(`${uid}:workouts`).catch(() => null);
+    const list = Array.isArray(cached?.data) ? cached.data : await loadCached('workouts', loadApiWorkouts);
+    return overlayLocalWorkouts(list, getLocalWorkoutBackups(uid));
+  }
   const snap = await getDocs(query(collection(db, 'workouts'), where('userId', '==', uid)));
   return snap.docs.map((d) => ({ id: d.id, ...d.data() }));
 };

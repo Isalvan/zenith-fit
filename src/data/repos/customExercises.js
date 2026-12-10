@@ -8,7 +8,71 @@ import { isApiMode } from '../source';
 import { api } from '../api/client';
 import { exerciseToApi } from '../api/mappers';
 import { createCustomExercise as apiCreate, listCustomExercises as apiList, loadCatalog } from '../api/catalog';
-import { invalidate, subscribeResource } from '../api/live';
+import { loadCached, subscribeResource } from '../api/live';
+import { getApiUser } from '../api/session';
+import { enqueue, newLocalId, registerOutboxHandler } from '../offline/outbox';
+
+/* ─── Cola sin conexión ─────────────────────────────────────────────── */
+
+const sameExercise = (ex, id, resolveId) => ex.docId === id || ex.docId === resolveId(id);
+const normalized = (name) => String(name || '').trim().toUpperCase();
+
+registerOutboxHandler('customExercise.create', {
+  createsId: 'id',
+  apply: {
+    custom_exercises: (list, { id, data }, { resolveId }) => {
+      if (!Array.isArray(list) || list.some((ex) => sameExercise(ex, id, resolveId))) return list;
+      return [...list, { ...data, id, docId: id, exerciseId: id, pending: true }];
+    },
+  },
+  invalidates: ['exercises'],
+  async run({ data }) {
+    try {
+      const created = await apiCreate(data);
+      return { id: created?.id };
+    } catch (error) {
+      // 422: ya existe (p. ej. lo creó al subir un entreno que lo usaba). Se toma ese.
+      if (error?.status !== 422) throw error;
+      const { list } = await loadCatalog({ force: true });
+      const found = list.find((ex) => !ex.is_system && normalized(ex.name) === normalized(data.name));
+      if (!found) throw error;
+      return { id: found.id };
+    }
+  },
+});
+
+registerOutboxHandler('customExercise.update', {
+  apply: {
+    custom_exercises: (list, { id, data }, { resolveId }) => (Array.isArray(list)
+      ? list.map((ex) => (sameExercise(ex, id, resolveId) ? { ...ex, ...data, pending: true } : ex))
+      : list),
+  },
+  invalidates: ['exercises'],
+  async run({ id, data }, { resolveId }) {
+    await api.patch(`/zenith/exercises/${resolveId(id)}`, exerciseToApi(data));
+    await loadCatalog({ force: true });
+  },
+});
+
+registerOutboxHandler('customExercise.delete', {
+  apply: {
+    custom_exercises: (list, { id }, { resolveId }) => (Array.isArray(list) ? list.filter((ex) => !sameExercise(ex, id, resolveId)) : list),
+  },
+  invalidates: ['exercises'],
+  async run({ id }, { resolveId }) {
+    // Si está en una rutina, el backend lo archiva en vez de borrarlo.
+    try { await api.delete(`/zenith/exercises/${resolveId(id)}`); } catch (error) {
+      if (error?.status !== 404) throw error;
+    }
+    await loadCatalog({ force: true });
+  },
+});
+
+const requireUid = () => {
+  const uid = getApiUser()?.uid;
+  if (!uid) throw new Error('Sin sesión.');
+  return uid;
+};
 import { readExtra, writeExtras } from './localExtras';
 
 const fromDoc = (customDoc) => {
@@ -31,13 +95,13 @@ async function migrateLegacyRest(list) {
 const withRest = (list) => migrateLegacyRest(list);
 
 export function subscribeCustomExercises(uid, onData, onError) {
-  if (isApiMode()) return subscribeResource('exercises', async () => withRest(await apiList()), onData, onError);
+  if (isApiMode()) return subscribeResource('exercises', async () => withRest(await apiList()), onData, onError, { cacheKey: 'custom_exercises' });
   const q = query(collection(db, 'custom_exercises'), where('userId', '==', uid));
   return onSnapshot(q, (snap) => onData(snap.docs.map(fromDoc)), onError);
 }
 
 export async function listCustomExercises(uid) {
-  if (isApiMode()) return withRest(await apiList());
+  if (isApiMode()) return loadCached('custom_exercises', async () => withRest(await apiList()));
   const snap = await getDocs(query(collection(db, 'custom_exercises'), where('userId', '==', uid)));
   return snap.docs.map(fromDoc);
 }
@@ -48,8 +112,10 @@ export async function listCustomExercises(uid) {
  */
 export async function createCustomExercise(uid, data) {
   if (isApiMode()) {
-    const created = await apiCreate(data);
-    return { docId: created.id, exerciseId: created.id };
+    // Se puede usar al momento (también en un entreno sin conexión) y se crea al haber red.
+    const id = newLocalId();
+    enqueue(requireUid(), 'customExercise.create', { id, data: JSON.parse(JSON.stringify(data)) });
+    return { docId: id, exerciseId: id };
   }
   const ref = await addDoc(collection(db, 'custom_exercises'), { ...data, userId: uid });
   return { docId: ref.id, exerciseId: data.exerciseId || data.id || ref.id };
@@ -64,10 +130,7 @@ export function createCustomExerciseWithRef(uid, data) {
 
 export async function updateCustomExercise(uid, docId, data) {
   if (isApiMode()) {
-    const body = exerciseToApi(data);
-    await api.patch(`/zenith/exercises/${docId}`, body);
-    await loadCatalog({ force: true });
-    invalidate('exercises');
+    enqueue(requireUid(), 'customExercise.update', { id: docId, data: JSON.parse(JSON.stringify(data)) });
     return;
   }
   await setDoc(doc(db, 'custom_exercises', docId), { ...data, userId: uid }, { merge: true });
@@ -75,10 +138,7 @@ export async function updateCustomExercise(uid, docId, data) {
 
 export async function deleteCustomExercise(docId) {
   if (isApiMode()) {
-    // Si está en una rutina, el backend lo archiva en vez de borrarlo.
-    await api.delete(`/zenith/exercises/${docId}`);
-    await loadCatalog({ force: true });
-    invalidate('exercises');
+    enqueue(requireUid(), 'customExercise.delete', { id: docId });
     return;
   }
   await deleteDoc(doc(db, 'custom_exercises', docId));

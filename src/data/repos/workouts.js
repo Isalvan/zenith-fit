@@ -14,6 +14,9 @@ import {
 } from '../api/mappers';
 import { loadCatalog, prepareResolver, snapshotsOf } from '../api/catalog';
 import { invalidate, subscribeResource } from '../api/live';
+import { getApiUser } from '../api/session';
+import { enqueue, registerOutboxHandler } from '../offline/outbox';
+import { kvGet } from '../offline/kv';
 
 const LEGACY_CACHE_KEY = 'zenith.apiWorkoutCache.v1';
 
@@ -45,8 +48,51 @@ export async function loadApiWorkouts() {
 }
 
 export function subscribeApiWorkouts(onData, onError) {
-  return subscribeResource(['workouts', 'exercises'], () => loadApiWorkouts(), onData, onError);
+  return subscribeResource(['workouts', 'exercises'], () => loadApiWorkouts(), onData, onError, { cacheKey: 'workouts' });
 }
+
+/** Ids de la API de los entrenos creados en este dispositivo (client_id → id del backend). */
+const WORKOUT_IDS_KEY = 'zenith_workout_ids';
+
+export function rememberWorkoutId(clientId, backendId) {
+  if (!clientId || !backendId || clientId === backendId) return;
+  try {
+    const map = JSON.parse(localStorage.getItem(WORKOUT_IDS_KEY) || '{}');
+    map[clientId] = backendId;
+    const entries = Object.entries(map);
+    // Basta con los recientes: los antiguos ya vienen del backend con su clientId.
+    localStorage.setItem(WORKOUT_IDS_KEY, JSON.stringify(Object.fromEntries(entries.slice(-200))));
+  } catch { /* Sin almacenamiento */ }
+}
+
+export function backendWorkoutId(id) {
+  try {
+    return JSON.parse(localStorage.getItem(WORKOUT_IDS_KEY) || '{}')[id] || id;
+  } catch {
+    return id;
+  }
+}
+
+const matchesWorkout = (workout, id) => workout?.id === id || (workout?.clientId && workout.clientId === id);
+
+registerOutboxHandler('workout.delete', {
+  apply: { workouts: (list, { id }) => (Array.isArray(list) ? list.filter((w) => !matchesWorkout(w, id)) : list) },
+  invalidates: ['workouts', 'streak', 'personal_bests'],
+  async run({ id }, { uid, resolveId }) {
+    // Si el entreno se creó en este dispositivo, se borra por su id real del backend.
+    let target = backendWorkoutId(resolveId(id));
+    if (target === id) {
+      const cached = await kvGet(`${uid}:workouts`).catch(() => null);
+      const found = Array.isArray(cached?.data) ? cached.data.find((w) => matchesWorkout(w, id)) : null;
+      if (found) target = found.id;
+    }
+    try {
+      await api.delete(`/zenith/workouts/${target}`);
+    } catch (error) {
+      if (error?.status !== 404) throw error;
+    }
+  },
+});
 
 /* ─── Escrituras ───────────────────────────────────────────────────── */
 
@@ -72,8 +118,10 @@ export async function createApiWorkout(data, sessionDate, clientId, { replaces }
     if (replaces?.length) body.replaces = replaces;
     res = await api.post('/zenith/workouts/log', body);
   }
+  const backendId = res?.data?.id;
+  rememberWorkoutId(clientId, backendId);
   invalidate('workouts', 'streak', 'personal_bests');
-  return res?.data?.id;
+  return backendId;
 }
 
 /** Documento actual de un entreno (forma de la interfaz), con su `version`. */
@@ -100,8 +148,12 @@ export async function replaceApiWorkout(id, data, version, { storedEffortScale }
 
 export async function deleteWorkout(id) {
   if (isApiMode()) {
-    await api.delete(`/zenith/workouts/${id}`);
-    invalidate('workouts', 'streak', 'personal_bests');
+    // Un entreno que aún no ha salido del dispositivo se borra solo en local.
+    const { discardPendingWorkout } = await import('../../utils/workoutPersistence');
+    if (discardPendingWorkout(id)) return;
+    const uid = getApiUser()?.uid;
+    if (!uid) throw new Error('Sin sesión.');
+    enqueue(uid, 'workout.delete', { id });
     return;
   }
   await deleteDoc(doc(db, 'workouts', id));

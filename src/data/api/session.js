@@ -7,6 +7,35 @@ import {
   api, ApiError, ensureCsrfCookie, API_BASE, API_PREFIX, advanceApiSessionRevision, getApiSessionRevision,
 } from './client';
 import { isNativeApp } from '../../native/platform';
+import { isNetworkError } from '../offline/network';
+import { kvClearPrefix } from '../offline/kv';
+
+// Último usuario con sesión: sin red, la app arranca con él en vez de mandar al login.
+// Solo se olvida cuando el backend dice 401 o al cerrar sesión.
+const LAST_USER_KEY = 'zenith.api.lastUser';
+
+export function readLastUser() {
+  try {
+    const raw = globalThis.localStorage?.getItem(LAST_USER_KEY);
+    const user = raw ? JSON.parse(raw) : null;
+    return user?.uid ? { ...user, source: 'api' } : null;
+  } catch {
+    return null;
+  }
+}
+
+function rememberUser(user) {
+  try {
+    if (user) globalThis.localStorage?.setItem(LAST_USER_KEY, JSON.stringify({
+      uid: user.uid, id: user.id, email: user.email, displayName: user.displayName,
+    }));
+    else globalThis.localStorage?.removeItem(LAST_USER_KEY);
+  } catch { /* Sin almacenamiento */ }
+}
+
+let offlineSession = false;
+/** true si la sesión actual sale de la copia del dispositivo (aún sin confirmar con el backend). */
+export const isOfflineSession = () => offlineSession;
 
 let currentUser = null;
 let resolved = false;
@@ -21,15 +50,20 @@ export const toSessionUser = (user) => (user ? {
   source: 'api',
 } : null);
 
-function emit(user, { endSession = false } = {}) {
+function emit(user, { endSession = false, offline = false } = {}) {
+  offlineSession = Boolean(user && offline);
+  if (!offline) rememberUser(user);
   if (endSession || user?.uid !== currentUser?.uid) {
     advanceApiSessionRevision();
     accessChecked = null;
     accessPromise = null;
     refreshPromise = null;
   }
+  // La misma cuenta que vuelve a confirmarse (p. ej. al recuperar la red) no reinicia las pantallas.
+  const sameAccount = resolved && !endSession && user && currentUser && user.uid === currentUser.uid;
   currentUser = user;
   resolved = true;
+  if (sameAccount) return;
   listeners.forEach((listener) => {
     try { listener(user); } catch (error) { console.error(error); }
   });
@@ -51,9 +85,15 @@ let accessPromise = null;
 export async function ensureZenithAccess() {
   const uid = currentUser?.id ?? null;
   if (uid && accessChecked === uid) return true;
+  // Sin conexión no se puede comprobar: la cuenta guardada ya pasó la comprobación antes.
+  if (offlineSession) return true;
   if (!accessPromise) {
     const revision = getApiSessionRevision();
     const pending = checkZenithAccess(revision)
+      .catch((error) => {
+        if (isNetworkError(error) && readLastUser()?.uid === uid) return true;
+        throw error;
+      })
       .then((ok) => {
         if (revision === getApiSessionRevision()) accessChecked = uid;
         return ok;
@@ -105,7 +145,15 @@ async function doRefresh(revision) {
       emit(null);
       return null;
     }
-    // Backend caído: sin sesión, pero se informa al llamador.
+    // Sin red o backend caído: se entra con la última cuenta del dispositivo y se
+    // vuelve a comprobar al recuperar la conexión.
+    const saved = isNetworkError(error) ? readLastUser() : null;
+    if (saved) {
+      if (offlineSession && currentUser?.uid === saved.uid) return currentUser;
+      emit(currentUser?.uid === saved.uid ? currentUser : saved, { offline: true });
+      watchReconnect();
+      return saved;
+    }
     emit(null);
     throw error;
   }
@@ -168,8 +216,24 @@ export async function logoutApi() {
   } catch (error) {
     if (!(error instanceof ApiError) || error.path !== path || ![401, 419].includes(error.status)) throw error;
   }
+  const uid = currentUser?.uid;
   if (revision === getApiSessionRevision()) emit(null, { endSession: true });
   else if (currentUser) throw new Error('La sesión de Zenith ha cambiado.');
+  // La copia de lectura del dispositivo se borra; la cola de envíos pendientes se conserva.
+  if (uid) void kvClearPrefix(`${uid}:`);
+}
+
+let reconnectWatched = false;
+function watchReconnect() {
+  if (reconnectWatched || typeof window === 'undefined') return;
+  reconnectWatched = true;
+  const retry = () => {
+    if (!offlineSession) return;
+    refreshApiSession().catch(() => {});
+  };
+  window.addEventListener('online', retry);
+  window.addEventListener('focus', retry);
+  setInterval(retry, 60_000);
 }
 
 if (typeof window !== 'undefined') {

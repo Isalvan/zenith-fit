@@ -71,7 +71,7 @@ export function subscribeHealthDays(uid, days, onData, onError) {
         return subscribeResource('health', async () => {
             const res = await api.get('/zenith/health/days', { per_page: Math.min(days, 400) });
             return sortAsc((res?.data || []).map(healthFromApi));
-        }, onData, onError);
+        }, onData, onError, { cacheKey: `health:${days}` });
     }
     const q = query(collection(db, HEALTH_DAILY, uid, 'days'), orderBy('date', 'desc'), limit(days));
     return onSnapshot(q, (snap) => onData(snap.docs.map((d) => ({ id: d.id, ...d.data() })).reverse()), onError);

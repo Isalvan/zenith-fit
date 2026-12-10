@@ -19,6 +19,7 @@ import { usePendingWorkoutRecovery } from './hooks/usePendingWorkoutRecovery';
 import AppLock from './components/lock/AppLock';
 import { forceDisableLock } from './utils/appLock';
 import { isApiMode } from './data/source';
+import { startOfflineSync } from './data/offline/bootstrap';
 import AchievementCelebration from './components/achievements/AchievementCelebration';
 import { ensureRouteHistory, isOverlayView, navigateTo, onRouteChange, parseView } from './navigation/appRoute';
 
@@ -100,6 +101,11 @@ function App() {
   const [logoutWarning, setLogoutWarning] = useState(null);
   const [logoutError, setLogoutError] = useState(null);
   const [loginRequested, setLoginRequested] = useState(wantsLogin);
+
+  // Modo API: la cola de cambios guardados en el dispositivo se envía sola al haber red.
+  useEffect(() => {
+    if (user && isApiMode()) startOfflineSync();
+  }, [user]);
 
   useEffect(() => {
     const unsubscribe = setupLogoutListener(() => {

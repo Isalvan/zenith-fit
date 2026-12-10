@@ -5,6 +5,8 @@ import { onSessionChange } from '../data/session';
 import { isApiMode } from '../data/source';
 import { subscribeApiWorkouts } from '../data/repos/workouts';
 import { getWorkoutDate } from '../utils/workoutDate';
+import { getLocalWorkoutBackups, PERSISTENCE_EVENT } from '../utils/workoutPersistence';
+import { overlayLocalWorkouts } from '../utils/workoutOverlay';
 
 const EMPTY_WORKOUTS = [];
 const DEFAULT_VALUE = { workouts: EMPTY_WORKOUTS, loading: false, error: null, hasPendingWrites: false, pendingWorkoutIds: [], syncReady: false };
@@ -36,18 +38,41 @@ export const WorkoutsProvider = ({ children }) => {
       if (!user) return;
 
       if (isApiMode()) {
-        // La API no tiene escrituras pendientes del SDK: la cola sin conexión vive en workoutPersistence.
-        unsubscribeWorkouts = subscribeApiWorkouts((list) => {
-          if (currentSubscription !== subscription) return;
-          setWorkouts([...list].sort((a, b) => b.createdAt - a.createdAt));
-          setSyncReady(true);
+        // Lo del backend llega de la caché del dispositivo al instante y después de la red;
+        // encima van los entrenos guardados aquí que aún no han subido.
+        let serverList = null;
+        const publish = () => {
+          if (currentSubscription !== subscription || serverList === null) return;
+          const backups = getLocalWorkoutBackups(user.uid);
+          const merged = overlayLocalWorkouts(serverList, backups);
+          const pending = backups.filter((backup) => backup.pending).map((backup) => backup.id);
+          setWorkouts([...merged].sort((a, b) => b.createdAt - a.createdAt));
+          setPendingWorkoutIds((previous) => (previous.length === pending.length && previous.every((id) => pending.includes(id)) ? previous : pending));
+          setHasPendingWrites(pending.length > 0);
           setLoading(false);
+        };
+        const onPersistence = () => publish();
+        window.addEventListener(PERSISTENCE_EVENT, onPersistence);
+        const unsubscribeApi = subscribeApiWorkouts((list) => {
+          if (currentSubscription !== subscription) return;
+          serverList = list;
+          setSyncReady(true);
           setError(null);
+          publish();
         }, (err) => {
           if (currentSubscription !== subscription) return;
+          if (serverList === null) {
+            // Sin copia ni red: al menos los entrenos del dispositivo.
+            serverList = [];
+            publish();
+          }
           setError(err);
           setLoading(false);
         });
+        unsubscribeWorkouts = () => {
+          window.removeEventListener(PERSISTENCE_EVENT, onPersistence);
+          unsubscribeApi();
+        };
         return;
       }
 

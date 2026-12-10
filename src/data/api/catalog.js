@@ -5,6 +5,9 @@
 import { api, getApiSessionRevision } from './client';
 import { exerciseFromApi, exerciseToApi, frontExerciseId, isUuid, muscleToCode, equipmentToCode } from './mappers';
 import { invalidate } from './live';
+import { getApiUser } from './session';
+import { kvGet, kvSet } from '../offline/kv';
+import { isNetworkError, isOnline, offlineError } from '../offline/network';
 
 let scope = null;
 
@@ -40,11 +43,31 @@ export async function loadCatalog({ force = false } = {}) {
   const requestScope = currentScope();
   if (requestScope.cache && !force) return requestScope.cache;
   if (!requestScope.loading) {
-    requestScope.loading = api.get('/zenith/exercises', { status: 'all' })
-      .then((res) => {
+    const uid = getApiUser()?.uid ?? null;
+    const key = uid ? `${uid}:catalog` : null;
+    // Sin red, el catálogo guardado en el dispositivo basta para pintar y registrar entrenos.
+    const fromDevice = async (error) => {
+      const saved = key ? await kvGet(key) : null;
+      if (!Array.isArray(saved?.data)) throw error;
+      checkScope(requestScope);
+      return { catalog: build(saved.data), fresh: false };
+    };
+    const request = !isOnline() && key
+      ? fromDevice(offlineError())
+      : api.get('/zenith/exercises', { status: 'all' }).then((res) => {
         checkScope(requestScope);
-        requestScope.cache = build(res?.data || []);
-        return requestScope.cache;
+        const list = res?.data || [];
+        if (key) void kvSet(key, { data: list, savedAt: Date.now() });
+        return { catalog: build(list), fresh: true };
+      }, (error) => {
+        if (!isNetworkError(error)) throw error;
+        return fromDevice(error);
+      });
+    requestScope.loading = request
+      .then(({ catalog, fresh }) => {
+        // La copia del dispositivo no se fija: la siguiente lectura vuelve a probar la red.
+        if (fresh) requestScope.cache = catalog;
+        return catalog;
       })
       .finally(() => { requestScope.loading = null; });
   }
