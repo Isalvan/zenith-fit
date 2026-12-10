@@ -16,7 +16,7 @@ import {
 } from '../../utils/appLock';
 
 // Capa superior que tapa la app mientras está bloqueada. Solo se monta con sesión iniciada.
-const AppLock = ({ onForgotPin }) => {
+const AppLock = ({ onForgotPin, isLoggingOut, logoutError }) => {
   const [locked, setLocked] = useState(isLockEnabled);
   const [pin, setPin] = useState('');
   const [error, setError] = useState('');
@@ -139,8 +139,9 @@ const AppLock = ({ onForgotPin }) => {
             Usar huella o Face ID
           </Button>
         )}
-        <Button variant="ghost" className="w-full" onClick={onForgotPin}>
-          He olvidado el PIN
+        {logoutError && <p role="alert" className="text-xs text-red-400">{logoutError}</p>}
+        <Button variant="ghost" className="w-full" onClick={onForgotPin} disabled={isLoggingOut}>
+          {logoutError ? 'Reintentar cierre de sesión' : 'He olvidado el PIN'}
         </Button>
       </form>
     </div>

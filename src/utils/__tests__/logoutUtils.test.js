@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { describe, expect, it, vi, beforeEach } from 'vitest';
+import { afterEach, describe, expect, it, vi, beforeEach } from 'vitest';
 
 class MockBroadcastChannel {
   static instances = [];
@@ -49,12 +49,20 @@ vi.mock('firebase/firestore', () => ({
 import { signOut } from 'firebase/auth';
 import { terminate, clearIndexedDbPersistence } from 'firebase/firestore';
 import { logoutAndClearData, setupLogoutListener } from '../logoutUtils';
+import { getApiUser, refreshApiSession } from '../../data/api/session';
+import { resetDataSourceCache, setDataSource } from '../../data/source';
 
 describe('logoutUtils', () => {
   beforeEach(() => {
     vi.clearAllMocks();
     localStorage.clear();
     sessionStorage.clear();
+  });
+
+  afterEach(() => {
+    localStorage.clear();
+    resetDataSourceCache();
+    vi.unstubAllGlobals();
   });
 
   it('1. standard logout clears storage and signs out without terminating DB', async () => {
@@ -107,5 +115,43 @@ describe('logoutUtils', () => {
     expect(callback).toHaveBeenCalledWith({ type: 'LOGOUT_AND_CLEAR', forceWipe: true });
 
     unsubscribe();
+  });
+
+  it('conserva la sesión y los datos si falla la red y permite reintentar el cierre API', async () => {
+    setDataSource('api');
+    let logoutStatus;
+    vi.stubGlobal('fetch', vi.fn(async (url) => {
+      if (url.endsWith('/auth/me')) return Response.json({ user: { id: 'api-user' } });
+      if (url.endsWith('/sanctum/csrf-cookie')) return new Response(null, { status: 204 });
+      if (url.endsWith('/auth/logout') && logoutStatus) return new Response(null, { status: logoutStatus });
+      throw new TypeError('Network error');
+    }));
+    await refreshApiSession();
+    localStorage.setItem('zenith_workout_draft', 'borrador');
+    sessionStorage.setItem('zenith_shared_device', 'true');
+    const callback = vi.fn();
+    const unsubscribe = setupLogoutListener(callback);
+
+    try {
+      await expect(logoutAndClearData({ forceWipe: true })).resolves.toMatchObject({
+        success: false,
+        errorMessage: expect.stringContaining('inténtalo de nuevo'),
+      });
+      expect(getApiUser()?.uid).toBe('api-user');
+      expect(localStorage.getItem('zenith_workout_draft')).toBe('borrador');
+      expect(sessionStorage.getItem('zenith_shared_device')).toBe('true');
+      expect(clearIndexedDbPersistence).not.toHaveBeenCalled();
+      expect(callback).not.toHaveBeenCalled();
+
+      logoutStatus = 401;
+      await expect(logoutAndClearData({ forceWipe: true })).resolves.toMatchObject({ success: true });
+      expect(getApiUser()).toBeNull();
+      expect(localStorage.getItem('zenith_workout_draft')).toBeNull();
+      expect(sessionStorage.getItem('zenith_shared_device')).toBeNull();
+      expect(clearIndexedDbPersistence).toHaveBeenCalledTimes(1);
+      expect(callback).toHaveBeenCalled();
+    } finally {
+      unsubscribe();
+    }
   });
 });

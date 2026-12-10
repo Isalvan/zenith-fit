@@ -2,12 +2,21 @@
  * Catálogo de ejercicios de la API en memoria, para traducir los ids de la
  * interfaz ('bench-press', 'custom-…', UUID) al UUID del backend.
  */
-import { api } from './client';
+import { api, getApiSessionRevision } from './client';
 import { exerciseFromApi, exerciseToApi, frontExerciseId, isUuid, muscleToCode, equipmentToCode } from './mappers';
 import { invalidate } from './live';
 
-let cache = null;      // { list, byFront, byBackend, byKey }
-let loading = null;
+let scope = null;
+
+function currentScope() {
+  const revision = getApiSessionRevision();
+  if (scope?.revision !== revision) scope = { revision, cache: null, loading: null };
+  return scope;
+}
+
+function checkScope(requestScope) {
+  if (requestScope !== currentScope()) throw new Error('El catálogo pertenece a una sesión anterior.');
+}
 
 const normalizeName = (name) => String(name || '').trim().toUpperCase().normalize('NFD').replace(/[̀-ͯ]/g, '');
 const keyOf = (name, muscleCode, equipmentCode) => `${normalizeName(name)}|${muscleCode}|${equipmentCode}`;
@@ -28,27 +37,34 @@ function build(list) {
 }
 
 export async function loadCatalog({ force = false } = {}) {
-  if (cache && !force) return cache;
-  if (!loading) {
-    loading = api.get('/zenith/exercises', { status: 'all' })
-      .then((res) => { cache = build(res?.data || []); return cache; })
-      .finally(() => { loading = null; });
+  const requestScope = currentScope();
+  if (requestScope.cache && !force) return requestScope.cache;
+  if (!requestScope.loading) {
+    requestScope.loading = api.get('/zenith/exercises', { status: 'all' })
+      .then((res) => {
+        checkScope(requestScope);
+        requestScope.cache = build(res?.data || []);
+        return requestScope.cache;
+      })
+      .finally(() => { requestScope.loading = null; });
   }
-  return loading;
+  return requestScope.loading;
 }
 
 export function resetCatalog() {
-  cache = null;
+  scope = null;
 }
 
 /** Ejercicios propios (activos) con la forma de custom_exercises. */
 export async function listCustomExercises() {
+  const requestScope = currentScope();
   const { list } = await loadCatalog();
+  checkScope(requestScope);
   return list.filter((ex) => !ex.is_system && ex.is_active !== false).map(exerciseFromApi);
 }
 
 /** UUID del backend para un snapshot de la interfaz, o null si no existe. */
-export function findBackendId(snapshot, catalog = cache) {
+export function findBackendId(snapshot, catalog = currentScope().cache) {
   if (!catalog || !snapshot) return null;
   const id = snapshot.exerciseId || snapshot.id;
   if (id && catalog.byFront.has(id)) return catalog.byFront.get(id).id;
@@ -60,10 +76,12 @@ export function findBackendId(snapshot, catalog = cache) {
 }
 
 export async function createCustomExercise(snapshot) {
+  const requestScope = currentScope();
   const res = await api.post('/zenith/exercises', exerciseToApi(snapshot));
+  checkScope(requestScope);
   const created = res?.data;
-  if (cache && created) {
-    cache = build([...cache.list, created]);
+  if (requestScope.cache && created) {
+    requestScope.cache = build([...requestScope.cache.list, created]);
   }
   invalidate('exercises');
   return created;
@@ -75,7 +93,9 @@ export async function createCustomExercise(snapshot) {
  * función síncrona resolveId que esperan los mapeadores.
  */
 export async function prepareResolver(snapshots) {
+  const requestScope = currentScope();
   let catalog = await loadCatalog();
+  checkScope(requestScope);
   const missing = [];
   snapshots.filter(Boolean).forEach((s) => {
     if (!s.name && !s.exerciseId) return;
@@ -89,9 +109,13 @@ export async function prepareResolver(snapshots) {
       // 422 por duplicado: el catálogo estaba desfasado. Se recarga y se sigue.
       if (error?.status !== 422) throw error;
     }
+    checkScope(requestScope);
   }
   if (missing.length) catalog = await loadCatalog({ force: true });
-  return (snapshot) => findBackendId(snapshot, catalog);
+  return (snapshot) => {
+    checkScope(requestScope);
+    return findBackendId(snapshot, catalog);
+  };
 }
 
 /** Snapshots que contiene una rutina o un entreno (principal, elegido y alternativas). */

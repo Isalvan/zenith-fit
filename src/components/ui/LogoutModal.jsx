@@ -4,7 +4,7 @@ import { Power, Trash2, X, ShieldAlert, Monitor } from 'lucide-react';
 import { Card } from './Card';
 import { sheetMotion } from './motionPresets';
 
-export const LogoutModal = ({ isOpen, onClose, onConfirmLogout, isLoggingOut }) => {
+export const LogoutModal = ({ isOpen, onClose, onConfirmLogout, isLoggingOut, error }) => {
   if (!isOpen) return null;
 
   const isSharedDevice = typeof sessionStorage !== 'undefined' && sessionStorage.getItem('zenith_shared_device') === 'true';
@@ -48,6 +48,8 @@ export const LogoutModal = ({ isOpen, onClose, onConfirmLogout, isLoggingOut }) 
               </div>
             )}
 
+            {error && <p role="alert" className="text-sm text-red-400">{error.message}</p>}
+
             <div className="space-y-3 my-6">
               {/* Opción 1: Logout Estándar */}
               <button
@@ -61,7 +63,7 @@ export const LogoutModal = ({ isOpen, onClose, onConfirmLogout, isLoggingOut }) 
                 </div>
                 <div>
                   <span className="text-xs font-semibold text-white group-hover:text-accent transition-colors block">
-                    Cerrar Sesión
+                    {error?.forceWipe === false ? 'Reintentar cierre de sesión' : 'Cerrar Sesión'}
                   </span>
                   <span className="text-xs font-medium text-ink-2 block mt-0.5 leading-relaxed">
                     Finaliza la sesión actual manteniendo la caché local para acelerar el próximo inicio.
@@ -81,7 +83,7 @@ export const LogoutModal = ({ isOpen, onClose, onConfirmLogout, isLoggingOut }) 
                 </div>
                 <div>
                   <span className="text-xs font-semibold text-red-400 block flex items-center gap-2">
-                    Cerrar Sesión y Borrar Datos Locales
+                    {error?.forceWipe === true ? 'Reintentar cierre y borrado' : 'Cerrar Sesión y Borrar Datos Locales'}
                   </span>
                   <span className="text-xs font-medium text-ink-2 block mt-0.5 leading-relaxed">
                     Elimina completamente IndexedDB, borradores y datos cacheados de Zenith Fit. Recomendado en ordenadores públicos.

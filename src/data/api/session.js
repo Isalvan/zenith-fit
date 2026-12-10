@@ -3,7 +3,9 @@
  * usa la app con Firebase ({ uid, email, displayName }), para que los componentes
  * no tengan que distinguir la fuente.
  */
-import { api, ApiError, ensureCsrfCookie, API_BASE, API_PREFIX } from './client';
+import {
+  api, ApiError, ensureCsrfCookie, API_BASE, API_PREFIX, advanceApiSessionRevision, getApiSessionRevision,
+} from './client';
 import { isNativeApp } from '../../native/platform';
 
 let currentUser = null;
@@ -19,7 +21,13 @@ export const toSessionUser = (user) => (user ? {
   source: 'api',
 } : null);
 
-function emit(user) {
+function emit(user, { endSession = false } = {}) {
+  if (endSession || user?.uid !== currentUser?.uid) {
+    advanceApiSessionRevision();
+    accessChecked = null;
+    accessPromise = null;
+    refreshPromise = null;
+  }
   currentUser = user;
   resolved = true;
   listeners.forEach((listener) => {
@@ -44,22 +52,29 @@ export async function ensureZenithAccess() {
   const uid = currentUser?.id ?? null;
   if (uid && accessChecked === uid) return true;
   if (!accessPromise) {
-    accessPromise = checkZenithAccess()
-      .then((ok) => { accessChecked = currentUser?.id ?? uid; return ok; })
-      .finally(() => { accessPromise = null; });
+    const revision = getApiSessionRevision();
+    const pending = checkZenithAccess(revision)
+      .then((ok) => {
+        if (revision === getApiSessionRevision()) accessChecked = uid;
+        return ok;
+      })
+      .finally(() => { if (accessPromise === pending) accessPromise = null; });
+    accessPromise = pending;
   }
   return accessPromise;
 }
 
-async function checkZenithAccess() {
+async function checkZenithAccess(revision) {
   try {
     await api.get('/zenith/settings');
     return true;
   } catch (error) {
     if (!(error instanceof ApiError) || error.status !== 403) throw error;
   }
+  if (revision !== getApiSessionRevision()) return false;
   // 403: la app no está activada (o no está concedida). Se intenta activar.
   await api.post('/applications/zenith/activation');
+  if (revision !== getApiSessionRevision()) return false;
   await api.get('/zenith/settings');
   return true;
 }
@@ -68,18 +83,24 @@ let refreshPromise = null;
 
 /** Pregunta al backend quién hay en sesión. Las llamadas simultáneas comparten petición. */
 export function refreshApiSession() {
-  if (!refreshPromise) refreshPromise = doRefresh().finally(() => { refreshPromise = null; });
+  if (!refreshPromise) {
+    const pending = doRefresh(getApiSessionRevision())
+      .finally(() => { if (refreshPromise === pending) refreshPromise = null; });
+    refreshPromise = pending;
+  }
   return refreshPromise;
 }
 
-async function doRefresh() {
+async function doRefresh(revision) {
   try {
     const res = await api.get('/auth/me');
+    if (revision !== getApiSessionRevision()) return currentUser;
     const user = toSessionUser(res?.user);
     if (user && resumeAfterLogin()) return user;
     emit(user);
     return user;
   } catch (error) {
+    if (revision !== getApiSessionRevision()) return currentUser;
     if (error instanceof ApiError && error.status === 401) {
       emit(null);
       return null;
@@ -140,12 +161,15 @@ export function resumeAfterLogin() {
 }
 
 export async function logoutApi() {
+  const revision = getApiSessionRevision();
+  const path = '/auth/logout';
   try {
-    await api.post('/auth/logout');
-  } finally {
-    accessChecked = null;
-    emit(null);
+    await api.post(path);
+  } catch (error) {
+    if (!(error instanceof ApiError) || error.path !== path || ![401, 419].includes(error.status)) throw error;
   }
+  if (revision === getApiSessionRevision()) emit(null, { endSession: true });
+  else if (currentUser) throw new Error('La sesión de Zenith ha cambiado.');
 }
 
 if (typeof window !== 'undefined') {

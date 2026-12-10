@@ -5,7 +5,7 @@ import { onAuthStateChanged } from 'firebase/auth';
 import { ALLOWED_EMAILS } from '../shared/allowedUsers';
 import { isApiMode } from '../data/source';
 import { ensureZenithAccess, onApiSessionChange, refreshApiSession, logoutApi } from '../data/api/session';
-import { ApiError, apiErrorMessage } from '../data/api/client';
+import { ApiError, apiErrorMessage, getApiSessionRevision } from '../data/api/client';
 
 /** Lee y quita de la URL el resultado del inicio de sesión con Google (?google=...). */
 function consumeGoogleReturn() {
@@ -35,25 +35,29 @@ const useApiAuth = () => {
     }
     const unsubscribe = onApiSessionChange(async (current) => {
       if (cancelled) return;
+      const revision = getApiSessionRevision();
+      const isCurrent = () => !cancelled && revision === getApiSessionRevision();
       if (!current) {
         setUser(null);
         setLoading(false);
         return;
       }
+      setUser((previous) => previous?.uid === current.uid ? previous : null);
       try {
         await ensureZenithAccess();
-        if (cancelled) return;
+        if (!isCurrent()) return;
         setUser(current);
         setAuthError(null);
       } catch (error) {
+        if (!isCurrent()) return;
         console.error('Zenith no está disponible para esta cuenta', error);
         setAuthError(error instanceof ApiError && error.status === 403
           ? 'Zenith no está concedido a esta cuenta en el backend.'
           : apiErrorMessage(error, 'No se pudo comprobar el acceso a Zenith.'));
         await logoutApi().catch(() => {});
-        setUser(null);
+        if (isCurrent()) setUser(null);
       } finally {
-        if (!cancelled) setLoading(false);
+        if (isCurrent()) setLoading(false);
       }
     });
     refreshApiSession().catch((error) => {

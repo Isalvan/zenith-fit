@@ -614,15 +614,21 @@ export function strengthWorkoutToApi(workout, resolveId, { version, keepIds = fa
 
 const CLIENT_ID = /^[A-Za-z0-9_-]{1,128}$/;
 
+export const API_CARDIO_MAX_DURATION_MINUTES = 720;
+
 export function cardioWorkoutToApi(workout, { version } = {}) {
   const stats = workout.cardioStats || {};
   const date = workout.date instanceof Date ? workout.date : new Date(workout.date || Date.now());
   const { startedAt } = sessionInstants({ date, startTime: workout.startTime, endTime: null });
-  const minutes = Number(stats.duration) || 0;
+  const minutes = Number(stats.duration);
+  const durationSeconds = Math.round(minutes * 60);
+  if (!Number.isFinite(minutes) || durationSeconds < 1 || minutes > API_CARDIO_MAX_DURATION_MINUTES) {
+    throw Object.assign(new RangeError('La duración del cardio está fuera del rango admitido.'), { code: 'invalid-argument' });
+  }
   const body = {
     activity_type: CARDIO_TO_API[stats.type] || 'other',
     started_at: startedAt,
-    duration_seconds: Math.min(43200, Math.max(1, Math.round(minutes * 60))),
+    duration_seconds: durationSeconds,
     distance_meters: stats.distance ? Math.round(Number(stats.distance) * 1000) : null,
     calories: intOrNull(stats.calories) || null,
     average_heart_rate: intOrNull(stats.heartRate) >= 20 ? Math.min(260, intOrNull(stats.heartRate)) : null,

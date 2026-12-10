@@ -103,11 +103,11 @@ export async function deleteWorkout(id) {
 }
 
 /** Corrige un cardio ya guardado (CardioLogger en modo edición). */
-export async function updateCardioWorkout(id, data, firestoreUpdate) {
+export async function updateCardioWorkout(id, data, firestoreUpdate, base) {
   if (!isApiMode()) return firestoreUpdate();
-  const current = await getApiWorkout(id);
-  const merged = { ...current, ...data, date: current.date, startTime: current.startTime };
-  await replaceApiWorkout(id, merged, current.version);
+  if (base?.version == null) throw new Error('Falta la versión de la sesión de cardio.');
+  const updated = { ...data, date: base.date ?? base.createdAt, startTime: base.startTime };
+  await replaceApiWorkout(id, updated, base.version);
   return 'synced';
 }
 
