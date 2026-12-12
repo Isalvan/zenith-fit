@@ -9,8 +9,7 @@
     "providers": {
       "emailPassword": true,
       "googleSignIn": {
-        "oAuthBrandDisplayName": "ZenithFit Gym Tracker",
-        "supportEmail": "isalvan12345@gmail.com"
+        "oAuthBrandDisplayName": "ZenithFit Gym Tracker"
       }
     }
   },

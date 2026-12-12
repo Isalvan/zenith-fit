@@ -25,7 +25,7 @@ El cliente está desarrollado con React 19, Vite y Tailwind CSS 4, junto con Fra
 ### Datos y seguridad
 La persistencia de datos se apoya en Cloud Firestore y Firebase Authentication. La inicialización y la configuración de persistencia local (`persistentLocalCache` y `experimentalForceLongPolling`) se encuentran en `src/firebase.js`. La estructura de las colecciones está documentada en `src/db/models.js`.
 
-La seguridad del acceso está definida en `firestore.rules`, garantizando que únicamente usuarios autenticados mediante Google, con correo verificado y presentes en la lista de permitidos (`src/shared/allowedUsers.js`) puedan leer o escribir datos. Adicionalmente, el proyecto incorpora protección de peticiones mediante Firebase App Check con reCAPTCHA Enterprise (`docs/APP_CHECK.md`), cabeceras HTTP de seguridad con Content Security Policy en `firebase.json` y auditoría automatizada contra filtraciones de credenciales (`docs/SECRETS.md`).
+La seguridad del acceso está definida en `firestore.rules`, garantizando que únicamente usuarios autenticados mediante Google, con correo verificado y presentes en la lista de permitidos de Firestore (`config/access`) puedan leer o escribir datos. Adicionalmente, el proyecto incorpora protección de peticiones mediante Firebase App Check con reCAPTCHA Enterprise (`docs/APP_CHECK.md`), cabeceras HTTP de seguridad con Content Security Policy en `firebase.json` y auditoría automatizada contra filtraciones de credenciales (`docs/SECRETS.md`).
 
 ### Servidor MCP
 El directorio `src/mcp/` implementa un servidor Model Context Protocol sobre Cloudflare Workers (`wrangler.json`). Permite a asistentes de inteligencia artificial (como ChatGPT o Claude) consultar y gestionar entrenamientos (registro, edición granular, borrado y fusión), biblioteca de ejercicios, rutinas y planes semanales con plantillas, pesajes corporales, protecciones de racha, perfil, récords personales y logros. Cada operación de escritura replica la lógica de la aplicación y garantiza la propiedad y coherencia de versiones en Firestore. Soporta autenticación mediante OAuth 2.1 con PKCE (`src/mcp/oauth/`), pantalla de consentimiento en la app (`/mcp-authorize`), y tokens personales revocables almacenados como hash SHA-256 (`mcp_tokens`). Para clientes que operan a través de terminal o procesos locales, `zenith-mcp/` proporciona un adaptador stdio ligero y sin dependencias externas que se comunica con el Worker.
@@ -46,6 +46,12 @@ El directorio `src/mcp/` implementa un servidor Model Context Protocol sobre Clo
    ```bash
    npm run dev
    ```
+
+### Access allowlist
+
+1. **Before deploying the new rules**, create the document `config/access` in the Firebase console (Firestore → collection `config` → document `access`). Add an `allowedEmails` array of lowercase strings, e.g. `{ "allowedEmails": ["alice@example.com", "bob@example.com"] }`. Use the two existing accounts for production. A missing document locks everyone out. Only administrators can manage this document.
+2. Set `VITE_ALLOWED_EMAILS=alice@example.com,bob@example.com` in your local `.env` and use the same comma-separated addresses as the GitHub Actions secret `VITE_ALLOWED_EMAILS` for both Hosting workflows. Restart Vite or rebuild after changes. A missing or empty value denies all sign-ins. Vite embeds these addresses in the public browser bundle.
+3. Deploy the rules, then publish the rebuilt app. Firestore requires a verified Google email on the list. The MCP Worker authenticates tokens and needs no email variable.
 
 ## Scripts disponibles
 

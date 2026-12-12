@@ -5,7 +5,7 @@ import { render, screen, fireEvent, cleanup, waitFor } from '@testing-library/re
 
 const store = vi.hoisted(() => ({ docs: {}, updates: [] }));
 
-vi.mock('../../firebase', () => ({ db: {}, auth: { currentUser: { uid: 'uid-alice', email: 'isalvan12345@gmail.com' } } }));
+vi.mock('../../firebase', () => ({ db: {}, auth: { currentUser: { uid: 'uid-alice', email: 'alice@example.com' } } }));
 vi.mock('firebase/firestore', () => ({
   doc: (_db, collection, id) => ({ path: `${collection}/${id}` }),
   getDoc: async (ref) => ({ exists: () => ref.path in store.docs, data: () => store.docs[ref.path] }),
