@@ -3,17 +3,19 @@
   "appName": "Zenith",
   "webDir": "dist",
   "server": {
-    "hostname": "zenithfit-gym.web.app",
+    "hostname": "zenith.aetherhub.es",
     "androidScheme": "https"
   },
-  "backgroundColor": "#000000",
+  "backgroundColor": "#f6f6f4",
   "android": {
     "allowMixedContent": false
   },
   "plugins": {
     "FirebaseAuthentication": {
       "skipNativeAuth": true,
-      "providers": ["google.com"]
+      "providers": [
+        "google.com"
+      ]
     }
   }
 }

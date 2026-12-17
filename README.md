@@ -1,81 +1,90 @@
-# ZenithFit 🏋️‍♂️⚡
+# Zenith Fit
 
-ZenithFit es una aplicación web personal para el registro y seguimiento de entrenamientos de fuerza y cardio, con acceso restringido mediante una lista de correos autorizados y autenticación con Google.
+Aplicación de entrenamiento en español: React 19, TypeScript estricto y Vite. La cuenta real vive en **aether-backend** (`/api/v1/zenith`); la app guarda una copia en el dispositivo, funciona sin conexión y envía los cambios al volver la red. La cuenta de ejemplo (`?demo`) sigue funcionando entera en el navegador.
 
-## Características
+## Con el backend
 
-- **Registro de fuerza y cardio:** Registro de sesiones de fuerza con ejercicios, series, repeticiones, peso, RPE, escala de esfuerzo y dropsets, así como sesiones de cardio con tiempo, distancia, pulsaciones y calorías.
-- **Fecha real de la sesión:** Cada entrenamiento registra tanto `date` (hora real de la sesión fijada por el cliente) como `createdAt` (marca de tiempo del servidor). La fecha efectiva en toda la aplicación y el servidor MCP es `date ?? createdAt`.
-- **Guardado sin conexión:** La acción de guardado no bloquea la interfaz esperando confirmación del servidor. Si no hay conexión de red, el entrenamiento se encola localmente y se sincroniza en segundo plano con un identificador estable que evita duplicados (`src/utils/workoutPersistence.js`).
-- **Fuente única de entrenamientos:** Suscripción reactiva centralizada en `src/context/WorkoutsContext.jsx`, compartida por todas las pantallas de la aplicación para evitar lecturas redundantes y desincronizaciones.
-- **Rutinas y planificación semanal:** Diseñador de rutinas, plantillas multisemana y asignación de días de entrenamiento en `src/components/RoutinesView.jsx`.
-- **Historial y fusión de sesiones:** Consulta cronológica de entrenamientos con soporte para fusionar sesiones en `src/components/HistoryView.jsx`.
-- **Estadísticas y récords personales:** Visualización de volumen, frecuencia y seguimiento de máximos históricos por peso y volumen (PBs) mediante gráficos interactivos con Recharts.
-- **Seguimiento de peso corporal:** Registro diario de peso y visualización de progreso temporal en `src/components/WeightView.jsx`.
-- **Logros y protecciones de racha:** Sistema de hitos conseguidos (`src/components/AchievementsView.jsx`) y registro de protecciones por descanso justificado, enfermedad o vacaciones.
-- **Diálogos de confirmación propios:** Sustitución de los cuadros de diálogo nativos del navegador por componentes integrados y accesibles (`src/components/ui/ConfirmDialog.jsx`).
-- **Portada pública y soporte PWA:** Portada explicativa (`src/components/Landing.jsx`) antes del inicio de sesión y configuración PWA con `vite-plugin-pwa` para instalación y uso sin conexión.
-- **Exportación e informes:** Generación de informes y exportación de datos en `src/components/ExportView.jsx`.
-
-## Arquitectura
-
-### Aplicación web
-El cliente está desarrollado con React 19, Vite y Tailwind CSS 4, junto con Framer Motion para animaciones y Lucide React para iconografía. La navegación entre pantallas no utiliza librerías externas de enrutamiento; el estado de la vista activa se gestiona de forma centralizada en `src/App.jsx`, con carga diferida (`React.lazy`) y componentes modulares ubicados en `src/components/`. La configuración como Progressive Web App (PWA) reside en `vite.config.js`.
-
-### Datos y seguridad
-La persistencia de datos se apoya en Cloud Firestore y Firebase Authentication. La inicialización y la configuración de persistencia local (`persistentLocalCache` y `experimentalForceLongPolling`) se encuentran en `src/firebase.js`. La estructura de las colecciones está documentada en `src/db/models.js`.
-
-La seguridad del acceso está definida en `firestore.rules`, garantizando que únicamente usuarios autenticados mediante Google, con correo verificado y presentes en la lista de permitidos (`src/shared/allowedUsers.js`) puedan leer o escribir datos. Adicionalmente, el proyecto incorpora protección de peticiones mediante Firebase App Check con reCAPTCHA Enterprise (`docs/APP_CHECK.md`), cabeceras HTTP de seguridad con Content Security Policy en `firebase.json` y auditoría automatizada contra filtraciones de credenciales (`docs/SECRETS.md`).
-
-### Servidor MCP
-El directorio `src/mcp/` implementa un servidor Model Context Protocol sobre Cloudflare Workers (`wrangler.json`). Permite a asistentes de inteligencia artificial (como ChatGPT o Claude) consultar y gestionar entrenamientos (registro, edición granular, borrado y fusión), biblioteca de ejercicios, rutinas y planes semanales con plantillas, pesajes corporales, protecciones de racha, perfil, récords personales y logros. Cada operación de escritura replica la lógica de la aplicación y garantiza la propiedad y coherencia de versiones en Firestore. Soporta autenticación mediante OAuth 2.1 con PKCE (`src/mcp/oauth/`), pantalla de consentimiento en la app (`/mcp-authorize`), y tokens personales revocables almacenados como hash SHA-256 (`mcp_tokens`). Para clientes que operan a través de terminal o procesos locales, `zenith-mcp/` proporciona un adaptador stdio ligero y sin dependencias externas que se comunica con el Worker.
-
-## Requisitos e instalación
-
-### Requisitos
-- Node.js 18 o superior (se recomienda Node.js 22, utilizado en CI) y npm.
-- Proyecto en Firebase con Cloud Firestore y Firebase Authentication (Google Sign-In) configurados.
-
-### Instalación local
-1. Clona el repositorio e instala las dependencias del proyecto:
-   ```bash
-   npm install
-   ```
-2. La configuración del cliente de Firebase se encuentra en `src/firebase.js`.
-3. Inicia el servidor de desarrollo:
-   ```bash
-   npm run dev
-   ```
-
-## Scripts disponibles
-
-| Comando | Descripción |
+| Variable de build | Uso |
 |---|---|
-| `npm run dev` | Inicia el servidor de desarrollo local con Vite |
-| `npm run build` | Compila la aplicación para producción en el directorio `dist/` |
-| `npm run lint` | Ejecuta el análisis estático de código con ESLint |
-| `npm run preview` | Previsualiza localmente el paquete generado para producción |
-| `npm run test` | Ejecuta la suite de pruebas unitarias con Vitest |
-| `npm run test:mcp` | Ejecuta las pruebas del servidor MCP (`src/mcp/__tests__/`) |
-| `npm run test:rules` | Ejecuta las pruebas de reglas de Firestore contra el emulador local |
-| `npm run deploy:rules` | Despliega únicamente las reglas de seguridad de Firestore |
+| `VITE_API_BASE_URL` | Origen de la API, p. ej. `https://api.aetherhub.es`. Vacía en desarrollo: Vite reenvía `/api`, `/sanctum`, `/broadcasting` y `/mcp/` a `VITE_BACKEND_PROXY_TARGET` (por defecto `http://localhost:8000`). |
+| `VITE_REVERB_APP_KEY`, `VITE_REVERB_HOST`, `VITE_REVERB_PORT`, `VITE_REVERB_SCHEME` | Tiempo real (Reverb). Sin clave, la app vuelve a leer al volver a la ventana y al recuperar la red. |
+| `VITE_XSRF_COOKIE_NAME` | Solo si el backend usa otro nombre de cookie CSRF (sandbox). |
+| `VITE_DATA_SOURCE=local` | Opcional: todo en el navegador, sin servidor (pruebas). |
 
-## Pruebas e integración continua
+- **Acceso**: Google (redirección al backend en la web; ID token de Credential Manager en Android → `POST /auth/google/id-token`). Si Zenith no está activado para la cuenta, se activa al entrar.
+- **Sincronización** (`src/api/sync.ts`): cada cambio deja en una cola persistente la clave de lo que cambió (`workout:<id>`, `plan`, `settings`…). Se envía en orden (ejercicios → rutinas → plantillas → plan → sesiones → peso → días protegidos → ajustes) leyendo el estado del momento, así que varios cambios seguidos del mismo elemento viajan juntos. La app genera los ids (UUID) y el backend los conserva. Ante un conflicto de versión gana el dispositivo; lo que el servidor rechaza queda a la vista en Ajustes → Sincronización.
+- **Lectura**: al abrir, al volver a la ventana (cada 30 s como mucho), con cada aviso de tiempo real (solo el recurso que cambió) y desde Sincronización. Lo que tiene un envío pendiente se conserva tal como está en el dispositivo.
+- **Logros**: el backend calcula los mismos 33 logros que `src/stat-logic.ts` (prueba de paridad en aether-backend). Los niveles ya celebrados se guardan en `/zenith/achievements/seen`.
+- **Avisos**: Web Push con la clave VAPID del backend (`/zenith/push/*`, service worker de la PWA); en Android el fin de descanso es una notificación local.
+- **MCP**: consentimiento OAuth en `/mcp-authorize`, tokens personales y conexiones en Ajustes → Aplicaciones y tokens.
+- **Salud** (Progreso → Salud): resumen diario de Health Connect que sube la app Android (`/zenith/health/days`), pesajes del reloj o la báscula y entrenos de cardio del reloj. Ver [docs/ANDROID.md](docs/ANDROID.md).
 
-El flujo principal de integración continua está definido en `.github/workflows/ci.yml` y se ejecuta en cada pull request y push a la rama `main`:
-- **test:** Ejecuta ESLint (`npm run lint`), la suite completa de pruebas unitarias y del servidor MCP con Vitest (`npx vitest run`), compila el bundle de producción (`npm run build`) y verifica que el código de producción no contenga referencias a orígenes loopback locales (`node scripts/check-dist-loopback.mjs dist`).
-- **firestore-rules:** Inicia el emulador de Firestore con Java 21 y valida las reglas de seguridad con `@firebase/rules-unit-testing` mediante `npm run test:rules`.
-- **secret-scan:** Analiza el historial de commits con Gitleaks para detectar credenciales o secretos expuestos.
+La especificación de la app está en `docs/app/` (`Zenith-Fit.md`, `Cobertura.md`, `Diseno.md`…).
 
-## Despliegue
+## Abrir y probar la demo
 
-- **Firebase Hosting:** La aplicación web se despliega en Firebase Hosting según las directivas de `firebase.json`. Los flujos `.github/workflows/firebase-hosting-merge.yml` y `.github/workflows/firebase-hosting-pull-request.yml` automatizan el despliegue a producción en merge y en canales de previsualización temporales para pull requests.
-- **Reglas de seguridad:** Se pueden desplegar directamente mediante `npm run deploy:rules` o con el comando `firebase deploy --only firestore:rules`.
-- **Servidor MCP:** Se despliega en Cloudflare Workers utilizando Wrangler (`npx wrangler deploy`).
 
-## Documentación relacionada
+El archivo autónomo `Zenith Fit.html` se puede abrir directamente en Chrome. Para usar los fuentes, instala Node.js 22.12 o posterior, entra en la carpeta del proyecto y ejecuta lo siguiente.
 
-- [GEMINI.md](GEMINI.md): Contexto de desarrollo, arquitectura y convenciones del proyecto.
-- [APP_CHECK.md](docs/APP_CHECK.md): Configuración de Firebase App Check con reCAPTCHA Enterprise y medidas contra abuso.
-- [SECRETS.md](docs/SECRETS.md): Política de gestión, rotación y protección de credenciales y secretos.
-- [zenith-mcp/README.md](zenith-mcp/README.md): Documentación del servidor MCP en Cloudflare Workers y su adaptador stdio local.
+```sh
+npm ci
+npm run dev
+```
+
+Para comparar en escritorio dos vistas móviles, abre `/qa/movil.html` en la dirección que muestra `npm run dev`. La primera usa la cuenta de ejemplo y la segunda, tus rutinas de ese origen. Cada vista mide hasta 390 px de ancho. Los cambios se guardan en la cuenta correspondiente del navegador.
+
+Para compilar un único archivo con JavaScript, estilos, imágenes y fuentes incrustados, ejecuta `npm run build:standalone` (`npm run build` genera la app servida, con PWA). El archivo autónomo aparece en `dist/Zenith Fit.html`. En el servidor local se usa `dist/index.html` junto con `dist/guia/` para cargar las figuras bajo demanda. Puedes servirlo por HTTP con `npm run preview`. Los datos guardados al abrir un archivo y los de un servidor local pertenecen a orígenes diferentes.
+
+Al abrir la aplicación por primera vez verás un espacio vacío. Pulsa **Crear rutina**, escribe un nombre y elige varios ejercicios en orden. Pulsa **Ver ejemplo** en Inicio o **Ver cuenta de ejemplo** en el menú del perfil para abrir en otra pestaña la cuenta ficticia de Álex Martín. La dirección con `?demo` conserva la clave de la primera versión y permite recuperar sus rutinas. La apariencia se comparte entre ambos espacios. Desde el avatar puedes abrir los ajustes, cambiar la escala de esfuerzo o cerrar sesión. El acceso público se puede visitar con `#login`. En la cuenta de ejemplo, en Ajustes → Sincronización y demo puedes empezar con una cuenta vacía, restablecer el ejemplo, simular una desconexión, provocar errores o probar un cambio de versión. Las dos opciones de sustitución de la cuenta piden confirmación.
+
+## Biblioteca y selector
+
+El marcador a la izquierda de **+** guarda el ejercicio en Favoritos. Puedes tocarlo sin seleccionar el ejercicio ni abrir su ficha. Pulsa la imagen para abrir las ilustraciones. El marcador de la ficha está junto a su título. La biblioteca y el selector muestran tandas de 24 ejercicios al desplazarte. Se conservan las selecciones al buscar o filtrar.
+
+## Recorridos de prueba con la cuenta de ejemplo
+
+1. En Inicio pulsa **Empezar sesión**. El número de cada serie abre su tipo, hora, reducciones y borrado. La marca de verificación puede tomar la carga y las repeticiones de referencia. El esfuerzo real se introduce aparte. El botón de ajustes de sesión da acceso a horas, notas y descarte.
+2. Vuelve a Inicio con la flecha. Continúa el borrador y prueba el guardado con una reducción incompleta. Complétala y revisa el resultado en Historial.
+3. En Rutinas → Planificación semanal, añade un día y aplica el cambio. Descarta la versión pendiente. Mueve luego una sesión entre días conservando el número de asignaciones para comparar el efecto.
+4. En Sincronización y demo selecciona **Sin conexión**. Guarda una sesión de cardio y abre **Revisar envío**. Vuelve a **Con conexión** y sincroniza. Con rechazo permanente tendrás que reintentar la subida.
+5. Con la misma sesión de fuerza abierta para edición en dos pestañas del mismo origen, cambia una serie en ambas y una nota en una. Guarda primero una pestaña y luego la otra. La segunda conserva la serie local y avisa del conflicto.
+6. Abre Progreso para consultar fuerza, cardio y cuerpo. En una pantalla pequeña toca **Buscar ejercicio** para desplegar resultados. En Resumen mensual el selector permite reabrir meses cerrados.
+7. Para probar permisos, usa Ajustes → Aplicaciones y tokens → Simular solicitud. El modo de lectura es el inicial. También se admite `#mcp-authorize` y la ruta `/mcp-authorize` al servir la SPA con Vite.
+8. Para recuperar datos usa Ajustes → Copia de seguridad. La plantilla de informes «Backup completo» genera un informe destinado a lectura.
+
+## Estructura
+
+| Área | Archivos en `src/` |
+|---|---|
+| Contrato y ayuda de dominio | `model.ts`, `catalog.ts`, `metrics.ts`, `seed.ts` |
+| Persistencia de demostración | `repository.ts`, con carga, escritura, suscripción, cola y estado de dispositivo |
+| Coordinación de vistas y sesión | `main.tsx`, `ui.tsx`, `Access.tsx`, `Settings.tsx` |
+| Entrenamiento | `Home.tsx`, `logger.tsx`, `log-core.ts` |
+| Biblioteca y ciclo | `library.tsx`, `routines.tsx`, módulos `plan-*` |
+| Registros | `History.tsx`, `Weight.tsx`, `chart.tsx` |
+| Análisis | `stats.tsx`, `stat-logic.ts`, `stat-chart.tsx` |
+| Informes y copias | `reports.tsx` y módulos `report-*` |
+
+Las vistas reciben datos y funciones de actualización. El repositorio simula cuenta y dispositivo dentro de una misma clave de almacenamiento, con una marca independiente para recordar el acceso. Al sustituirlo por un servicio remoto harán falta un adaptador asíncrono, identidad y resolución de permisos en servidor, migración de esquemas y verificación de los flujos de sincronización. No hay peticiones de red en la ejecución del HTML.
+
+## Comprobaciones
+
+```sh
+npm test
+npm run build
+npm run test:flows
+npm run test:mobile
+npm run test:revision
+node qa/favorite.mjs
+node qa/scroll.mjs
+npm run captures
+npm run test:a11y
+```
+
+Las pruebas visuales y de flujo necesitan Google Chrome instalado. Playwright lo abre en perfiles temporales. Si prefieres otro canal local compatible, configura la variable `BROWSER`. `qa/capture.mjs` admite una lista de vistas y otra de anchos separadas por comas. Ejemplo de ejecución acotada, `node qa/capture.mjs home,strength 390,1440`. La carpeta `artifacts/` recibe las capturas y los resultados de axe. Se usa el horario de Madrid.
+
+## Límites deliberados
+
+Los nombres y datos son ficticios. La biometría, Google, MCP, Strava, las notificaciones push y la nube son simulaciones. El bloqueo es una demostración de interacción, sin cifrado del historial. Los tokens carecen de validez fuera de la aplicación. Usa únicamente datos de prueba. No se ha desplegado ningún servicio ni verificado compatibilidad con el formato privado de una instalación real.
+
+Para la revisión pendiente en teléfonos físicos, consulta [PENDIENTE.md](PENDIENTE.md). Consulta `Cobertura.md` para el desglose funcional, `Diseno.md` para el sistema visual y `Recursos.md` para la procedencia de las imágenes.

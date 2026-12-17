@@ -1,0 +1,665 @@
+/* Zenith Fit · Editorial styles for Reports (§10) & Backup (§12)
+   Prefixed .zf-rep-* and .zf-bkp-* — no nested cards, no gradients, crisp hairline structure. */
+
+.zf-rep-root,
+.zf-bkp-root {
+  width: 100%;
+  max-width: 1220px;
+  margin: 0 auto;
+  display: grid;
+  gap: 20px;
+}
+
+/* ==================== Editorial Typography Helpers ==================== */
+
+.zf-rep-num,
+.zf-bkp-num {
+  font-family: var(--display, 'Barlow Condensed'), sans-serif;
+  font-weight: 700;
+  letter-spacing: 0.01em;
+  line-height: 1;
+}
+
+.zf-rep-mono,
+.zf-bkp-mono {
+  font-family: ui-monospace, 'Cascadia Code', 'SFMono-Regular', Menlo, Consolas, monospace;
+}
+
+.zf-rep-divider,
+.zf-bkp-divider {
+  border: 0;
+  border-top: 1px solid var(--line);
+  margin: 0;
+}
+
+/* ==================== Preset / Template Strip ==================== */
+
+.zf-rep-presets-panel {
+  display: grid;
+  gap: 14px;
+}
+
+.zf-rep-presets-list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.zf-rep-preset-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 40px;
+  padding: 6px 12px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: var(--bg);
+  color: var(--ink);
+  font-size: 14px;
+  font-weight: 500;
+  cursor: pointer;
+  transition:
+    border-color 0.15s ease,
+    background-color 0.15s ease;
+  text-align: left;
+}
+
+.zf-rep-preset-btn:hover {
+  border-color: var(--ink);
+}
+
+.zf-rep-preset-btn[aria-pressed='true'] {
+  background: var(--solid);
+  color: white;
+  border-color: var(--ink);
+}
+
+.zf-rep-preset-tag {
+  font-size: 11px;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  padding: 2px 6px;
+  border-radius: 6px;
+  border: 1px solid currentColor;
+  opacity: 0.78;
+}
+
+.zf-rep-dirty-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 999px;
+  background: var(--accent);
+  flex-shrink: 0;
+}
+
+.zf-rep-preset-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding-top: 12px;
+  border-top: 1px solid var(--line);
+}
+
+.zf-rep-action-group {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.zf-rep-btn-sm {
+  height: 38px;
+  padding: 0 12px;
+  font-size: 13px;
+  gap: 6px;
+}
+
+/* ==================== Report Builder 2-Column Editorial Grid ==================== */
+
+.zf-rep-workspace {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 20px;
+  align-items: start;
+}
+
+@media (min-width: 960px) {
+  .zf-rep-workspace {
+    grid-template-columns: minmax(0, 1.15fr) minmax(360px, 0.85fr);
+  }
+}
+
+.zf-rep-config-panel,
+.zf-rep-preview-panel {
+  display: grid;
+  gap: 0;
+  padding: 0;
+  overflow: hidden;
+}
+
+@media (min-width: 960px) {
+  .zf-rep-preview-panel {
+    position: sticky;
+    top: 16px;
+  }
+}
+
+.zf-rep-block {
+  padding: 20px;
+  display: grid;
+  gap: 14px;
+}
+
+.zf-rep-block + .zf-rep-block {
+  border-top: 1px solid var(--line);
+}
+
+.zf-rep-block-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+/* ==================== Segmented Controls & Forms ==================== */
+
+.zf-rep-seg {
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: minmax(0, 1fr);
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  overflow: hidden;
+  background: var(--bg);
+}
+
+.zf-rep-seg.zf-rep-seg-wrap {
+  grid-auto-flow: row;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+@media (min-width: 520px) {
+  .zf-rep-seg.zf-rep-seg-wrap {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+}
+
+.zf-rep-seg button {
+  min-height: 42px;
+  padding: 8px 10px;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--muted);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  cursor: pointer;
+  border-right: 1px solid var(--line);
+  border-bottom: 1px solid var(--line);
+  margin-right: -1px;
+  margin-bottom: -1px;
+  transition:
+    background-color 0.12s ease,
+    color 0.12s ease;
+}
+
+.zf-rep-seg button:hover {
+  color: var(--ink);
+}
+
+.zf-rep-seg button[aria-pressed='true'] {
+  background: var(--solid);
+  color: white;
+}
+
+.zf-rep-grid-2 {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 12px;
+}
+
+@media (min-width: 520px) {
+  .zf-rep-grid-2 {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+.zf-rep-check {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 40px;
+  cursor: pointer;
+  font-size: 14px;
+  color: var(--ink);
+  user-select: none;
+}
+
+.zf-rep-check input[type='checkbox'] {
+  width: 18px;
+  height: 18px;
+  accent-color: var(--ink);
+  cursor: pointer;
+  flex-shrink: 0;
+}
+
+.zf-rep-check-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 4px 16px;
+}
+
+@media (min-width: 520px) {
+  .zf-rep-check-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+/* ==================== Sections Selector Strip ==================== */
+
+.zf-rep-sections-list {
+  display: grid;
+  border-top: 1px solid var(--line);
+  border-bottom: 1px solid var(--line);
+}
+
+.zf-rep-section-row {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 8px;
+  border-bottom: 1px solid var(--line);
+  transition: background-color 0.12s ease;
+}
+
+.zf-rep-section-row:last-child {
+  border-bottom: 0;
+}
+
+.zf-rep-section-row[data-active='true'] {
+  background: var(--bg);
+}
+
+.zf-rep-section-select {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px 12px;
+  text-align: left;
+  min-height: 40px;
+  cursor: pointer;
+  padding: 2px 4px;
+  width: 100%;
+}
+
+.zf-rep-section-name {
+  font-weight: 600;
+  font-size: 15px;
+  color: var(--ink);
+}
+
+.zf-rep-section-row[data-enabled='false'] .zf-rep-section-name {
+  color: var(--muted);
+}
+
+.zf-rep-section-meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+
+.zf-rep-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 2px 8px;
+  border-radius: 999px;
+  border: 1px solid var(--line);
+  background: var(--paper);
+  color: var(--muted);
+  font-size: 12px;
+  font-weight: 500;
+  white-space: nowrap;
+}
+
+.zf-rep-pill.zf-rep-pill-accent {
+  border-color: var(--accent);
+  color: var(--accent);
+}
+
+.zf-rep-pill.zf-rep-pill-err {
+  border-color: var(--red);
+  color: var(--red);
+}
+
+.zf-rep-pill.zf-rep-pill-ok {
+  border-color: var(--green);
+  color: var(--green);
+}
+
+/* ==================== Chips & Exercise Picker ==================== */
+
+.zf-rep-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.zf-rep-chip {
+  min-height: 36px;
+  padding: 5px 11px;
+  border-radius: 8px;
+  border: 1px solid var(--line);
+  background: var(--paper);
+  color: var(--ink);
+  font-size: 13px;
+  font-weight: 500;
+  cursor: pointer;
+  transition:
+    border-color 0.12s ease,
+    background-color 0.12s ease;
+}
+
+.zf-rep-chip:hover {
+  border-color: var(--ink);
+}
+
+.zf-rep-chip[aria-pressed='true'] {
+  background: var(--solid);
+  color: white;
+  border-color: var(--ink);
+}
+
+.zf-rep-ex-list {
+  max-height: 170px;
+  overflow-y: auto;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  padding: 8px;
+  background: var(--bg);
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+/* ==================== KPI Strip, Notices & Preview ==================== */
+
+.zf-rep-kpis {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  border-bottom: 1px solid var(--line);
+}
+
+@media (min-width: 480px) {
+  .zf-rep-kpis {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+}
+
+.zf-rep-kpi {
+  padding: 14px 16px;
+  display: grid;
+  gap: 4px;
+  border-right: 1px solid var(--line);
+  border-bottom: 1px solid var(--line);
+  margin-right: -1px;
+  margin-bottom: -1px;
+}
+
+.zf-rep-kpi-val {
+  font-family: var(--display, 'Barlow Condensed'), sans-serif;
+  font-size: 26px;
+  font-weight: 700;
+  line-height: 1.05;
+  color: var(--ink);
+}
+
+.zf-rep-kpi-val.is-ok {
+  color: var(--green);
+}
+
+.zf-rep-kpi-val.is-err {
+  color: var(--red);
+}
+
+.zf-rep-kpi-val.is-warn {
+  color: var(--accent);
+}
+
+.zf-rep-notice {
+  display: grid;
+  grid-template-columns: 19px minmax(0, 1fr);
+  gap: 10px;
+  align-items: start;
+  padding: 12px 14px;
+  border-radius: 10px;
+  border: 1px solid var(--line);
+  background: var(--bg);
+  font-size: 13px;
+  line-height: 1.45;
+}
+
+.zf-rep-notice.is-err {
+  border-color: var(--red);
+  color: var(--red);
+  background: var(--tint);
+}
+
+.zf-rep-notice.is-warn {
+  border-color: var(--accent);
+  color: var(--ink);
+  background: var(--tint);
+}
+
+.zf-rep-notice.is-ok {
+  border-color: var(--green);
+  color: var(--green);
+  background: var(--success);
+}
+
+.zf-rep-notice ul {
+  margin: 4px 0 0;
+  padding-left: 18px;
+  display: grid;
+  gap: 4px;
+}
+
+.zf-rep-pre {
+  margin: 0;
+  padding: 14px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: var(--bg);
+  color: var(--ink);
+  font-family: ui-monospace, 'Cascadia Code', 'SFMono-Regular', Menlo, Consolas, monospace;
+  font-size: 12.5px;
+  line-height: 1.5;
+  white-space: pre-wrap;
+  word-break: break-word;
+  max-height: 460px;
+  overflow: auto;
+}
+
+/* ==================== Backup View Layout ==================== */
+
+.zf-bkp-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 20px;
+  align-items: start;
+}
+
+@media (min-width: 960px) {
+  .zf-bkp-grid {
+    grid-template-columns: minmax(0, 0.95fr) minmax(0, 1.05fr);
+  }
+}
+
+.zf-bkp-panel {
+  display: grid;
+  gap: 16px;
+}
+
+.zf-bkp-table-wrap {
+  width: 100%;
+  overflow-x: auto;
+  border-top: 1px solid var(--line);
+  border-bottom: 1px solid var(--line);
+}
+
+.zf-bkp-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 13.5px;
+}
+
+.zf-bkp-table th,
+.zf-bkp-table td {
+  padding: 10px 8px;
+  text-align: left;
+  border-bottom: 1px solid var(--line);
+  vertical-align: top;
+}
+
+.zf-bkp-table tbody tr:last-child td {
+  border-bottom: 0;
+}
+
+.zf-bkp-table th {
+  font-size: 11.5px;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: var(--muted);
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.zf-bkp-table .is-num {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.zf-bkp-col-key {
+  display: inline-block;
+  font-family: ui-monospace, 'Cascadia Code', 'SFMono-Regular', Menlo, Consolas, monospace;
+  font-size: 12px;
+  color: var(--muted);
+}
+
+.zf-bkp-add {
+  color: var(--green);
+  font-weight: 700;
+}
+
+.zf-bkp-skip {
+  color: var(--muted);
+}
+
+.zf-bkp-excluded {
+  display: grid;
+  gap: 8px;
+  padding-top: 12px;
+  border-top: 1px solid var(--line);
+}
+
+.zf-bkp-excluded-list {
+  display: grid;
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  font-size: 13px;
+}
+
+.zf-bkp-excluded-list li {
+  display: grid;
+  gap: 2px;
+}
+
+.zf-bkp-dropzone {
+  position: relative;
+  border: 1.5px dashed var(--line);
+  border-radius: 12px;
+  padding: 24px 16px;
+  background: var(--bg);
+  text-align: center;
+  display: grid;
+  justify-items: center;
+  gap: 8px;
+  cursor: pointer;
+  transition:
+    border-color 0.15s ease,
+    background-color 0.15s ease;
+}
+
+.zf-bkp-dropzone:hover,
+.zf-bkp-dropzone[data-drag='true'] {
+  border-color: var(--accent);
+  background: var(--tint);
+}
+
+.zf-bkp-file-input {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  opacity: 0;
+  cursor: pointer;
+}
+
+.zf-bkp-textarea {
+  min-height: 150px;
+  height: auto;
+  padding: 12px;
+  font-family: ui-monospace, 'Cascadia Code', 'SFMono-Regular', Menlo, Consolas, monospace;
+  font-size: 12.5px;
+  line-height: 1.45;
+  resize: vertical;
+}
+
+.zf-bkp-meta-strip {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 16px;
+  padding: 10px 12px;
+  border-radius: 10px;
+  border: 1px solid var(--line);
+  background: var(--bg);
+  font-size: 13px;
+}
+
+.zf-bkp-summary-bar {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  overflow: hidden;
+  background: var(--bg);
+}
+
+.zf-bkp-summary-cell {
+  padding: 10px 12px;
+  display: grid;
+  gap: 2px;
+  border-right: 1px solid var(--line);
+}
+
+.zf-bkp-summary-cell:last-child {
+  border-right: 0;
+}
+
+.zf-bkp-error-list {
+  margin: 6px 0 0;
+  padding-left: 18px;
+  display: grid;
+  gap: 4px;
+  max-height: 220px;
+  overflow-y: auto;
+}
