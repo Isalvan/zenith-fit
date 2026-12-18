@@ -27,13 +27,20 @@ try {
 
 const describeWithEmulator = (process.env.FIRESTORE_EMULATOR_HOST && rulesTesting) ? describe : describe.skip;
 const ownerId = 'rules-owner';
-const allowedEmail = 'isalvan12345@gmail.com';
+const allowedEmail = 'alice@example.com';
 // Claims of a real Google sign-in (the only accepted provider)
 const googleClaims = { email: allowedEmail, email_verified: true, firebase: { sign_in_provider: 'google.com' } };
 const entryId = '2026-09-03';
 
 const assertFails = (promise) => rulesTesting?.assertFails(promise);
 const assertSucceeds = (promise) => rulesTesting?.assertSucceeds(promise);
+
+async function resetFirestore(env) {
+    await env.clearFirestore();
+    await env.withSecurityRulesDisabled(async (ctx) => {
+        await setDoc(doc(ctx.firestore(), 'config', 'access'), { allowedEmails: [allowedEmail, 'bob@example.com'] });
+    });
+}
 
 const validProtection = (overrides = {}) => ({
     id: entryId,
@@ -54,7 +61,7 @@ describeWithEmulator('planes congelados y descarga', () => {
         env = await rulesTesting.initializeTestEnvironment({ projectId: 'zenithfit-plan-rules-test',
             firestore: { rules: await readFile('firestore.rules', 'utf8') } });
     });
-    beforeEach(async () => env.clearFirestore());
+    beforeEach(() => resetFirestore(env));
     afterAll(async () => env?.cleanup());
     const as = (uid = ownerId) => env.authenticatedContext(uid, googleClaims).firestore();
     const ref = (db, date = '2026-10-19') => doc(db, 'weekly_plans', ownerId, 'versions', date);
@@ -90,7 +97,7 @@ describeWithEmulator('firestore.rules Web Push', () => {
             projectId: 'zenithfit-rules-test', firestore: { rules: await readFile('firestore.rules', 'utf8') }
         });
     });
-    beforeEach(async () => { await testEnv.clearFirestore(); });
+    beforeEach(() => resetFirestore(testEnv));
     afterAll(async () => { await testEnv?.cleanup(); });
     const as = (uid = ownerId) => testEnv.authenticatedContext(uid, googleClaims).firestore();
     const device = database => doc(database, 'push_subscriptions', ownerId, 'devices', 'a'.repeat(40));
@@ -191,7 +198,7 @@ describeWithEmulator('firestore.rules antiguo espejo de multas', () => {
         });
     });
     beforeEach(async () => {
-        await testEnv.clearFirestore();
+        await resetFirestore(testEnv);
         await testEnv.withSecurityRulesDisabled(async (context) => {
             await setDoc(doc(context.firestore(), 'penalty_status', ownerId), { userId: ownerId, penaltyAmount: 10 });
             await setDoc(doc(context.firestore(), 'penalty_status', ownerId, 'days', entryId), { date: entryId, status: 'MULTADO', amount: 10 });
@@ -228,7 +235,7 @@ describeWithEmulator('firestore.rules streak protections', () => {
     });
 
     beforeEach(async () => {
-        await testEnv.clearFirestore();
+        await resetFirestore(testEnv);
     });
 
     afterAll(async () => {
@@ -343,7 +350,7 @@ describeWithEmulator('firestore.rules strict schema validation', () => {
     });
 
     beforeEach(async () => {
-        await testEnv.clearFirestore();
+        await resetFirestore(testEnv);
     });
 
     afterAll(async () => {
@@ -646,7 +653,7 @@ describeWithEmulator('firestore.rules accept real app payloads', () => {
     });
 
     beforeEach(async () => {
-        await testEnv.clearFirestore();
+        await resetFirestore(testEnv);
     });
 
     afterAll(async () => {
@@ -728,7 +735,7 @@ describeWithEmulator('firestore.rules multi-user isolation (workouts and users)'
     });
 
     beforeEach(async () => {
-        await testEnv.clearFirestore();
+        await resetFirestore(testEnv);
     });
 
     afterAll(async () => {
@@ -789,7 +796,7 @@ describeWithEmulator('firestore.rules authentication hardening (#21)', () => {
     });
 
     beforeEach(async () => {
-        await testEnv.clearFirestore();
+        await resetFirestore(testEnv);
     });
 
     afterAll(async () => {
@@ -800,6 +807,22 @@ describeWithEmulator('firestore.rules authentication hardening (#21)', () => {
 
     it('allows a verified Google account on the allowlist', async () => {
         await assertSucceeds(setDoc(settingsAs(googleClaims), { weeklyTarget: 4 }));
+    });
+
+    it('denies access when config/access is missing', async () => {
+        await testEnv.clearFirestore();
+        await assertFails(getDoc(settingsAs(googleClaims)));
+        await assertFails(setDoc(settingsAs(googleClaims), { weeklyTarget: 4 }));
+    });
+
+    it('prevents even allowlisted clients from reading or changing config', async () => {
+        const db = testEnv.authenticatedContext(ownerId, googleClaims).firestore();
+        const access = doc(db, 'config', 'access');
+        await assertFails(getDoc(access));
+        await assertFails(getDocs(collection(db, 'config')));
+        await assertFails(setDoc(access, { allowedEmails: ['outsider@example.com'] }));
+        await assertFails(deleteDoc(access));
+        await assertFails(setDoc(doc(db, 'config', 'other'), {}));
     });
 
     it('rejects an allowlisted email that is not verified (email/password sign-up)', async () => {
@@ -813,7 +836,7 @@ describeWithEmulator('firestore.rules authentication hardening (#21)', () => {
     });
 
     it('rejects verified Google accounts outside the allowlist and unauthenticated clients', async () => {
-        await assertFails(setDoc(settingsAs({ ...googleClaims, email: 'intruso@gmail.com' }), { weeklyTarget: 4 }));
+        await assertFails(setDoc(settingsAs({ ...googleClaims, email: 'outsider@example.com' }), { weeklyTarget: 4 }));
         await assertFails(getDoc(doc(testEnv.unauthenticatedContext().firestore(), 'user_settings', ownerId)));
     });
 });
@@ -830,7 +853,7 @@ describeWithEmulator('firestore.rules MCP OAuth consent', () => {
     });
 
     beforeEach(async () => {
-        await testEnv.clearFirestore();
+        await resetFirestore(testEnv);
         // Lo que crea el Worker con su credencial de servidor
         await testEnv.withSecurityRulesDisabled(async (ctx) => {
             const adminDb = ctx.firestore();
@@ -871,7 +894,7 @@ describeWithEmulator('firestore.rules MCP OAuth consent', () => {
 
     it('cuentas no autorizadas no pueden leer ni aprobar', async () => {
         for (const claims of [
-            { ...googleClaims, email: 'intruso@gmail.com' },
+            { ...googleClaims, email: 'outsider@example.com' },
             { ...googleClaims, email_verified: false },
             { ...googleClaims, firebase: { sign_in_provider: 'password' } }
         ]) {
@@ -900,11 +923,10 @@ describeWithEmulator('firestore.rules MCP OAuth consent', () => {
         await assertSucceeds(updateDoc(grant(db), { revokedAt: serverTimestamp() }));
         await assertFails(updateDoc(grant(db), { revokedAt: null }));
     });
+});
 
-    it('la lista de cuentas de las reglas coincide con la de la app', async () => {
-        const { ALLOWED_EMAILS } = await import('../../shared/allowedUsers.js');
-        const rules = await readFile('firestore.rules', 'utf8');
-        const inRules = [...rules.matchAll(/request\.auth\.token\.email == "([^"]+)"/g)].map(m => m[1]).sort();
-        expect(inRules).toEqual([...ALLOWED_EMAILS].sort());
-    });
+it('firestore.rules reads the allowlist from config/access without embedding email addresses', async () => {
+    const rules = await readFile('firestore.rules', 'utf8');
+    expect(rules).toContain('get(/databases/$(database)/documents/config/access).data.allowedEmails');
+    expect(rules).not.toMatch(/[\w.+-]+@[\w.-]+\.[a-z]+/i);
 });
