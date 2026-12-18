@@ -22,7 +22,7 @@ export default defineConfig(({ mode }) => {
         ? viteSingleFile()
         : VitePWA({
             registerType: 'prompt',
-            injectRegister: 'auto',
+            injectRegister: false, // se registra en main.tsx, solo fuera de la app Android
             includeAssets: ['zenithfit-logo.png', 'apple-touch-icon.png'],
             manifest: {
               name: 'Zenith Fit',

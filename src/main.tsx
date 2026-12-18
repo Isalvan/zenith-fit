@@ -935,6 +935,16 @@ function App({
   )
 }
 if (isNativeApp()) void import('./native/shell').then((m) => m.startNativeShell())
+// La PWA guarda la versión en caché; dentro de la app Android eso servía la web de la APK
+// anterior tras actualizar. Allí se quita el service worker; en el navegador se registra.
+if ('serviceWorker' in navigator) {
+  if (isNativeApp()) {
+    void navigator.serviceWorker.getRegistrations().then((regs) => regs.forEach((r) => void r.unregister()))
+    if ('caches' in window) void caches.keys().then((keys) => keys.forEach((k) => void caches.delete(k)))
+  } else if (import.meta.env.PROD && document.querySelector('link[rel="manifest"]')) {
+    window.addEventListener('load', () => void navigator.serviceWorker.register('/sw.js', { scope: '/' }))
+  }
+}
 createRoot(document.getElementById('root')!).render(
   <Boundary>
     <Startup />
