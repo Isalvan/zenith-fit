@@ -4,6 +4,7 @@
 }
 .top {
   background: var(--paper);
+  padding-top: var(--sat);
   border-bottom: 1px solid var(--line);
 }
 .nav-bar,
@@ -365,4 +366,9 @@ main.frame {
   .nav-bar nav button {
     font-size: 10.5px;
   }
+}
+
+/* Registrando no hay barra superior: el contenido baja por debajo de la barra de estado. */
+main.frame.log-wrap {
+  padding-top: calc(36px + var(--sat));
 }

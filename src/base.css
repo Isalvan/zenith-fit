@@ -3,6 +3,8 @@
 @import '@fontsource/barlow-condensed/latin-800.css';
 @import '@fontsource/anton/latin-400.css';
 :root {
+  /* Barra de estado del móvil (Android dibuja la app por debajo, de borde a borde). */
+  --sat: var(--safe-area-inset-top, env(safe-area-inset-top, 0px));
   --ink: #191a1c;
   --muted: #65676a;
   --bg: #f6f6f4;

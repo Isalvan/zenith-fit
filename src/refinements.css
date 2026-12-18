@@ -565,7 +565,7 @@ body:has(.lg-rest) .toast {
     display: none;
   }
   main.frame.log-wrap {
-    padding-top: 16px;
+    padding-top: calc(16px + var(--sat));
   }
 }
 @media (max-width: 560px) {
