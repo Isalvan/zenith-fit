@@ -39,13 +39,15 @@ export const READ_TYPES = [
 const lastSyncKey = (id: string) => `zenith_health_last_sync_${id}`
 const historyKey = 'zenith_health_history'
 const SAMPLE_LIMIT = 10000
-const plugin = async (): Promise<Any> => (await import('@capgo/capacitor-health')).Health as never
+// Un plugin de Capacitor no puede salir de una función async: al resolver la promesa se consulta su
+// .then(), el proxy lo manda al nativo y falla ("Health.then() is not implemented on android").
+const plugin = async (): Promise<{ Health: Any }> => ({ Health: (await import('@capgo/capacitor-health')).Health as never })
 
 export type Status = { state: 'unsupported' | 'needs-permission' | 'ready'; reason?: string }
 
 export async function healthStatus(): Promise<Status> {
   if (!isNativeApp()) return { state: 'unsupported', reason: 'web' }
-  const Health = await plugin()
+  const { Health } = await plugin()
   const available = await Health.isAvailable().catch((e: Error) => ({ available: false, reason: e?.message }))
   if (!available.available) return { state: 'unsupported', reason: available.reason || 'Health Connect no está disponible' }
   const auth = await Health.checkAuthorization({ read: READ_TYPES }).catch(() => null)
@@ -54,14 +56,14 @@ export async function healthStatus(): Promise<Status> {
 
 /** Abre la hoja de permisos de Health Connect (incluido el historial de más de 30 días). */
 export async function requestHealthAccess() {
-  const Health = await plugin()
+  const { Health } = await plugin()
   const result = await Health.requestAuthorization({ read: READ_TYPES, requestHistoryAccess: true })
   localStorage.setItem(historyKey, result.historyAccessAuthorized ? '1' : '0')
   return result
 }
 
 export async function openHealthSettings() {
-  await (await plugin()).openHealthConnectSettings()
+  await (await plugin()).Health.openHealthConnectSettings()
 }
 
 export const lastHealthSync = (id: string) => {
@@ -203,7 +205,7 @@ export function syncHealth(userId: string, force = false) {
   running = (async () => {
     const status = await healthStatus()
     if (status.state !== 'ready') return { state: status.state, days: 0, weights: {} }
-    const Health = await plugin()
+    const { Health } = await plugin()
     const firstDays = localStorage.getItem(historyKey) === '1' ? 365 : 30
     const { start, end } = syncWindow({ lastSyncMs: force ? null : lastHealthSync(userId), firstDays })
     const all = new Map<string, Any>()
@@ -238,7 +240,7 @@ export interface WatchWorkout {
 
 /** Entrenos de cardio del reloj de los últimos `days` días que aún no están en Zenith. */
 export async function listWatchWorkouts(known: Set<string>, days = 14): Promise<WatchWorkout[]> {
-  const Health = await plugin()
+  const { Health } = await plugin()
   const end = new Date()
   const start = new Date(end.getTime() - days * 86400000)
   const { workouts = [] } = await Health.queryWorkouts({
@@ -264,7 +266,7 @@ const average = (samples?: Any[]) => {
 
 /** Entreno del reloj → sesión de cardio de la app, con su pulso medio y pasos. */
 export async function watchWorkoutToCardio(w: WatchWorkout): Promise<Workout> {
-  const Health = await plugin()
+  const { Health } = await plugin()
   const range = { startDate: w.startDate, endDate: w.endDate }
   const [hr, steps] = (await Promise.all([
     safe(Health.readSamples({ ...range, dataType: 'heartRate', limit: SAMPLE_LIMIT })),
