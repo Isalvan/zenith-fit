@@ -1,6 +1,7 @@
 /**
  * Health Connect (solo en la app Android). Lee del móvil lo que guardan el reloj y otras apps
- * y lo guarda como un resumen por día en aether-backend (/zenith/health/days).
+ * y lo guarda en aether-backend: resumen por día (/zenith/health/days), series por minuto 24/7
+ * (/zenith/health/minutes) y fases del sueño (/zenith/health/sleep-stages).
  * Health Connect no tiene API web: estos datos solo se pueden leer desde una app instalada.
  */
 import { isNativeApp } from '../native/platform'
@@ -18,6 +19,7 @@ import {
   workoutToCardio,
   isStrengthWorkout,
 } from './daily'
+import { SERIES, readAll, sleepStages, toMinutePoints, type Point } from './minutes'
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
 type Any = Record<string, any>
@@ -37,6 +39,7 @@ export const READ_TYPES = [
   'workouts',
 ]
 const lastSyncKey = (id: string) => `zenith_health_last_sync_${id}`
+const lastMinutesKey = (id: string) => `zenith_health_minutes_sync_${id}`
 const historyKey = 'zenith_health_history'
 const SAMPLE_LIMIT = 10000
 // Un plugin de Capacitor no puede salir de una función async: al resolver la promesa se consulta su
@@ -218,12 +221,58 @@ export function syncHealth(userId: string, force = false) {
     const docs = [...all.values()]
     for (let i = 0; i < docs.length; i += 400) await api.put('/zenith/health/days', { days: docs.slice(i, i + 400).map(healthToApi) })
     localStorage.setItem(lastSyncKey(userId), String(end.getTime()))
+    // Las series por minuto no deben tumbar el resumen diario: si fallan, se reintentan en la siguiente.
+    await syncMinutes(Health, userId, firstDays, force).catch((e) => console.warn('Series de salud:', e))
     window.dispatchEvent(new CustomEvent('zenith:health-sync'))
     return { state: 'ready' as const, days: docs.length, weights }
   })().finally(() => {
     running = null
   })
   return running
+}
+
+/**
+ * Pulso, HRV, SpO2, respiración, pasos y kcal de Health Connect, 24/7 y agrupados por minuto, más las fases del
+ * sueño. La primera vez sube todo el historial disponible; después, desde la última vez con 6 h de solape
+ * (el reloj sube con retraso; el backend sustituye los minutos repetidos).
+ */
+async function syncMinutes(Health: Any, userId: string, firstDays: number, force: boolean) {
+  const last = Number(localStorage.getItem(lastMinutesKey(userId))) || null
+  const { start, end } = syncWindow({ lastSyncMs: force ? null : last, firstDays, overlapDays: 0.25 })
+  const pending: Partial<Record<string, Point[]>> = {}
+  let count = 0
+  const flush = async () => {
+    const series = Object.entries(pending).filter(([, points]) => points?.length).map(([metric, points]) => ({ metric, points }))
+    for (const k of Object.keys(pending)) delete pending[k]
+    count = 0
+    if (series.length) await api.put('/zenith/health/minutes', { series })
+  }
+  // Fases del sueño primero (pocas): no se pierden aunque se corte la subida del historial por minuto.
+  for (const part of chunkRange(start, end, 30) as { start: Date; end: Date }[]) {
+    const sleep = await readAll(Health, 'sleep', part.start.getTime(), part.end.getTime()).catch(() => null)
+    if (sleep)
+      await api.put('/zenith/health/sleep-stages', { from: part.start.toISOString(), to: part.end.toISOString(), stages: sleepStages(sleep).slice(0, 5000) })
+  }
+  const parts = chunkRange(start, end, 0.25) as { start: Date; end: Date }[]
+  for (const [i, part] of parts.entries()) {
+    for (const s of SERIES) {
+      const samples = await readAll(Health, s.type, part.start.getTime(), part.end.getTime()).catch(() => [])
+      const points = toMinutePoints(samples, s.sum, s.range)
+      for (let j = 0; j < points.length; j += 5000) {
+        const slice = points.slice(j, j + 5000)
+        pending[s.metric] = [...(pending[s.metric] || []), ...slice]
+        count += slice.length
+        if (count >= 15000) await flush()
+      }
+    }
+    // Cada día subido queda guardado: si se cierra la app a mitad del historial, sigue desde ahí.
+    if (i % 4 === 3) {
+      await flush()
+      localStorage.setItem(lastMinutesKey(userId), String(part.end.getTime() + 6 * 60 * 60 * 1000))
+    }
+  }
+  await flush()
+  localStorage.setItem(lastMinutesKey(userId), String(end.getTime()))
 }
 
 export interface WatchWorkout {
