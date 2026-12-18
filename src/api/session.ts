@@ -58,6 +58,10 @@ export async function ensureZenith() {
   }
 }
 
+/** Google vuelve a la portada de esta app (debe estar en AETHER_GOOGLE_RETURN_URLS del backend). */
+export const googleRedirectUrl = (base: string, origin: string) =>
+  `${base}${API_PREFIX}/auth/google/redirect?intent=login&return=${encodeURIComponent(`${origin}/`)}`
+
 export async function loginWithGoogle(): Promise<User | null> {
   if (isNativeApp()) {
     const { nativeGoogleIdToken } = await import('../native/googleSignIn')
@@ -68,7 +72,7 @@ export async function loginWithGoogle(): Promise<User | null> {
   }
   // Google vuelve siempre a la portada: la pantalla de consentimiento del MCP perdería su dirección.
   if (location.pathname.endsWith('/mcp-authorize')) sessionStorage.setItem(RETURN, location.href)
-  location.assign(`${API_BASE}${API_PREFIX}/auth/google/redirect`)
+  location.assign(googleRedirectUrl(API_BASE, location.origin))
   return null
 }
 

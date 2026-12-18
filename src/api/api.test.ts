@@ -177,3 +177,12 @@ describe('cola de cambios', () => {
     expect(s.ops).toEqual(['plan', 'workout:a'])
   })
 })
+
+describe('login con Google', () => {
+  it('vuelve a la portada de esta app', async () => {
+    const { googleRedirectUrl } = await import('./session')
+    expect(googleRedirectUrl('https://api.aetherhub.es', 'https://zenith.aetherhub.es')).toBe(
+      'https://api.aetherhub.es/api/v1/auth/google/redirect?intent=login&return=https%3A%2F%2Fzenith.aetherhub.es%2F',
+    )
+  })
+})
