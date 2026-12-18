@@ -10,7 +10,19 @@ import {
   ShieldCheck,
 } from 'lucide-react'
 import { add, fmt, today, uid, type Props } from './model'
-import { digest, type Device, type Store, type Grant } from './repository'
+import { digest, mode, type Device, type Store, type Grant } from './repository'
+import { isNativeApp } from './native/platform'
+import { biometricAvailable, verifyBiometric } from './native/biometric'
+
+/** En la demo la biometría se simula; en la app Android es la huella o la cara del móvil. */
+const simulated = mode === 'demo' && !isNativeApp()
+function useBiometric() {
+  const [capable, set] = useState(simulated && 'PublicKeyCredential' in window)
+  useEffect(() => {
+    if (!simulated) void biometricAvailable().then(set)
+  }, [])
+  return capable
+}
 import { Modal, Confirm, Header } from './ui'
 import { torso } from './photos'
 export type Manage = Props & { store: Store; update: (x: Partial<Store>, message?: string) => void }
@@ -132,6 +144,15 @@ export function Unlock({ store, update, unlock, logout, disable }: UnlockProps) 
     const t = setInterval(() => refresh(Date.now()), 500)
     return () => clearInterval(t)
   }, [])
+  const native = async () => {
+    if (await verifyBiometric()) ok()
+    else fail('No reconocida. Introduce el PIN.')
+  }
+  // En la app se pide la huella nada más aparecer el bloqueo.
+  useEffect(() => {
+    if (d.bio && !simulated && isNativeApp() && !disable && !left) void native()
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [])
   const ok = () => {
     update(
       { device: disable ? {} : { ...d, until: 0, fails: 0 } },
@@ -181,8 +202,8 @@ export function Unlock({ store, update, unlock, logout, disable }: UnlockProps) 
         <LockKeyhole />
         {disable ? 'Verificar y desactivar' : 'Desbloquear'}
       </button>
-      {d.bio && (
-        <button type="button" className="btn" onClick={() => scan(true)}>
+      {d.bio && (simulated || isNativeApp()) && (
+        <button type="button" className="btn" onClick={() => (simulated ? scan(true) : void native())}>
           <Fingerprint />
           Usar biometría
         </button>
@@ -236,7 +257,8 @@ export function Security({
     [again, repeat] = useState(''),
     [bio, enable] = useState(false),
     [disable, ask] = useState(false)
-  const capable = 'PublicKeyCredential' in window
+  const capable = useBiometric(),
+    label = simulated ? 'biometría simulada' : 'huella o cara'
   return (
     <div className="slim">
       <Header title="Bloqueo local" back={() => go('settings')} />
@@ -248,7 +270,7 @@ export function Security({
         {store.device.pin ? (
           <>
             <div className="row">
-              <ShieldCheck /> Bloqueo activo{store.device.bio ? ' · Biometría simulada' : ''}
+              <ShieldCheck /> Bloqueo activo{store.device.bio && capable ? (simulated ? ' · Biometría simulada' : ' · Huella o cara') : ''}
             </div>
             <button className="btn dark" onClick={lock}>
               Bloquear ahora
@@ -260,7 +282,7 @@ export function Security({
                   update({ device: { ...store.device, bio: !store.device.bio } }, 'Preferencia guardada')
                 }
               >
-                {store.device.bio ? 'Quitar' : 'Añadir'} biometría simulada
+                {store.device.bio ? 'Quitar' : 'Añadir'} {label}
               </button>
             )}
             <button className="btn" onClick={() => ask(true)}>
@@ -274,7 +296,7 @@ export function Security({
               e.preventDefault()
               if (code !== again) return
               const salt = uid()
-              const device: Device = { pin: await digest(salt + code), salt, bio }
+              const device: Device = { pin: await digest(salt + code), salt, bio: bio && capable }
               update({ device }, 'PIN guardado')
               set('')
               repeat('')
@@ -307,10 +329,14 @@ export function Security({
             {capable ? (
               <label className="row">
                 <input type="checkbox" checked={bio} onChange={(e) => enable(e.target.checked)} />
-                Añadir biometría simulada
+                Añadir {label}
               </label>
             ) : (
-              <small>Biometría no disponible en este navegador.</small>
+              <small>
+                {isNativeApp() || simulated
+                  ? 'Este móvil no tiene huella ni cara configuradas.'
+                  : 'La huella o la cara solo están disponibles en la app Android.'}
+              </small>
             )}
             <button className="btn primary" disabled={again !== code}>
               Activar bloqueo
