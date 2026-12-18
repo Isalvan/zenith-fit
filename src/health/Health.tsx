@@ -148,6 +148,7 @@ function Native({ data, patch, toast, reload }: Props & { reload: () => void }) 
               </span>
               <button
                 className="btn"
+                style={{ flexShrink: 0, whiteSpace: 'nowrap' }}
                 disabled={adding === w.id}
                 aria-label="Añadir como cardio"
                 onClick={async () => {
