@@ -85,3 +85,7 @@ El flujo principal de integración continua está definido en `.github/workflows
 - [APP_CHECK.md](docs/APP_CHECK.md): Configuración de Firebase App Check con reCAPTCHA Enterprise y medidas contra abuso.
 - [SECRETS.md](docs/SECRETS.md): Política de gestión, rotación y protección de credenciales y secretos.
 - [zenith-mcp/README.md](zenith-mcp/README.md): Documentación del servidor MCP en Cloudflare Workers y su adaptador stdio local.
+
+## Licencia
+
+Código publicado bajo licencia [MIT](LICENSE).
