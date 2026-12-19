@@ -8,6 +8,7 @@
     "build": "tsc --noEmit && vite build",
     "preview": "vite preview",
     "test": "vitest run",
+    "test:e2e": "playwright test",
     "test:revision": "node qa/header.mjs && node qa/revision.mjs",
     "test:mobile": "node qa/mobile.mjs",
     "test:flows": "node qa/flows.mjs 390 && node qa/flows.mjs 1440",
@@ -36,6 +37,7 @@
   },
   "devDependencies": {
     "@capacitor/cli": "^8.7.1",
+    "@playwright/test": "^1.66.0",
     "@types/react": "^19.2.0",
     "@types/react-dom": "^19.2.0",
     "@vitejs/plugin-react": "^5.1.2",

@@ -79,7 +79,10 @@ node qa/favorite.mjs
 node qa/scroll.mjs
 npm run captures
 npm run test:a11y
+npm run test:e2e
 ```
+
+`npm run test:e2e` lanza la suite de Playwright de `e2e/` contra la app servida (la del VPS, en modo API): sin sesión simula el backend con 401 y el resto lo recorre con la demo, en escritorio y móvil. Antes, `npx playwright install chromium`. Las pruebas de `qa/` usan el HTML portátil: compílalo con `VITE_DATA_SOURCE=local npm run build:standalone` para que `test:revision` encuentre la cuenta vacía. El workflow `E2E` ejecuta ambas en cada pull request.
 
 Las pruebas visuales y de flujo necesitan Google Chrome instalado. Playwright lo abre en perfiles temporales. Si prefieres otro canal local compatible, configura la variable `BROWSER`. `qa/capture.mjs` admite una lista de vistas y otra de anchos separadas por comas. Ejemplo de ejecución acotada, `node qa/capture.mjs home,strength 390,1440`. La carpeta `artifacts/` recibe las capturas y los resultados de axe. Se usa el horario de Madrid.
 

@@ -9,6 +9,10 @@ lerna-debug.log*
 
 node_modules
 dist
+# Playwright and qa/ output
+/test-results/
+/playwright-report/
+/artifacts/
 dist-ssr
 *.local
 .env
