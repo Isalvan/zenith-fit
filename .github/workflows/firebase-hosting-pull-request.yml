@@ -53,8 +53,6 @@ jobs:
       - name: Validate Cloudflare Worker Bundle
         run: npx wrangler deploy --dry-run
       - name: Build
-        env:
-          VITE_ALLOWED_EMAILS: ${{ secrets.VITE_ALLOWED_EMAILS }}
         run: npm run build
       - uses: FirebaseExtended/action-hosting-deploy@v0
         with:

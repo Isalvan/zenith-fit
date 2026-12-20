@@ -37,7 +37,7 @@ ZenithFit allows users to log workouts, track personal bests (PBs), and visualiz
 ### Backend & Data
 - **Firebase:** Centralized in `src/firebase.js`.
   - **Firestore:** Configured with `experimentalForceLongPolling` and `persistentLocalCache` for robust offline support.
-  - **Auth:** Google Sign-In via `GoogleAuthProvider`, restricted to verified emails in `src/shared/allowedUsers.js`.
+  - **Auth:** Google Sign-In via `GoogleAuthProvider`, restricted to verified Google emails listed in Firestore `config/access` (checked server-side by the rules; never in the bundle).
 - **Data Models:** Defined in `src/db/models.js`.
   - `users`: Profile and settings.
   - `workouts`: Strength and cardio sessions. Effective timestamp is `date ?? createdAt`.
@@ -95,7 +95,6 @@ This project contains a sophisticated `.agent/` directory that expands the capab
 - `src/index.css`: Tailwind 4 theme and global styles.
 - `src/db/models.js`: Source of truth for database schema.
 - `src/context/WorkoutsContext.jsx`: Single source of truth for workouts subscription.
-- `src/shared/allowedUsers.js`: Authorized email whitelist for application access.
 - `zenith-mcp/`: Local stdio MCP adapter; `src/mcp/` Cloudflare Worker MCP server.
 - `.agent/ARCHITECTURE.md`: Detailed documentation for the AI Agent system.
 
