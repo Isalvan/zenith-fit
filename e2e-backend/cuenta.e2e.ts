@@ -55,9 +55,6 @@ test.describe('Zenith con aether-backend', () => {
 
   test('cerrar sesión vuelve a la entrada y no queda sesión', async ({ page }) => {
     await signIn(page, account(5))
-    // Logging out while the first sync is still loading can leave the session alive (a request
-    // in flight saves it again): that race is tracked on its own; here the account has loaded.
-    await page.waitForLoadState('networkidle')
     await page.getByRole('button', { name: /Perfil y ajustes/ }).click()
     await page.getByRole('button', { name: 'Cerrar sesión' }).first().click()
     const loggedOut = page.waitForResponse((r) => r.url().endsWith('/api/v1/auth/logout'))
