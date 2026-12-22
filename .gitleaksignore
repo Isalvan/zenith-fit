@@ -1,6 +1,7 @@
 # Falsos positivos de la regla generic-api-key: el nombre de una serie de la grafica de 1RM en StatsView
 # (no es una credencial) y el comentario de este mismo archivo que lo citaba en un commit anterior.
 ce6b77c1eecde54f0007988becab2341ddd00a5d:src/components/StatsView.jsx:generic-api-key:420
+6418dc33a307542e1a6944284df8847b9ef8113a:src/components/StatsView.jsx:generic-api-key:475
 581bbc738934e2023ce7e04e4cce831c2c3c847b:.gitleaksignore:generic-api-key:1
 # La API key web de Firebase es pública (también está en src/firebase.js); se copió a wrangler.json en un commit del PR de push y ahora va como secreto del Worker.
 c1ec6ca049d55d16430bc1be59770a4e484c3d5f:wrangler.json:gcp-api-key:11

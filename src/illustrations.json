@@ -1,0 +1,8730 @@
+[
+ {
+  "id": "ab-wheel-rollout",
+  "name": "Rueda abdominal",
+  "aka": [
+   "Ab Wheel Rollout",
+   "Barbell Rollout"
+  ],
+  "equipment": [
+   "Rueda abdominal"
+  ],
+  "primary": [
+   "core"
+  ],
+  "secondary": [
+   "obliques"
+  ],
+  "frames": [
+   "start",
+   "end"
+  ]
+ },
+ {
+  "id": "adductor-rock-backs",
+  "name": "Balanceo de aductores",
+  "aka": [
+   "Adductor Rock-Backs"
+  ],
+  "equipment": [],
+  "primary": [
+   "glutes"
+  ],
+  "secondary": [
+   "hamstrings"
+  ],
+  "frames": [
+   "start",
+   "end"
+  ]
+ },
+ {
+  "id": "air-bike",
+  "name": "Air bike",
+  "aka": [
+   "Air Bike",
+   "fan bike"
+  ],
+  "equipment": [
+   "Máquina de cardio"
+  ],
+  "primary": [
+   "quads"
+  ],
+  "secondary": [
+   "glutes",
+   "hamstrings",
+   "shoulders",
+   "chest",
+   "back"
+  ],
+  "frames": [
+   "hold"
+  ]
+ },
+ {
+  "id": "alternating-dumbbell-curl",
+  "name": "Curl alterno con mancuernas",
+  "aka": [
+   "Alternating Dumbbell Curl"
+  ],
+  "equipment": [
+   "Mancuerna"
+  ],
+  "primary": [
+   "biceps"
+  ],
+  "secondary": [
+   "forearms"
+  ],
+  "frames": [
+   "start",
+   "end"
+  ]
+ },
+ {
+  "id": "ankle-circles",
+  "name": "Círculos de tobillo",
+  "aka": [
+   "Ankle Circles"
+  ],
+  "equipment": [],
+  "primary": [
+   "calves"
+  ],
+  "secondary": [
+   "tibialis"
+  ],
+  "frames": [
+   "start",
+   "mid",
+   "end"
+  ]
+ },
+ {
+  "id": "ankle-rocks",
+  "name": "Balanceo de tobillo",
+  "aka": [
+   "Ankle Rocks"
+  ],
+  "equipment": [],
+  "primary": [
+   "calves"
+  ],
+  "secondary": [
+   "tibialis"
+  ],
+  "frames": [
+   "start",
+   "end"
+  ]
+ },
+ {
+  "id": "archer-push-up",
+  "name": "Flexiones de arquero",
+  "aka": [
+   "Archer Push-Up"
+  ],
+  "equipment": [],
+  "primary": [
+   "chest",
+   "triceps"
+  ],
+  "secondary": [
+   "shoulders"
+  ],
+  "frames": [
+   "start",
+   "end"
+  ]
+ },
+ {
+  "id": "arm-circles",
+  "name": "Círculos de brazos",
+  "aka": [
+   "Arm Circles",
+   "small-arm-circles",
+   "Small Arm Circles"
+  ],
+  "equipment": [],
+  "primary": [
+   "shoulders"
+  ],
+  "secondary": [],
+  "frames": [
+   "start",
+   "mid",
+   "end"
+  ]
+ },
+ {
+  "id": "arm-crossovers",
+  "name": "Cruces de brazos",
+  "aka": [
+   "Arm Crossovers"
+  ],
+  "equipment": [],
+  "primary": [
+   "shoulders"
+  ],
+  "secondary": [
+   "chest"
+  ],
+  "frames": [
+   "start",
+   "end"
+  ]
+ },
+ {
+  "id": "arnold-press",
+  "name": "Press Arnold",
+  "aka": [
+   "Arnold Press"
+  ],
+  "equipment": [
+   "Mancuerna",
+   "Banco"
+  ],
+  "primary": [
+   "shoulders",
+   "triceps"
+  ],
+  "secondary": [
+   "core",
+   "chest"
+  ],
+  "frames": [
+   "start",
+   "end"
+  ]
+ },
+ {
+  "id": "assisted-dip-machine",
+  "name": "Fondos asistidos",
+  "aka": [
+   "Assisted Dip"
+  ],
+  "equipment": [
+   "Máquina"
+  ],
+  "primary": [
+   "chest",
+   "triceps"
+  ],
+  "secondary": [
+   "shoulders"
+  ],
+  "frames": [
+   "start",
+   "end"
+  ]
+ },
+ {
+  "id": "assisted-pull-up",
+  "name": "Dominadas asistidas",
+  "aka": [
+   "Assisted Pull-Up"
+  ],
+  "equipment": [
+   "Máquina"
+  ],
+  "primary": [
+   "lats",
+   "back"
+  ],
+  "secondary": [
+   "biceps",
+   "core"
+  ],
+  "frames": [
+   "start",
+   "end"
+  ]
+ },
+ {
+  "id": "back-extensions",
+  "name": "Extensiones lumbares",
+  "aka": [
+   "Back Extension",
+   "hyperextension",
+   "Hyperextension"
+  ],
+  "equipment": [
+   "Silla romana"
+  ],
+  "primary": [
+   "lower_back",
+   "glutes"
+  ],
+  "secondary": [
+   "hamstrings",
+   "core"
+  ],
+  "frames": [
+   "start",
+   "end"
+  ]
+ },
+ {
+  "id": "backpack-biceps-curl",
+  "name": "Curl de bíceps con mochila",
+  "aka": [
+   "Backpack Biceps Curl",
+   "backpack curl",
+   "bag curl"
+  ],
+  "equipment": [
+   "Mochila"
+  ],
+  "primary": [
+   "biceps"
+  ],
+  "secondary": [
+   "forearms"
+  ],
+  "frames": [
+   "start",
+   "end"
+  ]
+ },
+ {
+  "id": "backpack-row",
+  "name": "Remo con mochila",
+  "aka": [
+   "Backpack Row",
+   "one-arm backpack row",
+   "bag row"
+  ],
+  "equipment": [
+   "Mochila"
+  ],
+  "primary": [
+   "back",
+   "lats"
+  ],
+  "secondary": [
+   "biceps",
+   "traps"
+  ],
+  "frames": [
+   "start",
+   "end"
+  ]
+ },
+ {
+  "id": "band-ankle-dorsiflexion",
+  "name": "Dorsiflexión de tobillo con banda",
+  "aka": [
+   "Band Ankle Dorsiflexion",
+   "band tibialis raise"
+  ],
+  "equipment": [
+   "Banda"
+  ],
+  "primary": [
+   "tibialis"
+  ],
+  "secondary": [],
+  "frames": [
+   "start",
+   "end"
+  ]
+ },
+ {
+  "id": "band-bicep-curl",
+  "name": "Curl de bíceps con banda",
+  "aka": [
+   "Band Bicep Curl"
+  ],
+  "equipment": [
+   "Banda"
+  ],
+  "primary": [
+   "biceps"
+  ],
+  "secondary": [
+   "forearms"
+  ],
+  "frames": [
+   "start",
+   "end"
+  ]
+ },
+ {
+  "id": "band-chest-press",
+  "name": "Press de pecho con banda",
+  "aka": [
+   "Band Chest Press"
+  ],
+  "equipment": [
+   "Banda"
+  ],
+  "primary": [
+   "chest",
+   "triceps"
+  ],
+  "secondary": [
+   "shoulders"
+  ],
+  "frames": [
+   "start",
+   "end"
+  ]
+ },
+ {
+  "id": "band-deadlift",
+  "name": "Peso muerto con banda",
+  "aka": [
+   "Band Deadlift",
+   "resistance band deadlift",
+   "band rdl"
+  ],
+  "equipment": [
+   "Banda"
+  ],
+  "primary": [
+   "glutes",
+   "hamstrings"
+  ],
+  "secondary": [
+   "lower_back",
+   "core"
+  ],
+  "frames": [
+   "start",
+   "end"
+  ]
+ },
+ {
+  "id": "band-dislocates",
+  "name": "Movilidad de hombros con banda",
+  "aka": [
+   "Band Dislocates"
+  ],
+  "equipment": [
+   "Banda"
+  ],
+  "primary": [
+   "traps",
+   "back"
+  ],
+  "secondary": [
+   "shoulders"
+  ],
+  "frames": [
+   "start",
+   "end"
+  ]
+ },
+ {
+  "id": "band-external-rotation",
+  "name": "Rotación externa con banda",
+  "aka": [
+   "Band External Rotation",
+   "band shoulder external rotation",
+   "rotator cuff band external rotation"
+  ],
+  "equipment": [
+   "Banda"
+  ],
+  "primary": [
+   "shoulders"
+  ],
+  "secondary": [],
+  "frames": [
+   "start",
+   "end"
+  ]
+ },
+ {
+  "id": "band-glute-kickback",
+  "name": "Patada de glúteo con banda",
+  "aka": [
+   "Band Glute Kickback"
+  ],
+  "equipment": [
+   "Banda"
+  ],
+  "primary": [
+   "glutes"
+  ],
+  "secondary": [
+   "hamstrings",
+   "core"
+  ],
+  "frames": [
+   "start",
+   "end"
+  ]
+ },
+ {
+  "id": "band-internal-rotation",
+  "name": "Rotación interna con banda",
+  "aka": [
+   "Band Internal Rotation",
+   "band shoulder internal rotation",
+   "rotator cuff band internal rotation"
+  ],
+  "equipment": [
+   "Banda"
+  ],
+  "primary": [
+   "shoulders"
+  ],
+  "secondary": [
+   "chest"
+  ],
+  "frames": [
+   "start",
+   "end"
+  ]
+ },
+ {
+  "id": "band-lat-pulldown",
+  "name": "Jalón al pecho con banda",
+  "aka": [
+   "Band Lat Pulldown",
+   "resistance band lat pulldown",
+   "kneeling band pulldown"
+  ],
+  "equipment": [
+   "Banda"
+  ],
+  "primary": [
+   "lats",
+   "back"
+  ],
+  "secondary": [
+   "biceps",
+   "core"
+  ],
+  "frames": [
+   "start",
+   "end"
+  ]
+ },
+ {
+  "id": "band-lateral-raise",
+  "name": "Elevaciones laterales con banda",
+  "aka": [
+   "Band Lateral Raise"
+  ],
+  "equipment": [
+   "Banda"
+  ],
+  "primary": [
+   "shoulders"
+  ],
+  "secondary": [],
+  "frames": [
+   "start",
+   "end"
+  ]
+ },
+ {
+  "id": "band-lateral-walk",
+  "name": "Pasos laterales con minibanda",
+  "aka": [
+   "Band Lateral Walk",
+   "monster walk",
+   "Monster Walk"
+  ],
+  "equipment": [
+   "Minibanda"
+  ],
+  "primary": [
+   "glutes"
+  ],
+  "secondary": [
+   "quads"
+  ],
+  "frames": [
+   "start",
+   "end"
+  ]
+ },
+ {
+  "id": "band-leg-extension",
+  "name": "Extensión de cuádriceps con banda",
+  "aka": [
+   "Band Leg Extension",
+   "seated resistance band knee extension"
+  ],
+  "equipment": [
+   "Banda"
+  ],
+  "primary": [
+   "quads"
+  ],
+  "secondary": [],
+  "frames": [
+   "start",
+   "end"
+  ]
+ },
+ {
+  "id": "band-lying-leg-curl",
+  "name": "Curl femoral tumbado con banda",
+  "aka": [
+   "Band Lying Leg Curl",
+   "band hamstring curl",
+   "band prone leg curl"
+  ],
+  "equipment": [
+   "Banda"
+  ],
+  "primary": [
+   "hamstrings"
+  ],
+  "secondary": [],
+  "frames": [
+   "start",
+   "end"
+  ]
+ },
+ {
+  "id": "band-overhead-press",
+  "name": "Press militar con banda",
+  "aka": [
+   "Band Overhead Press"
+  ],
+  "equipment": [
+   "Banda"
+  ],
+  "primary": [
+   "shoulders",
+   "triceps"
+  ],
+  "secondary": [
+   "core",
+   "chest"
+  ],
+  "frames": [
+   "start",
+   "end"
+  ]
+ },
+ {
+  "id": "band-pallof-press",
+  "name": "Press Pallof con banda",
+  "aka": [
+   "Band Pallof Press",
+   "resistance band pallof press",
+   "band anti-rotation press"
+  ],
+  "equipment": [
+   "Banda"
+  ],
+  "primary": [
+   "obliques",
+   "core"
+  ],
+  "secondary": [
+   "shoulders"
+  ],
+  "frames": [
+   "start",
+   "end"
+  ]
+ },
+ {
+  "id": "band-pull-apart",
+  "name": "Pull-apart con banda",
+  "aka": [
+   "Band Pull-Apart",
+   "band-pull-aparts",
+   "Band Pull Aparts"
+  ],
+  "equipment": [
+   "Banda"
+  ],
+  "primary": [
+   "shoulders",
+   "traps"
+  ],
+  "secondary": [
+   "back"
+  ],
+  "frames": [
+   "start",
+   "end"
+  ]
+ },
+ {
+  "id": "band-row",
+  "name": "Remo con banda elástica",
+  "aka": [
+   "Resistance Band Row",
+   "band row"
+  ],
+  "equipment": [
+   "Banda"
+  ],
+  "primary": [
+   "back",
+   "lats"
+  ],
+  "secondary": [
+   "biceps",
+   "traps"
+  ],
+  "frames": [
+   "start",
+   "end"
+  ]
+ },
+ {
+  "id": "band-squat",
+  "name": "Sentadilla con banda",
+  "aka": [
+   "Band Squat"
+  ],
+  "equipment": [
+   "Banda"
+  ],
+  "primary": [
+   "quads",
+   "glutes"
+  ],
+  "secondary": [
+   "hamstrings",
+   "core"
+  ],
+  "frames": [
+   "start",
+   "end"
+  ]
+ },
+ {
+  "id": "band-tricep-pushdown",
+  "name": "Extensión de tríceps con banda",
+  "aka": [
+   "Band Tricep Pushdown"
+  ],
+  "equipment": [
+   "Banda"
+  ],
+  "primary": [
+   "triceps"
+  ],
+  "secondary": [],
+  "frames": [
+   "start",
+   "end"
+  ]
+ },
+ {
+  "id": "banded-glute-bridge",
+  "name": "Puente de glúteo con banda",
+  "aka": [
+   "Banded Glute Bridge"
+  ],
+  "equipment": [
+   "Minibanda"
+  ],
+  "primary": [
+   "glutes"
+  ],
+  "secondary": [
+   "hamstrings",
+   "core"
+  ],
+  "frames": [
+   "start",
+   "end"
+  ]
+ },
+ {
+  "id": "barbell-curl",
+  "name": "Curl de bíceps con barra",
+  "aka": [
+   "Barbell Curl",
+   "bb curl",
+   "standing barbell curl"
+  ],
+  "equipment": [
+   "Barra"
+  ],
+  "primary": [
+   "biceps"
+  ],
+  "secondary": [
+   "forearms"
+  ],
+  "frames": [
+   "start",
+   "end"
+  ]
+ },
+ {
+  "id": "barbell-floor-press",
+  "name": "Press en suelo con barra",
+  "aka": [
+   "Barbell Floor Press"
+  ],
+  "equipment": [
+   "Barra"
+  ],
+  "primary": [
+   "chest",
+   "triceps"
+  ],
+  "secondary": [
+   "shoulders"
+  ],
+  "frames": [
+   "start",
+   "end"
+  ]
+ },
+ {
+  "id": "barbell-glute-bridge",
+  "name": "Puente de glúteo con barra",
+  "aka": [
+   "Barbell Glute Bridge"
+  ],
+  "equipment": [
+   "Barra"
+  ],
+  "primary": [
+   "glutes"
+  ],
+  "secondary": [
+   "hamstrings",
+   "core"
+  ],
+  "frames": [
+   "start",
+   "end"
+  ]
+ },
+ {
+  "id": "barbell-lunge",
+  "name": "Zancadas con barra",
+  "aka": [
+   "Barbell Lunge"
+  ],
+  "equipment": [
+   "Barra"
+  ],
+  "primary": [
+   "quads",
+   "glutes"
+  ],
+  "secondary": [
+   "hamstrings",
+   "core"
+  ],
+  "frames": [
+   "start",
+   "end"
+  ]
+ },
+ {
+  "id": "barbell-pullover",
+  "name": "Pullover con barra",
+  "aka": [
+   "Barbell Pullover"
+  ],
+  "equipment": [
+   "Barra",
+   "Banco"
+  ],
+  "primary": [
+   "lats",
+   "chest"
+  ],
+  "secondary": [
+   "triceps"
+  ],
+  "frames": [
+   "start",
+   "end"
+  ]
+ },
+ {
+  "id": "barbell-reverse-lunge",
+  "name": "Zancadas atrás con barra",
+  "aka": [
+   "Barbell Reverse Lunge"
+  ],
+  "equipment": [
+   "Barra"
+  ],
+  "primary": [
+   "quads",
+   "glutes"
+  ],
+  "secondary": [
+   "hamstrings",
+   "core"
+  ],
+  "frames": [
+   "start",
+   "end"
+  ]
+ },
+ {
+  "id": "barbell-split-squat",
+  "name": "Sentadilla dividida con barra",
+  "aka": [
+   "Barbell Split Squat",
+   "split squat"
+  ],
+  "equipment": [
+   "Barra"
+  ],
+  "primary": [
+   "quads",
+   "glutes"
+  ],
+  "secondary": [
+   "hamstrings",
+   "core"
+  ],
+  "frames": [
+   "start",
+   "end"
+  ]
+ },
+ {
+  "id": "barbell-step-up",
+  "name": "Subida al cajón con barra",
+  "aka": [
+   "Barbell Step-Up",
+   "barbell step up onto box"
+  ],
+  "equipment": [
+   "Barra"
+  ],
+  "primary": [
+   "quads",
+   "glutes"
+  ],
+  "secondary": [
+   "hamstrings",
+   "core"
+  ],
+  "frames": [
+   "start",
+   "end"
+  ]
+ },
+ {
+  "id": "battle-rope-double-waves",
+  "name": "Ondas dobles con cuerdas de batalla",
+  "aka": [
+   "Battle Rope Double Waves",
+   "two-arm rope waves",
+   "double rope waves",
+   "battle rope alternating waves",
+   "Battle Rope Alternating Waves"
+  ],
+  "equipment": [
+   "Cuerdas"
+  ],
+  "primary": [
+   "shoulders"
+  ],
+  "secondary": [
+   "core",
+   "forearms"
+  ],
+  "frames": [
+   "start",
+   "end"
+  ]
+ },
+ {
+  "id": "bear-crawl",
+  "name": "Paso del oso",
+  "aka": [
+   "Bear Crawl"
+  ],
+  "equipment": [],
+  "primary": [
+   "core"
+  ],
+  "secondary": [
+   "obliques"
+  ],
+  "frames": [
+   "start",
+   "end"
+  ]
+ },
+ {
+  "id": "bear-plank",
+  "name": "Plancha del oso",
+  "aka": [
+   "Bear Plank",
+   "bear hover",
+   "quadruped hover"
+  ],
+  "equipment": [],
+  "primary": [
+   "core"
+  ],
+  "secondary": [
+   "shoulders",
+   "quads"
+  ],
+  "frames": [
+   "hold"
+  ]
+ },
+ {
+  "id": "belt-squat",
+  "name": "Sentadilla con cinturón",
+  "aka": [
+   "Belt Squat",
+   "machine belt squat",
+   "hip belt squat"
+  ],
+  "equipment": [
+   "Máquina"
+  ],
+  "primary": [
+   "quads",
+   "glutes"
+  ],
+  "secondary": [
+   "hamstrings",
+   "calves"
+  ],
+  "frames": [
+   "start",
+   "end"
+  ]
+ },
+ {
+  "id": "bench-dip",
+  "name": "Fondos en banco",
+  "aka": [
+   "Bench Dip",
+   "tricep dip on bench"
+  ],
+  "equipment": [
+   "Banco"
+  ],
+  "primary": [
+   "chest",
+   "triceps"
+  ],
+  "secondary": [
+   "shoulders"
+  ],
+  "frames": [
+   "start",
+   "end"
+  ]
+ },
+ {
+  "id": "bench-press",
+  "name": "Press de banca con barra",
+  "aka": [
+   "Barbell Bench Press",
+   "flat bench press",
+   "Flat Bench Press"
+  ],
+  "equipment": [
+   "Barra",
+   "Banco"
+  ],
+  "primary": [
+   "chest",
+   "triceps"
+  ],
+  "secondary": [
+   "shoulders"
+  ],
+  "frames": [
+   "start",
+   "end"
+  ]
+ },
+ {
+  "id": "bent-over-row",
+  "name": "Remo inclinado",
+  "aka": [
+   "Bent-Over Row",
+   "barbell row",
+   "bb row"
+  ],
+  "equipment": [
+   "Barra"
+  ],
+  "primary": [
+   "back",
+   "lats"
+  ],
+  "secondary": [
+   "biceps",
+   "traps"
+  ],
+  "frames": [
+   "start",
+   "end"
+  ]
+ },
+ {
+  "id": "biceps-curl",
+  "name": "Curl de bíceps",
+  "aka": [
+   "Biceps Curl",
+   "dumbbell curl",
+   "dumbbell bicep curl",
+   "Dumbbell Curl"
+  ],
+  "equipment": [
+   "Mancuerna"
+  ],
+  "primary": [
+   "biceps"
+  ],
+  "secondary": [
+   "forearms"
+  ],
+  "frames": [
+   "start",
+   "end"
+  ]
+ },
+ {
+  "id": "bicycle-crunch",
+  "name": "Crunch bicicleta",
+  "aka": [
+   "Bicycle Crunch"
+  ],
+  "equipment": [],
+  "primary": [
+   "obliques",
+   "core"
+  ],
+  "secondary": [],
+  "frames": [
+   "start",
+   "end"
+  ]
+ },
+ {
+  "id": "bird-dog",
+  "name": "Bird dog",
+  "aka": [
+   "Bird Dog"
+  ],
+  "equipment": [],
+  "primary": [
+   "core",
+   "lower_back"
+  ],
+  "secondary": [
+   "glutes",
+   "obliques"
+  ],
+  "frames": [
+   "start",
+   "end"
+  ]
+ },
+ {
+  "id": "bodyweight-good-mornings",
+  "name": "Buenos días sin peso",
+  "aka": [
+   "Bodyweight Good Mornings"
+  ],
+  "equipment": [],
+  "primary": [
+   "hamstrings",
+   "glutes"
+  ],
+  "secondary": [
+   "lower_back"
+  ],
+  "frames": [
+   "start",
+   "end"
+  ]
+ },
+ {
+  "id": "bodyweight-hip-thrust",
+  "name": "Hip thrust sin peso",
+  "aka": [
+   "Bodyweight Hip Thrust",
+   "bench-supported hip thrust",
+   "unweighted hip thrust"
+  ],
+  "equipment": [],
+  "primary": [
+   "glutes"
+  ],
+  "secondary": [
+   "hamstrings",
+   "core"
+  ],
+  "frames": [
+   "start",
+   "end"
+  ]
+ },
+ {
+  "id": "bodyweight-squat",
+  "name": "Sentadilla sin peso",
+  "aka": [
+   "Bodyweight Squat",
+   "air squat",
+   "bodyweight-squats",
+   "Bodyweight Squats"
+  ],
+  "equipment": [],
+  "primary": [
+   "quads",
+   "glutes"
+  ],
+  "secondary": [
+   "hamstrings",
+   "core"
+  ],
+  "frames": [
+   "start",
+   "end"
+  ]
+ },
+ {
+  "id": "box-jump",
+  "name": "Salto al cajón",
+  "aka": [
+   "Box Jump"
+  ],
+  "equipment": [
+   "Cajón"
+  ],
+  "primary": [
+   "quads",
+   "glutes"
+  ],
+  "secondary": [
+   "calves"
+  ],
+  "frames": [
+   "start",
+   "end"
+  ]
+ },
+ {
+  "id": "box-squat",
+  "name": "Sentadilla al cajón",
+  "aka": [
+   "Box Squat",
+   "squat to bench",
+   "chair squat"
+  ],
+  "equipment": [
+   "Banco"
+  ],
+  "primary": [
+   "quads",
+   "glutes"
+  ],
+  "secondary": [
+   "hamstrings",
+   "core"
+  ],
+  "frames": [
+   "start",
+   "end"
+  ]
+ },
+ {
+  "id": "broad-jump",
+  "name": "Salto horizontal",
+  "aka": [
+   "Broad Jump",
+   "standing long jump"
+  ],
+  "equipment": [],
+  "primary": [
+   "quads",
+   "glutes"
+  ],
+  "secondary": [
+   "calves"
+  ],
+  "frames": [
+   "start",
+   "end"
+  ]
+ },
+ {
+  "id": "bulgarian-split-squat",
+  "name": "Sentadilla búlgara",
+  "aka": [
+   "Bulgarian Split Squat",
+   "rear-foot-elevated split squat"
+  ],
+  "equipment": [
+   "Mancuerna",
+   "Banco"
+  ],
+  "primary": [
+   "quads",
+   "glutes"
+  ],
+  "secondary": [
+   "hamstrings",
+   "core"
+  ],
+  "frames": [
+   "start",
+   "end"
+  ]
+ },
+ {
+  "id": "burpees",
+  "name": "Burpee",
+  "aka": [
+   "Burpee"
+  ],
+  "equipment": [],
+  "primary": [
+   "quads",
+   "glutes",
+   "chest"
+  ],
+  "secondary": [
+   "core",
+   "triceps"
+  ],
+  "frames": [
+   "start",
+   "mid",
+   "end"
+  ]
+ },
+ {
+  "id": "butt-kicks",
+  "name": "Talones al glúteo",
+  "aka": [
+   "Butt Kicks"
+  ],
+  "equipment": [],
+  "primary": [
+   "quads",
+   "hamstrings"
+  ],
+  "secondary": [],
+  "frames": [
+   "start",
+   "end"
+  ]
+ },
+ {
+  "id": "butterfly-stretch",
+  "name": "Estiramiento de mariposa",
+  "aka": [
+   "Butterfly Stretch"
+  ],
+  "equipment": [],
+  "primary": [
+   "glutes"
+  ],
+  "secondary": [],
+  "frames": [
+   "hold"
+  ]
+ },
+ {
+  "id": "cable-crossover",
+  "name": "Cruces en polea",
+  "aka": [
+   "Cable Crossover",
+   "cable fly",
+   "Cable Fly"
+  ],
+  "equipment": [
+   "Polea"
+  ],
+  "primary": [
+   "chest"
+  ],
+  "secondary": [
+   "shoulders"
+  ],
+  "frames": [
+   "start",
+   "end"
+  ]
+ },
+ {
+  "id": "cable-crunch",
+  "name": "Crunch en polea",
+  "aka": [
+   "Cable Crunch"
+  ],
+  "equipment": [
+   "Polea"
+  ],
+  "primary": [
+   "core"
+  ],
+  "secondary": [
+   "obliques"
+  ],
+  "frames": [
+   "start",
+   "end"
+  ]
+ },
+ {
+  "id": "cable-curl",
+  "name": "Curl de bíceps en polea",
+  "aka": [
+   "Cable Curl"
+  ],
+  "equipment": [
+   "Polea"
+  ],
+  "primary": [
+   "biceps"
+  ],
+  "secondary": [
+   "forearms"
+  ],
+  "frames": [
+   "start",
+   "end"
+  ]
+ },
+ {
+  "id": "cable-external-rotation",
+  "name": "Rotación externa en polea",
+  "aka": [
+   "Cable External Rotation",
+   "cable shoulder external rotation",
+   "rotator cuff cable external rotation"
+  ],
+  "equipment": [
+   "Polea"
+  ],
+  "primary": [
+   "shoulders"
+  ],
+  "secondary": [],
+  "frames": [
+   "start",
+   "end"
+  ]
+ },
+ {
+  "id": "cable-fly-high-to-low",
+  "name": "Aperturas en polea alta",
+  "aka": [
+   "Cable Fly High To Low"
+  ],
+  "equipment": [
+   "Polea"
+  ],
+  "primary": [
+   "chest"
+  ],
+  "secondary": [
+   "shoulders"
+  ],
+  "frames": [
+   "start",
+   "end"
+  ]
+ },
+ {
+  "id": "cable-fly-low-to-high",
+  "name": "Aperturas en polea baja",
+  "aka": [
+   "Cable Fly Low To High"
+  ],
+  "equipment": [
+   "Polea"
+  ],
+  "primary": [
+   "chest"
+  ],
+  "secondary": [
+   "shoulders"
+  ],
+  "frames": [
+   "start",
+   "end"
+  ]
+ },
+ {
+  "id": "cable-front-raise",
+  "name": "Elevaciones frontales en polea",
+  "aka": [
+   "Cable Front Raise"
+  ],
+  "equipment": [
+   "Polea"
+  ],
+  "primary": [
+   "shoulders"
+  ],
+  "secondary": [],
+  "frames": [
+   "start",
+   "end"
+  ]
+ },
+ {
+  "id": "cable-internal-rotation",
+  "name": "Rotación interna en polea",
+  "aka": [
+   "Cable Internal Rotation",
+   "cable shoulder internal rotation",
+   "rotator cuff cable internal rotation"
+  ],
+  "equipment": [
+   "Polea"
+  ],
+  "primary": [
+   "shoulders"
+  ],
+  "secondary": [
+   "chest"
+  ],
+  "frames": [
+   "start",
+   "end"
+  ]
+ },
+ {
+  "id": "cable-kickback",
+  "name": "Patada de glúteo en polea",
+  "aka": [
+   "Cable Glute Kickback"
+  ],
+  "equipment": [
+   "Polea"
+  ],
+  "primary": [
+   "glutes"
+  ],
+  "secondary": [
+   "hamstrings",
+   "core"
+  ],
+  "frames": [
+   "start",
+   "end"
+  ]
+ },
+ {
+  "id": "cable-lateral-raise",
+  "name": "Elevaciones laterales en polea",
+  "aka": [
+   "Cable Lateral Raise"
+  ],
+  "equipment": [
+   "Polea"
+  ],
+  "primary": [
+   "shoulders"
+  ],
+  "secondary": [],
+  "frames": [
+   "start",
+   "end"
+  ]
+ },
+ {
+  "id": "cable-overhead-triceps-extension",
+  "name": "Extensión de tríceps sobre la cabeza en polea",
+  "aka": [
+   "Cable Overhead Triceps Extension"
+  ],
+  "equipment": [
+   "Polea"
+  ],
+  "primary": [
+   "triceps"
+  ],
+  "secondary": [],
+  "frames": [
+   "start",
+   "end"
+  ]
+ },
+ {
+  "id": "cable-pull-through",
+  "name": "Pull-through en polea",
+  "aka": [
+   "Cable Pull-Through"
+  ],
+  "equipment": [
+   "Polea"
+  ],
+  "primary": [
+   "glutes",
+   "hamstrings"
+  ],
+  "secondary": [
+   "lower_back",
+   "core"
+  ],
+  "frames": [
+   "start",
+   "end"
+  ]
+ },
+ {
+  "id": "cable-shrug",
+  "name": "Encogimientos de trapecio en polea",
+  "aka": [
+   "Cable Shrug"
+  ],
+  "equipment": [
+   "Polea"
+  ],
+  "primary": [
+   "traps"
+  ],
+  "secondary": [],
+  "frames": [
+   "start",
+   "end"
+  ]
+ },
+ {
+  "id": "cable-triceps-kickback",
+  "name": "Patada de tríceps en polea",
+  "aka": [
+   "Cable Triceps Kickback"
+  ],
+  "equipment": [
+   "Polea"
+  ],
+  "primary": [
+   "triceps"
+  ],
+  "secondary": [],
+  "frames": [
+   "start",
+   "end"
+  ]
+ },
+ {
+  "id": "cable-upright-row",
+  "name": "Remo al mentón en polea",
+  "aka": [
+   "Cable Upright Row"
+  ],
+  "equipment": [
+   "Polea"
+  ],
+  "primary": [
+   "shoulders",
+   "traps"
+  ],
+  "secondary": [
+   "biceps"
+  ],
+  "frames": [
+   "start",
+   "end"
+  ]
+ },
+ {
+  "id": "cable-woodchopper",
+  "name": "Leñador en polea",
+  "aka": [
+   "Cable Woodchopper",
+   "woodchop"
+  ],
+  "equipment": [
+   "Polea"
+  ],
+  "primary": [
+   "obliques",
+   "core"
+  ],
+  "secondary": [
+   "shoulders"
+  ],
+  "frames": [
+   "start",
+   "end"
+  ]
+ },
+ {
+  "id": "cable-y-raise",
+  "name": "Elevaciones en Y en polea",
+  "aka": [
+   "Cable Y-Raise",
+   "cable Y raise",
+   "low pulley Y raise"
+  ],
+  "equipment": [
+   "Polea"
+  ],
+  "primary": [
+   "shoulders",
+   "traps"
+  ],
+  "secondary": [
+   "back"
+  ],
+  "frames": [
+   "start",
+   "end"
+  ]
+ },
+ {
+  "id": "calf-raises",
+  "name": "Elevación de gemelos",
+  "aka": [
+   "Calf Raises",
+   "standing calf raise"
+  ],
+  "equipment": [
+   "Step"
+  ],
+  "primary": [
+   "calves"
+  ],
+  "secondary": [
+   "tibialis"
+  ],
+  "frames": [
+   "start",
+   "end"
+  ]
+ },
+ {
+  "id": "captains-chair-knee-raise",
+  "name": "Elevación de rodillas en silla romana",
+  "aka": [
+   "Captain's Chair Knee Raise",
+   "vertical knee raise",
+   "captains chair",
+   "roman chair knee raise",
+   "VKR"
+  ],
+  "equipment": [
+   "Silla de abdominales"
+  ],
+  "primary": [
+   "core"
+  ],
+  "secondary": [
+   "obliques"
+  ],
+  "frames": [
+   "start",
+   "end"
+  ]
+ },
+ {
+  "id": "cat-cow",
+  "name": "Gato-vaca",
+  "aka": [
+   "Cat-Cow"
+  ],
+  "equipment": [],
+  "primary": [
+   "back"
+  ],
+  "secondary": [
+   "core"
+  ],
+  "frames": [
+   "start",
+   "end"
+  ]
+ },
+ {
+  "id": "chest-press-machine",
+  "name": "Press de pecho en máquina",
+  "aka": [
+   "Machine Chest Press",
+   "chest press"
+  ],
+  "equipment": [
+   "Máquina"
+  ],
+  "primary": [
+   "chest",
+   "triceps"
+  ],
+  "secondary": [
+   "shoulders"
+  ],
+  "frames": [
+   "start",
+   "end"
+  ]
+ },
+ {
+  "id": "chest-supported-dumbbell-row",
+  "name": "Remo pecho apoyado con mancuernas",
+  "aka": [
+   "Chest-Supported Dumbbell Row"
+  ],
+  "equipment": [
+   "Mancuerna",
+   "Banco inclinado"
+  ],
+  "primary": [
+   "back",
+   "lats"
+  ],
+  "secondary": [
+   "biceps",
+   "traps"
+  ],
+  "frames": [
+   "start",
+   "end"
+  ]
+ },
+ {
+  "id": "chest-supported-t-bar-row",
+  "name": "Remo en barra T con pecho apoyado",
+  "aka": [
+   "Chest-Supported T-Bar Row",
+   "lever T-bar row",
+   "chest-supported lever row"
+  ],
+  "equipment": [
+   "Máquina"
+  ],
+  "primary": [
+   "back",
+   "lats"
+  ],
+  "secondary": [
+   "biceps",
+   "shoulders",
+   "traps"
+  ],
+  "frames": [
+   "start",
+   "end"
+  ]
+ },
+ {
+  "id": "childs-pose",
+  "name": "Postura del niño",
+  "aka": [
+   "Child's Pose"
+  ],
+  "equipment": [],
+  "primary": [
+   "lats"
+  ],
+  "secondary": [],
+  "frames": [
+   "hold"
+  ]
+ },
+ {
+  "id": "chin-up",
+  "name": "Dominadas supinas",
+  "aka": [
+   "Chin-Up",
+   "chinup"
+  ],
+  "equipment": [
+   "Barra de dominadas"
+  ],
+  "primary": [
+   "lats",
+   "back"
+  ],
+  "secondary": [
+   "biceps",
+   "core"
+  ],
+  "frames": [
+   "start",
+   "end"
+  ]
+ },
+ {
+  "id": "clamshells",
+  "name": "Almejas",
+  "aka": [
+   "Clamshells",
+   "clamshell",
+   "clam",
+   "Clamshell"
+  ],
+  "equipment": [],
+  "primary": [
+   "glutes"
+  ],
+  "secondary": [
+   "core"
+  ],
+  "frames": [
+   "start",
+   "end"
+  ]
+ },
+ {
+  "id": "clap-push-up",
+  "name": "Flexiones con palmada",
+  "aka": [
+   "Clap Push-Up",
+   "plyometric push-up"
+  ],
+  "equipment": [],
+  "primary": [
+   "chest",
+   "triceps"
+  ],
+  "secondary": [
+   "shoulders",
+   "core"
+  ],
+  "frames": [
+   "start",
+   "end"
+  ]
+ },
+ {
+  "id": "close-grip-bench-press",
+  "name": "Press de banca con agarre cerrado",
+  "aka": [
+   "Close-Grip Bench Press"
+  ],
+  "equipment": [
+   "Barra",
+   "Banco"
+  ],
+  "primary": [
+   "chest",
+   "triceps"
+  ],
+  "secondary": [
+   "shoulders"
+  ],
+  "frames": [
+   "start",
+   "end"
+  ]
+ },
+ {
+  "id": "close-grip-lat-pulldown",
+  "name": "Jalón al pecho con agarre cerrado",
+  "aka": [
+   "Close-Grip Lat Pulldown",
+   "v-bar pulldown"
+  ],
+  "equipment": [
+   "Polea"
+  ],
+  "primary": [
+   "lats",
+   "back"
+  ],
+  "secondary": [
+   "biceps",
+   "core"
+  ],
+  "frames": [
+   "start",
+   "end"
+  ]
+ },
+ {
+  "id": "cobra-stretch",
+  "name": "Estiramiento de la cobra",
+  "aka": [
+   "Cobra Stretch"
+  ],
+  "equipment": [],
+  "primary": [
+   "core"
+  ],
+  "secondary": [],
+  "frames": [
+   "hold"
+  ]
+ },
+ {
+  "id": "concentration-curl",
+  "name": "Curl concentrado",
+  "aka": [
+   "Concentration Curl"
+  ],
+  "equipment": [
+   "Mancuerna",
+   "Banco"
+  ],
+  "primary": [
+   "biceps"
+  ],
+  "secondary": [
+   "forearms"
+  ],
+  "frames": [
+   "start",
+   "end"
+  ]
+ },
+ {
+  "id": "copenhagen-plank",
+  "name": "Plancha de Copenhague",
+  "aka": [
+   "Copenhagen Plank"
+  ],
+  "equipment": [
+   "Banco"
+  ],
+  "primary": [
+   "core"
+  ],
+  "secondary": [
+   "obliques"
+  ],
+  "frames": [
+   "hold"
+  ]
+ },
+ {
+  "id": "cossack-squat",
+  "name": "Sentadilla cosaca",
+  "aka": [
+   "Cossack Squat"
+  ],
+  "equipment": [],
+  "primary": [
+   "quads",
+   "glutes"
+  ],
+  "secondary": [
+   "hamstrings",
+   "core"
+  ],
+  "frames": [
+   "start",
+   "end"
+  ]
+ },
+ {
+  "id": "crab-walk",
+  "name": "Paso del cangrejo",
+  "aka": [
+   "Crab Walk"
+  ],
+  "equipment": [],
+  "primary": [
+   "core"
+  ],
+  "secondary": [
+   "obliques"
+  ],
+  "frames": [
+   "start",
+   "end"
+  ]
+ },
+ {
+  "id": "cross-body-hammer-curl",
+  "name": "Curl martillo cruzado",
+  "aka": [
+   "Cross-Body Hammer Curl"
+  ],
+  "equipment": [
+   "Mancuerna"
+  ],
+  "primary": [
+   "biceps"
+  ],
+  "secondary": [
+   "forearms"
+  ],
+  "frames": [
+   "start",
+   "end"
+  ]
+ },
+ {
+  "id": "cross-body-shoulder-stretch",
+  "name": "Estiramiento de hombro cruzado",
+  "aka": [
+   "Cross-Body Shoulder Stretch"
+  ],
+  "equipment": [],
+  "primary": [
+   "shoulders"
+  ],
+  "secondary": [],
+  "frames": [
+   "hold"
+  ]
+ },
+ {
+  "id": "crunches",
+  "name": "Crunch abdominal",
+  "aka": [
+   "Crunch"
+  ],
+  "equipment": [],
+  "primary": [
+   "core"
+  ],
+  "secondary": [
+   "obliques"
+  ],
+  "frames": [
+   "start",
+   "end"
+  ]
+ },
+ {
+  "id": "curtsy-lunge",
+  "name": "Zancadas cruzadas",
+  "aka": [
+   "Curtsy Lunge"
+  ],
+  "equipment": [],
+  "primary": [
+   "quads",
+   "glutes"
+  ],
+  "secondary": [
+   "hamstrings",
+   "core"
+  ],
+  "frames": [
+   "start",
+   "end"
+  ]
+ },
+ {
+  "id": "dead-bug",
+  "name": "Dead bug",
+  "aka": [
+   "Dead Bug"
+  ],
+  "equipment": [],
+  "primary": [
+   "core"
+  ],
+  "secondary": [
+   "obliques"
+  ],
+  "frames": [
+   "start",
+   "end"
+  ]
+ },
+ {
+  "id": "dead-hang",
+  "name": "Colgado pasivo en barra",
+  "aka": [
+   "Dead Hang"
+  ],
+  "equipment": [
+   "Barra de dominadas"
+  ],
+  "primary": [
+   "lats"
+  ],
+  "secondary": [
+   "shoulders",
+   "core",
+   "forearms"
+  ],
+  "frames": [
+   "hold"
+  ]
+ },
+ {
+  "id": "deadlift",
+  "name": "Peso muerto",
+  "aka": [
+   "Deadlift",
+   "conventional deadlift"
+  ],
+  "equipment": [
+   "Barra"
+  ],
+  "primary": [
+   "glutes",
+   "hamstrings"
+  ],
+  "secondary": [
+   "lower_back",
+   "core"
+  ],
+  "frames": [
+   "start",
+   "end"
+  ]
+ },
+ {
+  "id": "decline-bench-press",
+  "name": "Press de banca declinado",
+  "aka": [
+   "Decline Bench Press"
+  ],
+  "equipment": [
+   "Barra",
+   "Banco declinado"
+  ],
+  "primary": [
+   "chest",
+   "triceps"
+  ],
+  "secondary": [
+   "shoulders"
+  ],
+  "frames": [
+   "start",
+   "end"
+  ]
+ },
+ {
+  "id": "decline-crunch",
+  "name": "Crunch declinado",
+  "aka": [
+   "Decline Crunch"
+  ],
+  "equipment": [
+   "Banco declinado"
+  ],
+  "primary": [
+   "core"
+  ],
+  "secondary": [
+   "obliques"
+  ],
+  "frames": [
+   "start",
+   "end"
+  ]
+ },
+ {
+  "id": "decline-push-up",
+  "name": "Flexiones declinadas",
+  "aka": [
+   "Decline Push-Up",
+   "feet-elevated push-up"
+  ],
+  "equipment": [
+   "Banco"
+  ],
+  "primary": [
+   "chest",
+   "triceps"
+  ],
+  "secondary": [
+   "shoulders"
+  ],
+  "frames": [
+   "start",
+   "end"
+  ]
+ },
+ {
+  "id": "decline-sit-up",
+  "name": "Abdominales en banco declinado",
+  "aka": [
+   "Decline Sit Up"
+  ],
+  "equipment": [
+   "Banco declinado"
+  ],
+  "primary": [
+   "core"
+  ],
+  "secondary": [
+   "obliques"
+  ],
+  "frames": [
+   "start",
+   "end"
+  ]
+ },
+ {
+  "id": "deficit-push-up",
+  "name": "Flexiones en déficit",
+  "aka": [
+   "Deficit Push Up"
+  ],
+  "equipment": [],
+  "primary": [
+   "chest",
+   "triceps"
+  ],
+  "secondary": [
+   "shoulders"
+  ],
+  "frames": [
+   "start",
+   "end"
+  ]
+ },
+ {
+  "id": "diamond-push-up",
+  "name": "Flexiones diamante",
+  "aka": [
+   "Diamond Push-Up",
+   "close-grip push-up"
+  ],
+  "equipment": [],
+  "primary": [
+   "chest",
+   "triceps"
+  ],
+  "secondary": [
+   "shoulders"
+  ],
+  "frames": [
+   "start",
+   "end"
+  ]
+ },
+ {
+  "id": "dips",
+  "name": "Fondos en paralelas",
+  "aka": [
+   "Dips",
+   "triceps dips"
+  ],
+  "equipment": [
+   "Paralelas"
+  ],
+  "primary": [
+   "chest",
+   "triceps"
+  ],
+  "secondary": [
+   "shoulders"
+  ],
+  "frames": [
+   "start",
+   "end"
+  ]
+ },
+ {
+  "id": "donkey-kicks",
+  "name": "Patada de glúteo en cuadrupedia",
+  "aka": [
+   "Donkey Kicks",
+   "donkey kick",
+   "quadruped hip extension",
+   "Donkey Kick"
+  ],
+  "equipment": [],
+  "primary": [
+   "glutes"
+  ],
+  "secondary": [
+   "hamstrings",
+   "core"
+  ],
+  "frames": [
+   "start",
+   "end"
+  ]
+ },
+ {
+  "id": "doorway-chest-stretch",
+  "name": "Estiramiento de pecho en marco de puerta",
+  "aka": [
+   "Chest Stretch on Post"
+  ],
+  "equipment": [
+   "Soporte"
+  ],
+  "primary": [
+   "chest"
+  ],
+  "secondary": [],
+  "frames": [
+   "hold"
+  ]
+ },
+ {
+  "id": "doorway-row",
+  "name": "Remo en marco de puerta",
+  "aka": [
+   "Doorway Row",
+   "door frame row",
+   "doorframe row"
+  ],
+  "equipment": [
+   "Marco de puerta"
+  ],
+  "primary": [
+   "back",
+   "lats"
+  ],
+  "secondary": [
+   "biceps",
+   "traps"
+  ],
+  "frames": [
+   "start",
+   "end"
+  ]
+ },
+ {
+  "id": "downward-dog",
+  "name": "Perro boca abajo",
+  "aka": [
+   "Downward Dog"
+  ],
+  "equipment": [],
+  "primary": [
+   "hamstrings"
+  ],
+  "secondary": [
+   "calves",
+   "shoulders"
+  ],
+  "frames": [
+   "hold"
+  ]
+ },
+ {
+  "id": "dragon-flag",
+  "name": "Dragon flag",
+  "aka": [
+   "Dragon Flag"
+  ],
+  "equipment": [
+   "Banco"
+  ],
+  "primary": [
+   "core"
+  ],
+  "secondary": [
+   "obliques"
+  ],
+  "frames": [
+   "start",
+   "end"
+  ]
+ },
+ {
+  "id": "dumbbell-calf-raise",
+  "name": "Elevación de gemelos con mancuerna",
+  "aka": [
+   "Dumbbell Calf Raise"
+  ],
+  "equipment": [
+   "Mancuerna",
+   "Step",
+   "Soporte"
+  ],
+  "primary": [
+   "calves"
+  ],
+  "secondary": [
+   "tibialis"
+  ],
+  "frames": [
+   "start",
+   "end"
+  ]
+ },
+ {
+  "id": "dumbbell-chest-press",
+  "name": "Press de pecho con mancuernas",
+  "aka": [
+   "Dumbbell Chest Press",
+   "db press",
+   "dumbbell bench press",
+   "Dumbbell Bench Press"
+  ],
+  "equipment": [
+   "Mancuerna",
+   "Banco"
+  ],
+  "primary": [
+   "chest",
+   "triceps"
+  ],
+  "secondary": [
+   "shoulders"
+  ],
+  "frames": [
+   "start",
+   "end"
+  ]
+ },
+ {
+  "id": "dumbbell-deadlift",
+  "name": "Peso muerto con mancuernas",
+  "aka": [
+   "Dumbbell Deadlift"
+  ],
+  "equipment": [
+   "Mancuerna"
+  ],
+  "primary": [
+   "glutes",
+   "hamstrings"
+  ],
+  "secondary": [
+   "lower_back",
+   "core"
+  ],
+  "frames": [
+   "start",
+   "end"
+  ]
+ },
+ {
+  "id": "dumbbell-decline-press",
+  "name": "Press declinado con mancuernas",
+  "aka": [
+   "Dumbbell Decline Press"
+  ],
+  "equipment": [
+   "Mancuerna",
+   "Banco declinado"
+  ],
+  "primary": [
+   "chest",
+   "triceps"
+  ],
+  "secondary": [
+   "shoulders"
+  ],
+  "frames": [
+   "start",
+   "end"
+  ]
+ },
+ {
+  "id": "dumbbell-floor-press",
+  "name": "Press en suelo con mancuernas",
+  "aka": [
+   "Dumbbell Floor Press"
+  ],
+  "equipment": [
+   "Mancuerna"
+  ],
+  "primary": [
+   "chest",
+   "triceps"
+  ],
+  "secondary": [
+   "shoulders"
+  ],
+  "frames": [
+   "start",
+   "end"
+  ]
+ },
+ {
+  "id": "dumbbell-fly",
+  "name": "Aperturas con mancuernas",
+  "aka": [
+   "Dumbbell Fly",
+   "dumbbell chest fly",
+   "dumbbell flyes"
+  ],
+  "equipment": [
+   "Mancuerna",
+   "Banco"
+  ],
+  "primary": [
+   "chest"
+  ],
+  "secondary": [
+   "shoulders"
+  ],
+  "frames": [
+   "start",
+   "end"
+  ]
+ },
+ {
+  "id": "dumbbell-front-rack-carry",
+  "name": "Paseo con mancuernas en rack frontal",
+  "aka": [
+   "Dumbbell Front Rack Carry",
+   "double dumbbell rack carry",
+   "Kettlebell Front Rack Carry"
+  ],
+  "equipment": [
+   "Mancuerna"
+  ],
+  "primary": [
+   "core"
+  ],
+  "secondary": [
+   "forearms",
+   "shoulders",
+   "traps"
+  ],
+  "frames": [
+   "start",
+   "end"
+  ]
+ },
+ {
+  "id": "dumbbell-hip-thrust",
+  "name": "Hip thrust con mancuerna",
+  "aka": [
+   "Dumbbell Hip Thrust"
+  ],
+  "equipment": [
+   "Mancuerna",
+   "Banco"
+  ],
+  "primary": [
+   "glutes"
+  ],
+  "secondary": [
+   "hamstrings",
+   "core"
+  ],
+  "frames": [
+   "start",
+   "end"
+  ]
+ },
+ {
+  "id": "dumbbell-kickback",
+  "name": "Patada de tríceps con mancuerna",
+  "aka": [
+   "Triceps Kickback",
+   "dumbbell kickback"
+  ],
+  "equipment": [
+   "Mancuerna",
+   "Banco"
+  ],
+  "primary": [
+   "triceps"
+  ],
+  "secondary": [],
+  "frames": [
+   "start",
+   "end"
+  ]
+ },
+ {
+  "id": "dumbbell-lunge",
+  "name": "Zancadas con mancuernas",
+  "aka": [
+   "Dumbbell Lunge",
+   "weighted lunge",
+   "walking lunge",
+   "Walking Lunge"
+  ],
+  "equipment": [
+   "Mancuerna"
+  ],
+  "primary": [
+   "quads",
+   "glutes"
+  ],
+  "secondary": [
+   "hamstrings",
+   "core"
+  ],
+  "frames": [
+   "start",
+   "end"
+  ]
+ },
+ {
+  "id": "dumbbell-preacher-curl",
+  "name": "Curl predicador con mancuerna",
+  "aka": [
+   "Dumbbell Preacher Curl"
+  ],
+  "equipment": [
+   "Mancuerna",
+   "Banco predicador"
+  ],
+  "primary": [
+   "biceps"
+  ],
+  "secondary": [
+   "forearms"
+  ],
+  "frames": [
+   "start",
+   "end"
+  ]
+ },
+ {
+  "id": "dumbbell-pullover",
+  "name": "Pullover con mancuerna",
+  "aka": [
+   "Dumbbell Pullover"
+  ],
+  "equipment": [
+   "Mancuerna",
+   "Banco"
+  ],
+  "primary": [
+   "lats",
+   "chest"
+  ],
+  "secondary": [
+   "triceps"
+  ],
+  "frames": [
+   "start",
+   "end"
+  ]
+ },
+ {
+  "id": "dumbbell-push-press",
+  "name": "Push press con mancuernas",
+  "aka": [
+   "Dumbbell Push Press",
+   "DB push press"
+  ],
+  "equipment": [
+   "Mancuerna"
+  ],
+  "primary": [
+   "shoulders",
+   "triceps"
+  ],
+  "secondary": [
+   "quads",
+   "glutes",
+   "core"
+  ],
+  "frames": [
+   "start",
+   "end"
+  ]
+ },
+ {
+  "id": "dumbbell-reverse-lunge",
+  "name": "Zancadas atrás con mancuernas",
+  "aka": [
+   "Dumbbell Reverse Lunge"
+  ],
+  "equipment": [
+   "Mancuerna"
+  ],
+  "primary": [
+   "quads",
+   "glutes"
+  ],
+  "secondary": [
+   "hamstrings",
+   "core"
+  ],
+  "frames": [
+   "start",
+   "end"
+  ]
+ },
+ {
+  "id": "dumbbell-reverse-wrist-curl",
+  "name": "Curl de muñeca inverso con mancuernas",
+  "aka": [
+   "Dumbbell Reverse Wrist Curl",
+   "DB wrist extension"
+  ],
+  "equipment": [
+   "Mancuerna"
+  ],
+  "primary": [
+   "forearms"
+  ],
+  "secondary": [],
+  "frames": [
+   "start",
+   "end"
+  ]
+ },
+ {
+  "id": "dumbbell-romanian-deadlift",
+  "name": "Peso muerto rumano con mancuernas",
+  "aka": [
+   "Dumbbell Romanian Deadlift",
+   "db rdl"
+  ],
+  "equipment": [
+   "Mancuerna"
+  ],
+  "primary": [
+   "glutes",
+   "hamstrings"
+  ],
+  "secondary": [
+   "lower_back",
+   "core"
+  ],
+  "frames": [
+   "start",
+   "end"
+  ]
+ },
+ {
+  "id": "dumbbell-row",
+  "name": "Remo con mancuerna",
+  "aka": [
+   "Dumbbell Row",
+   "single-arm row",
+   "one-arm row"
+  ],
+  "equipment": [
+   "Mancuerna",
+   "Banco"
+  ],
+  "primary": [
+   "back",
+   "lats"
+  ],
+  "secondary": [
+   "biceps",
+   "traps"
+  ],
+  "frames": [
+   "start",
+   "end"
+  ]
+ },
+ {
+  "id": "dumbbell-scaption",
+  "name": "Elevaciones en plano escapular con mancuernas",
+  "aka": [
+   "Dumbbell Scaption",
+   "scaption raise",
+   "DB scaption"
+  ],
+  "equipment": [
+   "Mancuerna"
+  ],
+  "primary": [
+   "shoulders"
+  ],
+  "secondary": [],
+  "frames": [
+   "start",
+   "end"
+  ]
+ },
+ {
+  "id": "dumbbell-shoulder-press",
+  "name": "Press de hombro con mancuernas",
+  "aka": [
+   "Dumbbell Shoulder Press",
+   "seated dumbbell press",
+   "db shoulder press"
+  ],
+  "equipment": [
+   "Mancuerna",
+   "Banco"
+  ],
+  "primary": [
+   "shoulders",
+   "triceps"
+  ],
+  "secondary": [
+   "core",
+   "chest"
+  ],
+  "frames": [
+   "start",
+   "end"
+  ]
+ },
+ {
+  "id": "dumbbell-shrug",
+  "name": "Encogimientos de trapecio con mancuernas",
+  "aka": [
+   "Dumbbell Shrug"
+  ],
+  "equipment": [
+   "Mancuerna"
+  ],
+  "primary": [
+   "traps"
+  ],
+  "secondary": [],
+  "frames": [
+   "start",
+   "end"
+  ]
+ },
+ {
+  "id": "dumbbell-side-bend",
+  "name": "Inclinación lateral con mancuernas",
+  "aka": [
+   "Dumbbell Side Bend"
+  ],
+  "equipment": [
+   "Mancuerna"
+  ],
+  "primary": [
+   "obliques",
+   "core"
+  ],
+  "secondary": [
+   "shoulders"
+  ],
+  "frames": [
+   "hold"
+  ]
+ },
+ {
+  "id": "dumbbell-skull-crusher",
+  "name": "Press francés con mancuernas",
+  "aka": [
+   "Dumbbell Skull Crusher"
+  ],
+  "equipment": [
+   "Mancuerna"
+  ],
+  "primary": [
+   "triceps"
+  ],
+  "secondary": [],
+  "frames": [
+   "start",
+   "end"
+  ]
+ },
+ {
+  "id": "dumbbell-squat",
+  "name": "Sentadilla con mancuernas",
+  "aka": [
+   "Dumbbell Squat"
+  ],
+  "equipment": [
+   "Mancuerna"
+  ],
+  "primary": [
+   "quads",
+   "glutes"
+  ],
+  "secondary": [
+   "hamstrings",
+   "core"
+  ],
+  "frames": [
+   "start",
+   "end"
+  ]
+ },
+ {
+  "id": "dumbbell-squeeze-press",
+  "name": "Press con mancuernas juntas",
+  "aka": [
+   "Dumbbell Squeeze Press",
+   "hex press",
+   "crush press"
+  ],
+  "equipment": [
+   "Mancuerna"
+  ],
+  "primary": [
+   "chest"
+  ],
+  "secondary": [
+   "triceps",
+   "shoulders"
+  ],
+  "frames": [
+   "start",
+   "end"
+  ]
+ },
+ {
+  "id": "dumbbell-step-up",
+  "name": "Subida al cajón con mancuernas",
+  "aka": [
+   "Dumbbell Step Up"
+  ],
+  "equipment": [
+   "Mancuerna",
+   "Step"
+  ],
+  "primary": [
+   "quads",
+   "glutes"
+  ],
+  "secondary": [
+   "hamstrings",
+   "core"
+  ],
+  "frames": [
+   "start",
+   "end"
+  ]
+ },
+ {
+  "id": "dumbbell-thruster",
+  "name": "Thruster con mancuernas",
+  "aka": [
+   "Dumbbell Thruster",
+   "DB squat to press"
+  ],
+  "equipment": [
+   "Mancuerna"
+  ],
+  "primary": [
+   "quads",
+   "glutes",
+   "shoulders"
+  ],
+  "secondary": [
+   "triceps",
+   "core"
+  ],
+  "frames": [
+   "start",
+   "end"
+  ]
+ },
+ {
+  "id": "dumbbell-upright-row",
+  "name": "Remo al mentón con mancuernas",
+  "aka": [
+   "Dumbbell Upright Row"
+  ],
+  "equipment": [
+   "Mancuerna"
+  ],
+  "primary": [
+   "shoulders",
+   "traps"
+  ],
+  "secondary": [
+   "biceps"
+  ],
+  "frames": [
+   "start",
+   "end"
+  ]
+ },
+ {
+  "id": "dumbbell-wrist-curl",
+  "name": "Curl de muñeca con mancuernas",
+  "aka": [
+   "Dumbbell Wrist Curl",
+   "seated DB wrist curl"
+  ],
+  "equipment": [
+   "Mancuerna"
+  ],
+  "primary": [
+   "forearms"
+  ],
+  "secondary": [],
+  "frames": [
+   "start",
+   "end"
+  ]
+ },
+ {
+  "id": "elliptical",
+  "name": "Elíptica",
+  "aka": [
+   "Elliptical",
+   "elliptical trainer",
+   "cross trainer",
+   "elliptical machine"
+  ],
+  "equipment": [
+   "Máquina de cardio"
+  ],
+  "primary": [
+   "quads",
+   "glutes"
+  ],
+  "secondary": [
+   "hamstrings",
+   "calves",
+   "shoulders",
+   "back"
+  ],
+  "frames": [
+   "start",
+   "end"
+  ]
+ },
+ {
+  "id": "ez-bar-curl",
+  "name": "Curl con barra Z",
+  "aka": [
+   "EZ-Bar Curl"
+  ],
+  "equipment": [
+   "Barra Z"
+  ],
+  "primary": [
+   "biceps"
+  ],
+  "secondary": [
+   "forearms"
+  ],
+  "frames": [
+   "start",
+   "end"
+  ]
+ },
+ {
+  "id": "face-pulls",
+  "name": "Face pull",
+  "aka": [
+   "Face Pull"
+  ],
+  "equipment": [
+   "Polea"
+  ],
+  "primary": [
+   "shoulders",
+   "traps"
+  ],
+  "secondary": [
+   "back"
+  ],
+  "frames": [
+   "start",
+   "end"
+  ]
+ },
+ {
+  "id": "farmers-walk",
+  "name": "Paseo del granjero",
+  "aka": [
+   "Farmer's Walk",
+   "farmer carry"
+  ],
+  "equipment": [
+   "Mancuerna"
+  ],
+  "primary": [
+   "traps",
+   "core"
+  ],
+  "secondary": [
+   "forearms",
+   "glutes"
+  ],
+  "frames": [
+   "start",
+   "end"
+  ]
+ },
+ {
+  "id": "feet-elevated-inverted-row",
+  "name": "Remo invertido con pies elevados",
+  "aka": [
+   "Feet Elevated Inverted Row"
+  ],
+  "equipment": [
+   "Soporte para barra",
+   "Barra"
+  ],
+  "primary": [
+   "back",
+   "lats"
+  ],
+  "secondary": [
+   "biceps",
+   "traps"
+  ],
+  "frames": [
+   "start",
+   "end"
+  ]
+ },
+ {
+  "id": "figure-four-stretch",
+  "name": "Estiramiento en figura de cuatro",
+  "aka": [
+   "Figure-Four Stretch"
+  ],
+  "equipment": [],
+  "primary": [
+   "glutes"
+  ],
+  "secondary": [],
+  "frames": [
+   "hold"
+  ]
+ },
+ {
+  "id": "fire-hydrants",
+  "name": "Abducción de cadera en cuadrupedia",
+  "aka": [
+   "Fire Hydrants",
+   "fire hydrant",
+   "quadruped hip abduction",
+   "Fire Hydrant"
+  ],
+  "equipment": [],
+  "primary": [
+   "glutes"
+  ],
+  "secondary": [
+   "core"
+  ],
+  "frames": [
+   "start",
+   "end"
+  ]
+ },
+ {
+  "id": "flutter-kicks",
+  "name": "Aleteo de piernas",
+  "aka": [
+   "Flutter Kick",
+   "scissor kicks",
+   "Scissor Kicks"
+  ],
+  "equipment": [],
+  "primary": [
+   "core"
+  ],
+  "secondary": [
+   "obliques"
+  ],
+  "frames": [
+   "start",
+   "end"
+  ]
+ },
+ {
+  "id": "foam-rolling-quads",
+  "name": "Automasaje de cuádriceps con foam roller",
+  "aka": [
+   "Foam Rolling — Quads"
+  ],
+  "equipment": [
+   "Rodillo"
+  ],
+  "primary": [
+   "quads"
+  ],
+  "secondary": [],
+  "frames": [
+   "hold"
+  ]
+ },
+ {
+  "id": "foam-rolling-upper-back",
+  "name": "Automasaje de espalda alta con foam roller",
+  "aka": [
+   "Foam Rolling — Upper Back"
+  ],
+  "equipment": [
+   "Rodillo"
+  ],
+  "primary": [
+   "back"
+  ],
+  "secondary": [],
+  "frames": [
+   "hold"
+  ]
+ },
+ {
+  "id": "frog-pumps",
+  "name": "Puente de glúteos con plantas juntas",
+  "aka": [
+   "Frog Pumps",
+   "frog pump",
+   "frog glute bridge"
+  ],
+  "equipment": [],
+  "primary": [
+   "glutes"
+  ],
+  "secondary": [
+   "hamstrings",
+   "core"
+  ],
+  "frames": [
+   "start",
+   "end"
+  ]
+ },
+ {
+  "id": "front-raises",
+  "name": "Elevaciones frontales",
+  "aka": [
+   "Front Raise"
+  ],
+  "equipment": [
+   "Mancuerna"
+  ],
+  "primary": [
+   "shoulders"
+  ],
+  "secondary": [],
+  "frames": [
+   "start",
+   "end"
+  ]
+ },
+ {
+  "id": "front-squat",
+  "name": "Sentadilla frontal",
+  "aka": [
+   "Front Squat"
+  ],
+  "equipment": [
+   "Barra"
+  ],
+  "primary": [
+   "quads",
+   "glutes"
+  ],
+  "secondary": [
+   "hamstrings",
+   "core"
+  ],
+  "frames": [
+   "start",
+   "end"
+  ]
+ },
+ {
+  "id": "glute-bridge",
+  "name": "Puente de glúteo",
+  "aka": [
+   "Glute Bridge",
+   "glute-bridges",
+   "Glute Bridges"
+  ],
+  "equipment": [],
+  "primary": [
+   "glutes"
+  ],
+  "secondary": [
+   "hamstrings",
+   "core"
+  ],
+  "frames": [
+   "start",
+   "end"
+  ]
+ },
+ {
+  "id": "glute-bridge-march",
+  "name": "Puente de glúteo con marcha",
+  "aka": [
+   "Glute Bridge March",
+   "marching glute bridge",
+   "bridge march"
+  ],
+  "equipment": [],
+  "primary": [
+   "glutes"
+  ],
+  "secondary": [
+   "hamstrings",
+   "core"
+  ],
+  "frames": [
+   "start",
+   "end"
+  ]
+ },
+ {
+  "id": "glute-ham-raise",
+  "name": "Glute-ham raise",
+  "aka": [
+   "Glute-Ham Raise",
+   "GHR",
+   "glute ham developer raise",
+   "GHD raise"
+  ],
+  "equipment": [
+   "Banco GHD"
+  ],
+  "primary": [
+   "hamstrings"
+  ],
+  "secondary": [
+   "glutes",
+   "calves",
+   "lower_back"
+  ],
+  "frames": [
+   "start",
+   "end"
+  ]
+ },
+ {
+  "id": "glute-squeeze",
+  "name": "Contracción de glúteo de pie",
+  "aka": [
+   "Standing Glute Squeezes"
+  ],
+  "equipment": [],
+  "primary": [
+   "glutes"
+  ],
+  "secondary": [],
+  "frames": [
+   "hold"
+  ]
+ },
+ {
+  "id": "goblet-squat",
+  "name": "Sentadilla goblet",
+  "aka": [
+   "Goblet Squat"
+  ],
+  "equipment": [
+   "Mancuerna"
+  ],
+  "primary": [
+   "quads",
+   "glutes"
+  ],
+  "secondary": [
+   "hamstrings",
+   "core"
+  ],
+  "frames": [
+   "start",
+   "end"
+  ]
+ },
+ {
+  "id": "good-morning",
+  "name": "Buenos días",
+  "aka": [
+   "Good Morning",
+   "Band Good Morning"
+  ],
+  "equipment": [
+   "Barra"
+  ],
+  "primary": [
+   "glutes",
+   "hamstrings"
+  ],
+  "secondary": [
+   "lower_back",
+   "core"
+  ],
+  "frames": [
+   "start",
+   "end"
+  ]
+ },
+ {
+  "id": "hack-squat",
+  "name": "Sentadilla hack",
+  "aka": [
+   "Hack Squat"
+  ],
+  "equipment": [
+   "Máquina"
+  ],
+  "primary": [
+   "quads",
+   "glutes"
+  ],
+  "secondary": [
+   "hamstrings",
+   "core"
+  ],
+  "frames": [
+   "start",
+   "end"
+  ]
+ },
+ {
+  "id": "hammer-curls",
+  "name": "Curl martillo",
+  "aka": [
+   "Hammer Curl"
+  ],
+  "equipment": [
+   "Mancuerna"
+  ],
+  "primary": [
+   "biceps"
+  ],
+  "secondary": [
+   "forearms"
+  ],
+  "frames": [
+   "start",
+   "end"
+  ]
+ },
+ {
+  "id": "hamstring-walkout",
+  "name": "Caminata de isquios en puente",
+  "aka": [
+   "Hamstring Walkout",
+   "bridge walkout",
+   "glute bridge heel walkout"
+  ],
+  "equipment": [],
+  "primary": [
+   "hamstrings"
+  ],
+  "secondary": [
+   "glutes",
+   "core"
+  ],
+  "frames": [
+   "start",
+   "end"
+  ]
+ },
+ {
+  "id": "handstand-push-up",
+  "name": "Flexiones haciendo el pino",
+  "aka": [
+   "Handstand Push-Up",
+   "wall handstand push-up"
+  ],
+  "equipment": [
+   "Pared"
+  ],
+  "primary": [
+   "shoulders",
+   "triceps"
+  ],
+  "secondary": [
+   "core",
+   "chest"
+  ],
+  "frames": [
+   "start",
+   "end"
+  ]
+ },
+ {
+  "id": "hang-clean",
+  "name": "Cargada desde suspensión",
+  "aka": [
+   "Hang Clean"
+  ],
+  "equipment": [
+   "Barra"
+  ],
+  "primary": [
+   "glutes",
+   "quads",
+   "hamstrings"
+  ],
+  "secondary": [
+   "traps",
+   "shoulders",
+   "core"
+  ],
+  "frames": [
+   "start",
+   "end"
+  ]
+ },
+ {
+  "id": "hanging-knee-raise",
+  "name": "Elevación de rodillas colgado",
+  "aka": [
+   "Hanging Knee Raise"
+  ],
+  "equipment": [
+   "Barra de dominadas"
+  ],
+  "primary": [
+   "core"
+  ],
+  "secondary": [
+   "obliques"
+  ],
+  "frames": [
+   "start",
+   "end"
+  ]
+ },
+ {
+  "id": "hanging-leg-raise",
+  "name": "Elevación de piernas colgado",
+  "aka": [
+   "Hanging Leg Raise"
+  ],
+  "equipment": [
+   "Barra de dominadas"
+  ],
+  "primary": [
+   "core"
+  ],
+  "secondary": [
+   "obliques"
+  ],
+  "frames": [
+   "start",
+   "end"
+  ]
+ },
+ {
+  "id": "heel-taps",
+  "name": "Toques de talón",
+  "aka": [
+   "Heel Taps"
+  ],
+  "equipment": [],
+  "primary": [
+   "obliques",
+   "core"
+  ],
+  "secondary": [],
+  "frames": [
+   "start",
+   "end"
+  ]
+ },
+ {
+  "id": "high-knees",
+  "name": "Skipping alto",
+  "aka": [
+   "High Knees",
+   "spot jogging",
+   "Spot Jogging"
+  ],
+  "equipment": [],
+  "primary": [
+   "quads",
+   "glutes"
+  ],
+  "secondary": [
+   "calves"
+  ],
+  "frames": [
+   "start",
+   "end"
+  ]
+ },
+ {
+  "id": "hindu-push-up",
+  "name": "Flexiones hindúes",
+  "aka": [
+   "Hindu Push-Up",
+   "dand",
+   "Dand"
+  ],
+  "equipment": [],
+  "primary": [
+   "chest",
+   "triceps"
+  ],
+  "secondary": [
+   "shoulders"
+  ],
+  "frames": [
+   "start",
+   "end"
+  ]
+ },
+ {
+  "id": "hindu-squat",
+  "name": "Sentadilla hindú",
+  "aka": [
+   "Hindu Squat",
+   "baithak",
+   "baithaks",
+   "dand baithak squat",
+   "Baithak"
+  ],
+  "equipment": [],
+  "primary": [
+   "quads"
+  ],
+  "secondary": [
+   "glutes",
+   "calves",
+   "core"
+  ],
+  "frames": [
+   "start",
+   "end"
+  ]
+ },
+ {
+  "id": "hip-abduction-machine",
+  "name": "Abducción de cadera",
+  "aka": [
+   "Hip Abduction",
+   "abductor machine"
+  ],
+  "equipment": [
+   "Máquina"
+  ],
+  "primary": [
+   "abductors",
+   "glutes"
+  ],
+  "secondary": [
+   "core"
+  ],
+  "frames": [
+   "start",
+   "end"
+  ]
+ },
+ {
+  "id": "hip-adduction-machine",
+  "name": "Aducción de cadera",
+  "aka": [
+   "Hip Adduction",
+   "adductor machine"
+  ],
+  "equipment": [
+   "Máquina"
+  ],
+  "primary": [
+   "adductors"
+  ],
+  "secondary": [],
+  "frames": [
+   "start",
+   "end"
+  ]
+ },
+ {
+  "id": "hip-thrust-machine",
+  "name": "Hip thrust en máquina",
+  "aka": [
+   "Hip Thrust Machine",
+   "glute drive machine",
+   "machine hip thrust"
+  ],
+  "equipment": [
+   "Máquina"
+  ],
+  "primary": [
+   "glutes"
+  ],
+  "secondary": [
+   "hamstrings",
+   "quads"
+  ],
+  "frames": [
+   "start",
+   "end"
+  ]
+ },
+ {
+  "id": "hip-thrusts",
+  "name": "Hip thrust",
+  "aka": [
+   "Hip Thrust",
+   "barbell hip thrust"
+  ],
+  "equipment": [
+   "Barra",
+   "Banco"
+  ],
+  "primary": [
+   "glutes"
+  ],
+  "secondary": [
+   "hamstrings",
+   "core"
+  ],
+  "frames": [
+   "start",
+   "end"
+  ]
+ },
+ {
+  "id": "hollow-body-hold",
+  "name": "Posición hollow",
+  "aka": [
+   "Hollow Body Hold",
+   "hollow hold"
+  ],
+  "equipment": [],
+  "primary": [
+   "core"
+  ],
+  "secondary": [
+   "obliques"
+  ],
+  "frames": [
+   "hold"
+  ]
+ },
+ {
+  "id": "hollow-body-rock",
+  "name": "Balanceo hollow",
+  "aka": [
+   "Hollow Body Rock",
+   "hollow rock",
+   "hollow hold rock"
+  ],
+  "equipment": [],
+  "primary": [
+   "core"
+  ],
+  "secondary": [],
+  "frames": [
+   "start",
+   "end"
+  ]
+ },
+ {
+  "id": "horizontal-cable-twist",
+  "name": "Rotación horizontal en polea",
+  "aka": [
+   "Horizontal Cable Twist"
+  ],
+  "equipment": [
+   "Polea"
+  ],
+  "primary": [
+   "obliques",
+   "core"
+  ],
+  "secondary": [
+   "shoulders"
+  ],
+  "frames": [
+   "start",
+   "end"
+  ]
+ },
+ {
+  "id": "inchworm",
+  "name": "Caminata del gusano",
+  "aka": [
+   "Inchworm"
+  ],
+  "equipment": [],
+  "primary": [
+   "core"
+  ],
+  "secondary": [
+   "obliques"
+  ],
+  "frames": [
+   "start",
+   "end"
+  ]
+ },
+ {
+  "id": "incline-bench-press",
+  "name": "Press de banca inclinado",
+  "aka": [
+   "Incline Bench Press",
+   "incline press"
+  ],
+  "equipment": [
+   "Barra",
+   "Banco inclinado"
+  ],
+  "primary": [
+   "chest",
+   "triceps"
+  ],
+  "secondary": [
+   "shoulders"
+  ],
+  "frames": [
+   "start",
+   "end"
+  ]
+ },
+ {
+  "id": "incline-dumbbell-curl",
+  "name": "Curl inclinado con mancuernas",
+  "aka": [
+   "Incline Dumbbell Curl"
+  ],
+  "equipment": [
+   "Mancuerna",
+   "Banco inclinado"
+  ],
+  "primary": [
+   "biceps"
+  ],
+  "secondary": [
+   "forearms"
+  ],
+  "frames": [
+   "start",
+   "end"
+  ]
+ },
+ {
+  "id": "incline-dumbbell-fly",
+  "name": "Aperturas inclinadas con mancuernas",
+  "aka": [
+   "Incline Dumbbell Fly"
+  ],
+  "equipment": [
+   "Mancuerna",
+   "Banco inclinado"
+  ],
+  "primary": [
+   "chest"
+  ],
+  "secondary": [
+   "shoulders"
+  ],
+  "frames": [
+   "start",
+   "end"
+  ]
+ },
+ {
+  "id": "incline-dumbbell-press",
+  "name": "Press inclinado con mancuernas",
+  "aka": [
+   "Incline Dumbbell Press",
+   "incline db press"
+  ],
+  "equipment": [
+   "Mancuerna",
+   "Banco inclinado"
+  ],
+  "primary": [
+   "chest",
+   "triceps"
+  ],
+  "secondary": [
+   "shoulders"
+  ],
+  "frames": [
+   "start",
+   "end"
+  ]
+ },
+ {
+  "id": "incline-push-up",
+  "name": "Flexiones inclinadas",
+  "aka": [
+   "Incline Push-Up",
+   "hands-elevated push-up"
+  ],
+  "equipment": [
+   "Banco"
+  ],
+  "primary": [
+   "chest",
+   "triceps"
+  ],
+  "secondary": [
+   "shoulders"
+  ],
+  "frames": [
+   "start",
+   "end"
+  ]
+ },
+ {
+  "id": "inverted-row",
+  "name": "Remo invertido",
+  "aka": [
+   "Inverted Row",
+   "australian pull-up",
+   "bodyweight row"
+  ],
+  "equipment": [
+   "Soporte para barra",
+   "Barra"
+  ],
+  "primary": [
+   "back",
+   "lats"
+  ],
+  "secondary": [
+   "biceps",
+   "traps"
+  ],
+  "frames": [
+   "start",
+   "end"
+  ]
+ },
+ {
+  "id": "jump-lunge",
+  "name": "Zancada con salto",
+  "aka": [
+   "Jump Lunge",
+   "split jump"
+  ],
+  "equipment": [],
+  "primary": [
+   "quads",
+   "glutes"
+  ],
+  "secondary": [
+   "calves"
+  ],
+  "frames": [
+   "start",
+   "end"
+  ]
+ },
+ {
+  "id": "jump-rope",
+  "name": "Salto a la comba",
+  "aka": [
+   "Jump Rope",
+   "skipping",
+   "skipping rope",
+   "jump rope basic bounce",
+   "Skipping"
+  ],
+  "equipment": [
+   "Comba"
+  ],
+  "primary": [
+   "calves"
+  ],
+  "secondary": [
+   "quads",
+   "core"
+  ],
+  "frames": [
+   "start",
+   "end"
+  ]
+ },
+ {
+  "id": "jump-squat",
+  "name": "Sentadilla con salto",
+  "aka": [
+   "Jump Squat",
+   "squat jump"
+  ],
+  "equipment": [],
+  "primary": [
+   "quads",
+   "glutes"
+  ],
+  "secondary": [
+   "calves"
+  ],
+  "frames": [
+   "start",
+   "end"
+  ]
+ },
+ {
+  "id": "jumping-jacks",
+  "name": "Jumping jacks",
+  "aka": [
+   "Jumping Jack"
+  ],
+  "equipment": [],
+  "primary": [
+   "calves",
+   "shoulders"
+  ],
+  "secondary": [
+   "quads"
+  ],
+  "frames": [
+   "start",
+   "end"
+  ]
+ },
+ {
+  "id": "kettlebell-clean",
+  "name": "Cargada con kettlebell",
+  "aka": [
+   "Kettlebell Clean",
+   "kb clean"
+  ],
+  "equipment": [
+   "Kettlebell"
+  ],
+  "primary": [
+   "glutes",
+   "quads",
+   "hamstrings"
+  ],
+  "secondary": [
+   "traps",
+   "shoulders",
+   "core"
+  ],
+  "frames": [
+   "start",
+   "end"
+  ]
+ },
+ {
+  "id": "kettlebell-deadlift",
+  "name": "Peso muerto con kettlebell",
+  "aka": [
+   "Kettlebell Deadlift",
+   "kb deadlift"
+  ],
+  "equipment": [
+   "Kettlebell"
+  ],
+  "primary": [
+   "glutes",
+   "hamstrings"
+  ],
+  "secondary": [
+   "lower_back",
+   "core"
+  ],
+  "frames": [
+   "start",
+   "end"
+  ]
+ },
+ {
+  "id": "kettlebell-goblet-lunge",
+  "name": "Zancada goblet con kettlebell",
+  "aka": [
+   "Kettlebell Goblet Lunge"
+  ],
+  "equipment": [
+   "Kettlebell"
+  ],
+  "primary": [
+   "quads",
+   "glutes"
+  ],
+  "secondary": [
+   "hamstrings",
+   "core"
+  ],
+  "frames": [
+   "start",
+   "end"
+  ]
+ },
+ {
+  "id": "kettlebell-goblet-squat",
+  "name": "Sentadilla goblet con kettlebell",
+  "aka": [
+   "Kettlebell Goblet Squat"
+  ],
+  "equipment": [
+   "Kettlebell"
+  ],
+  "primary": [
+   "quads",
+   "glutes"
+  ],
+  "secondary": [
+   "hamstrings",
+   "core"
+  ],
+  "frames": [
+   "start",
+   "end"
+  ]
+ },
+ {
+  "id": "kettlebell-press",
+  "name": "Press con kettlebell",
+  "aka": [
+   "Kettlebell Press",
+   "kb press"
+  ],
+  "equipment": [
+   "Kettlebell"
+  ],
+  "primary": [
+   "chest",
+   "triceps"
+  ],
+  "secondary": [
+   "shoulders"
+  ],
+  "frames": [
+   "start",
+   "end"
+  ]
+ },
+ {
+  "id": "kettlebell-romanian-deadlift",
+  "name": "Peso muerto rumano con kettlebell",
+  "aka": [
+   "Kettlebell Romanian Deadlift"
+  ],
+  "equipment": [
+   "Kettlebell"
+  ],
+  "primary": [
+   "glutes",
+   "hamstrings"
+  ],
+  "secondary": [
+   "lower_back",
+   "core"
+  ],
+  "frames": [
+   "start",
+   "end"
+  ]
+ },
+ {
+  "id": "kettlebell-row",
+  "name": "Remo con kettlebell",
+  "aka": [
+   "Kettlebell Row"
+  ],
+  "equipment": [
+   "Kettlebell"
+  ],
+  "primary": [
+   "back",
+   "lats"
+  ],
+  "secondary": [
+   "biceps",
+   "traps"
+  ],
+  "frames": [
+   "start",
+   "end"
+  ]
+ },
+ {
+  "id": "kettlebell-snatch",
+  "name": "Arrancada con kettlebell",
+  "aka": [
+   "Kettlebell Snatch",
+   "kb snatch"
+  ],
+  "equipment": [
+   "Kettlebell"
+  ],
+  "primary": [
+   "glutes",
+   "quads",
+   "hamstrings"
+  ],
+  "secondary": [
+   "traps",
+   "shoulders",
+   "core"
+  ],
+  "frames": [
+   "start",
+   "end"
+  ]
+ },
+ {
+  "id": "kettlebell-sumo-deadlift",
+  "name": "Peso muerto sumo con kettlebell",
+  "aka": [
+   "Kettlebell Sumo Deadlift"
+  ],
+  "equipment": [
+   "Kettlebell"
+  ],
+  "primary": [
+   "glutes",
+   "hamstrings"
+  ],
+  "secondary": [
+   "lower_back",
+   "core"
+  ],
+  "frames": [
+   "start",
+   "end"
+  ]
+ },
+ {
+  "id": "kettlebell-swing",
+  "name": "Swing con kettlebell",
+  "aka": [
+   "Kettlebell Swing",
+   "kb swing"
+  ],
+  "equipment": [
+   "Kettlebell"
+  ],
+  "primary": [
+   "glutes",
+   "hamstrings"
+  ],
+  "secondary": [
+   "lower_back",
+   "core"
+  ],
+  "frames": [
+   "start",
+   "end"
+  ]
+ },
+ {
+  "id": "kettlebell-windmill",
+  "name": "Molino con kettlebell",
+  "aka": [
+   "Kettlebell Windmill",
+   "kb windmill",
+   "windmill"
+  ],
+  "equipment": [
+   "Kettlebell"
+  ],
+  "primary": [
+   "obliques",
+   "core"
+  ],
+  "secondary": [
+   "shoulders",
+   "hamstrings",
+   "glutes"
+  ],
+  "frames": [
+   "start",
+   "end"
+  ]
+ },
+ {
+  "id": "knee-plank",
+  "name": "Plancha de rodillas",
+  "aka": [
+   "Knee Plank",
+   "modified forearm plank",
+   "kneeling forearm plank"
+  ],
+  "equipment": [],
+  "primary": [
+   "core"
+  ],
+  "secondary": [
+   "shoulders"
+  ],
+  "frames": [
+   "hold"
+  ]
+ },
+ {
+  "id": "knee-push-up",
+  "name": "Flexiones de rodillas",
+  "aka": [
+   "Knee Push-Up",
+   "kneeling push-up"
+  ],
+  "equipment": [],
+  "primary": [
+   "chest",
+   "triceps"
+  ],
+  "secondary": [
+   "shoulders"
+  ],
+  "frames": [
+   "start",
+   "end"
+  ]
+ },
+ {
+  "id": "knee-side-plank",
+  "name": "Plancha lateral de rodillas",
+  "aka": [
+   "Knee Side Plank",
+   "modified side plank",
+   "bent-knee side plank"
+  ],
+  "equipment": [],
+  "primary": [
+   "obliques",
+   "core"
+  ],
+  "secondary": [
+   "shoulders",
+   "glutes"
+  ],
+  "frames": [
+   "hold"
+  ]
+ },
+ {
+  "id": "kneeling-hip-flexor-stretch",
+  "name": "Estiramiento de flexor de cadera de rodillas",
+  "aka": [
+   "Kneeling Hip Flexor Stretch"
+  ],
+  "equipment": [],
+  "primary": [
+   "quads"
+  ],
+  "secondary": [],
+  "frames": [
+   "hold"
+  ]
+ },
+ {
+  "id": "knees-to-chest",
+  "name": "Estiramiento de rodillas al pecho",
+  "aka": [
+   "Knees-to-Chest Stretch"
+  ],
+  "equipment": [],
+  "primary": [
+   "chest"
+  ],
+  "secondary": [],
+  "frames": [
+   "hold"
+  ]
+ },
+ {
+  "id": "l-sit",
+  "name": "L-sit",
+  "aka": [
+   "L-Sit"
+  ],
+  "equipment": [
+   "Miniparalelas"
+  ],
+  "primary": [
+   "core"
+  ],
+  "secondary": [
+   "obliques"
+  ],
+  "frames": [
+   "hold"
+  ]
+ },
+ {
+  "id": "landmine-press",
+  "name": "Press en landmine",
+  "aka": [
+   "Landmine Press"
+  ],
+  "equipment": [
+   "Landmine",
+   "Barra"
+  ],
+  "primary": [
+   "shoulders",
+   "triceps"
+  ],
+  "secondary": [
+   "core",
+   "chest"
+  ],
+  "frames": [
+   "start",
+   "end"
+  ]
+ },
+ {
+  "id": "landmine-romanian-deadlift",
+  "name": "Peso muerto rumano en landmine",
+  "aka": [
+   "Landmine Romanian Deadlift",
+   "landmine RDL"
+  ],
+  "equipment": [
+   "Landmine",
+   "Barra"
+  ],
+  "primary": [
+   "hamstrings",
+   "glutes"
+  ],
+  "secondary": [
+   "lower_back",
+   "core"
+  ],
+  "frames": [
+   "start",
+   "end"
+  ]
+ },
+ {
+  "id": "landmine-rotation",
+  "name": "Rotación en landmine",
+  "aka": [
+   "Landmine Rotation",
+   "landmine twist",
+   "landmine rainbow"
+  ],
+  "equipment": [
+   "Landmine",
+   "Barra"
+  ],
+  "primary": [
+   "obliques",
+   "core"
+  ],
+  "secondary": [
+   "shoulders"
+  ],
+  "frames": [
+   "start",
+   "end"
+  ]
+ },
+ {
+  "id": "landmine-squat",
+  "name": "Sentadilla en landmine",
+  "aka": [
+   "Landmine Squat"
+  ],
+  "equipment": [
+   "Landmine",
+   "Barra"
+  ],
+  "primary": [
+   "quads",
+   "glutes"
+  ],
+  "secondary": [
+   "hamstrings",
+   "core"
+  ],
+  "frames": [
+   "start",
+   "end"
+  ]
+ },
+ {
+  "id": "lat-pulldown",
+  "name": "Jalón al pecho",
+  "aka": [
+   "Lat Pulldown",
+   "pulldown",
+   "wide-grip lat pulldown",
+   "Single-Arm Cable Lat Pulldown",
+   "Wide-Grip Lat Pulldown"
+  ],
+  "equipment": [
+   "Polea"
+  ],
+  "primary": [
+   "lats",
+   "back"
+  ],
+  "secondary": [
+   "biceps",
+   "core"
+  ],
+  "frames": [
+   "start",
+   "end"
+  ]
+ },
+ {
+  "id": "lateral-lunge",
+  "name": "Zancada lateral",
+  "aka": [
+   "Lateral Lunge",
+   "side lunge"
+  ],
+  "equipment": [],
+  "primary": [
+   "quads",
+   "glutes"
+  ],
+  "secondary": [
+   "hamstrings",
+   "core"
+  ],
+  "frames": [
+   "start",
+   "end"
+  ]
+ },
+ {
+  "id": "lateral-neck-raise",
+  "name": "Flexión lateral de cuello",
+  "aka": [
+   "Lateral Neck Raise"
+  ],
+  "equipment": [],
+  "primary": [
+   "neck"
+  ],
+  "secondary": [],
+  "frames": [
+   "start",
+   "end"
+  ]
+ },
+ {
+  "id": "lateral-raises",
+  "name": "Elevaciones laterales",
+  "aka": [
+   "Lateral Raise",
+   "side raise",
+   "lat raise (deltoid)",
+   "side lateral raise",
+   "Side Lateral Raise"
+  ],
+  "equipment": [
+   "Mancuerna"
+  ],
+  "primary": [
+   "shoulders"
+  ],
+  "secondary": [],
+  "frames": [
+   "start",
+   "end"
+  ]
+ },
+ {
+  "id": "lateral-step-up",
+  "name": "Subida lateral al cajón",
+  "aka": [
+   "Lateral Step-Up",
+   "side step-up",
+   "lateral box step up"
+  ],
+  "equipment": [
+   "Step"
+  ],
+  "primary": [
+   "quads",
+   "glutes"
+  ],
+  "secondary": [
+   "hamstrings",
+   "core"
+  ],
+  "frames": [
+   "start",
+   "end"
+  ]
+ },
+ {
+  "id": "leg-curl",
+  "name": "Curl femoral",
+  "aka": [
+   "Leg Curl",
+   "lying leg curl",
+   "hamstring curl",
+   "Cable Lying Leg Curl",
+   "Hamstring Curl",
+   "Lying Leg Curl"
+  ],
+  "equipment": [
+   "Máquina"
+  ],
+  "primary": [
+   "hamstrings"
+  ],
+  "secondary": [
+   "calves"
+  ],
+  "frames": [
+   "start",
+   "end"
+  ]
+ },
+ {
+  "id": "leg-extension",
+  "name": "Extensión de cuádriceps",
+  "aka": [
+   "Leg Extension"
+  ],
+  "equipment": [
+   "Máquina"
+  ],
+  "primary": [
+   "quads"
+  ],
+  "secondary": [],
+  "frames": [
+   "start",
+   "end"
+  ]
+ },
+ {
+  "id": "leg-press",
+  "name": "Prensa de piernas",
+  "aka": [
+   "Leg Press"
+  ],
+  "equipment": [
+   "Máquina"
+  ],
+  "primary": [
+   "quads",
+   "glutes"
+  ],
+  "secondary": [
+   "hamstrings",
+   "core"
+  ],
+  "frames": [
+   "start",
+   "end"
+  ]
+ },
+ {
+  "id": "leg-press-calf-raise",
+  "name": "Elevación de gemelos en prensa",
+  "aka": [
+   "Leg Press Calf Raise",
+   "calf press on leg press",
+   "toe press"
+  ],
+  "equipment": [
+   "Máquina"
+  ],
+  "primary": [
+   "calves"
+  ],
+  "secondary": [],
+  "frames": [
+   "start",
+   "end"
+  ]
+ },
+ {
+  "id": "leg-press-moving-plate",
+  "name": "Prensa de piernas sentado (plataforma móvil)",
+  "aka": [
+   "Seated Leg Press (Moving Plate)",
+   "horizontal leg press",
+   "selectorized leg press"
+  ],
+  "equipment": [
+   "Máquina"
+  ],
+  "primary": [
+   "quads",
+   "glutes"
+  ],
+  "secondary": [
+   "hamstrings",
+   "calves"
+  ],
+  "frames": [
+   "start",
+   "end"
+  ]
+ },
+ {
+  "id": "leg-raises",
+  "name": "Elevación de piernas",
+  "aka": [
+   "Leg Raise",
+   "lying leg raise"
+  ],
+  "equipment": [],
+  "primary": [
+   "core"
+  ],
+  "secondary": [
+   "obliques"
+  ],
+  "frames": [
+   "start",
+   "end"
+  ]
+ },
+ {
+  "id": "leg-swings",
+  "name": "Balanceo de piernas",
+  "aka": [
+   "Leg Swings"
+  ],
+  "equipment": [],
+  "primary": [
+   "glutes"
+  ],
+  "secondary": [
+   "hamstrings"
+  ],
+  "frames": [
+   "start",
+   "end"
+  ]
+ },
+ {
+  "id": "lying-spinal-twist",
+  "name": "Torsión espinal tumbado",
+  "aka": [
+   "Lying Spinal Twist"
+  ],
+  "equipment": [],
+  "primary": [
+   "obliques"
+  ],
+  "secondary": [
+   "lower_back"
+  ],
+  "frames": [
+   "hold"
+  ]
+ },
+ {
+  "id": "machine-abdominal-crunch",
+  "name": "Crunch abdominal en máquina",
+  "aka": [
+   "Machine Abdominal Crunch",
+   "ab crunch machine",
+   "machine crunch"
+  ],
+  "equipment": [
+   "Máquina"
+  ],
+  "primary": [
+   "core"
+  ],
+  "secondary": [],
+  "frames": [
+   "start",
+   "end"
+  ]
+ },
+ {
+  "id": "machine-glute-kickback",
+  "name": "Patada de glúteo en máquina",
+  "aka": [
+   "Machine Glute Kickback",
+   "glute machine kickback",
+   "standing glute machine"
+  ],
+  "equipment": [
+   "Máquina"
+  ],
+  "primary": [
+   "glutes"
+  ],
+  "secondary": [
+   "hamstrings"
+  ],
+  "frames": [
+   "start",
+   "end"
+  ]
+ },
+ {
+  "id": "machine-high-row",
+  "name": "Remo alto en máquina",
+  "aka": [
+   "Machine High Row",
+   "iso-lateral high row",
+   "plate-loaded high row"
+  ],
+  "equipment": [
+   "Máquina"
+  ],
+  "primary": [
+   "lats",
+   "back"
+  ],
+  "secondary": [
+   "biceps",
+   "shoulders",
+   "traps"
+  ],
+  "frames": [
+   "start",
+   "end"
+  ]
+ },
+ {
+  "id": "machine-lateral-raise",
+  "name": "Elevaciones laterales en máquina",
+  "aka": [
+   "Machine Lateral Raise"
+  ],
+  "equipment": [
+   "Máquina"
+  ],
+  "primary": [
+   "shoulders"
+  ],
+  "secondary": [],
+  "frames": [
+   "start",
+   "end"
+  ]
+ },
+ {
+  "id": "machine-preacher-curl",
+  "name": "Curl predicador en máquina",
+  "aka": [
+   "Machine Preacher Curl",
+   "machine biceps curl",
+   "bicep curl machine"
+  ],
+  "equipment": [
+   "Máquina"
+  ],
+  "primary": [
+   "biceps"
+  ],
+  "secondary": [
+   "forearms"
+  ],
+  "frames": [
+   "start",
+   "end"
+  ]
+ },
+ {
+  "id": "machine-pullover",
+  "name": "Pullover en máquina",
+  "aka": [
+   "Machine Pullover",
+   "pullover machine",
+   "overhead pullover machine"
+  ],
+  "equipment": [
+   "Máquina"
+  ],
+  "primary": [
+   "lats"
+  ],
+  "secondary": [
+   "chest",
+   "triceps",
+   "core"
+  ],
+  "frames": [
+   "start",
+   "end"
+  ]
+ },
+ {
+  "id": "machine-row",
+  "name": "Remo sentado en máquina",
+  "aka": [
+   "Seated Machine Row",
+   "chest-supported row"
+  ],
+  "equipment": [
+   "Máquina"
+  ],
+  "primary": [
+   "back",
+   "lats"
+  ],
+  "secondary": [
+   "biceps",
+   "traps"
+  ],
+  "frames": [
+   "start",
+   "end"
+  ]
+ },
+ {
+  "id": "machine-triceps-extension",
+  "name": "Extensión de tríceps en máquina",
+  "aka": [
+   "Machine Triceps Extension",
+   "triceps extension machine",
+   "seated tricep extension machine",
+   "tricep machine"
+  ],
+  "equipment": [
+   "Máquina"
+  ],
+  "primary": [
+   "triceps"
+  ],
+  "secondary": [],
+  "frames": [
+   "start",
+   "end"
+  ]
+ },
+ {
+  "id": "marching-in-place",
+  "name": "Marcha en el sitio",
+  "aka": [
+   "March in Place",
+   "standing-march",
+   "Standing March"
+  ],
+  "equipment": [],
+  "primary": [
+   "quads",
+   "hamstrings"
+  ],
+  "secondary": [],
+  "frames": [
+   "start",
+   "end"
+  ]
+ },
+ {
+  "id": "meadows-row",
+  "name": "Remo Meadows",
+  "aka": [
+   "Meadows Row"
+  ],
+  "equipment": [
+   "Landmine",
+   "Barra"
+  ],
+  "primary": [
+   "back",
+   "lats"
+  ],
+  "secondary": [
+   "biceps",
+   "traps"
+  ],
+  "frames": [
+   "start",
+   "end"
+  ]
+ },
+ {
+  "id": "medicine-ball-chest-pass",
+  "name": "Pase de pecho con balón medicinal",
+  "aka": [
+   "Medicine Ball Chest Pass",
+   "med ball chest pass",
+   "chest pass"
+  ],
+  "equipment": [
+   "Balón medicinal"
+  ],
+  "primary": [
+   "chest"
+  ],
+  "secondary": [
+   "triceps",
+   "shoulders",
+   "core"
+  ],
+  "frames": [
+   "start",
+   "mid",
+   "end"
+  ]
+ },
+ {
+  "id": "medicine-ball-slam",
+  "name": "Lanzamiento al suelo con balón medicinal",
+  "aka": [
+   "Medicine Ball Slam",
+   "overhead ball slam",
+   "slam ball slam"
+  ],
+  "equipment": [
+   "Balón medicinal"
+  ],
+  "primary": [
+   "core",
+   "lats"
+  ],
+  "secondary": [
+   "shoulders",
+   "quads",
+   "glutes"
+  ],
+  "frames": [
+   "start",
+   "end"
+  ]
+ },
+ {
+  "id": "mountain-climbers",
+  "name": "Escaladores",
+  "aka": [
+   "Mountain Climber"
+  ],
+  "equipment": [],
+  "primary": [
+   "core"
+  ],
+  "secondary": [
+   "obliques"
+  ],
+  "frames": [
+   "start",
+   "end"
+  ]
+ },
+ {
+  "id": "muscle-up",
+  "name": "Muscle-up",
+  "aka": [
+   "Muscle-Up"
+  ],
+  "equipment": [
+   "Barra de dominadas"
+  ],
+  "primary": [
+   "lats",
+   "back"
+  ],
+  "secondary": [
+   "biceps",
+   "core"
+  ],
+  "frames": [
+   "start",
+   "mid",
+   "end"
+  ]
+ },
+ {
+  "id": "neck-extension",
+  "name": "Extensión de cuello",
+  "aka": [
+   "Neck Extension"
+  ],
+  "equipment": [],
+  "primary": [
+   "neck"
+  ],
+  "secondary": [],
+  "frames": [
+   "start",
+   "end"
+  ]
+ },
+ {
+  "id": "neck-flexion",
+  "name": "Flexión de cuello",
+  "aka": [
+   "Neck Flexion"
+  ],
+  "equipment": [],
+  "primary": [
+   "neck"
+  ],
+  "secondary": [],
+  "frames": [
+   "start",
+   "end"
+  ]
+ },
+ {
+  "id": "neck-side-stretch",
+  "name": "Estiramiento lateral de cuello",
+  "aka": [
+   "Neck Side Stretch"
+  ],
+  "equipment": [],
+  "primary": [
+   "neck"
+  ],
+  "secondary": [],
+  "frames": [
+   "hold"
+  ]
+ },
+ {
+  "id": "negative-pull-up",
+  "name": "Dominadas negativas",
+  "aka": [
+   "Negative Pull-Up"
+  ],
+  "equipment": [
+   "Barra de dominadas"
+  ],
+  "primary": [
+   "lats",
+   "back"
+  ],
+  "secondary": [
+   "biceps",
+   "core"
+  ],
+  "frames": [
+   "start",
+   "end"
+  ]
+ },
+ {
+  "id": "neutral-grip-pull-up",
+  "name": "Dominadas con agarre neutro",
+  "aka": [
+   "Neutral Grip Pull Up"
+  ],
+  "equipment": [
+   "Barra de dominadas"
+  ],
+  "primary": [
+   "lats",
+   "back"
+  ],
+  "secondary": [
+   "biceps",
+   "core"
+  ],
+  "frames": [
+   "start",
+   "end"
+  ]
+ },
+ {
+  "id": "ninety-ninety-hip-stretch",
+  "name": "Estiramiento de cadera 90/90",
+  "aka": [
+   "90/90 Hip Stretch"
+  ],
+  "equipment": [],
+  "primary": [
+   "glutes"
+  ],
+  "secondary": [],
+  "frames": [
+   "hold"
+  ]
+ },
+ {
+  "id": "nordic-hamstring-curl",
+  "name": "Curl nórdico",
+  "aka": [
+   "Nordic Hamstring Curl",
+   "nordic curl"
+  ],
+  "equipment": [
+   "Anclaje"
+  ],
+  "primary": [
+   "hamstrings"
+  ],
+  "secondary": [
+   "calves"
+  ],
+  "frames": [
+   "start",
+   "end"
+  ]
+ },
+ {
+  "id": "oblique-crunch",
+  "name": "Crunch de oblicuos",
+  "aka": [
+   "Oblique Crunch",
+   "side crunch",
+   "twisted crunch",
+   "cross crunch on floor"
+  ],
+  "equipment": [],
+  "primary": [
+   "obliques"
+  ],
+  "secondary": [
+   "core"
+  ],
+  "frames": [
+   "start",
+   "end"
+  ]
+ },
+ {
+  "id": "overhead-carry",
+  "name": "Paseo con carga sobre la cabeza",
+  "aka": [
+   "Overhead Carry",
+   "single-arm overhead carry",
+   "waiter walk",
+   "overhead walk"
+  ],
+  "equipment": [
+   "Mancuerna"
+  ],
+  "primary": [
+   "shoulders",
+   "core"
+  ],
+  "secondary": [
+   "traps",
+   "obliques",
+   "triceps"
+  ],
+  "frames": [
+   "start",
+   "end"
+  ]
+ },
+ {
+  "id": "overhead-lat-side-bend",
+  "name": "Estiramiento de dorsal sobre la cabeza",
+  "aka": [
+   "Overhead Lat Stretch"
+  ],
+  "equipment": [],
+  "primary": [
+   "lats"
+  ],
+  "secondary": [],
+  "frames": [
+   "hold"
+  ]
+ },
+ {
+  "id": "overhead-press",
+  "name": "Press militar",
+  "aka": [
+   "Overhead Press",
+   "ohp",
+   "barbell shoulder press",
+   "military press",
+   "Military Press"
+  ],
+  "equipment": [
+   "Barra"
+  ],
+  "primary": [
+   "shoulders",
+   "triceps"
+  ],
+  "secondary": [
+   "core",
+   "chest"
+  ],
+  "frames": [
+   "start",
+   "end"
+  ]
+ },
+ {
+  "id": "overhead-squat",
+  "name": "Sentadilla sobre la cabeza",
+  "aka": [
+   "Overhead Squat"
+  ],
+  "equipment": [
+   "Barra"
+  ],
+  "primary": [
+   "quads",
+   "glutes"
+  ],
+  "secondary": [
+   "hamstrings",
+   "core"
+  ],
+  "frames": [
+   "start",
+   "end"
+  ]
+ },
+ {
+  "id": "overhead-triceps-extension",
+  "name": "Extensión de tríceps sobre la cabeza",
+  "aka": [
+   "Overhead Triceps Extension",
+   "Band Overhead Triceps Extension"
+  ],
+  "equipment": [
+   "Mancuerna"
+  ],
+  "primary": [
+   "triceps"
+  ],
+  "secondary": [],
+  "frames": [
+   "start",
+   "end"
+  ]
+ },
+ {
+  "id": "overhead-triceps-stretch",
+  "name": "Estiramiento de tríceps sobre la cabeza",
+  "aka": [
+   "Overhead Triceps Stretch"
+  ],
+  "equipment": [],
+  "primary": [
+   "triceps"
+  ],
+  "secondary": [],
+  "frames": [
+   "hold"
+  ]
+ },
+ {
+  "id": "pallof-press",
+  "name": "Press Pallof",
+  "aka": [
+   "Pallof Press"
+  ],
+  "equipment": [
+   "Polea"
+  ],
+  "primary": [
+   "obliques",
+   "core"
+  ],
+  "secondary": [
+   "shoulders"
+  ],
+  "frames": [
+   "start",
+   "end"
+  ]
+ },
+ {
+  "id": "pec-deck",
+  "name": "Contractora de pecho",
+  "aka": [
+   "Pec Deck",
+   "machine fly",
+   "Machine Fly"
+  ],
+  "equipment": [
+   "Máquina"
+  ],
+  "primary": [
+   "chest"
+  ],
+  "secondary": [
+   "shoulders"
+  ],
+  "frames": [
+   "start",
+   "end"
+  ]
+ },
+ {
+  "id": "pendlay-row",
+  "name": "Remo Pendlay",
+  "aka": [
+   "Pendlay Row"
+  ],
+  "equipment": [
+   "Barra"
+  ],
+  "primary": [
+   "back",
+   "lats"
+  ],
+  "secondary": [
+   "biceps",
+   "traps"
+  ],
+  "frames": [
+   "start",
+   "end"
+  ]
+ },
+ {
+  "id": "pendulum-squat",
+  "name": "Sentadilla péndulo",
+  "aka": [
+   "Pendulum Squat",
+   "pendulum squat machine"
+  ],
+  "equipment": [
+   "Máquina"
+  ],
+  "primary": [
+   "quads",
+   "glutes"
+  ],
+  "secondary": [
+   "hamstrings"
+  ],
+  "frames": [
+   "start",
+   "end"
+  ]
+ },
+ {
+  "id": "pigeon-stretch",
+  "name": "Estiramiento de la paloma",
+  "aka": [
+   "Pigeon Stretch"
+  ],
+  "equipment": [],
+  "primary": [
+   "glutes"
+  ],
+  "secondary": [],
+  "frames": [
+   "hold"
+  ]
+ },
+ {
+  "id": "pike-push-up",
+  "name": "Flexiones en pica",
+  "aka": [
+   "Pike Push-Up"
+  ],
+  "equipment": [],
+  "primary": [
+   "shoulders",
+   "triceps"
+  ],
+  "secondary": [
+   "core",
+   "chest"
+  ],
+  "frames": [
+   "start",
+   "end"
+  ]
+ },
+ {
+  "id": "pistol-squat",
+  "name": "Sentadilla pistol",
+  "aka": [
+   "Pistol Squat",
+   "single-leg squat"
+  ],
+  "equipment": [],
+  "primary": [
+   "quads",
+   "glutes"
+  ],
+  "secondary": [
+   "hamstrings",
+   "core"
+  ],
+  "frames": [
+   "start",
+   "end"
+  ]
+ },
+ {
+  "id": "plank",
+  "name": "Plancha abdominal",
+  "aka": [
+   "Plank",
+   "forearm plank"
+  ],
+  "equipment": [],
+  "primary": [
+   "core"
+  ],
+  "secondary": [
+   "obliques"
+  ],
+  "frames": [
+   "hold"
+  ]
+ },
+ {
+  "id": "plank-jack",
+  "name": "Plancha con saltos",
+  "aka": [
+   "Plank Jack",
+   "plank jumping jack"
+  ],
+  "equipment": [],
+  "primary": [
+   "core"
+  ],
+  "secondary": [
+   "shoulders",
+   "glutes"
+  ],
+  "frames": [
+   "start",
+   "end"
+  ]
+ },
+ {
+  "id": "plank-shoulder-tap",
+  "name": "Plancha con toque de hombros",
+  "aka": [
+   "Plank Shoulder Tap"
+  ],
+  "equipment": [],
+  "primary": [
+   "core"
+  ],
+  "secondary": [
+   "obliques",
+   "shoulders"
+  ],
+  "frames": [
+   "start",
+   "end"
+  ]
+ },
+ {
+  "id": "plank-up-down",
+  "name": "Plancha sube y baja",
+  "aka": [
+   "Plank Up-Down"
+  ],
+  "equipment": [],
+  "primary": [
+   "core"
+  ],
+  "secondary": [
+   "obliques"
+  ],
+  "frames": [
+   "start",
+   "end"
+  ]
+ },
+ {
+  "id": "plate-front-raise",
+  "name": "Elevaciones frontales con disco",
+  "aka": [
+   "Plate Front Raise",
+   "disc front raise",
+   "weight plate raise"
+  ],
+  "equipment": [
+   "Disco"
+  ],
+  "primary": [
+   "shoulders"
+  ],
+  "secondary": [
+   "core"
+  ],
+  "frames": [
+   "start",
+   "end"
+  ]
+ },
+ {
+  "id": "plate-loaded-incline-chest-press",
+  "name": "Press inclinado de pecho en máquina de discos",
+  "aka": [
+   "Plate-Loaded Incline Chest Press",
+   "leverage incline press"
+  ],
+  "equipment": [
+   "Máquina"
+  ],
+  "primary": [
+   "chest"
+  ],
+  "secondary": [
+   "shoulders",
+   "triceps"
+  ],
+  "frames": [
+   "start",
+   "end"
+  ]
+ },
+ {
+  "id": "plate-pinch-hold",
+  "name": "Agarre en pinza con discos",
+  "aka": [
+   "Plate Pinch Hold",
+   "plate pinch",
+   "disc pinch hold"
+  ],
+  "equipment": [
+   "Disco"
+  ],
+  "primary": [
+   "forearms"
+  ],
+  "secondary": [],
+  "frames": [
+   "hold"
+  ]
+ },
+ {
+  "id": "power-clean",
+  "name": "Cargada de potencia",
+  "aka": [
+   "Power Clean"
+  ],
+  "equipment": [
+   "Barra"
+  ],
+  "primary": [
+   "glutes",
+   "quads",
+   "hamstrings"
+  ],
+  "secondary": [
+   "traps",
+   "shoulders",
+   "core"
+  ],
+  "frames": [
+   "start",
+   "mid",
+   "end"
+  ]
+ },
+ {
+  "id": "preacher-curl",
+  "name": "Curl predicador",
+  "aka": [
+   "Preacher Curl",
+   "ez bar preacher curl"
+  ],
+  "equipment": [
+   "Barra Z",
+   "Banco predicador"
+  ],
+  "primary": [
+   "biceps"
+  ],
+  "secondary": [
+   "forearms"
+  ],
+  "frames": [
+   "start",
+   "end"
+  ]
+ },
+ {
+  "id": "prone-t-raise",
+  "name": "Elevaciones en T boca abajo",
+  "aka": [
+   "Prone T-Raise",
+   "prone t",
+   "t raise"
+  ],
+  "equipment": [],
+  "primary": [
+   "shoulders",
+   "traps"
+  ],
+  "secondary": [
+   "back"
+  ],
+  "frames": [
+   "start",
+   "end"
+  ]
+ },
+ {
+  "id": "prone-w-raise",
+  "name": "Elevaciones en W boca abajo",
+  "aka": [
+   "Prone W-Raise",
+   "prone w",
+   "w raise"
+  ],
+  "equipment": [],
+  "primary": [
+   "shoulders",
+   "traps"
+  ],
+  "secondary": [
+   "back"
+  ],
+  "frames": [
+   "start",
+   "end"
+  ]
+ },
+ {
+  "id": "prone-y-raise",
+  "name": "Elevaciones en Y boca abajo",
+  "aka": [
+   "Prone Y-Raise"
+  ],
+  "equipment": [],
+  "primary": [
+   "shoulders",
+   "traps"
+  ],
+  "secondary": [
+   "back"
+  ],
+  "frames": [
+   "start",
+   "end"
+  ]
+ },
+ {
+  "id": "pull-up",
+  "name": "Dominadas",
+  "aka": [
+   "Pull-Up",
+   "pullup"
+  ],
+  "equipment": [
+   "Barra de dominadas"
+  ],
+  "primary": [
+   "lats",
+   "back"
+  ],
+  "secondary": [
+   "biceps",
+   "core"
+  ],
+  "frames": [
+   "start",
+   "end"
+  ]
+ },
+ {
+  "id": "push-jerk",
+  "name": "Push jerk",
+  "aka": [
+   "Push Jerk"
+  ],
+  "equipment": [
+   "Barra"
+  ],
+  "primary": [
+   "shoulders",
+   "triceps"
+  ],
+  "secondary": [
+   "core",
+   "chest"
+  ],
+  "frames": [
+   "start",
+   "end"
+  ]
+ },
+ {
+  "id": "push-press",
+  "name": "Push press",
+  "aka": [
+   "Push Press"
+  ],
+  "equipment": [
+   "Barra"
+  ],
+  "primary": [
+   "shoulders",
+   "triceps"
+  ],
+  "secondary": [
+   "core",
+   "chest"
+  ],
+  "frames": [
+   "start",
+   "end"
+  ]
+ },
+ {
+  "id": "push-up",
+  "name": "Flexiones",
+  "aka": [
+   "Push-Up",
+   "pushup",
+   "press-up"
+  ],
+  "equipment": [],
+  "primary": [
+   "chest",
+   "triceps"
+  ],
+  "secondary": [
+   "shoulders"
+  ],
+  "frames": [
+   "start",
+   "end"
+  ]
+ },
+ {
+  "id": "rack-pull",
+  "name": "Rack pull",
+  "aka": [
+   "Rack Pull"
+  ],
+  "equipment": [
+   "Barra",
+   "Soporte para barra"
+  ],
+  "primary": [
+   "glutes",
+   "hamstrings"
+  ],
+  "secondary": [
+   "lower_back",
+   "core"
+  ],
+  "frames": [
+   "start",
+   "end"
+  ]
+ },
+ {
+  "id": "rear-delt-fly",
+  "name": "Pájaros para deltoides posteriores",
+  "aka": [
+   "Rear Delt Fly",
+   "reverse fly",
+   "rear delt flies",
+   "Reverse Fly"
+  ],
+  "equipment": [
+   "Mancuerna"
+  ],
+  "primary": [
+   "shoulders",
+   "traps"
+  ],
+  "secondary": [
+   "back"
+  ],
+  "frames": [
+   "start",
+   "end"
+  ]
+ },
+ {
+  "id": "renegade-row",
+  "name": "Remo renegado",
+  "aka": [
+   "Renegade Row"
+  ],
+  "equipment": [
+   "Mancuerna"
+  ],
+  "primary": [
+   "back",
+   "lats"
+  ],
+  "secondary": [
+   "biceps",
+   "traps"
+  ],
+  "frames": [
+   "start",
+   "end"
+  ]
+ },
+ {
+  "id": "reverse-crunch",
+  "name": "Crunch inverso",
+  "aka": [
+   "Reverse Crunch"
+  ],
+  "equipment": [],
+  "primary": [
+   "core"
+  ],
+  "secondary": [
+   "obliques"
+  ],
+  "frames": [
+   "start",
+   "end"
+  ]
+ },
+ {
+  "id": "reverse-curl",
+  "name": "Curl inverso",
+  "aka": [
+   "Reverse Curl",
+   "Cable Reverse Curl"
+  ],
+  "equipment": [
+   "Barra Z"
+  ],
+  "primary": [
+   "biceps"
+  ],
+  "secondary": [
+   "forearms"
+  ],
+  "frames": [
+   "start",
+   "end"
+  ]
+ },
+ {
+  "id": "reverse-grip-barbell-row",
+  "name": "Remo con barra y agarre supino",
+  "aka": [
+   "Reverse Grip Barbell Row"
+  ],
+  "equipment": [
+   "Barra"
+  ],
+  "primary": [
+   "back",
+   "lats"
+  ],
+  "secondary": [
+   "biceps",
+   "traps"
+  ],
+  "frames": [
+   "start",
+   "end"
+  ]
+ },
+ {
+  "id": "reverse-grip-lat-pulldown",
+  "name": "Jalón al pecho con agarre supino",
+  "aka": [
+   "Reverse-Grip Lat Pulldown"
+  ],
+  "equipment": [
+   "Polea"
+  ],
+  "primary": [
+   "lats",
+   "back"
+  ],
+  "secondary": [
+   "biceps",
+   "core"
+  ],
+  "frames": [
+   "start",
+   "end"
+  ]
+ },
+ {
+  "id": "reverse-hyperextension",
+  "name": "Hiperextensión inversa en banco",
+  "aka": [
+   "Reverse Hyperextension (Bench)",
+   "reverse hyper",
+   "bench reverse hyperextension",
+   "prone leg raise"
+  ],
+  "equipment": [
+   "Banco"
+  ],
+  "primary": [
+   "glutes",
+   "lower_back"
+  ],
+  "secondary": [
+   "hamstrings"
+  ],
+  "frames": [
+   "start",
+   "end"
+  ]
+ },
+ {
+  "id": "reverse-lunge",
+  "name": "Zancada atrás",
+  "aka": [
+   "Reverse Lunge",
+   "lunge",
+   "bodyweight lunge",
+   "Lunge"
+  ],
+  "equipment": [],
+  "primary": [
+   "quads",
+   "glutes"
+  ],
+  "secondary": [
+   "hamstrings",
+   "core"
+  ],
+  "frames": [
+   "start",
+   "end"
+  ]
+ },
+ {
+  "id": "reverse-nordic",
+  "name": "Curl nórdico inverso",
+  "aka": [
+   "Reverse Nordic",
+   "reverse nordic curl",
+   "kneeling quad lean-back"
+  ],
+  "equipment": [],
+  "primary": [
+   "quads"
+  ],
+  "secondary": [
+   "core"
+  ],
+  "frames": [
+   "start",
+   "mid",
+   "end"
+  ]
+ },
+ {
+  "id": "reverse-pec-deck",
+  "name": "Pec deck inverso",
+  "aka": [
+   "Reverse Pec Deck",
+   "reverse machine fly"
+  ],
+  "equipment": [
+   "Máquina"
+  ],
+  "primary": [
+   "shoulders",
+   "traps"
+  ],
+  "secondary": [
+   "back"
+  ],
+  "frames": [
+   "start",
+   "end"
+  ]
+ },
+ {
+  "id": "reverse-plank",
+  "name": "Plancha inversa",
+  "aka": [
+   "Reverse Plank"
+  ],
+  "equipment": [],
+  "primary": [
+   "glutes",
+   "core"
+  ],
+  "secondary": [
+   "hamstrings"
+  ],
+  "frames": [
+   "hold"
+  ]
+ },
+ {
+  "id": "reverse-snow-angels",
+  "name": "Ángeles de nieve inversos",
+  "aka": [
+   "Reverse Snow Angels"
+  ],
+  "equipment": [],
+  "primary": [
+   "shoulders",
+   "traps"
+  ],
+  "secondary": [
+   "back"
+  ],
+  "frames": [
+   "start",
+   "end"
+  ]
+ },
+ {
+  "id": "reverse-wrist-curl",
+  "name": "Curl de muñeca inverso",
+  "aka": [
+   "Reverse Wrist Curl"
+  ],
+  "equipment": [
+   "Barra",
+   "Banco"
+  ],
+  "primary": [
+   "forearms"
+  ],
+  "secondary": [],
+  "frames": [
+   "start",
+   "end"
+  ]
+ },
+ {
+  "id": "romanian-deadlift",
+  "name": "Peso muerto rumano",
+  "aka": [
+   "Romanian Deadlift",
+   "rdl",
+   "stiff-leg deadlift",
+   "Stiff-Leg Deadlift"
+  ],
+  "equipment": [
+   "Barra"
+  ],
+  "primary": [
+   "glutes",
+   "hamstrings"
+  ],
+  "secondary": [
+   "lower_back",
+   "core"
+  ],
+  "frames": [
+   "start",
+   "end"
+  ]
+ },
+ {
+  "id": "rope-hammer-curl",
+  "name": "Curl martillo con cuerda",
+  "aka": [
+   "Rope Hammer Curl"
+  ],
+  "equipment": [
+   "Polea"
+  ],
+  "primary": [
+   "biceps"
+  ],
+  "secondary": [
+   "forearms"
+  ],
+  "frames": [
+   "start",
+   "end"
+  ]
+ },
+ {
+  "id": "rowing-machine",
+  "name": "Máquina de remo",
+  "aka": [
+   "Rowing Machine",
+   "rower",
+   "indoor rowing",
+   "erg",
+   "ergometer"
+  ],
+  "equipment": [
+   "Máquina de cardio"
+  ],
+  "primary": [
+   "back",
+   "quads"
+  ],
+  "secondary": [
+   "lats",
+   "glutes",
+   "hamstrings",
+   "biceps",
+   "core"
+  ],
+  "frames": [
+   "start",
+   "end"
+  ]
+ },
+ {
+  "id": "russian-twists",
+  "name": "Giros rusos",
+  "aka": [
+   "Russian Twist"
+  ],
+  "equipment": [],
+  "primary": [
+   "obliques",
+   "core"
+  ],
+  "secondary": [
+   "shoulders"
+  ],
+  "frames": [
+   "start",
+   "end"
+  ]
+ },
+ {
+  "id": "scap-pulls",
+  "name": "Dominadas escapulares",
+  "aka": [
+   "Scap Pulls"
+  ],
+  "equipment": [
+   "Barra de dominadas"
+  ],
+  "primary": [
+   "traps",
+   "back"
+  ],
+  "secondary": [
+   "shoulders"
+  ],
+  "frames": [
+   "start",
+   "end"
+  ]
+ },
+ {
+  "id": "scap-push-ups",
+  "name": "Flexiones escapulares",
+  "aka": [
+   "Scap Push-Ups"
+  ],
+  "equipment": [],
+  "primary": [
+   "shoulders"
+  ],
+  "secondary": [
+   "chest"
+  ],
+  "frames": [
+   "start",
+   "end"
+  ]
+ },
+ {
+  "id": "seal-row",
+  "name": "Remo seal",
+  "aka": [
+   "Seal Row",
+   "dumbbell seal row",
+   "prone bench row"
+  ],
+  "equipment": [
+   "Mancuerna",
+   "Banco"
+  ],
+  "primary": [
+   "back",
+   "lats"
+  ],
+  "secondary": [
+   "biceps",
+   "shoulders"
+  ],
+  "frames": [
+   "start",
+   "end"
+  ]
+ },
+ {
+  "id": "seated-cable-row",
+  "name": "Remo sentado en polea",
+  "aka": [
+   "Seated Cable Row",
+   "cable row",
+   "seated row",
+   "neutral-grip seated row",
+   "v-bar row",
+   "Neutral-Grip Seated Row",
+   "Seated Row",
+   "V-Bar Row"
+  ],
+  "equipment": [
+   "Polea"
+  ],
+  "primary": [
+   "back",
+   "lats"
+  ],
+  "secondary": [
+   "biceps",
+   "traps"
+  ],
+  "frames": [
+   "start",
+   "end"
+  ]
+ },
+ {
+  "id": "seated-calf-raise",
+  "name": "Elevación de talones sentado",
+  "aka": [
+   "Seated Calf Raise"
+  ],
+  "equipment": [
+   "Mancuerna",
+   "Banco",
+   "Step"
+  ],
+  "primary": [
+   "calves"
+  ],
+  "secondary": [
+   "tibialis"
+  ],
+  "frames": [
+   "start",
+   "end"
+  ]
+ },
+ {
+  "id": "seated-calf-raise-machine",
+  "name": "Elevación de talones sentado en máquina",
+  "aka": [
+   "Seated Calf Raise Machine",
+   "machine seated calf raise",
+   "seated calf press"
+  ],
+  "equipment": [
+   "Máquina"
+  ],
+  "primary": [
+   "calves"
+  ],
+  "secondary": [],
+  "frames": [
+   "start",
+   "end"
+  ]
+ },
+ {
+  "id": "seated-dip-machine",
+  "name": "Fondos sentado en máquina",
+  "aka": [
+   "Seated Dip Machine"
+  ],
+  "equipment": [
+   "Máquina"
+  ],
+  "primary": [
+   "chest",
+   "triceps"
+  ],
+  "secondary": [
+   "shoulders"
+  ],
+  "frames": [
+   "start",
+   "end"
+  ]
+ },
+ {
+  "id": "seated-dumbbell-curl",
+  "name": "Curl de bíceps sentado con mancuernas",
+  "aka": [
+   "Seated Dumbbell Curl"
+  ],
+  "equipment": [
+   "Mancuerna",
+   "Banco"
+  ],
+  "primary": [
+   "biceps"
+  ],
+  "secondary": [
+   "forearms"
+  ],
+  "frames": [
+   "start",
+   "end"
+  ]
+ },
+ {
+  "id": "seated-hamstring-stretch",
+  "name": "Estiramiento de isquiotibiales sentado",
+  "aka": [
+   "Seated Hamstring Stretch"
+  ],
+  "equipment": [],
+  "primary": [
+   "hamstrings"
+  ],
+  "secondary": [],
+  "frames": [
+   "hold"
+  ]
+ },
+ {
+  "id": "seated-knee-extension",
+  "name": "Extensión de rodilla sentado",
+  "aka": [
+   "Seated Knee Extension",
+   "seated bodyweight knee extension",
+   "seated leg straightening"
+  ],
+  "equipment": [],
+  "primary": [
+   "quads"
+  ],
+  "secondary": [],
+  "frames": [
+   "start",
+   "end"
+  ]
+ },
+ {
+  "id": "seated-knee-tuck",
+  "name": "Encogimiento de rodillas sentado",
+  "aka": [
+   "Seated Knee Tuck",
+   "bench knee tuck",
+   "seated leg tuck"
+  ],
+  "equipment": [],
+  "primary": [
+   "core"
+  ],
+  "secondary": [
+   "quads"
+  ],
+  "frames": [
+   "start",
+   "end"
+  ]
+ },
+ {
+  "id": "seated-leg-curl",
+  "name": "Curl femoral sentado",
+  "aka": [
+   "Seated Leg Curl"
+  ],
+  "equipment": [
+   "Máquina"
+  ],
+  "primary": [
+   "hamstrings"
+  ],
+  "secondary": [
+   "calves"
+  ],
+  "frames": [
+   "start",
+   "end"
+  ]
+ },
+ {
+  "id": "seated-leg-press",
+  "name": "Prensa de piernas sentado con asiento deslizante",
+  "aka": [
+   "Seated Leg Press (Sliding Seat)",
+   "seated leg press sliding seat",
+   "seated leg press machine"
+  ],
+  "equipment": [
+   "Máquina"
+  ],
+  "primary": [
+   "quads",
+   "glutes"
+  ],
+  "secondary": [
+   "hamstrings",
+   "calves"
+  ],
+  "frames": [
+   "start",
+   "end"
+  ]
+ },
+ {
+  "id": "seated-spinal-twist",
+  "name": "Torsión de columna sentado",
+  "aka": [
+   "Seated Spinal Twist"
+  ],
+  "equipment": [],
+  "primary": [
+   "obliques"
+  ],
+  "secondary": [
+   "lower_back"
+  ],
+  "frames": [
+   "hold"
+  ]
+ },
+ {
+  "id": "shadow-boxing",
+  "name": "Boxeo de sombra",
+  "aka": [
+   "Shadow Boxing",
+   "boxing jab",
+   "jab",
+   "shadow box"
+  ],
+  "equipment": [],
+  "primary": [
+   "shoulders",
+   "core"
+  ],
+  "secondary": [
+   "triceps",
+   "obliques"
+  ],
+  "frames": [
+   "start",
+   "end"
+  ]
+ },
+ {
+  "id": "shoulder-blade-squeezes",
+  "name": "Retracciones escapulares",
+  "aka": [
+   "Shoulder Blade Squeezes"
+  ],
+  "equipment": [],
+  "primary": [
+   "traps",
+   "back"
+  ],
+  "secondary": [
+   "shoulders"
+  ],
+  "frames": [
+   "start",
+   "end"
+  ]
+ },
+ {
+  "id": "shoulder-press-machine",
+  "name": "Press de hombros en máquina",
+  "aka": [
+   "Machine Shoulder Press"
+  ],
+  "equipment": [
+   "Máquina"
+  ],
+  "primary": [
+   "shoulders",
+   "triceps"
+  ],
+  "secondary": [
+   "core",
+   "chest"
+  ],
+  "frames": [
+   "start",
+   "end"
+  ]
+ },
+ {
+  "id": "shrugs",
+  "name": "Encogimientos de hombros",
+  "aka": [
+   "Shrug",
+   "barbell shrug"
+  ],
+  "equipment": [
+   "Barra"
+  ],
+  "primary": [
+   "traps"
+  ],
+  "secondary": [],
+  "frames": [
+   "start",
+   "end"
+  ]
+ },
+ {
+  "id": "side-lunge-adductor-stretch",
+  "name": "Estiramiento de aductores en zancada lateral",
+  "aka": [
+   "Side Lunge Adductor Stretch"
+  ],
+  "equipment": [],
+  "primary": [
+   "glutes"
+  ],
+  "secondary": [],
+  "frames": [
+   "hold"
+  ]
+ },
+ {
+  "id": "side-lying-leg-raise",
+  "name": "Elevación lateral de pierna tumbado",
+  "aka": [
+   "Side-Lying Leg Raise"
+  ],
+  "equipment": [],
+  "primary": [
+   "glutes"
+  ],
+  "secondary": [
+   "core"
+  ],
+  "frames": [
+   "start",
+   "end"
+  ]
+ },
+ {
+  "id": "side-plank",
+  "name": "Plancha lateral",
+  "aka": [
+   "Side Plank"
+  ],
+  "equipment": [],
+  "primary": [
+   "obliques",
+   "core"
+  ],
+  "secondary": [],
+  "frames": [
+   "hold"
+  ]
+ },
+ {
+  "id": "side-plank-hip-dip",
+  "name": "Plancha lateral con bajada de cadera",
+  "aka": [
+   "Side Plank Hip Dip"
+  ],
+  "equipment": [],
+  "primary": [
+   "obliques",
+   "core"
+  ],
+  "secondary": [
+   "shoulders"
+  ],
+  "frames": [
+   "start",
+   "end"
+  ]
+ },
+ {
+  "id": "side-plank-leg-raise",
+  "name": "Plancha lateral con elevación de pierna",
+  "aka": [
+   "Side Plank Leg Raise",
+   "side plank hip abduction",
+   "star side plank leg lift"
+  ],
+  "equipment": [],
+  "primary": [
+   "obliques",
+   "glutes"
+  ],
+  "secondary": [
+   "core",
+   "shoulders"
+  ],
+  "frames": [
+   "start",
+   "end"
+  ]
+ },
+ {
+  "id": "single-arm-cable-curl",
+  "name": "Curl de bíceps a un brazo en polea",
+  "aka": [
+   "Single Arm Cable Curl"
+  ],
+  "equipment": [
+   "Polea"
+  ],
+  "primary": [
+   "biceps"
+  ],
+  "secondary": [
+   "forearms"
+  ],
+  "frames": [
+   "start",
+   "end"
+  ]
+ },
+ {
+  "id": "single-arm-cable-row",
+  "name": "Remo a un brazo en polea",
+  "aka": [
+   "Single-Arm Cable Row"
+  ],
+  "equipment": [
+   "Polea"
+  ],
+  "primary": [
+   "back",
+   "lats"
+  ],
+  "secondary": [
+   "biceps",
+   "traps"
+  ],
+  "frames": [
+   "start",
+   "end"
+  ]
+ },
+ {
+  "id": "single-arm-overhead-press",
+  "name": "Press militar a un brazo",
+  "aka": [
+   "Single Arm Overhead Press"
+  ],
+  "equipment": [
+   "Mancuerna"
+  ],
+  "primary": [
+   "shoulders",
+   "triceps"
+  ],
+  "secondary": [
+   "core",
+   "chest"
+  ],
+  "frames": [
+   "start",
+   "end"
+  ]
+ },
+ {
+  "id": "single-leg-calf-raise",
+  "name": "Elevación de talones a una pierna",
+  "aka": [
+   "Single-Leg Calf Raise"
+  ],
+  "equipment": [
+   "Step"
+  ],
+  "primary": [
+   "calves"
+  ],
+  "secondary": [
+   "tibialis"
+  ],
+  "frames": [
+   "start",
+   "end"
+  ]
+ },
+ {
+  "id": "single-leg-glute-bridge",
+  "name": "Puente de glúteo a una pierna",
+  "aka": [
+   "Single-Leg Glute Bridge"
+  ],
+  "equipment": [],
+  "primary": [
+   "glutes"
+  ],
+  "secondary": [
+   "hamstrings",
+   "core"
+  ],
+  "frames": [
+   "start",
+   "end"
+  ]
+ },
+ {
+  "id": "single-leg-leg-press",
+  "name": "Prensa a una pierna",
+  "aka": [
+   "Single Leg Leg Press"
+  ],
+  "equipment": [
+   "Máquina"
+  ],
+  "primary": [
+   "quads",
+   "glutes"
+  ],
+  "secondary": [
+   "hamstrings",
+   "core"
+  ],
+  "frames": [
+   "start",
+   "end"
+  ]
+ },
+ {
+  "id": "single-leg-romanian-deadlift",
+  "name": "Peso muerto rumano a una pierna",
+  "aka": [
+   "Single-Leg Romanian Deadlift",
+   "single leg rdl"
+  ],
+  "equipment": [
+   "Mancuerna"
+  ],
+  "primary": [
+   "glutes",
+   "hamstrings"
+  ],
+  "secondary": [
+   "lower_back",
+   "core"
+  ],
+  "frames": [
+   "start",
+   "end"
+  ]
+ },
+ {
+  "id": "sissy-squat",
+  "name": "Sentadilla sissy",
+  "aka": [
+   "Sissy Squat"
+  ],
+  "equipment": [],
+  "primary": [
+   "quads"
+  ],
+  "secondary": [
+   "core"
+  ],
+  "frames": [
+   "start",
+   "end"
+  ]
+ },
+ {
+  "id": "sit-up",
+  "name": "Sit-up",
+  "aka": [
+   "Sit-Up"
+  ],
+  "equipment": [],
+  "primary": [
+   "core"
+  ],
+  "secondary": [
+   "obliques"
+  ],
+  "frames": [
+   "start",
+   "end"
+  ]
+ },
+ {
+  "id": "skater-jump",
+  "name": "Salto de patinador",
+  "aka": [
+   "Skater Jump",
+   "skaters"
+  ],
+  "equipment": [],
+  "primary": [
+   "quads",
+   "glutes"
+  ],
+  "secondary": [
+   "calves"
+  ],
+  "frames": [
+   "start",
+   "end"
+  ]
+ },
+ {
+  "id": "ski-machine",
+  "name": "Máquina de esquí",
+  "aka": [
+   "Ski Machine",
+   "ski ergometer"
+  ],
+  "equipment": [
+   "Máquina de cardio"
+  ],
+  "primary": [
+   "lats"
+  ],
+  "secondary": [
+   "core",
+   "triceps"
+  ],
+  "frames": [
+   "start",
+   "end"
+  ]
+ },
+ {
+  "id": "skull-crushers",
+  "name": "Press francés",
+  "aka": [
+   "Skull Crusher",
+   "lying triceps extension",
+   "Lying Triceps Extension"
+  ],
+  "equipment": [
+   "Barra Z",
+   "Banco"
+  ],
+  "primary": [
+   "triceps"
+  ],
+  "secondary": [],
+  "frames": [
+   "start",
+   "end"
+  ]
+ },
+ {
+  "id": "sliding-hamstring-curl",
+  "name": "Curl femoral deslizante",
+  "aka": [
+   "Sliding Hamstring Curl",
+   "towel leg curl",
+   "floor slider hamstring curl"
+  ],
+  "equipment": [
+   "Toalla"
+  ],
+  "primary": [
+   "hamstrings"
+  ],
+  "secondary": [
+   "glutes",
+   "core"
+  ],
+  "frames": [
+   "start",
+   "end"
+  ]
+ },
+ {
+  "id": "smith-machine-bench-press",
+  "name": "Press de banca en multipower",
+  "aka": [
+   "Smith Machine Bench Press"
+  ],
+  "equipment": [
+   "Multipower",
+   "Banco"
+  ],
+  "primary": [
+   "chest",
+   "triceps"
+  ],
+  "secondary": [
+   "shoulders"
+  ],
+  "frames": [
+   "start",
+   "end"
+  ]
+ },
+ {
+  "id": "smith-machine-bent-over-row",
+  "name": "Remo inclinado en multipower",
+  "aka": [
+   "Smith Machine Bent-Over Row",
+   "Smith barbell row"
+  ],
+  "equipment": [
+   "Multipower"
+  ],
+  "primary": [
+   "back",
+   "lats"
+  ],
+  "secondary": [
+   "biceps",
+   "lower_back"
+  ],
+  "frames": [
+   "start",
+   "end"
+  ]
+ },
+ {
+  "id": "smith-machine-calf-raise",
+  "name": "Elevación de talones en multipower",
+  "aka": [
+   "Smith Machine Calf Raise"
+  ],
+  "equipment": [
+   "Multipower",
+   "Step"
+  ],
+  "primary": [
+   "calves"
+  ],
+  "secondary": [
+   "tibialis"
+  ],
+  "frames": [
+   "start",
+   "end"
+  ]
+ },
+ {
+  "id": "smith-machine-hip-thrust",
+  "name": "Hip thrust en multipower",
+  "aka": [
+   "Smith Machine Hip Thrust"
+  ],
+  "equipment": [
+   "Multipower",
+   "Banco"
+  ],
+  "primary": [
+   "glutes"
+  ],
+  "secondary": [
+   "hamstrings",
+   "core"
+  ],
+  "frames": [
+   "start",
+   "end"
+  ]
+ },
+ {
+  "id": "smith-machine-incline-press",
+  "name": "Press inclinado en multipower",
+  "aka": [
+   "Smith Machine Incline Press"
+  ],
+  "equipment": [
+   "Multipower",
+   "Banco inclinado"
+  ],
+  "primary": [
+   "chest",
+   "triceps"
+  ],
+  "secondary": [
+   "shoulders"
+  ],
+  "frames": [
+   "start",
+   "end"
+  ]
+ },
+ {
+  "id": "smith-machine-lunge",
+  "name": "Zancada en multipower",
+  "aka": [
+   "Smith Machine Lunge"
+  ],
+  "equipment": [
+   "Multipower"
+  ],
+  "primary": [
+   "quads",
+   "glutes"
+  ],
+  "secondary": [
+   "hamstrings",
+   "core"
+  ],
+  "frames": [
+   "start",
+   "end"
+  ]
+ },
+ {
+  "id": "smith-machine-overhead-press",
+  "name": "Press militar en multipower",
+  "aka": [
+   "Smith Machine Overhead Press"
+  ],
+  "equipment": [
+   "Multipower"
+  ],
+  "primary": [
+   "shoulders",
+   "triceps"
+  ],
+  "secondary": [
+   "core",
+   "chest"
+  ],
+  "frames": [
+   "start",
+   "end"
+  ]
+ },
+ {
+  "id": "smith-machine-romanian-deadlift",
+  "name": "Peso muerto rumano en multipower",
+  "aka": [
+   "Smith Machine Romanian Deadlift",
+   "Smith RDL"
+  ],
+  "equipment": [
+   "Multipower"
+  ],
+  "primary": [
+   "hamstrings",
+   "glutes"
+  ],
+  "secondary": [
+   "lower_back",
+   "core"
+  ],
+  "frames": [
+   "start",
+   "end"
+  ]
+ },
+ {
+  "id": "smith-machine-shrug",
+  "name": "Encogimientos de hombros en multipower",
+  "aka": [
+   "Smith Machine Shrug"
+  ],
+  "equipment": [
+   "Multipower"
+  ],
+  "primary": [
+   "traps"
+  ],
+  "secondary": [],
+  "frames": [
+   "start",
+   "end"
+  ]
+ },
+ {
+  "id": "smith-machine-squat",
+  "name": "Sentadilla en multipower",
+  "aka": [
+   "Smith Machine Squat"
+  ],
+  "equipment": [
+   "Multipower"
+  ],
+  "primary": [
+   "quads",
+   "glutes"
+  ],
+  "secondary": [
+   "hamstrings",
+   "core"
+  ],
+  "frames": [
+   "start",
+   "end"
+  ]
+ },
+ {
+  "id": "snatch",
+  "name": "Arrancada",
+  "aka": [
+   "Snatch",
+   "barbell snatch"
+  ],
+  "equipment": [
+   "Barra"
+  ],
+  "primary": [
+   "glutes",
+   "quads",
+   "hamstrings"
+  ],
+  "secondary": [
+   "traps",
+   "shoulders",
+   "core"
+  ],
+  "frames": [
+   "start",
+   "mid",
+   "end"
+  ]
+ },
+ {
+  "id": "sphinx-push-up",
+  "name": "Flexiones esfinge",
+  "aka": [
+   "Sphinx Push-Up",
+   "sphinx push up",
+   "forearm to hand push-up"
+  ],
+  "equipment": [],
+  "primary": [
+   "triceps"
+  ],
+  "secondary": [
+   "core",
+   "shoulders"
+  ],
+  "frames": [
+   "start",
+   "end"
+  ]
+ },
+ {
+  "id": "spider-curl",
+  "name": "Curl araña",
+  "aka": [
+   "Spider Curl"
+  ],
+  "equipment": [
+   "Barra Z",
+   "Banco inclinado"
+  ],
+  "primary": [
+   "biceps"
+  ],
+  "secondary": [
+   "forearms"
+  ],
+  "frames": [
+   "start",
+   "end"
+  ]
+ },
+ {
+  "id": "squat",
+  "name": "Sentadilla trasera con barra",
+  "aka": [
+   "Barbell Back Squat",
+   "back squat",
+   "barbell squat"
+  ],
+  "equipment": [
+   "Barra"
+  ],
+  "primary": [
+   "quads",
+   "glutes"
+  ],
+  "secondary": [
+   "hamstrings",
+   "core"
+  ],
+  "frames": [
+   "start",
+   "end"
+  ]
+ },
+ {
+  "id": "squat-thrust",
+  "name": "Sentadilla con salto de pies atrás",
+  "aka": [
+   "Squat Thrust (Step-Back)",
+   "step back burpee",
+   "low impact squat thrust",
+   "walk-out burpee"
+  ],
+  "equipment": [],
+  "primary": [
+   "core",
+   "quads"
+  ],
+  "secondary": [
+   "shoulders",
+   "chest",
+   "glutes"
+  ],
+  "frames": [
+   "start",
+   "mid",
+   "end"
+  ]
+ },
+ {
+  "id": "squat-to-stand",
+  "name": "De sentadilla a de pie",
+  "aka": [
+   "Squat to Stand"
+  ],
+  "equipment": [],
+  "primary": [
+   "quads",
+   "glutes"
+  ],
+  "secondary": [
+   "hamstrings"
+  ],
+  "frames": [
+   "start",
+   "end"
+  ]
+ },
+ {
+  "id": "stability-ball-crunch",
+  "name": "Crunch en fitball",
+  "aka": [
+   "Stability Ball Crunch",
+   "Swiss ball crunch",
+   "gym ball crunch"
+  ],
+  "equipment": [
+   "Fitball"
+  ],
+  "primary": [
+   "core"
+  ],
+  "secondary": [],
+  "frames": [
+   "start",
+   "end"
+  ]
+ },
+ {
+  "id": "stability-ball-hamstring-curl",
+  "name": "Curl femoral en fitball",
+  "aka": [
+   "Stability Ball Hamstring Curl",
+   "Swiss ball leg curl",
+   "gym ball hamstring curl"
+  ],
+  "equipment": [
+   "Fitball"
+  ],
+  "primary": [
+   "hamstrings"
+  ],
+  "secondary": [
+   "glutes",
+   "core"
+  ],
+  "frames": [
+   "start",
+   "end"
+  ]
+ },
+ {
+  "id": "stability-ball-knee-tuck",
+  "name": "Encogimiento de rodillas en fitball",
+  "aka": [
+   "Stability Ball Knee Tuck",
+   "Swiss ball knee tuck",
+   "gym ball jackknife"
+  ],
+  "equipment": [
+   "Fitball"
+  ],
+  "primary": [
+   "core"
+  ],
+  "secondary": [
+   "shoulders"
+  ],
+  "frames": [
+   "start",
+   "end"
+  ]
+ },
+ {
+  "id": "stability-ball-pike",
+  "name": "Pica en fitball",
+  "aka": [
+   "Stability Ball Pike",
+   "Swiss ball pike"
+  ],
+  "equipment": [
+   "Fitball"
+  ],
+  "primary": [
+   "core"
+  ],
+  "secondary": [
+   "shoulders"
+  ],
+  "frames": [
+   "start",
+   "end"
+  ]
+ },
+ {
+  "id": "stability-ball-rollout",
+  "name": "Extensión abdominal en fitball",
+  "aka": [
+   "Stability Ball Rollout",
+   "Swiss ball ab rollout"
+  ],
+  "equipment": [
+   "Fitball"
+  ],
+  "primary": [
+   "core"
+  ],
+  "secondary": [
+   "lats",
+   "shoulders"
+  ],
+  "frames": [
+   "start",
+   "end"
+  ]
+ },
+ {
+  "id": "stability-ball-wall-squat",
+  "name": "Sentadilla en pared con fitball",
+  "aka": [
+   "Stability Ball Wall Squat",
+   "Swiss ball wall squat"
+  ],
+  "equipment": [
+   "Fitball"
+  ],
+  "primary": [
+   "quads",
+   "glutes"
+  ],
+  "secondary": [
+   "hamstrings"
+  ],
+  "frames": [
+   "start",
+   "end"
+  ]
+ },
+ {
+  "id": "stair-climber",
+  "name": "Máquina de escaleras",
+  "aka": [
+   "Stair Climber",
+   "stair stepper",
+   "stair machine"
+  ],
+  "equipment": [
+   "Máquina de cardio"
+  ],
+  "primary": [
+   "glutes",
+   "quads"
+  ],
+  "secondary": [
+   "calves",
+   "hamstrings"
+  ],
+  "frames": [
+   "hold"
+  ]
+ },
+ {
+  "id": "standing-cable-chest-press",
+  "name": "Press de pecho de pie en polea",
+  "aka": [
+   "Standing Cable Chest Press",
+   "standing pulley chest press"
+  ],
+  "equipment": [
+   "Polea"
+  ],
+  "primary": [
+   "chest"
+  ],
+  "secondary": [
+   "triceps",
+   "shoulders",
+   "core"
+  ],
+  "frames": [
+   "start",
+   "end"
+  ]
+ },
+ {
+  "id": "standing-cable-hip-abduction",
+  "name": "Abducción de cadera de pie en polea",
+  "aka": [
+   "Standing Cable Hip Abduction"
+  ],
+  "equipment": [
+   "Polea"
+  ],
+  "primary": [
+   "glutes"
+  ],
+  "secondary": [
+   "core"
+  ],
+  "frames": [
+   "start",
+   "end"
+  ]
+ },
+ {
+  "id": "standing-calf-raise-machine",
+  "name": "Elevación de talones de pie en máquina",
+  "aka": [
+   "Standing Calf Raise Machine"
+  ],
+  "equipment": [
+   "Máquina"
+  ],
+  "primary": [
+   "calves"
+  ],
+  "secondary": [
+   "tibialis"
+  ],
+  "frames": [
+   "start",
+   "end"
+  ]
+ },
+ {
+  "id": "standing-hamstring-curl",
+  "name": "Curl femoral de pie",
+  "aka": [
+   "Standing Hamstring Curl",
+   "standing bodyweight leg curl"
+  ],
+  "equipment": [],
+  "primary": [
+   "hamstrings"
+  ],
+  "secondary": [],
+  "frames": [
+   "start",
+   "end"
+  ]
+ },
+ {
+  "id": "standing-hamstring-stretch",
+  "name": "Estiramiento de isquiotibiales de pie",
+  "aka": [
+   "Standing Hamstring Stretch"
+  ],
+  "equipment": [],
+  "primary": [
+   "hamstrings"
+  ],
+  "secondary": [],
+  "frames": [
+   "hold"
+  ]
+ },
+ {
+  "id": "standing-hip-abduction",
+  "name": "Abducción de cadera de pie",
+  "aka": [
+   "Standing Hip Abduction",
+   "standing side leg raise"
+  ],
+  "equipment": [],
+  "primary": [
+   "glutes"
+  ],
+  "secondary": [
+   "core"
+  ],
+  "frames": [
+   "start",
+   "end"
+  ]
+ },
+ {
+  "id": "standing-knee-drive",
+  "name": "Elevación de rodilla de pie",
+  "aka": [
+   "Standing Knee Drive",
+   "standing knee to elbow",
+   "standing cross crunch",
+   "standing oblique crunch"
+  ],
+  "equipment": [],
+  "primary": [
+   "core",
+   "obliques"
+  ],
+  "secondary": [
+   "quads"
+  ],
+  "frames": [
+   "start",
+   "end"
+  ]
+ },
+ {
+  "id": "standing-leg-curl-machine",
+  "name": "Curl femoral de pie en máquina",
+  "aka": [
+   "Standing Leg Curl Machine",
+   "standing hamstring curl machine",
+   "single leg curl machine",
+   "standing leg curl"
+  ],
+  "equipment": [
+   "Máquina"
+  ],
+  "primary": [
+   "hamstrings"
+  ],
+  "secondary": [
+   "calves"
+  ],
+  "frames": [
+   "start",
+   "end"
+  ]
+ },
+ {
+  "id": "standing-quad-stretch",
+  "name": "Estiramiento de cuádriceps de pie",
+  "aka": [
+   "Standing Quad Stretch"
+  ],
+  "equipment": [],
+  "primary": [
+   "quads"
+  ],
+  "secondary": [],
+  "frames": [
+   "hold"
+  ]
+ },
+ {
+  "id": "standing-twister",
+  "name": "Rotación de tronco de pie en máquina",
+  "aka": [
+   "Standing Twister",
+   "twister",
+   "twister disc",
+   "waist twister",
+   "rotating disc twist"
+  ],
+  "equipment": [
+   "Máquina"
+  ],
+  "primary": [
+   "obliques"
+  ],
+  "secondary": [
+   "core"
+  ],
+  "frames": [
+   "start",
+   "end"
+  ]
+ },
+ {
+  "id": "stationary-bike",
+  "name": "Bicicleta estática",
+  "aka": [
+   "Stationary Bike",
+   "exercise bike",
+   "upright bike",
+   "indoor cycling",
+   "exercise cycle",
+   "Exercise Bike"
+  ],
+  "equipment": [
+   "Máquina de cardio"
+  ],
+  "primary": [
+   "quads"
+  ],
+  "secondary": [
+   "glutes",
+   "hamstrings",
+   "calves"
+  ],
+  "frames": [
+   "hold"
+  ]
+ },
+ {
+  "id": "step-down",
+  "name": "Bajada de step",
+  "aka": [
+   "Step-Down",
+   "forward step down",
+   "controlled step down"
+  ],
+  "equipment": [
+   "Step"
+  ],
+  "primary": [
+   "quads",
+   "glutes"
+  ],
+  "secondary": [
+   "calves"
+  ],
+  "frames": [
+   "start",
+   "end"
+  ]
+ },
+ {
+  "id": "step-jack",
+  "name": "Jumping jack sin salto",
+  "aka": [
+   "Step Jack",
+   "low impact jumping jack",
+   "step out jack",
+   "no-jump jumping jack"
+  ],
+  "equipment": [],
+  "primary": [
+   "shoulders",
+   "glutes"
+  ],
+  "secondary": [
+   "calves",
+   "core"
+  ],
+  "frames": [
+   "start",
+   "mid",
+   "end"
+  ]
+ },
+ {
+  "id": "step-ups",
+  "name": "Subida al cajón",
+  "aka": [
+   "Step-Up"
+  ],
+  "equipment": [
+   "Cajón"
+  ],
+  "primary": [
+   "quads",
+   "glutes"
+  ],
+  "secondary": [
+   "hamstrings",
+   "core"
+  ],
+  "frames": [
+   "start",
+   "end"
+  ]
+ },
+ {
+  "id": "straight-arm-pulldown",
+  "name": "Jalón con brazos rectos",
+  "aka": [
+   "Straight-Arm Pulldown"
+  ],
+  "equipment": [
+   "Polea"
+  ],
+  "primary": [
+   "lats",
+   "back"
+  ],
+  "secondary": [
+   "biceps",
+   "core"
+  ],
+  "frames": [
+   "start",
+   "end"
+  ]
+ },
+ {
+  "id": "suitcase-carry",
+  "name": "Paseo de maleta",
+  "aka": [
+   "Suitcase Carry",
+   "one-arm farmer carry",
+   "single-arm carry",
+   "suitcase walk"
+  ],
+  "equipment": [
+   "Mancuerna"
+  ],
+  "primary": [
+   "obliques",
+   "core"
+  ],
+  "secondary": [
+   "forearms",
+   "traps",
+   "glutes"
+  ],
+  "frames": [
+   "start",
+   "end"
+  ]
+ },
+ {
+  "id": "sumo-deadlift",
+  "name": "Peso muerto sumo",
+  "aka": [
+   "Sumo Deadlift"
+  ],
+  "equipment": [
+   "Barra"
+  ],
+  "primary": [
+   "glutes",
+   "hamstrings"
+  ],
+  "secondary": [
+   "lower_back",
+   "core"
+  ],
+  "frames": [
+   "start",
+   "end"
+  ]
+ },
+ {
+  "id": "sumo-squat",
+  "name": "Sentadilla sumo",
+  "aka": [
+   "Sumo Squat",
+   "plie squat",
+   "dumbbell sumo squat"
+  ],
+  "equipment": [
+   "Mancuerna"
+  ],
+  "primary": [
+   "quads",
+   "glutes"
+  ],
+  "secondary": [
+   "hamstrings",
+   "core"
+  ],
+  "frames": [
+   "start",
+   "end"
+  ]
+ },
+ {
+  "id": "superman",
+  "name": "Superman",
+  "aka": [
+   "Superman"
+  ],
+  "equipment": [],
+  "primary": [
+   "lower_back",
+   "glutes"
+  ],
+  "secondary": [
+   "core"
+  ],
+  "frames": [
+   "start",
+   "end"
+  ]
+ },
+ {
+  "id": "superman-pulldown",
+  "name": "Jalón en Superman",
+  "aka": [
+   "Superman Pulldown",
+   "prone pulldown",
+   "superman lat pulldown"
+  ],
+  "equipment": [],
+  "primary": [
+   "lats",
+   "back"
+  ],
+  "secondary": [
+   "core",
+   "traps"
+  ],
+  "frames": [
+   "start",
+   "end"
+  ]
+ },
+ {
+  "id": "suspension-assisted-squat",
+  "name": "Sentadilla asistida en suspensión",
+  "aka": [
+   "Suspension Assisted Squat"
+  ],
+  "equipment": [
+   "Cintas de suspensión"
+  ],
+  "primary": [
+   "quads",
+   "glutes"
+  ],
+  "secondary": [
+   "core"
+  ],
+  "frames": [
+   "start",
+   "end"
+  ]
+ },
+ {
+  "id": "suspension-biceps-curl",
+  "name": "Curl de bíceps en suspensión",
+  "aka": [
+   "Suspension Biceps Curl",
+   "suspension arm curl"
+  ],
+  "equipment": [
+   "Cintas de suspensión"
+  ],
+  "primary": [
+   "biceps"
+  ],
+  "secondary": [
+   "forearms",
+   "core"
+  ],
+  "frames": [
+   "start",
+   "end"
+  ]
+ },
+ {
+  "id": "suspension-chest-press",
+  "name": "Press de pecho en suspensión",
+  "aka": [
+   "Suspension Chest Press",
+   "suspension push-up press"
+  ],
+  "equipment": [
+   "Cintas de suspensión"
+  ],
+  "primary": [
+   "chest"
+  ],
+  "secondary": [
+   "triceps",
+   "shoulders",
+   "core"
+  ],
+  "frames": [
+   "start",
+   "end"
+  ]
+ },
+ {
+  "id": "suspension-hamstring-curl",
+  "name": "Curl femoral en suspensión",
+  "aka": [
+   "Suspension Hamstring Curl"
+  ],
+  "equipment": [
+   "Cintas de suspensión"
+  ],
+  "primary": [
+   "hamstrings"
+  ],
+  "secondary": [
+   "glutes",
+   "core"
+  ],
+  "frames": [
+   "start",
+   "end"
+  ]
+ },
+ {
+  "id": "suspension-row",
+  "name": "Remo en suspensión",
+  "aka": [
+   "Suspension Row",
+   "suspension inverted row"
+  ],
+  "equipment": [
+   "Cintas de suspensión"
+  ],
+  "primary": [
+   "back",
+   "lats"
+  ],
+  "secondary": [
+   "biceps",
+   "core"
+  ],
+  "frames": [
+   "start",
+   "end"
+  ]
+ },
+ {
+  "id": "suspension-triceps-extension",
+  "name": "Extensión de tríceps en suspensión",
+  "aka": [
+   "Suspension Triceps Extension"
+  ],
+  "equipment": [
+   "Cintas de suspensión"
+  ],
+  "primary": [
+   "triceps"
+  ],
+  "secondary": [
+   "core"
+  ],
+  "frames": [
+   "start",
+   "end"
+  ]
+ },
+ {
+  "id": "t-bar-row",
+  "name": "Remo en barra T",
+  "aka": [
+   "T-Bar Row"
+  ],
+  "equipment": [
+   "Landmine",
+   "Barra"
+  ],
+  "primary": [
+   "back",
+   "lats"
+  ],
+  "secondary": [
+   "biceps",
+   "traps"
+  ],
+  "frames": [
+   "start",
+   "end"
+  ]
+ },
+ {
+  "id": "table-inverted-row",
+  "name": "Remo invertido en mesa",
+  "aka": [
+   "Table Inverted Row",
+   "table row",
+   "under-table row"
+  ],
+  "equipment": [
+   "Mesa"
+  ],
+  "primary": [
+   "back",
+   "lats"
+  ],
+  "secondary": [
+   "biceps",
+   "traps"
+  ],
+  "frames": [
+   "start",
+   "end"
+  ]
+ },
+ {
+  "id": "thoracic-extensions",
+  "name": "Extensiones torácicas",
+  "aka": [
+   "Thoracic Extensions"
+  ],
+  "equipment": [
+   "Rodillo"
+  ],
+  "primary": [
+   "back"
+  ],
+  "secondary": [
+   "core"
+  ],
+  "frames": [
+   "start",
+   "end"
+  ]
+ },
+ {
+  "id": "thoracic-rotations",
+  "name": "Rotaciones torácicas",
+  "aka": [
+   "Thoracic Rotations"
+  ],
+  "equipment": [],
+  "primary": [
+   "back"
+  ],
+  "secondary": [
+   "core"
+  ],
+  "frames": [
+   "start",
+   "end"
+  ]
+ },
+ {
+  "id": "thruster",
+  "name": "Thruster",
+  "aka": [
+   "Thruster"
+  ],
+  "equipment": [
+   "Barra"
+  ],
+  "primary": [
+   "quads",
+   "glutes",
+   "shoulders"
+  ],
+  "secondary": [
+   "triceps",
+   "core"
+  ],
+  "frames": [
+   "start",
+   "end"
+  ]
+ },
+ {
+  "id": "tibialis-raise-machine",
+  "name": "Elevación tibial en máquina",
+  "aka": [
+   "Tibialis Raise Machine",
+   "tib raise machine",
+   "seated tibialis raise",
+   "tibia trainer"
+  ],
+  "equipment": [
+   "Máquina"
+  ],
+  "primary": [
+   "tibialis"
+  ],
+  "secondary": [],
+  "frames": [
+   "start",
+   "end"
+  ]
+ },
+ {
+  "id": "toe-touches",
+  "name": "Crunch con toque a los pies",
+  "aka": [
+   "Toe Touches"
+  ],
+  "equipment": [],
+  "primary": [
+   "core"
+  ],
+  "secondary": [
+   "obliques"
+  ],
+  "frames": [
+   "start",
+   "end"
+  ]
+ },
+ {
+  "id": "toes-to-bar",
+  "name": "Pies a la barra",
+  "aka": [
+   "Toes-to-Bar"
+  ],
+  "equipment": [
+   "Barra de dominadas"
+  ],
+  "primary": [
+   "core"
+  ],
+  "secondary": [
+   "lats"
+  ],
+  "frames": [
+   "start",
+   "end"
+  ]
+ },
+ {
+  "id": "towel-row",
+  "name": "Remo con toalla",
+  "aka": [
+   "Towel Row",
+   "towel inverted row",
+   "door towel row"
+  ],
+  "equipment": [
+   "Toalla",
+   "Soporte"
+  ],
+  "primary": [
+   "back",
+   "lats"
+  ],
+  "secondary": [
+   "biceps",
+   "traps"
+  ],
+  "frames": [
+   "start",
+   "end"
+  ]
+ },
+ {
+  "id": "towel-wring",
+  "name": "Torsión de toalla",
+  "aka": [
+   "Towel Wring",
+   "towel twist",
+   "towel wringing"
+  ],
+  "equipment": [
+   "Toalla"
+  ],
+  "primary": [
+   "forearms"
+  ],
+  "secondary": [],
+  "frames": [
+   "start",
+   "end"
+  ]
+ },
+ {
+  "id": "trap-bar-deadlift",
+  "name": "Peso muerto con barra hexagonal",
+  "aka": [
+   "Trap Bar Deadlift"
+  ],
+  "equipment": [
+   "Barra hexagonal"
+  ],
+  "primary": [
+   "glutes",
+   "quads",
+   "hamstrings"
+  ],
+  "secondary": [
+   "lower_back",
+   "traps",
+   "core"
+  ],
+  "frames": [
+   "start",
+   "end"
+  ]
+ },
+ {
+  "id": "treadmill-incline-walk",
+  "name": "Caminata inclinada en cinta",
+  "aka": [
+   "Treadmill Incline Walk",
+   "incline walking",
+   "treadmill walk",
+   "incline treadmill"
+  ],
+  "equipment": [
+   "Máquina de cardio"
+  ],
+  "primary": [
+   "glutes",
+   "calves"
+  ],
+  "secondary": [
+   "quads",
+   "hamstrings"
+  ],
+  "frames": [
+   "hold"
+  ]
+ },
+ {
+  "id": "treadmill-run",
+  "name": "Carrera en cinta",
+  "aka": [
+   "Treadmill Run",
+   "treadmill running",
+   "treadmill jog",
+   "running on treadmill"
+  ],
+  "equipment": [
+   "Máquina de cardio"
+  ],
+  "primary": [
+   "quads",
+   "calves"
+  ],
+  "secondary": [
+   "glutes",
+   "hamstrings"
+  ],
+  "frames": [
+   "hold"
+  ]
+ },
+ {
+  "id": "tricep-pushdowns",
+  "name": "Extensión de tríceps en polea",
+  "aka": [
+   "Tricep Pushdown",
+   "cable pushdown",
+   "rope pushdown",
+   "Rope Pushdown"
+  ],
+  "equipment": [
+   "Polea"
+  ],
+  "primary": [
+   "triceps"
+  ],
+  "secondary": [],
+  "frames": [
+   "start",
+   "end"
+  ]
+ },
+ {
+  "id": "tuck-jump",
+  "name": "Salto con rodillas al pecho",
+  "aka": [
+   "Tuck Jump"
+  ],
+  "equipment": [],
+  "primary": [
+   "quads",
+   "glutes"
+  ],
+  "secondary": [
+   "calves"
+  ],
+  "frames": [
+   "start",
+   "end"
+  ]
+ },
+ {
+  "id": "turkish-get-up",
+  "name": "Levantamiento turco",
+  "aka": [
+   "Turkish Get-Up",
+   "tgu"
+  ],
+  "equipment": [
+   "Kettlebell"
+  ],
+  "primary": [
+   "core",
+   "shoulders",
+   "glutes"
+  ],
+  "secondary": [
+   "quads"
+  ],
+  "frames": [
+   "start",
+   "mid",
+   "end"
+  ]
+ },
+ {
+  "id": "upright-row",
+  "name": "Remo al mentón",
+  "aka": [
+   "Upright Row"
+  ],
+  "equipment": [
+   "Barra"
+  ],
+  "primary": [
+   "shoulders",
+   "traps"
+  ],
+  "secondary": [
+   "biceps"
+  ],
+  "frames": [
+   "start",
+   "end"
+  ]
+ },
+ {
+  "id": "v-squat",
+  "name": "Sentadilla en máquina V-squat",
+  "aka": [
+   "V-Squat Machine",
+   "power squat machine",
+   "v squat",
+   "leverage squat machine"
+  ],
+  "equipment": [
+   "Máquina"
+  ],
+  "primary": [
+   "quads",
+   "glutes"
+  ],
+  "secondary": [
+   "hamstrings",
+   "core"
+  ],
+  "frames": [
+   "start",
+   "end"
+  ]
+ },
+ {
+  "id": "v-up",
+  "name": "Abdominales en V",
+  "aka": [
+   "V-Up",
+   "jackknife sit-up",
+   "Jackknife Sit-Up"
+  ],
+  "equipment": [],
+  "primary": [
+   "core"
+  ],
+  "secondary": [
+   "obliques"
+  ],
+  "frames": [
+   "start",
+   "end"
+  ]
+ },
+ {
+  "id": "wall-calf-stretch",
+  "name": "Estiramiento de gemelos en pared",
+  "aka": [
+   "Wall Calf Stretch"
+  ],
+  "equipment": [
+   "Pared"
+  ],
+  "primary": [
+   "calves"
+  ],
+  "secondary": [],
+  "frames": [
+   "hold"
+  ]
+ },
+ {
+  "id": "wall-handstand-hold",
+  "name": "Pino isométrico en pared",
+  "aka": [
+   "Wall Handstand Hold"
+  ],
+  "equipment": [
+   "Pared"
+  ],
+  "primary": [
+   "shoulders",
+   "triceps"
+  ],
+  "secondary": [
+   "core"
+  ],
+  "frames": [
+   "hold"
+  ]
+ },
+ {
+  "id": "wall-push-up",
+  "name": "Flexiones en pared",
+  "aka": [
+   "Wall Push-Up"
+  ],
+  "equipment": [
+   "Pared"
+  ],
+  "primary": [
+   "chest",
+   "triceps"
+  ],
+  "secondary": [
+   "shoulders"
+  ],
+  "frames": [
+   "start",
+   "end"
+  ]
+ },
+ {
+  "id": "wall-sit",
+  "name": "Sentadilla isométrica en pared",
+  "aka": [
+   "Wall Sit"
+  ],
+  "equipment": [
+   "Pared"
+  ],
+  "primary": [
+   "quads"
+  ],
+  "secondary": [
+   "glutes",
+   "core"
+  ],
+  "frames": [
+   "hold"
+  ]
+ },
+ {
+  "id": "wall-slides",
+  "name": "Deslizamientos de brazos en pared",
+  "aka": [
+   "Wall Slides"
+  ],
+  "equipment": [
+   "Pared"
+  ],
+  "primary": [
+   "shoulders"
+  ],
+  "secondary": [],
+  "frames": [
+   "start",
+   "end"
+  ]
+ },
+ {
+  "id": "wall-tibialis-raise",
+  "name": "Elevación tibial en pared",
+  "aka": [
+   "Wall Tibialis Raise",
+   "wall-supported toe raise",
+   "wall shin raise"
+  ],
+  "equipment": [],
+  "primary": [
+   "tibialis"
+  ],
+  "secondary": [],
+  "frames": [
+   "start",
+   "end"
+  ]
+ },
+ {
+  "id": "wide-grip-bench-press",
+  "name": "Press de banca con agarre ancho",
+  "aka": [
+   "Wide Grip Bench Press"
+  ],
+  "equipment": [
+   "Barra"
+  ],
+  "primary": [
+   "chest",
+   "triceps"
+  ],
+  "secondary": [
+   "shoulders"
+  ],
+  "frames": [
+   "start",
+   "end"
+  ]
+ },
+ {
+  "id": "wide-grip-pull-up",
+  "name": "Dominadas con agarre ancho",
+  "aka": [
+   "Wide Grip Pull Up"
+  ],
+  "equipment": [
+   "Barra de dominadas"
+  ],
+  "primary": [
+   "lats",
+   "back"
+  ],
+  "secondary": [
+   "biceps",
+   "core"
+  ],
+  "frames": [
+   "start",
+   "end"
+  ]
+ },
+ {
+  "id": "wide-push-up",
+  "name": "Flexiones abiertas",
+  "aka": [
+   "Wide Push-Up"
+  ],
+  "equipment": [],
+  "primary": [
+   "chest",
+   "triceps"
+  ],
+  "secondary": [
+   "shoulders"
+  ],
+  "frames": [
+   "start",
+   "end"
+  ]
+ },
+ {
+  "id": "windshield-wipers",
+  "name": "Limpiaparabrisas",
+  "aka": [
+   "Windshield Wipers",
+   "lying windshield wipers",
+   "floor wipers"
+  ],
+  "equipment": [],
+  "primary": [
+   "obliques",
+   "core"
+  ],
+  "secondary": [
+   "glutes"
+  ],
+  "frames": [
+   "start",
+   "end"
+  ]
+ },
+ {
+  "id": "wrist-curl",
+  "name": "Curl de muñeca",
+  "aka": [
+   "Wrist Curl"
+  ],
+  "equipment": [
+   "Barra",
+   "Banco"
+  ],
+  "primary": [
+   "forearms"
+  ],
+  "secondary": [],
+  "frames": [
+   "start",
+   "end"
+  ]
+ },
+ {
+  "id": "wrist-extensor-stretch",
+  "name": "Estiramiento de extensores de muñeca",
+  "aka": [
+   "Wrist Extensor Stretch"
+  ],
+  "equipment": [],
+  "primary": [
+   "forearms"
+  ],
+  "secondary": [],
+  "frames": [
+   "hold"
+  ]
+ },
+ {
+  "id": "wrist-flexor-stretch",
+  "name": "Estiramiento de flexores de muñeca",
+  "aka": [
+   "Wrist Flexor Stretch"
+  ],
+  "equipment": [],
+  "primary": [
+   "forearms"
+  ],
+  "secondary": [],
+  "frames": [
+   "hold"
+  ]
+ },
+ {
+  "id": "wrist-roller",
+  "name": "Rodillo de muñeca",
+  "aka": [
+   "Wrist Roller",
+   "forearm roller",
+   "wrist roller curl"
+  ],
+  "equipment": [
+   "Rodillo de muñeca",
+   "Disco"
+  ],
+  "primary": [
+   "forearms"
+  ],
+  "secondary": [
+   "shoulders"
+  ],
+  "frames": [
+   "start",
+   "end"
+  ]
+ },
+ {
+  "id": "zercher-squat",
+  "name": "Sentadilla Zercher",
+  "aka": [
+   "Zercher Squat"
+  ],
+  "equipment": [
+   "Barra"
+  ],
+  "primary": [
+   "quads",
+   "glutes"
+  ],
+  "secondary": [
+   "hamstrings",
+   "core"
+  ],
+  "frames": [
+   "start",
+   "end"
+  ]
+ },
+ {
+  "id": "zottman-curl",
+  "name": "Curl Zottman",
+  "aka": [
+   "Zottman Curl"
+  ],
+  "equipment": [
+   "Mancuerna"
+  ],
+  "primary": [
+   "biceps"
+  ],
+  "secondary": [
+   "forearms"
+  ],
+  "frames": [
+   "start",
+   "end"
+  ]
+ }
+]

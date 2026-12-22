@@ -1,0 +1,475 @@
+.zf-medal {
+  position: relative;
+  display: inline-grid;
+  width: 76px;
+  aspect-ratio: 100/110;
+  flex: none;
+  --mid: #9298a0;
+  --hi: #c7cbd0;
+  --lo: #686f78;
+  --field: #343943;
+  vertical-align: middle;
+}
+.zf-medal.grade-1 {
+  --mid: #dc8b56;
+  --lo: #894326;
+  --hi: #ffcd9b;
+  --field: #522f24;
+}
+.zf-medal.grade-2 {
+  --mid: #b5cfe5;
+  --lo: #60758c;
+  --hi: #f3faff;
+  --field: #24354a;
+}
+.zf-medal.grade-3 {
+  --mid: #ffb21f;
+  --lo: #a45612;
+  --hi: #fff1a7;
+  --field: #523017;
+}
+.zf-medal.grade-4 {
+  --mid: #ff572b;
+  --lo: #aa2512;
+  --hi: #ffd2af;
+  --field: #451916;
+}
+.zf-medal > svg:first-child {
+  width: 100%;
+  height: 100%;
+  position: absolute;
+  inset: 0;
+}
+.zf-medal > svg.zf-symbol {
+  position: absolute;
+  height: 34%;
+  width: 38%;
+  top: 23%;
+  left: 31%;
+  color: var(--hi);
+}
+.zf-medal > span {
+  display: grid;
+  place-items: center;
+  position: absolute;
+  top: 64%;
+  height: 22%;
+  width: 100%;
+  font: 800 13px/1 var(--display);
+  color: #171818;
+}
+.awards .page-title {
+  align-items: center;
+  margin-bottom: 0;
+}
+.awards .page-title .tabs {
+  margin: 0;
+  gap: 18px;
+}
+.awards .page-title .tabs button {
+  padding: 10px 0;
+}
+.award-intro {
+  display: flex;
+  align-items: center;
+  gap: 5%;
+  padding: 20px 4%;
+  background: #191a1c;
+  color: white;
+  border-radius: 12px;
+  overflow: hidden;
+}
+.award-intro .kicker {
+  color: #d4d4d2;
+}
+.award-score {
+  font: 800 56px/1 var(--display);
+}
+.award-score span {
+  color: #b4b6bb;
+  font-size: 30px;
+}
+.award-level {
+  width: 32%;
+  display: grid;
+  gap: 10px;
+}
+.award-level button {
+  display: flex;
+  align-items: center;
+  gap: 3px;
+  color: #ddd;
+  font-size: 13px;
+  width: fit-content;
+}
+.award-show {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  margin-left: auto;
+  margin-right: 5%;
+}
+.award-show button + button {
+  margin-left: -17px;
+}
+.award-show button:first-child {
+  transform: rotate(-12deg);
+}
+.award-show button:last-child {
+  transform: rotate(12deg);
+}
+.award-show button:nth-child(2) {
+  z-index: 1;
+  transform: scale(1.16);
+}
+.award-show .zf-medal {
+  width: 96px;
+  filter: drop-shadow(0 6px 6px #0006);
+}
+.award-filters {
+  display: flex;
+  gap: 24px;
+  border-bottom: 1px solid var(--line);
+  font-size: 14px;
+}
+.award-filters button {
+  font-weight: 650;
+  min-height: 44px;
+  color: var(--muted);
+  border-bottom: 3px solid transparent;
+}
+.award-filters button[aria-pressed='true'] {
+  color: var(--ink);
+  border-color: var(--accent);
+}
+.award-wall {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(230px, 1fr));
+  gap: 4px 24px;
+}
+.award-tile {
+  display: flex;
+  align-items: center;
+  text-align: left;
+  gap: 12px;
+  padding: 17px 0;
+  border-bottom: 1px solid var(--line);
+}
+.award-tile .grade-0 {
+  opacity: 0.64;
+}
+.award-tile:hover .zf-medal {
+  transform: translateY(-3px);
+}
+.award-tile .zf-medal {
+  transition: transform 0.18s;
+}
+.award-info {
+  flex: 1;
+  display: grid;
+  gap: 5px;
+}
+.award-info span,
+.award-info small {
+  color: var(--muted);
+  font-size: 12px;
+}
+.award-info span b {
+  color: var(--red);
+  margin-left: 7px;
+}
+.award-info strong {
+  font-size: 15px;
+}
+.award-section h2 {
+  font-size: 25px;
+}
+.award-details {
+  display: grid;
+  gap: 14px;
+}
+.award-details .zf-medal {
+  width: 112px;
+  justify-self: center;
+}
+.award-details ol,
+.skill-info ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.award-details li,
+.skill-info li {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  border-top: 1px solid var(--line);
+  padding: 12px 0;
+  font-size: 14px;
+}
+.award-details li b {
+  font: 700 22px var(--display);
+  min-width: 24px;
+}
+.award-details li > :last-child {
+  margin-left: auto;
+  flex: none;
+}
+.awards .won,
+.award-details .won {
+  color: var(--green);
+}
+.award-details .next-level {
+  color: var(--red);
+  font-weight: 650;
+  font-size: 13px;
+}
+.skill-tree {
+  display: grid;
+  grid-template-columns: 1.55fr 1fr;
+  gap: 5%;
+  align-items: center;
+}
+.map-panel {
+  background: #15171c;
+  border-radius: 12px;
+  padding: 12px 12px 20px;
+  color: white;
+}
+.skill-map {
+  height: clamp(340px, 100dvh - 322px, 574px);
+  position: relative;
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  grid-template-rows: repeat(4, 1fr);
+  isolation: isolate;
+}
+.map-lines {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  z-index: -1;
+}
+.map-lines path {
+  stroke: #636872;
+  fill: none;
+  stroke-width: 2;
+  stroke-dasharray: 4 4;
+  vector-effect: non-scaling-stroke;
+}
+.map-lines .lit {
+  stroke: var(--accent);
+  stroke-dasharray: none;
+  stroke-width: 3;
+}
+.skill {
+  position: relative;
+  place-self: center;
+  border-radius: 14px;
+  min-width: 44px;
+  min-height: 44px;
+  display: grid;
+  place-items: center;
+}
+.skill .zf-medal {
+  width: clamp(54px, 9dvh, 85px);
+  transition: transform 0.15s;
+}
+.skill.summit .zf-medal {
+  width: clamp(64px, 11dvh, 98px);
+}
+.skill:hover .zf-medal {
+  transform: scale(1.05);
+}
+.skill[aria-pressed='true'] {
+  outline: 2px solid #fff;
+  outline-offset: 3px;
+}
+.map-state {
+  position: absolute;
+  right: -4px;
+  bottom: 2px;
+  background: #343840;
+  border-radius: 50%;
+  width: 22px;
+  height: 22px;
+  color: white;
+  display: grid;
+  place-items: center;
+  border: 2px solid #15171c;
+}
+.reached .map-state {
+  background: var(--accent);
+  color: black;
+}
+.map-state svg.lucide {
+  width: 12px;
+  height: 12px;
+  stroke-width: 3;
+}
+.branch-names {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  text-align: center;
+  font-size: 15px;
+  font-weight: 650;
+}
+.map-caption,
+.map-count {
+  position: absolute;
+  top: 12.5%;
+  transform: translateY(-50%);
+  font: 700 15px/1.1 var(--display);
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+.map-caption {
+  left: 5%;
+  color: #ff805f;
+}
+.map-caption b {
+  color: white;
+  font-size: 22px;
+  letter-spacing: 0;
+}
+.map-count {
+  right: 6%;
+  font-size: 24px;
+}
+.skill-info h2 {
+  margin: 6px 0 16px;
+}
+.skill-info p {
+  margin-top: 10px;
+}
+.skill-info li span {
+  flex: none;
+}
+@media (max-width: 800px) {
+  .awards.st {
+    gap: 14px;
+  }
+  .skill-tree {
+    display: block;
+  }
+  .map-panel {
+    padding: 6px 4px 14px;
+  }
+  .skill-map {
+    height: clamp(288px, 47dvh, 444px);
+  }
+  .skill .zf-medal {
+    width: clamp(46px, 7.3dvh, 70px);
+  }
+  .skill.summit .zf-medal {
+    width: clamp(51px, 8.3dvh, 78px);
+  }
+  .skill-info {
+    margin-top: 16px;
+  }
+  .skill-info h2 {
+    font-size: 27px;
+    margin: 4px 0 10px;
+  }
+  .skill-info li {
+    padding: 8px 0;
+    font-size: 13px;
+  }
+  .map-caption {
+    font-size: 13px;
+  }
+  .map-caption b {
+    font-size: 16px;
+  }
+  .branch-names {
+    font-size: 13px;
+  }
+  .award-show .zf-medal {
+    width: 60px;
+  }
+  .award-show .zf-medal > span {
+    font-size: 10px;
+  }
+  .award-intro {
+    gap: 20px;
+  }
+  .awards .page-title {
+    flex-wrap: nowrap;
+    gap: 6px;
+  }
+  .awards .page-title > .row.wrap {
+    width: auto;
+  }
+  .awards .page-title .tabs {
+    gap: 12px;
+    font-size: 14px;
+  }
+  .awards .page-title h1 {
+    font-size: 34px;
+  }
+}
+@media (max-width: 560px) {
+  .award-intro {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 8px;
+    padding: 17px;
+  }
+  .award-level {
+    grid-area: 2/1/3/3;
+    width: auto;
+    grid-template-columns: 1fr auto;
+    font-size: 13px;
+    gap: 9px;
+  }
+  .award-level > :nth-child(2) {
+    grid-area: 2/1/3/3;
+  }
+  .award-score {
+    font-size: 43px;
+  }
+  .award-score span {
+    font-size: 24px;
+  }
+  .award-show {
+    margin-right: 0;
+  }
+  .award-show .zf-medal {
+    width: clamp(46px, 15vw, 66px);
+  }
+  .award-show button + button {
+    margin-left: -12px;
+  }
+  .award-filters {
+    gap: 6px;
+    justify-content: space-between;
+    font-size: 12px;
+  }
+  .award-wall {
+    grid-template-columns: 1fr;
+    gap: 0;
+  }
+  .award-tile {
+    padding: 12px 0;
+  }
+  .award-tile .zf-medal {
+    width: 64px;
+  }
+  .award-info {
+    gap: 4px;
+  }
+  .award-section h2 {
+    font-size: 23px;
+  }
+  .award-level button {
+    font-size: 12px;
+  }
+}
+
+.award-intro .sc-meter {
+  background: #494b51;
+}
+.award-intro .sc-meter > span {
+  background: var(--accent);
+}

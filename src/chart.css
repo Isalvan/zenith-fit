@@ -1,0 +1,79 @@
+.plot {
+  height: 170px;
+  margin: 32px 19px 36px 58px;
+  position: relative;
+  font-size: 12px;
+  color: var(--muted);
+  font-weight: 500;
+}
+.plot > svg,
+.plot > input {
+  width: 100%;
+  height: 100%;
+  position: absolute;
+  inset: 0;
+}
+.plot > input {
+  margin: 0;
+  opacity: 0;
+  cursor: crosshair;
+}
+.plot:focus-within {
+  outline: 2px solid #3363cd;
+  outline-offset: 5px;
+}
+.gridline {
+  position: absolute;
+  width: 100%;
+  border-top: 1px dashed #dedfdd;
+}
+.gridline span {
+  position: absolute;
+  right: calc(100% + 12px);
+  transform: translateY(-55%);
+}
+.gridline.goal {
+  border-color: var(--green);
+  color: var(--green);
+}
+.plot i {
+  position: absolute;
+  transform: translate(-50%, -50%);
+  background: var(--accent);
+  border: 1.5px solid white;
+  width: 8px;
+  height: 8px;
+  border-radius: 100%;
+}
+.plot i.active {
+  width: 11px;
+  height: 11px;
+  box-shadow: 0 0 0 4px #ff552e27;
+}
+.plot > small {
+  position: absolute;
+  top: calc(100% + 11px);
+  transform: translateX(-50%);
+  white-space: nowrap;
+  font-size: 12px;
+}
+.plot-tip {
+  position: absolute;
+  background: var(--solid);
+  color: white;
+  white-space: nowrap;
+  padding: 6px 9px;
+  border-radius: 5px;
+  transform: translate(-50%, -135%);
+  pointer-events: none;
+}
+@media (max-width: 580px) {
+  .plot {
+    height: 140px;
+    margin-left: 46px;
+  }
+  .plot > small:nth-last-of-type(2),
+  .plot > small:nth-last-of-type(4) {
+    display: none;
+  }
+}

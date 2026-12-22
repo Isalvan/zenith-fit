@@ -15,8 +15,13 @@ jobs:
       run:
         working-directory: scripts/backup
     steps:
+      # GitHub solo lanza los cron desde la rama por defecto (main, versión del VPS),
+      # pero la copia es de Firestore: se ejecuta el código de la rama firebase.
+      # Borrar este workflow cuando se apague Firebase.
       - name: Checkout repository
         uses: actions/checkout@v4
+        with:
+          ref: firebase
       - name: Set up Python
         uses: actions/setup-python@v5
         with:
