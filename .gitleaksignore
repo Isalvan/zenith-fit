@@ -5,3 +5,12 @@ ce6b77c1eecde54f0007988becab2341ddd00a5d:src/components/StatsView.jsx:generic-ap
 581bbc738934e2023ce7e04e4cce831c2c3c847b:.gitleaksignore:generic-api-key:1
 # La API key web de Firebase es pública (también está en src/firebase.js); se copió a wrangler.json en un commit del PR de push y ahora va como secreto del Worker.
 c1ec6ca049d55d16430bc1be59770a4e484c3d5f:wrangler.json:gcp-api-key:11
+# Historial antiguo: el run manual de deploy-vps (workflow_dispatch) escanea todo el historial, no solo el rango del push.
+# Más series de la gráfica de 1RM en StatsView (dataKey="theoretical1RM"), no son credenciales.
+1fb435756c6b9feb9c7f458590b362d9b99d1591:src/components/StatsView.jsx:generic-api-key:412
+2357944a196383f32485af644866bfc039a3d9b2:src/components/StatsView.jsx:generic-api-key:426
+9889c7386a5cc07e0f73c592affddea4e4eb83c3:src/components/StatsView.jsx:generic-api-key:424
+37c49dddc639fd82177daacc85701604f921358a:src/components/StatsView.jsx:generic-api-key:330
+# La API key web pública de Firebase en src/firebase.js (versiones antiguas).
+9889c7386a5cc07e0f73c592affddea4e4eb83c3:src/firebase.js:gcp-api-key:6
+f4c61929fe6d225a2ec17c48dbc4931d0e042d16:src/firebase.js:gcp-api-key:6
