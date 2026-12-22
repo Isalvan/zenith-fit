@@ -2,7 +2,7 @@ name: CI
 
 on:
   pull_request:
-  # En main lo invoca el workflow de despliegue, que solo publica si pasa.
+  # En main lo invoca deploy-vps.yml, que solo publica en el VPS si pasa.
   workflow_call:
 
 permissions:
