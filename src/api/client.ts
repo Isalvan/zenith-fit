@@ -9,6 +9,8 @@
  * origen, así que la base por defecto es relativa. VITE_API_BASE_URL apunta a otro
  * origen (que tendrá que estar en CORS y en SANCTUM_STATEFUL_DOMAINS).
  */
+import { noticeResponse } from './access'
+
 const env = (import.meta as { env?: Record<string, string | undefined> }).env ?? {}
 export const API_BASE = (env.VITE_API_BASE_URL || '').replace(/\/$/, '')
 export const API_PREFIX = '/api/v1'
@@ -113,6 +115,7 @@ export async function request(method: string, path: string, opts: Options = {}):
   if (!res.ok) {
     const error = new ApiError(res.status, parsed)
     error.path = path
+    noticeResponse(res.status, path)
     if (res.status === 401) globalThis.window?.dispatchEvent(new CustomEvent('zenith:unauthenticated'))
     throw error
   }

@@ -59,8 +59,9 @@ import { Backup, Reports } from './reports'
 import { run } from './photos'
 import { Remote, RESOURCES, normalizeIds, type Resource } from './api/sync'
 import { listen } from './api/realtime'
+import { onAccessLost } from './api/access'
 import { ApiError, isNetworkError } from './api/client'
-import { type User, whoAmI, ensureZenith, loginWithGoogle, loginReturn, resumeAfterLogin, logout as serverLogout } from './api/session'
+import { type User, whoAmI, ensureZenith, loginWithGoogle, loginReturn, resumeAfterLogin, hubUrl, zenithRemoved, logout as serverLogout } from './api/session'
 import { ServerLogin, ServerSync, ServerConnected, ServerConsent } from './Server'
 import { Health } from './health/Health'
 import { isNativeApp } from './native/platform'
@@ -108,6 +109,10 @@ const loading = (
     <small role="status">Cargando tus datos…</small>
   </div>
 )
+const NO_ACCESS = 'Esta cuenta no tiene acceso a Zenith.'
+/** Sin permiso: 403, o 404 al intentar activar Zenith. */
+const noAccess = (e: unknown) =>
+  e instanceof ApiError && (e.status === 403 || (e.status === 404 && e.path === '/applications/zenith/activation'))
 /** Con la cuenta real: quién hay en sesión, su copia del dispositivo y la sincronización. */
 function ServerStartup() {
   const [state, set] = useState<{ user?: User; offline?: boolean; error?: string; phase: 'check' | 'login' | 'ready' | 'fail' }>({
@@ -125,23 +130,45 @@ function ServerStartup() {
         })
       set({ phase: 'ready', user, offline })
     } catch (e) {
-      set({
-        phase: e instanceof ApiError && e.status === 403 ? 'login' : 'fail',
-        error: e instanceof ApiError && e.status === 403 ? 'Esta cuenta no tiene acceso a Zenith.' : undefined,
-      })
+      set(noAccess(e) ? { phase: 'login', error: NO_ACCESS } : { phase: 'fail' })
     }
   }
   useEffect(() => void start(), [])
+  useEffect(() => {
+    if (state.phase !== 'ready') return
+    let open = true
+    const off = onAccessLost(() => {
+      void zenithRemoved()
+        .then((removed) => removed && open && set({ phase: 'login', error: NO_ACCESS }))
+        .catch(() => {})
+    })
+    return () => {
+      open = false
+      off()
+    }
+  }, [state.phase])
+  const denied = state.phase === 'login' && state.error === NO_ACCESS
+  const [hub, setHub] = useState('')
+  useEffect(() => {
+    if (denied) void hubUrl().then(setHub)
+  }, [denied])
   if (state.phase === 'check') return loading
   if (state.phase === 'fail') return <Failure onRetry={() => void start()} />
   if (state.phase === 'login' || !state.user)
     return (
       <ServerLogin
         error={state.error}
+        hub={denied ? hub : ''}
         login={async () => {
           const user = await loginWithGoogle()
           if (user) {
-            await ensureZenith()
+            try {
+              await ensureZenith()
+            } catch (e) {
+              if (!noAccess(e)) throw e
+              set({ phase: 'login', error: NO_ACCESS })
+              throw new Error(NO_ACCESS)
+            }
             set({ phase: 'ready', user })
           }
         }}

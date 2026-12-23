@@ -11,7 +11,7 @@ import { Brand } from './Access'
 import { Confirm, Header, Modal } from './ui'
 import { torso } from './photos'
 
-export function ServerLogin({ error, login }: { error?: string; login: () => Promise<void> }) {
+export function ServerLogin({ error, hub, login }: { error?: string; hub?: string; login: () => Promise<void> }) {
   const [busy, wait] = useState(false),
     [problem, fail] = useState(error || '')
   return (
@@ -25,6 +25,11 @@ export function ServerLogin({ error, login }: { error?: string; login: () => Pro
           <p role="alert" className="error">
             {problem}
           </p>
+        )}
+        {problem && hub && (
+          <a className="btn" href={hub}>
+            Abrir el Hub <ExternalLink />
+          </a>
         )}
         <button
           className="btn primary"

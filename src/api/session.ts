@@ -58,6 +58,24 @@ export async function ensureZenith() {
   }
 }
 
+type CatalogApp = { key?: string; frontend_url?: string }
+const catalog = async (): Promise<CatalogApp[]> => (await api.get('/applications')).data
+
+/** Un 403 de Zenith también puede ser otra cosa (p. ej. un ejercicio del sistema): manda el catálogo de la cuenta. */
+export const zenithRemoved = async () => !(await catalog()).some((a) => a.key === 'zenith')
+
+/** Dirección del Hub: la del catálogo (aether-hub) o, si no la hay, VITE_AETHER_HUB_URL. */
+export async function hubUrl(): Promise<string> {
+  try {
+    const hub = (await catalog()).find((a) => a.key === 'aether-hub')
+    if (hub?.frontend_url) return hub.frontend_url
+  } catch {
+    /* Sin catálogo queda la alternativa de la compilación. */
+  }
+  const env = (import.meta as { env?: Record<string, string | undefined> }).env ?? {}
+  return env.VITE_AETHER_HUB_URL || ''
+}
+
 /** Google vuelve a la portada de esta app (debe estar en AETHER_GOOGLE_RETURN_URLS del backend). */
 export const googleRedirectUrl = (base: string, origin: string) =>
   `${base}${API_PREFIX}/auth/google/redirect?intent=login&return=${encodeURIComponent(`${origin}/`)}`

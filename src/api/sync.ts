@@ -12,6 +12,7 @@
 import { type Data, type Workout, uid } from '../model'
 import { computeAchievements, levels } from '../stat-logic'
 import { api, allPages, ApiError, errorMessage, isNetworkError } from './client'
+import { zenithRemoved } from './session'
 import {
   type Row,
   ExerciseIndex,
@@ -341,7 +342,10 @@ export class Remote {
         this.save({ ...this.state, ops: this.state.ops.filter((k) => k !== key), attempts })
       } catch (error) {
         const attempts = { ...this.state.attempts, [key]: (this.state.attempts[key] || 0) + 1 }
-        if (isNetworkError(error) || (error instanceof ApiError && [401, 419].includes(error.status))) {
+        const status = error instanceof ApiError ? error.status : 0
+        // Sin acceso a Zenith el cambio se queda en la cola, por si se lo devuelven.
+        const removed = status === 403 && (await zenithRemoved().catch(() => true))
+        if (isNetworkError(error) || removed || [401, 419].includes(status)) {
           this.save({ ...this.state, attempts })
           return false
         }
