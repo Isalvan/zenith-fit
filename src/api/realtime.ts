@@ -3,6 +3,7 @@
  * dice qué recurso cambió y la app lo vuelve a leer por REST. Sin websocket todo sigue
  * funcionando: volver a la ventana y recuperar la conexión también recargan.
  */
+import { noticeChange } from './access'
 import { API_BASE, ensureCsrfCookie, readXsrfToken } from './client'
 
 const env = (import.meta as { env?: Record<string, string | undefined> }).env ?? {}
@@ -72,7 +73,9 @@ export function listen(userId: string, onChange: (c: Change) => void): () => voi
         },
       } as never)
       echo.private(`users.${userId}`).listen('.resource.changed', (e: Change) => {
-        if (!e?.app || e.app === 'zenith') onChange(e)
+        // Un aviso de acceso no es un recurso que recargar.
+        if (e?.resource === 'access') noticeChange(e)
+        else if (!e?.app || e.app === 'zenith') onChange(e)
       })
       leave = () => {
         echo.leave(`users.${userId}`)
