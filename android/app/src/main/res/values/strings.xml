@@ -4,4 +4,7 @@
     <string name="title_activity_main">Zenith</string>
     <string name="package_name">com.isalvan.zenithfit</string>
     <string name="custom_url_scheme">com.isalvan.zenithfit</string>
+    <!-- Actualizaciones sin cable (AutoUpdate.java): de dónde se bajan version.json y el APK. -->
+    <string name="update_url" translatable="false">https://github.com/Isalvan/zenith-fit/releases/download/android/</string>
+    <string name="update_apk" translatable="false">zenith.apk</string>
 </resources>

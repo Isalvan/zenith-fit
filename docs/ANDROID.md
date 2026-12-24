@@ -68,4 +68,8 @@ Requisitos: JDK 21 y Android SDK 36. Android 8 (API 26) o superior; Health Conne
 
 ## CI
 
-`.github/workflows/android-apk.yml` (está en `docs/android-apk.workflow.yml` hasta que se mueva a su sitio desde una cuenta con permiso de workflows): en PR que toquen la app solo compila; en `main` (con los secretos) publica el APK firmado en la pre-release `android` del repo.
+`.github/workflows/android-apk.yml`: en PR que toquen la app solo compila; en `main` (con los secretos) publica el APK firmado y su `version.json` en la pre-release `android` del repo. El APK publicado tiene que firmarse con la misma clave que el instalado; si no, Android no deja actualizar encima.
+
+## Actualizaciones sin cable
+
+`AutoUpdate.java` mira ese `version.json`. Si hay una versión nueva, la instala sola con el móvil en reposo (Android 12 o posterior) y, al abrir la app, ofrece hacerlo ya. La primera vez pide permiso para instalar apps. Las APK hechas a mano (versionCode 1) no se actualizan.
