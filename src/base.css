@@ -369,6 +369,23 @@ small {
   border-top: 1px solid var(--line);
   padding-top: 16px;
 }
+.versions {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 4px 16px;
+  margin: 0;
+}
+.versions dt {
+  grid-column: 1 / -1;
+  font-weight: 600;
+}
+.versions dd {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+.versions small {
+  display: block;
+}
 .line-list > * + * {
   border-top: 1px solid var(--line);
 }

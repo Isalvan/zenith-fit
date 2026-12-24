@@ -11,7 +11,7 @@ Entrenamientos y salud. Instrucciones para cualquier agente; lo que pida Alvaro 
 - El APK se compila en el PC de Alvaro, nunca en el VPS.
 
 ## Cómo se programa aquí
-- Funciona sin conexión: cada cambio va a la cola de `src/api/sync.ts` y la app genera los identificadores. Ante un conflicto de versión gana el dispositivo.
+- Funciona sin conexión: cada cambio va a la cola de `src/api/sync.ts` y la app genera los identificadores. Si una sesión o rutina cambió también en otro sitio, se pregunta con cuál quedarse (ZENITH-SIN-CONEXION-1); en lo demás gana el dispositivo.
 - La lógica va en archivos sin React (`*-logic.ts`, `*-core.ts`, `metrics.ts`) y con su test al lado.
 - El aspecto se rige por `docs/app/Diseno.md` (acento naranja `#FF552E`, fondos claros). El estilo oscuro con cian de la app antigua ya no vale.
 - La demo (`?demo`) tiene que seguir funcionando sin servidor.

@@ -61,8 +61,8 @@ import { Remote, RESOURCES, normalizeIds, type Resource } from './api/sync'
 import { listen } from './api/realtime'
 import { onAccessLost } from './api/access'
 import { ApiError, isNetworkError } from './api/client'
-import { type User, whoAmI, ensureZenith, loginWithGoogle, loginReturn, resumeAfterLogin, hubUrl, zenithRemoved, logout as serverLogout } from './api/session'
-import { ServerLogin, ServerSync, ServerConnected, ServerConsent } from './Server'
+import { type User, LAST_USER, START_TIMEOUT, closing, finishLogout, lastUser, whoAmI, ensureZenith, loginWithGoogle, loginReturn, resumeAfterLogin, hubUrl, zenithRemoved, logout as serverLogout } from './api/session'
+import { ConflictChoice, ServerLogin, ServerSync, ServerConnected, ServerConsent } from './Server'
 import { Health } from './health/Health'
 import { isNativeApp } from './native/platform'
 import './refinements.css'
@@ -121,11 +121,12 @@ function ServerStartup() {
   const start = async () => {
     const error = loginReturn()
     if (resumeAfterLogin()) return
+    const known = lastUser()
     try {
       const { user, offline } = await whoAmI()
       if (!user) return set({ phase: 'login', error })
       if (!offline)
-        await ensureZenith().catch((e) => {
+        await ensureZenith(known?.id === user.id ? START_TIMEOUT : undefined).catch((e) => {
           if (!isNetworkError(e)) throw e
         })
       set({ phase: 'ready', user, offline })
@@ -147,6 +148,31 @@ function ServerStartup() {
       off()
     }
   }, [state.phase])
+  // Cerrada sin conexión: en cuanto se pueda se cierra también en el servidor y, con él, en las demás apps.
+  const [pendingExit, setPendingExit] = useState(false)
+  useEffect(() => {
+    if (state.phase !== 'login') return
+    const finish = () =>
+      void finishLogout()
+        .catch(() => {})
+        .then(() => setPendingExit(closing()))
+    setPendingExit(closing())
+    if (!closing()) return
+    const timer = setInterval(finish, 30000)
+    window.addEventListener('online', finish)
+    return () => {
+      clearInterval(timer)
+      window.removeEventListener('online', finish)
+    }
+  }, [state.phase])
+  // Otra pestaña cerró la sesión.
+  useEffect(() => {
+    const closed = (e: StorageEvent) => {
+      if (e.key === LAST_USER && !e.newValue) set({ phase: 'login' })
+    }
+    window.addEventListener('storage', closed)
+    return () => window.removeEventListener('storage', closed)
+  }, [])
   const denied = state.phase === 'login' && state.error === NO_ACCESS
   const [hub, setHub] = useState('')
   useEffect(() => {
@@ -159,6 +185,7 @@ function ServerStartup() {
       <ServerLogin
         error={state.error}
         hub={denied ? hub : ''}
+        note={pendingExit ? 'Has salido de Zenith. Al volver la conexión se cerrará también en las demás apps.' : ''}
         login={async () => {
           const user = await loginWithGoogle()
           if (user) {
@@ -254,6 +281,8 @@ function App({
   const [authenticated, auth] = useState(() => (remote ? true : session() && location.hash !== '#login'))
   const [expired, expire] = useState(false)
   const [pendingOps, countOps] = useState(remote?.pending ?? 0)
+  const [conflicts, setConflicts] = useState(remote?.state.conflicts ?? [])
+  const [later, postpone] = useState<string[]>([])
   const [locked, lock] = useState(!!initial.device.pin)
   const [store, render] = useState(initial)
   const ref = useRef(store)
@@ -385,7 +414,20 @@ function App({
   )
   useEffect(() => {
     if (!remote || !user) return
-    const off = remote.subscribe(() => countOps(remote.pending))
+    const off = remote.subscribe(() => {
+      countOps(remote.pending)
+      setConflicts(remote.state.conflicts)
+      const restored = remote.takeRestored()
+      if (!restored.length) return
+      const { data } = ref.current
+      const ids = restored.map((w) => w.id)
+      const workouts = [...restored, ...data.workouts.filter((w) => !ids.includes(w.id))]
+      commit(
+        { ...ref.current, data: { ...data, workouts } },
+        `«${restored[0].name}» no se ha borrado: se había cambiado en otro sitio.`,
+        true,
+      )
+    })
     void pull().catch((e) => {
       if (!isNetworkError(e)) toast('No se pudieron leer tus datos del servidor.')
     })
@@ -494,6 +536,16 @@ function App({
       document.removeEventListener('visibilitychange', visible)
     }
   }, [])
+  const conflict = logging ? undefined : conflicts.find((c) => !later.includes(c.key))
+  function choose(keep: 'mine' | 'theirs') {
+    if (!remote || !conflict) return
+    const theirs = remote.resolve(conflict.key, keep)
+    if (!theirs) return
+    const { data } = ref.current
+    const swap = <T extends { id: string }>(list: T[]) => list.map((x) => (x.id === theirs.id ? (theirs as unknown as T) : x))
+    const col = conflict.key.startsWith('routine:') ? 'routines' : 'workouts'
+    commit({ ...ref.current, data: { ...data, [col]: swap(data[col] as { id: string }[]) } }, 'Versión guardada', true)
+  }
   function launch(w: Workout, force = false) {
     if (!force && ref.current.data.draft?.moves.length) {
       block(w)
@@ -682,6 +734,14 @@ function App({
             {!logging && <ChevronRight />}
           </button>
         )}
+        {!!conflicts.length && !logging && (
+          <button className="notice" onClick={() => postpone([])}>
+            <CloudOff />
+            {conflicts.length === 1 ? 'Un cambio hecho en dos sitios' : conflicts.length + ' cambios hechos en dos sitios'}
+            {' · Elegir versión'}
+            <ChevronRight />
+          </button>
+        )}
         {scenario === 'update' && (
           <div className="notice">
             {data.draft ? 'Termina o descarta la sesión antes de actualizar.' : 'Nueva versión disponible'}
@@ -723,6 +783,8 @@ function App({
           {page === 'security' && <Security {...manage} logout={logout} lock={() => lock(true)} />}
           {page === 'sync' && remote && (
             <ServerSync
+              data={data}
+              decide={(key) => postpone((v) => v.filter((k) => k !== key))}
               remote={remote}
               go={go}
               recover={() => recover()}
@@ -837,13 +899,22 @@ function App({
       )}
       {popup === 'exit' && (
         <Exit
-          store={remote ? { ...store, queue: new Array(pendingOps) } : store}
+          store={remote ? { ...store, queue: new Array(remote.unsent) } : store}
           close={() => pop('')}
           logout={(clear) => void logout(clear)}
         />
       )}
       {selected && <Session {...props} w={selected} close={() => open(undefined)} edit={edit} />}
       {protecting && <Protect {...props} initial={protecting} close={() => protect(undefined)} />}
+      {conflict && (
+        <ConflictChoice
+          key={conflict.key}
+          data={data}
+          conflict={conflict}
+          choose={choose}
+          close={() => postpone((v) => [...v, conflict.key])}
+        />
+      )}
       {blocked && (
         <Modal title="Hay una sesión en curso" onClose={() => block(undefined)}>
           <div className="stack">

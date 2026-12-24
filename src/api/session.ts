@@ -10,7 +10,8 @@ export interface User {
   name: string
   email: string
 }
-const LAST_USER = 'zenith-fit.api.user'
+export const LAST_USER = 'zenith-fit.api.user'
+const CLOSING = 'zenith-fit.api.closing'
 const RETURN = 'zenith-fit.returnAfterLogin'
 
 export function lastUser(): User | null {
@@ -31,10 +32,14 @@ const toUser = (u: Record<string, string> | null | undefined): User | null =>
 
 export type Who = { user: User | null; offline: boolean }
 
+/** Con una cuenta ya en el dispositivo, abrir la app no espera más que esto a una red que no responde. */
+export const START_TIMEOUT = 5_000
+
 /** Quién tiene sesión. Sin red se entra con la última cuenta del dispositivo. */
 export async function whoAmI(): Promise<Who> {
   try {
-    const res = await api.get('/auth/me')
+    await finishLogout()
+    const res = await api.get('/auth/me', undefined, lastUser() ? START_TIMEOUT : undefined)
     const user = toUser(res?.user)
     rememberUser(user)
     return { user, offline: false }
@@ -49,9 +54,9 @@ export async function whoAmI(): Promise<Who> {
 }
 
 /** Activa Zenith para la cuenta si aún no lo está (403 → POST /applications/zenith/activation). */
-export async function ensureZenith() {
+export async function ensureZenith(timeout?: number) {
   try {
-    await api.get('/zenith/settings')
+    await api.get('/zenith/settings', undefined, timeout)
   } catch (error) {
     if (!(error instanceof ApiError) || error.status !== 403) throw error
     await api.post('/applications/zenith/activation')
@@ -81,6 +86,11 @@ export const googleRedirectUrl = (base: string, origin: string) =>
   `${base}${API_PREFIX}/auth/google/redirect?intent=login&return=${encodeURIComponent(`${origin}/`)}`
 
 export async function loginWithGoogle(): Promise<User | null> {
+  // Entrar de nuevo anula el cierre que quedó a medias: no debe cerrar la sesión nueva.
+  if (closing()) {
+    await finishLogout().catch(() => {})
+    localStorage.removeItem(CLOSING)
+  }
   if (isNativeApp()) {
     const { nativeGoogleIdToken } = await import('../native/googleSignIn')
     const idToken = await nativeGoogleIdToken()
@@ -110,11 +120,31 @@ export function resumeAfterLogin() {
   }
 }
 
-export async function logout() {
+async function closeSession() {
   try {
-    await api.post('/auth/logout')
+    await api.post('/auth/logout', undefined, START_TIMEOUT)
   } catch (error) {
     if (!(error instanceof ApiError) || ![401, 419].includes(error.status)) throw error
+  }
+}
+
+/** Se cerró sesión sin conexión y falta decírselo al servidor. */
+export const closing = () => !!localStorage.getItem(CLOSING)
+
+/** Termina de cerrar en el servidor (y con él en las demás apps) lo que se cerró sin conexión. */
+export async function finishLogout() {
+  if (!closing()) return
+  await closeSession()
+  localStorage.removeItem(CLOSING)
+}
+
+/** Sin conexión se sale igual de este dispositivo y el resto se cierra al volver (ZENITH-SIN-CONEXION-3). */
+export async function logout() {
+  try {
+    await closeSession()
+  } catch (error) {
+    if (!isNetworkError(error)) throw error
+    localStorage.setItem(CLOSING, '1')
   }
   rememberUser(null)
   if (isNativeApp()) {

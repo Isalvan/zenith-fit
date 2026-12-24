@@ -7,9 +7,12 @@
  * viajan en una sola petición. Sin conexión la cola espera; al volver se envía en orden
  * (ejercicios → rutinas → plantillas → plan → entrenos → peso → justificantes → ajustes).
  *
+ * Si una sesión o rutina cambió también en otro sitio, no se pisa: quedan las dos en `conflicts`
+ * hasta que la persona elige (ZENITH-SIN-CONEXION-1).
+ *
  * Al leer del backend, lo que aún tiene un envío pendiente se conserva tal cual está en el dispositivo.
  */
-import { type Data, type Workout, uid } from '../model'
+import { type Data, type Routine, type Workout, uid } from '../model'
 import { computeAchievements, levels } from '../stat-logic'
 import { api, allPages, ApiError, errorMessage, isNetworkError } from './client'
 import { zenithRemoved } from './session'
@@ -78,6 +81,19 @@ export interface Failure {
   message: string
   attempts: number
 }
+/** Sesión o rutina cambiada aquí y en otro sitio: la de aquí sigue en los datos, la otra va en `theirs`. */
+export interface Conflict {
+  key: string
+  version: number
+  theirs: Workout | Routine
+}
+class Clash extends Error {
+  conflict: Conflict
+  constructor(conflict: Conflict) {
+    super('Cambiado en otro sitio.')
+    this.conflict = conflict
+  }
+}
 export interface SyncState {
   /** Claves con cambios sin confirmar por el backend. */
   ops: string[]
@@ -88,10 +104,11 @@ export interface SyncState {
   /** Claves de ejercicios de la app que el backend no conoce → UUID del ejercicio propio creado. */
   aliases: Record<string, string>
   failed: Failure[]
+  conflicts: Conflict[]
   attempts: Record<string, number>
   pulledAt?: string
 }
-export const emptySync = (): SyncState => ({ ops: [], known: {}, dates: {}, aliases: {}, failed: [], attempts: {} })
+export const emptySync = (): SyncState => ({ ops: [], known: {}, dates: {}, aliases: {}, failed: [], conflicts: [], attempts: {} })
 
 const same = (a: unknown, b: unknown) => a === b || JSON.stringify(a) === JSON.stringify(b)
 
@@ -171,7 +188,12 @@ export function normalizeIds(data: Data): Data {
 export function enqueue(state: SyncState, keys: string[]): SyncState {
   if (!keys.length) return state
   const ops = [...state.ops.filter((k) => !keys.includes(k)), ...keys]
-  return { ...state, ops, failed: state.failed.filter((f) => !keys.includes(f.key)) }
+  return {
+    ...state,
+    ops,
+    failed: state.failed.filter((f) => !keys.includes(f.key)),
+    conflicts: state.conflicts.filter((c) => !keys.includes(c.key)),
+  }
 }
 
 const rank = (key: string) => ORDER.indexOf(kindOf(key))
@@ -238,6 +260,14 @@ export class Remote {
   private storageKey: string
   private flushing: Promise<boolean> | null = null
   private again = false
+  /** Claves cambiadas mientras se envían: hay que volver a enviarlas. */
+  private changed = new Set<string>()
+  /** Claves pendientes o cambiadas desde que empezó la última lectura: lo leído puede ser anterior. */
+  private touched = new Set<string>()
+  /** Lo ya enviado de cada clave sin respuesta: si es lo que hay en el servidor, el cambio es nuestro. */
+  private tried = new Map<string, Set<string>>()
+  /** Sesiones borradas aquí que siguen, porque se habían cambiado en otro sitio. */
+  private restored: Workout[] = []
   private listeners = new Set<() => void>()
 
   constructor(
@@ -260,6 +290,13 @@ export class Remote {
     } catch {
       this.state = emptySync()
     }
+    // Otra pestaña de la misma cuenta: comparten la copia local, así que también la cola.
+    globalThis.window?.addEventListener('storage', (e) => {
+      if (e.key !== this.storageKey) return
+      this.state = { ...emptySync(), ...JSON.parse(e.newValue || '{}') }
+      this.state.ops.forEach((key) => this.touched.add(key))
+      this.listeners.forEach((fn) => fn())
+    })
   }
 
   subscribe(fn: () => void) {
@@ -281,6 +318,10 @@ export class Remote {
   get pending() {
     return this.state.ops.length
   }
+  /** Cambios que se perderían al borrar los datos del dispositivo. */
+  get unsent() {
+    return this.state.ops.length + this.state.conflicts.length + this.state.failed.length
+  }
   pendingLabels() {
     const data = this.read()
     return this.state.ops.map((key) => ({ key, label: label(key, data), attempts: this.state.attempts[key] || 0 }))
@@ -290,6 +331,10 @@ export class Remote {
   track(prev: Data, next: Data) {
     const keys = changes(prev, next)
     if (!keys.length) return
+    keys.forEach((key) => {
+      this.changed.add(key)
+      this.touched.add(key)
+    })
     this.save(enqueue(this.state, keys))
     void this.flush()
   }
@@ -309,7 +354,8 @@ export class Remote {
       try {
         do {
           this.again = false
-          if (!(await this.drain())) return false
+          // Si mientras tanto se pidió otro envío (p. ej. acaba de volver la red), se intenta otra vez.
+          if (!(await this.drain()) && !this.again) return false
         } while (this.again)
         return !this.state.ops.length
       } finally {
@@ -336,11 +382,21 @@ export class Remote {
     const ops = [...this.state.ops].sort((a, b) => rank(a) - rank(b))
     for (const key of ops) {
       if (!this.state.ops.includes(key)) continue
+      this.changed.delete(key)
       try {
         await this.send(key)
         const { [key]: _a, ...attempts } = this.state.attempts
-        this.save({ ...this.state, ops: this.state.ops.filter((k) => k !== key), attempts })
+        const ops = this.changed.has(key) ? this.state.ops : this.state.ops.filter((k) => k !== key)
+        this.save({ ...this.state, ops, attempts })
       } catch (error) {
+        if (error instanceof Clash) {
+          this.save({
+            ...this.state,
+            ops: this.state.ops.filter((k) => k !== key),
+            conflicts: [...this.state.conflicts.filter((c) => c.key !== key), error.conflict],
+          })
+          continue
+        }
         const attempts = { ...this.state.attempts, [key]: (this.state.attempts[key] || 0) + 1 }
         const status = error instanceof ApiError ? error.status : 0
         // Sin acceso a Zenith el cambio se queda en la cola, por si se lo devuelven.
@@ -348,6 +404,11 @@ export class Remote {
         if (isNetworkError(error) || removed || [401, 419].includes(status)) {
           this.save({ ...this.state, attempts })
           return false
+        }
+        // Lo rechazado ya no es lo que hay: se envía lo nuevo.
+        if (this.changed.has(key)) {
+          this.save({ ...this.state, attempts })
+          continue
         }
         // Rechazo del backend (datos no válidos): no se reintenta solo; queda a la vista en Sincronización.
         const failure: Failure = {
@@ -372,6 +433,29 @@ export class Remote {
     const keys = this.state.failed.map((f) => f.key)
     this.save({ ...enqueue(this.state, keys), failed: [] })
     return this.flush()
+  }
+
+  /** Elige una de las dos versiones. Con 'theirs' devuelve la del servidor para guardarla en los datos. */
+  resolve(key: string, keep: 'mine' | 'theirs') {
+    const conflict = this.state.conflicts.find((c) => c.key === key)
+    if (!conflict) return
+    const state = {
+      ...this.state,
+      known: { ...this.state.known, [key]: conflict.version },
+      conflicts: this.state.conflicts.filter((c) => c !== conflict),
+    }
+    this.touched.add(key)
+    if (keep === 'theirs') {
+      this.save(state)
+      return conflict.theirs
+    }
+    this.changed.add(key)
+    this.save(enqueue(state, [key]))
+    void this.flush()
+  }
+
+  takeRestored() {
+    return this.restored.splice(0)
   }
 
   private known(key: string) {
@@ -448,6 +532,8 @@ export class Remote {
               ? api.post('/zenith/routines', routineToApi(r, this.resolver(), true))
               : api.put(`/zenith/routines/${id}`, routineToApi(r, this.resolver(), false, version)),
           () => api.get(`/zenith/routines/${id}`),
+          (row) => (row ? routineFromApi(row, this.index) : r),
+          (x) => routineToApi(x, this.resolver(), true),
         )
         this.remember(key, res?.data?.version ?? 1)
         return
@@ -476,8 +562,20 @@ export class Remote {
       case 'workout': {
         const w = data.workouts.find((x) => x.id === id)
         if (!w) {
-          if (this.known(key)) await ignore404(() => api.delete(`/zenith/workouts/${id}`))
-          this.remember(key, null)
+          if (this.known(key))
+            await ignore404(async () => {
+              const row = (await api.get(`/zenith/workouts/${id}`))?.data
+              const version = this.state.known[key]
+              if (row && version && row.version !== version) {
+                // Se cambió en otro sitio después: se queda (ZENITH-SIN-CONEXION-2).
+                this.restored.push(workoutFromApi(row, this.index, scale))
+                this.remember(key, row.version)
+              } else {
+                await api.delete(`/zenith/workouts/${id}`)
+                this.remember(key, null)
+              }
+            }, () => this.remember(key, null))
+          else this.remember(key, null)
           return
         }
         if (!isUuid(w.id)) return
@@ -486,6 +584,11 @@ export class Remote {
           key,
           (version) => this.workoutRequest(w, scale, version),
           () => api.get(`/zenith/workouts/${id}`),
+          (row) => (row ? workoutFromApi(row, this.index, scale) : w),
+          (x) =>
+            x.cardio
+              ? cardioToApi(x, { create: true })
+              : strengthToApi(x, this.resolver(), scale, { create: true, knownRoutine: () => false }),
         )
         this.remember(key, res?.data?.version ?? 1)
         return
@@ -541,13 +644,34 @@ export class Remote {
     return create ? api.post('/zenith/workouts/log', body) : api.put(`/zenith/workouts/${w.id}`, body)
   }
 
-  /** Crea o actualiza; ante un conflicto de versión vuelve a leer la versión y repite (gana el dispositivo). */
-  private async upsert(
+  /**
+   * Crea o actualiza. Si cambió en otro sitio y no dice lo mismo, lanza Clash para que se elija.
+   * `read` da la versión del servidor (o la local sin argumento) y `body`, lo que se compara.
+   */
+  private async upsert<T extends Workout | Routine>(
     key: string,
     write: (version?: number) => Promise<Row>,
     reload: () => Promise<Row>,
+    read: (row?: Row) => T,
+    body: (item: T) => unknown,
   ): Promise<Row> {
     const version = this.known(key) ? this.state.known[key] || 1 : undefined
+    const tried = this.tried.get(key) ?? new Set<string>()
+    this.tried.set(key, tried.add(JSON.stringify(body(read()))))
+    const res = await this.write(key, version, write, reload, (row) => {
+      const theirs = read(row)
+      if (!tried.has(JSON.stringify(body(theirs)))) throw new Clash({ key, version: row.version, theirs })
+    })
+    this.tried.delete(key)
+    return res
+  }
+  private async write(
+    key: string,
+    version: number | undefined,
+    write: (version?: number) => Promise<Row>,
+    reload: () => Promise<Row>,
+    check: (row: Row) => void,
+  ): Promise<Row> {
     try {
       const res = await write(version)
       // Un id ya existente devuelve lo guardado sin cambiarlo: se actualiza a continuación.
@@ -559,10 +683,16 @@ export class Remote {
     } catch (error) {
       if (!(error instanceof ApiError)) throw error
       if (error.status === 409 || (error.status === 422 && version !== undefined && error.errors?.version)) {
-        const fresh = await reload()
-        return write(fresh?.data?.version)
+        const fresh = await reload().catch((e) => {
+          if (e instanceof ApiError && e.status === 404) return null
+          throw e
+        })
+        if (fresh) {
+          check(fresh.data)
+          return write(fresh.data.version)
+        }
       }
-      if (error.status === 404 && version !== undefined) {
+      if ([404, 409].includes(error.status) && version !== undefined) {
         // Ya no existe en el servidor: se vuelve a crear con el mismo id.
         this.remember(key, null)
         return write(undefined)
@@ -573,6 +703,7 @@ export class Remote {
 
   /** Lee del backend los recursos indicados (todos por defecto). */
   async pull(resources: Resource[] = RESOURCES): Promise<Snapshot> {
+    this.touched = new Set(this.state.ops)
     const want = new Set(resources)
     const data: Partial<Data> = {}
     const known: Record<string, number> = {}
@@ -673,7 +804,7 @@ export class Remote {
    * Devuelve los datos nuevos y actualiza las versiones conocidas.
    */
   merge(local: Data, snap: Snapshot, resources: Resource[] = RESOURCES): Data {
-    const pending = new Set([...this.state.ops, ...this.state.failed.map((f) => f.key)])
+    const pending = new Set([...this.state.ops, ...this.touched, ...[...this.state.failed, ...this.state.conflicts].map((x) => x.key)])
     const out: Data = { ...local }
     for (const [col, kind] of COLLECTIONS) {
       const remote = snap.data[col] as { id: string }[] | undefined
@@ -707,20 +838,24 @@ export class Remote {
     const stale = (k: string) => [...prefixes].some((p) => k.startsWith(p)) && !pending.has(k)
     const known = Object.fromEntries(Object.entries(this.state.known).filter(([k]) => !stale(k)))
     const dates = Object.fromEntries(Object.entries(this.state.dates).filter(([k]) => !stale(k)))
+    // De lo que manda este dispositivo se conserva la versión de la que partió: así se ve si cambió en otro sitio.
+    const read = <T>(o: Record<string, T>) =>
+      Object.fromEntries(Object.entries(o).filter(([k]) => !pending.has(k) || (this.state.ops.includes(k) && !this.known(k))))
     this.save({
       ...this.state,
-      known: { ...known, ...snap.known },
-      dates: { ...dates, ...snap.dates },
+      known: { ...known, ...read(snap.known) },
+      dates: { ...dates, ...read(snap.dates) },
       pulledAt: new Date().toISOString(),
     })
     return out
   }
 }
 
-async function ignore404(fn: () => Promise<unknown>) {
+async function ignore404(fn: () => Promise<unknown>, gone?: () => void) {
   try {
     await fn()
   } catch (error) {
     if (!(error instanceof ApiError) || ![404, 410].includes(error.status)) throw error
+    gone?.()
   }
 }
