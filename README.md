@@ -2,7 +2,7 @@
 
 # Zenith Fit
 
-**Registro de entrenamientos de fuerza y cardio, con progreso, logros y planificación semanal.**
+**Entrenamientos de fuerza y cardio, con progreso, logros y planificación semanal.**
 
 Web instalable (PWA) y app Android · Funciona sin conexión · En español
 
@@ -10,25 +10,23 @@ Web instalable (PWA) y app Android · Funciona sin conexión · En español
 
 </div>
 
-Zenith Fit es una app personal para apuntar cada serie en el gimnasio sin perder tiempo y ver cómo evoluciona tu fuerza. Es un proyecto propio dentro del ecosistema Aether: la app es privada (solo entran cuentas autorizadas) y el código es abierto.
+Zenith Fit sirve para apuntar cada serie en el gimnasio sin perder tiempo y ver cómo evoluciona tu fuerza. Es un proyecto personal dentro del ecosistema Aether. El código es abierto, pero en la app publicada solo se entra con invitación.
 
-> Todas las capturas son de la **cuenta de ejemplo** (`?demo`), con datos ficticios.
+> Las capturas son de la cuenta de ejemplo, con datos ficticios. Puedes abrirla en tu ordenador siguiendo [estos pasos](#probarla-en-local), sin cuenta ni servidor.
 
 ## Qué hace
 
-- **Sesiones paso a paso.** Rutina del día, series con kilos, repeticiones y RPE, referencia de la última vez, récord estimado, descanso y cambio de ejercicio al vuelo.
-- **Rutinas y ciclo semanal.** Diseñador de rutinas, ciclos de varias semanas con semanas de descarga, plantillas reutilizables e importación y exportación en JSON.
+- **Sesiones paso a paso.** Rutina del día y series con kilos, repeticiones y RPE. A mano quedan lo que hiciste la última vez, tu récord estimado y el descanso.
+- **Rutinas y ciclo semanal.** Ciclos de hasta 12 semanas con semanas de descarga, plantillas reutilizables e importación y exportación en JSON.
 - **Biblioteca de 419 ejercicios** con ilustraciones, filtros por músculo y material, favoritos y ejercicios propios.
-- **Progreso.** 1RM estimado, carga máxima y volumen por ejercicio, cardio, cuerpo y resúmenes mensuales.
-- **Logros.** 33 logros con niveles (constancia, fuerza por ejercicio, cardio…) y racha protegible por descanso, enfermedad o vacaciones.
-- **Peso corporal** con objetivo, tendencia y mediciones.
-- **Salud.** La app Android sube el resumen de Health Connect: sueño, pasos, pulso y pesajes del reloj o la báscula.
-- **Sin conexión.** Todo se guarda primero en el dispositivo y se sincroniza al volver la red, con resolución de conflictos.
-- **Asistentes de IA (MCP).** Claude o ChatGPT pueden consultar y registrar entrenos mediante OAuth o tokens personales revocables.
+- **Progreso.** 1RM estimado, carga máxima y volumen por ejercicio, además de cardio, medidas y resúmenes mensuales.
+- **Logros.** 33 logros con niveles y una racha que puedes proteger los días que no entrenas.
+- **Peso corporal** con objetivo y tendencia.
+- **Salud.** La app Android sube los datos de Health Connect, como el sueño, los pasos o el pulso.
+- **Sin conexión.** Los cambios se guardan primero en el dispositivo y se envían al volver la red.
+- **Asistentes de IA.** Claude o ChatGPT pueden consultar y registrar entrenos mediante MCP.
 
 ## Capturas
-
-### Escritorio
 
 | Sesión en curso | Progreso |
 |---|---|
@@ -40,8 +38,6 @@ Zenith Fit es una app personal para apuntar cada serie en el gimnasio sin perder
 | **Historial** | **Peso corporal** |
 | ![Historial de sesiones](docs/capturas/escritorio-history.webp) | ![Evolución del peso](docs/capturas/escritorio-weight.webp) |
 
-### Móvil
-
 <p align="center">
   <img src="docs/capturas/movil-home.webp" width="24%" alt="Inicio en móvil">
   <img src="docs/capturas/movil-strength.webp" width="24%" alt="Sesión en móvil">
@@ -49,60 +45,46 @@ Zenith Fit es una app personal para apuntar cada serie en el gimnasio sin perder
   <img src="docs/capturas/movil-achievements.webp" width="24%" alt="Logros en móvil">
 </p>
 
-## Arquitectura
+## Cómo está hecha
 
-```
-App web (PWA) / Android (Capacitor)
-        │  copia local + cola de cambios (offline)
-        ▼
-aether-backend (Laravel) ── /api/v1/zenith, Reverb (tiempo real), MCP
-```
+La app usa React 19, TypeScript estricto y Vite, con CSS propio. En Android se empaqueta con Capacitor. Los datos de cada cuenta viven en [aether-backend](https://github.com/Isalvan/aether-backend), un servidor en Laravel que comparten las apps de Aether.
 
-La versión actual es **React 19 + TypeScript + Vite**, con la cuenta en [aether-backend](https://github.com/Isalvan/aether-backend) y la app Android empaquetada con Capacitor. Sin dependencias de UI externas: CSS propio, iconos Lucide y fuentes de Fontsource.
-
-### Dónde está cada cosa
-
-Este repositorio está en plena migración:
+Cada cambio se guarda en el dispositivo y entra en una cola que se envía al servidor en cuanto hay red. Si otro dispositivo cambia algo, llega en tiempo real por Reverb.
 
 | Rama | Contenido |
 |---|---|
-| `main` | Versión original sobre **Firebase** (React 19 + JS, Firestore, Worker MCP en Cloudflare). Es la que describe el código de esta rama. |
-| [`claude/project-thread-04bl4z`](https://github.com/Isalvan/zenith-fit/tree/claude/project-thread-04bl4z) | Versión nueva de las capturas, sobre aether-backend ([PR #107](https://github.com/Isalvan/zenith-fit/pull/107)). Es la que está en producción. |
+| `main` | La versión publicada. Cada cambio que entra se despliega solo. |
+| `firebase` | La versión anterior, sobre Firebase. Solo recibe arreglos. |
 
 ## Probarla en local
 
-Con Node.js 22, la versión nueva arranca en modo demo sin backend:
+Necesitas Node.js 22.12 o posterior.
 
 ```sh
-git checkout claude/project-thread-04bl4z
 npm ci
-npm run dev          # abre http://localhost:5173/?demo
+npm run dev
 ```
 
-La versión de Firebase (`main`) usa los mismos comandos y necesita un proyecto de Firebase con Firestore y acceso con Google (`src/firebase.js`). El acceso se limita a los correos del documento `config/access.allowedEmails` de Firestore y de la variable `VITE_ALLOWED_EMAILS`.
+Abre `http://localhost:5173/?demo` para entrar en la cuenta de ejemplo. Todo se queda en tu navegador.
 
-| Comando (`main`) | Qué hace |
-|---|---|
-| `npm run dev` | Servidor de desarrollo con Vite |
-| `npm run build` | Compila a `dist/` |
-| `npm run lint` | ESLint |
-| `npm test` | Pruebas con Vitest |
-| `npm run test:mcp` | Pruebas del servidor MCP |
-| `npm run test:rules` | Reglas de Firestore contra el emulador |
+Para las comprobaciones básicas:
 
-La CI (`.github/workflows/ci.yml`) pasa lint, pruebas, build, reglas de Firestore y Gitleaks en cada PR.
+```sh
+npm run lint
+npm test
+npm run build
+```
 
 ## Documentación
 
-- [docs/SECRETS.md](docs/SECRETS.md): gestión de secretos.
-- [docs/APP_CHECK.md](docs/APP_CHECK.md): App Check y medidas contra abuso.
-- [docs/WEB_PUSH.md](docs/WEB_PUSH.md): recordatorios Web Push.
-- [zenith-mcp/README.md](zenith-mcp/README.md): servidor MCP y adaptador stdio.
+- [Desarrollo](docs/DESARROLLO.md): variables, conexión con el backend, sincronización, estructura del código y pruebas.
+- [Android](docs/ANDROID.md): compilar la app y permisos de salud.
+- [Especificación](docs/app/Zenith-Fit.md) y [sistema visual](docs/app/Diseno.md).
 
 ## Créditos
 
-Ilustraciones de ejercicios de [Open Exercise Illustrations](https://github.com/hitmanrepo/open-exercise-illustrations) (CC0). Las fotos de la cuenta de ejemplo están generadas con IA y los nombres y datos son ficticios.
+Las ilustraciones de los ejercicios son de [Open Exercise Illustrations](https://github.com/hitmanrepo/open-exercise-illustrations) (CC0). Las fotos están generadas con IA. Las licencias de fuentes, iconos y librerías están en [`licencias/`](licencias/).
 
 ## Licencia
 
-[MIT](LICENSE) © Alvaro (Isalvan)
+[MIT](LICENSE)

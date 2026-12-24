@@ -1,0 +1,142 @@
+name: E2E
+
+# Two suites, no account, backend or secrets, so they also run on pull requests between
+# draft branches:
+# - playwright: e2e/ against `npm run build` (the app the VPS serves, API mode).
+# - qa-demo: the qa/ scripts against the portable demo file (flows, accessibility, mobile).
+# - backend: the account's data against a real aether-backend (repository variable
+#   E2E_BACKEND_REF picks its branch; main by default) on a throwaway PostgreSQL.
+on:
+  pull_request:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: e2e-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  playwright:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - name: Install Chromium
+        run: npx playwright install --with-deps chromium
+      - name: End-to-end tests
+        run: npm run test:e2e
+      - name: Upload report
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: playwright-report
+          path: |
+            playwright-report/
+            test-results/
+          retention-days: 7
+
+  qa-demo:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    env:
+      # The qa/ scripts launch this Playwright channel (they default to installed Chrome).
+      BROWSER: chromium
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - name: Install Chromium
+        run: npx playwright install --with-deps chromium
+      # Without ?demo the portable file opens the empty, server-less account that
+      # qa/revision.mjs expects (the default build would ask for the Aether sign-in).
+      - name: Build portable demo
+        run: npm run build:standalone
+        env:
+          VITE_DATA_SOURCE: local
+      - name: Flows (390 and 1440 px)
+        run: npm run test:flows
+      - name: Accessibility (axe, 390 and 1440 px)
+        run: npm run test:a11y
+      - name: Mobile layout (320 px)
+        run: npm run test:mobile
+      - name: Header and first run
+        run: npm run test:revision
+      - name: Upload captures
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: qa-artifacts
+          path: artifacts/
+          retention-days: 7
+
+  backend:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    services:
+      postgres:
+        image: postgres:17-alpine
+        env:
+          POSTGRES_DB: aether_e2e
+          POSTGRES_USER: aether
+          POSTGRES_PASSWORD: aether
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd pg_isready
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Checkout aether-backend
+        uses: actions/checkout@v4
+        with:
+          repository: Isalvan/aether-backend
+          ref: ${{ vars.E2E_BACKEND_REF || 'main' }}
+          path: .aether-backend
+          persist-credentials: false
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.5'
+          extensions: pdo_pgsql, mbstring, bcmath, intl, zip, redis, sockets, pcntl
+          coverage: none
+          tools: composer:v2
+      - name: Start aether-backend
+        run: e2e-backend/start-backend.sh .aether-backend
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - name: Install Chromium
+        run: npx playwright install --with-deps chromium
+      - name: End-to-end tests against the backend
+        run: npx playwright test -c playwright.backend.config.ts
+      - name: Upload report and backend logs
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: playwright-report-backend
+          path: |
+            playwright-report-backend/
+            test-results-backend/
+            .aether-backend/storage/logs/
+          retention-days: 7

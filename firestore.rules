@@ -159,7 +159,7 @@ service cloud.firestore {
     // User Settings schema validation
     function isValidUserSettingsData(uid) {
       let data = request.resource.data;
-      return data.keys().hasOnly(['height', 'weight', 'targetWeight', 'birthDate', 'goal', 'availableDays', 'weeklyTarget', 'injuries', 'description', 'effortScale', 'updatedAt', 'mcpKey', 'mcpCreatedAt', 'mcpRevokedAt', 'exportOptions', 'unit', 'theme', 'createdAt', 'notificationEnabled', 'restPushEnabled', 'notificationTime', 'notificationDays', 'timeZone'])
+      return data.keys().hasOnly(['height', 'weight', 'targetWeight', 'birthDate', 'goal', 'availableDays', 'weeklyTarget', 'injuries', 'description', 'effortScale', 'updatedAt', 'mcpKey', 'mcpCreatedAt', 'mcpRevokedAt', 'exportOptions', 'unit', 'theme', 'title', 'createdAt', 'notificationEnabled', 'restPushEnabled', 'notificationTime', 'notificationDays', 'timeZone'])
           && isNumOrStr(data, 'height', 300, 20)
           && isNumOrStr(data, 'weight', 1000, 20)
           && isOptNum(data, 'targetWeight', 0, 1000)
@@ -173,6 +173,7 @@ service cloud.firestore {
           && isOptStr(data, 'mcpKey', 0, 500)
           && isOptStr(data, 'unit', 0, 20)
           && isOptStr(data, 'theme', 0, 50)
+          && isOptStr(data, 'title', 0, 60)
           && (!('notificationEnabled' in data) || data.notificationEnabled == null || data.notificationEnabled is bool)
           && (!('restPushEnabled' in data) || data.restPushEnabled is bool)
           && isOptStr(data, 'notificationTime', 0, 20)
@@ -265,6 +266,47 @@ service cloud.firestore {
           && isOptStr(data, 'id', 1, 100)
           && isOptStr(data, 'name', 1, 200)
           && isOptMap(data, 'days');
+    }
+
+    // Resumen diario de salud que la app Android lee de Health Connect (src/native/healthConnect.js)
+    function isOptNumMap(data, key, keys, minVal, maxVal) {
+      return data.get(key, null) == null || (data[key] is map
+        && data[key].keys().hasOnly(keys)
+        && isOptNum(data[key], 'avg', minVal, maxVal)
+        && isOptNum(data[key], 'min', minVal, maxVal)
+        && isOptNum(data[key], 'max', minVal, maxVal));
+    }
+
+    function isValidHealthSleep(data) {
+      return data.get('sleep', null) == null || (data.sleep is map
+        && data.sleep.keys().hasOnly(['minutes', 'inBedMinutes', 'start', 'end', 'deep', 'rem', 'light', 'awake'])
+        && isOptNum(data.sleep, 'minutes', 0, 1440)
+        && isOptNum(data.sleep, 'inBedMinutes', 0, 2880)
+        && isOptNum(data.sleep, 'deep', 0, 1440)
+        && isOptNum(data.sleep, 'rem', 0, 1440)
+        && isOptNum(data.sleep, 'light', 0, 1440)
+        && isOptNum(data.sleep, 'awake', 0, 1440)
+        && isOptStr(data.sleep, 'start', 0, 40)
+        && isOptStr(data.sleep, 'end', 0, 40));
+    }
+
+    function isValidHealthDayData(dayId) {
+      let data = request.resource.data;
+      return data.keys().hasOnly(['date', 'steps', 'distanceKm', 'activeKcal', 'heartRate', 'restingHr', 'hrv', 'spo2', 'respRate', 'vo2max', 'sleep', 'source', 'syncedAt'])
+          && data.date == dayId
+          && dayId.matches('[0-9]{4}-[0-9]{2}-[0-9]{2}')
+          && isOptNum(data, 'steps', 0, 200000)
+          && isOptNum(data, 'distanceKm', 0, 500)
+          && isOptNum(data, 'activeKcal', 0, 20000)
+          && isOptNumMap(data, 'heartRate', ['avg', 'min', 'max'], 20, 250)
+          && isOptNum(data, 'restingHr', 20, 200)
+          && isOptNum(data, 'hrv', 1, 500)
+          && isOptNumMap(data, 'spo2', ['avg', 'min'], 50, 100)
+          && isOptNum(data, 'respRate', 3, 80)
+          && isOptNum(data, 'vo2max', 5, 100)
+          && isValidHealthSleep(data)
+          && (data.get('source', null) == null || data.source == 'health_connect')
+          && (data.get('syncedAt', null) == null || data.syncedAt is timestamp);
     }
 
     // Weight Log Entry schema validation
@@ -401,6 +443,12 @@ service cloud.firestore {
         allow read, delete: if isDocOwner(uid);
         allow create, update: if isDocOwner(uid) && isSafeWrite() && isValidWeightLogEntryData();
       }
+    }
+
+    // Salud diaria (Health Connect): health_daily/{uid}/days/{YYYY-MM-DD}
+    match /health_daily/{uid}/days/{dayId} {
+      allow read, delete: if isDocOwner(uid);
+      allow create, update: if isDocOwner(uid) && isValidHealthDayData(dayId);
     }
 
     // Streak protections entries (subcollection keyed by UID → entries → YYYY-MM-DD)

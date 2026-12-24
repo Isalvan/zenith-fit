@@ -1,0 +1,21 @@
+{
+  "appId": "com.isalvan.zenithfit",
+  "appName": "Zenith",
+  "webDir": "dist",
+  "server": {
+    "hostname": "zenith.aetherhub.es",
+    "androidScheme": "https"
+  },
+  "backgroundColor": "#f6f6f4",
+  "android": {
+    "allowMixedContent": false
+  },
+  "plugins": {
+    "FirebaseAuthentication": {
+      "skipNativeAuth": true,
+      "providers": [
+        "google.com"
+      ]
+    }
+  }
+}
