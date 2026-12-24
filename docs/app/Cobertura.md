@@ -1,6 +1,6 @@
 # Zenith Fit · Matriz de cobertura
 
-**Alcance de la entrega** · Frontend local con React 19 y TypeScript. Las referencias de sección corresponden a [Zenith-Fit.md](Zenith-Fit.md) y a su [anexo](Zenith-Fit-catalogos.md), incluidos en el código fuente. La galería contiene las vistas y sus estados. El [README](README.md) explica cómo reproducir las comprobaciones.
+**Alcance de la entrega** · Frontend local con React 19 y TypeScript. Las referencias de sección corresponden a [Zenith-Fit.md](Zenith-Fit.md) y a su [anexo](Zenith-Fit-catalogos.md), incluidos en el código fuente. La galería contiene las vistas y sus estados. La [guía de desarrollo](../DESARROLLO.md) explica cómo reproducir las comprobaciones.
 
 **Cómo leer la matriz** · *Local* significa que se puede operar y calcular en el navegador. *Simulado* significa que la pantalla y sus efectos de demostración se ejecutan sin proveedor externo. La columna de evidencia identifica la prueba más cercana o el módulo donde revisar una regla. Una prueba de recorrido solo verifica los pasos y aserciones que contiene.
 

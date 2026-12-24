@@ -16,7 +16,7 @@ Entrenamientos y salud. Instrucciones para cualquier agente; lo que pida Alvaro 
 - El aspecto se rige por `docs/app/Diseno.md` (acento naranja `#FF552E`, fondos claros). El estilo oscuro con cian de la app antigua ya no vale.
 - La demo (`?demo`) tiene que seguir funcionando sin servidor.
 
-Comprobar: `npm run lint`, `npm test`, `npm run build`. Si tocas pantallas, `npm run test:e2e`. Detalle de la app en [README.md](README.md) y `docs/app/`, solo la parte que toque.
+Comprobar: `npm run lint`, `npm test`, `npm run build`. Si tocas pantallas, `npm run test:e2e`. Detalle de la app en [docs/DESARROLLO.md](docs/DESARROLLO.md) y `docs/app/`, solo la parte que toque.
 
 ## Antes de programar
 - Haz lo que se pide y nada más. Mira cómo está resuelto ya en el repo antes de añadir una dependencia, una capa o una abstracción.
