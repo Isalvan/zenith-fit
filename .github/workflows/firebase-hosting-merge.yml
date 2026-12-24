@@ -5,7 +5,7 @@ name: Deploy to Firebase Hosting on merge
 on:
   push:
     branches:
-      - main
+      - firebase
 jobs:
   ci:
     uses: ./.github/workflows/ci.yml
