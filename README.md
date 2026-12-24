@@ -50,7 +50,7 @@ El directorio `src/mcp/` implementa un servidor Model Context Protocol sobre Clo
 ### Access allowlist
 
 1. **Before deploying the new rules**, create the document `config/access` in the Firebase console (Firestore → collection `config` → document `access`). Add an `allowedEmails` array of lowercase strings, e.g. `{ "allowedEmails": ["alice@example.com", "bob@example.com"] }`. Use the two existing accounts for production. A missing document locks everyone out. Only administrators can manage this document.
-2. Set `VITE_ALLOWED_EMAILS=alice@example.com,bob@example.com` in your local `.env` and use the same comma-separated addresses as the GitHub Actions secret `VITE_ALLOWED_EMAILS` for both Hosting workflows. Restart Vite or rebuild after changes. A missing or empty value denies all sign-ins. Vite embeds these addresses in the public browser bundle.
+2. The web app never embeds the addresses: after Google sign-in it reads the user's own `users/{uid}` profile, which the rules only allow for listed emails, and signs out on `permission-denied`. To add or remove someone, edit `config/access` only; no rebuild is needed.
 3. Deploy the rules, then publish the rebuilt app. Firestore requires a verified Google email on the list. The MCP Worker authenticates tokens and needs no email variable.
 
 ## Scripts disponibles

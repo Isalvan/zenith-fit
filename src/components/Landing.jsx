@@ -1,10 +1,11 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { ArrowRight, Trophy } from 'lucide-react';
-import { ALLOWED_EMAILS } from '../shared/allowedUsers';
 import WeekTicket from './landing/WeekTicket';
 import './landing/landing.css';
 
-const SEATS = ALLOWED_EMAILS.length;
+// Number of accounts on the private allowlist (config/access). Only the count is
+// public: the addresses never ship in the bundle.
+const SEATS = 2;
 
 const NAV = [
   { href: '#cuaderno', label: 'El cuaderno' },

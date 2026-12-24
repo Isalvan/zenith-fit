@@ -4,7 +4,7 @@ import { signInWithPopup, signOut, setPersistence, browserLocalPersistence, brow
 import { Chrome, Hexagon, AlertCircle, ShieldCheck, Monitor, Laptop, ArrowLeft } from 'lucide-react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { Card } from './ui/Card';
-import { useAuth, isAuthorizedUser } from '../hooks/useAuth';
+import { useAuth, hasAppAccess } from '../hooks/useAuth';
 
 const Auth = ({ onBack }) => {
   const [error, setError] = useState('');
@@ -21,7 +21,7 @@ const Auth = ({ onBack }) => {
       sessionStorage.setItem('zenith_shared_device', rememberDevice ? 'false' : 'true');
 
       const result = await signInWithPopup(auth, googleProvider);
-      if (result.user && !isAuthorizedUser(result.user)) {
+      if (result.user && !(await hasAppAccess(result.user))) {
         await signOut(auth);
         setError('Aplicación privada. Este usuario no está autorizado.');
       }
