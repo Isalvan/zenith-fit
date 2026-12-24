@@ -9,6 +9,7 @@ Entrenamientos y salud. Instrucciones para cualquier agente; lo que pida Alvaro 
 - Las recompensas del árbol (temas, títulos, ventajas) no se hacen.
 - Las multas viven en el backend, no aquí.
 - El APK se compila en el PC de Alvaro, nunca en el VPS.
+- Los errores se avisan a Sentry solo desde la versión publicada, sin importes, correos ni datos de salud (AETHER-ERRORES-1 y 2).
 
 ## Cómo se programa aquí
 - Funciona sin conexión: cada cambio va a la cola de `src/api/sync.ts` y la app genera los identificadores. Si una sesión o rutina cambió también en otro sitio, se pregunta con cuál quedarse (ZENITH-SIN-CONEXION-1); en lo demás gana el dispositivo.

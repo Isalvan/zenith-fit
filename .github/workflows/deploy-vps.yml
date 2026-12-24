@@ -56,6 +56,8 @@ jobs:
           VITE_REVERB_HOST: api.aetherhub.es
           VITE_REVERB_PORT: '443'
           VITE_REVERB_SCHEME: https
+          VITE_SENTRY_DSN: ${{ vars.VITE_SENTRY_DSN }}
+          VITE_RELEASE: ${{ github.sha }}
       - name: Rechazar orígenes locales en el bundle
         run: node scripts/check-dist-loopback.mjs dist
       - name: Configurar SSH
