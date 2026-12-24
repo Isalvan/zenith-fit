@@ -19,7 +19,7 @@ import {
   workoutToCardio,
   isStrengthWorkout,
 } from './daily'
-import { SERIES, readAll, sleepStages, toMinutePoints, type Point } from './minutes'
+import { HOUR, SERIES, floorHour, hourTotals, readAll, sleepStages, toMinutePoints, toMinuteTotals, type Point } from './minutes'
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
 type Any = Record<string, any>
@@ -40,6 +40,10 @@ export const READ_TYPES = [
 ]
 const lastSyncKey = (id: string) => `zenith_health_last_sync_${id}`
 const lastMinutesKey = (id: string) => `zenith_health_minutes_sync_${id}`
+/** Hasta dónde se ha corregido lo que se subió de más antes del 24-12-2026 (pasos o kcal), o 'done'. */
+const repairKey = (id: string, metric: string) => `zenith_health_repair_${metric}_${id}`
+/** Las primeras series por minuto se subieron el 18-12-2026, con el historial anterior a ese día. */
+const FIRST_MINUTES = Date.parse('2026-12-17T00:00:00Z')
 const historyKey = 'zenith_health_history'
 const SAMPLE_LIMIT = 10000
 // Un plugin de Capacitor no puede salir de una función async: al resolver la promesa se consulta su
@@ -234,11 +238,17 @@ export function syncHealth(userId: string, force = false) {
 /**
  * Pulso, HRV, SpO2, respiración, pasos y kcal de Health Connect, 24/7 y agrupados por minuto, más las fases del
  * sueño. La primera vez sube todo el historial disponible; después, desde la última vez con 6 h de solape
- * (el reloj sube con retraso; el backend sustituye los minutos repetidos).
+ * (el reloj sube con retraso; el backend sustituye los minutos repetidos). Al final, y una sola vez, corrige los
+ * pasos y kcal que se subieron contando varias apps a la vez.
  */
 async function syncMinutes(Health: Any, userId: string, firstDays: number, force: boolean) {
   const last = Number(localStorage.getItem(lastMinutesKey(userId))) || null
-  const { start, end } = syncWindow({ lastSyncMs: force ? null : last, firstDays, overlapDays: 0.25 })
+  const { start: from, end } = syncWindow({ lastSyncMs: force ? null : last, firstDays, overlapDays: 0.25 })
+  // En punto: los totales de Health Connect se piden por horas enteras.
+  const start = new Date(floorHour(from.getTime()))
+  // Primera sincronización de este móvil: no hay nada antiguo que corregir.
+  const summed = SERIES.filter((s) => s.sum)
+  if (!last) for (const s of summed) if (!localStorage.getItem(repairKey(userId, s.metric))) localStorage.setItem(repairKey(userId, s.metric), 'done')
   const pending: Partial<Record<string, Point[]>> = {}
   let count = 0
   const flush = async () => {
@@ -253,26 +263,58 @@ async function syncMinutes(Health: Any, userId: string, firstDays: number, force
     if (sleep)
       await api.put('/zenith/health/sleep-stages', { from: part.start.toISOString(), to: part.end.toISOString(), stages: sleepStages(sleep).slice(0, 5000) })
   }
-  const parts = chunkRange(start, end, 0.25) as { start: Date; end: Date }[]
-  for (const [i, part] of parts.entries()) {
-    for (const s of SERIES) {
-      const samples = await readAll(Health, s.type, part.start.getTime(), part.end.getTime()).catch(() => [])
-      const points = toMinutePoints(samples, s.sum, s.range)
-      for (let j = 0; j < points.length; j += 5000) {
-        const slice = points.slice(j, j + 5000)
-        pending[s.metric] = [...(pending[s.metric] || []), ...slice]
-        count += slice.length
-        if (count >= 15000) await flush()
+  // Con `strict`, una lectura fallida corta la subida en vez de saltarse ese tramo.
+  const upload = async (series: typeof SERIES, start: Date, end: Date, saved: (until: number) => void, strict = false) => {
+    const hours = new Map<string, Map<number, number> | null>()
+    for (const s of series.filter((s) => s.sum)) {
+      const range = { startDate: start.toISOString(), endDate: end.toISOString() }
+      const totals = (await safe(Health.queryAggregated({ ...range, dataType: s.type, bucket: 'hour', aggregation: 'sum' }))) as Any | null
+      if (!totals && strict) throw new Error(`Sin totales de ${s.type}`)
+      hours.set(s.type, totals && hourTotals(totals.samples))
+    }
+    const parts = chunkRange(start, end, 0.25) as { start: Date; end: Date }[]
+    for (const [i, part] of parts.entries()) {
+      for (const s of series) {
+        const [from, to] = [part.start.getTime(), part.end.getTime()]
+        // Pasos y kcal se leen con una hora de margen: un registro a caballo entre dos tramos cuenta en los dos.
+        const samples = await readAll(Health, s.type, s.sum ? from - HOUR : from, s.sum ? Math.min(to + HOUR, end.getTime()) : to).catch((e) => {
+          if (strict) throw e
+          return []
+        })
+        const points = s.sum ? toMinuteTotals(samples, hours.get(s.type) ?? null, s.range, [from, to]) : toMinutePoints(samples, false, s.range)
+        for (let j = 0; j < points.length; j += 5000) {
+          const slice = points.slice(j, j + 5000)
+          pending[s.metric] = [...(pending[s.metric] || []), ...slice]
+          count += slice.length
+          if (count >= 15000) await flush()
+        }
+      }
+      // Cada día subido queda guardado: si se cierra la app a mitad del historial, sigue desde ahí.
+      if (i % 4 === 3) {
+        await flush()
+        saved(part.end.getTime())
       }
     }
-    // Cada día subido queda guardado: si se cierra la app a mitad del historial, sigue desde ahí.
-    if (i % 4 === 3) {
-      await flush()
-      localStorage.setItem(lastMinutesKey(userId), String(part.end.getTime() + 6 * 60 * 60 * 1000))
+    await flush()
+  }
+  await upload(SERIES, start, end, (until) => localStorage.setItem(lastMinutesKey(userId), String(until + 6 * 60 * 60 * 1000)))
+  localStorage.setItem(lastMinutesKey(userId), String(end.getTime()))
+
+  for (const s of summed) {
+    const key = repairKey(userId, s.metric)
+    const repaired = localStorage.getItem(key)
+    if (repaired === 'done') continue
+    try {
+      const since = new Date(Number(repaired) || FIRST_MINUTES - firstDays * 24 * HOUR)
+      await upload([s], since, start, (until) => localStorage.setItem(key, String(until)), true)
+      localStorage.setItem(key, 'done')
+    } catch (e) {
+      // Sigue desde donde se quedó en la próxima sincronización, sin frenar la otra serie.
+      for (const k of Object.keys(pending)) delete pending[k]
+      count = 0
+      console.warn('Corrección de salud:', e)
     }
   }
-  await flush()
-  localStorage.setItem(lastMinutesKey(userId), String(end.getTime()))
 }
 
 export interface WatchWorkout {
@@ -319,7 +361,8 @@ export async function watchWorkoutToCardio(w: WatchWorkout): Promise<Workout> {
   const range = { startDate: w.startDate, endDate: w.endDate }
   const [hr, steps] = (await Promise.all([
     safe(Health.readSamples({ ...range, dataType: 'heartRate', limit: SAMPLE_LIMIT })),
-    safe(Health.readSamples({ ...range, dataType: 'steps', limit: SAMPLE_LIMIT })),
+    // El total de Health Connect, no la suma de registros: esa cuenta varias veces lo que apuntan varias apps.
+    safe(Health.queryAggregated({ ...range, dataType: 'steps', bucket: 'hour', aggregation: 'sum' })),
   ])) as (Any | null)[]
   const total = ((steps?.samples || []) as Any[]).reduce((s, x) => s + (Number.isFinite(x.value) ? x.value : 0), 0)
   const toCardio = workoutToCardio as (w: unknown, o: Any) => Any

@@ -67,6 +67,45 @@ export function toMinutePoints(samples: Any[] | undefined, sum: boolean, range: 
     .filter((p) => !sum || p[1] > 0)
 }
 
+export const HOUR = 60 * MINUTE
+export const floorHour = (ms: number) => Math.floor(ms / HOUR) * HOUR
+
+/** Totales por hora de Health Connect (queryAggregated), por instante de inicio de la hora. */
+export const hourTotals = (buckets: Any[] | undefined) =>
+  new Map((buckets || []).map((b): [number, number] => [floorHour(Date.parse(b.startDate)), Number(b.value) || 0]))
+
+/**
+ * Pasos y kcal por minuto. Health Connect devuelve los registros de todas las apps (reloj, móvil, las que copian
+ * de otras), así que sumarlos cuenta lo mismo varias veces. El reparto entre minutos sale de la app que más cuenta
+ * en cada uno, y cada hora se ajusta al total de Health Connect, que ya descarta lo repetido y es el que usa el
+ * resumen del día. Un minuto que se queda sin nada se envía a cero para corregir el que se hubiera subido antes.
+ * Sin totales (`hours` null) se queda en el reparto. `window` recorta a [desde, hasta), en horas enteras.
+ */
+export function toMinuteTotals(samples: Any[] | undefined, hours: Map<number, number> | null, range: [number, number], window = [-Infinity, Infinity]): Point[] {
+  const sources = new Map<string, Any[]>()
+  for (const s of samples || []) {
+    const id = String(s?.sourceId ?? '')
+    const list = sources.get(id)
+    if (list) list.push(s)
+    else sources.set(id, [s])
+  }
+  const best = new Map<string, Point>()
+  for (const list of sources.values())
+    for (const p of toMinutePoints(list, true, range)) if (p[1] > (best.get(p[0])?.[1] ?? 0)) best.set(p[0], p)
+  const inWindow = (p: Point) => Date.parse(p[0]) >= window[0] && Date.parse(p[0]) < window[1]
+  const points = [...best.values()].filter(inWindow).sort((a, b) => a[0].localeCompare(b[0]))
+  if (!hours) return points
+  const counted = new Map<number, number>()
+  for (const p of points) {
+    const hour = floorHour(Date.parse(p[0]))
+    counted.set(hour, (counted.get(hour) || 0) + p[1])
+  }
+  return points.map(([t, value, , , n]): Point => {
+    const hour = floorHour(Date.parse(t))
+    return [t, round(Math.min((value * (hours.get(hour) || 0)) / counted.get(hour)!, range[1])), null, null, n]
+  })
+}
+
 const STAGE: Record<string, string> = { inBed: 'in_bed', asleep: 'asleep', awake: 'awake', light: 'light', deep: 'deep', rem: 'rem' }
 
 /** Muestras de sueño → fases para el backend (las que no tienen fase cuentan como dormido). */
