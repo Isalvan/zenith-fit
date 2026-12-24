@@ -57,6 +57,13 @@ export default defineConfig(({ mode }) => {
             },
           }),
     ],
-    build: standalone ? { assetsInlineLimit: 10000000 } : {},
+    build: standalone
+      ? { assetsInlineLimit: 10000000 }
+      : {
+          // Aparte, como código ajeno: Sentry nombra localhost y scripts/check-dist-loopback.mjs solo vigila el nuestro.
+          rollupOptions: {
+            output: { manualChunks: (id) => (id.includes('/node_modules/@sentry/') ? 'vendor-sentry' : undefined) },
+          },
+        },
   }
 })

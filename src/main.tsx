@@ -65,6 +65,8 @@ import { type User, LAST_USER, START_TIMEOUT, closing, finishLogout, lastUser, w
 import { ConflictChoice, ServerLogin, ServerSync, ServerConnected, ServerConsent } from './Server'
 import { Health } from './health/Health'
 import { insideAether, isNativeApp } from './native/platform'
+import { captureException } from '@sentry/browser'
+import { startErrors } from './errors'
 import './refinements.css'
 import { Appearance } from './Appearance'
 import './theme.css'
@@ -1044,7 +1046,14 @@ if ('serviceWorker' in navigator) {
     window.addEventListener('load', () => void navigator.serviceWorker.register('/sw.js', { scope: '/' }))
   }
 }
-createRoot(document.getElementById('root')!).render(
+if (mode === 'api') startErrors(import.meta.env.VITE_SENTRY_DSN, import.meta.env.VITE_RELEASE)
+createRoot(document.getElementById('root')!, {
+  // Lo que recoge Boundary no llega a la ventana, donde escucha Sentry.
+  onCaughtError: (error) => {
+    console.error(error)
+    captureException(error)
+  },
+}).render(
   <Boundary>
     <Startup />
   </Boundary>,

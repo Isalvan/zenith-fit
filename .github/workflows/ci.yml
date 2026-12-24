@@ -24,6 +24,9 @@ jobs:
         run: npx vitest run src
       - name: Build
         run: npm run build
+        env:
+          # Clave inventada: así se revisa el mismo código que se publica, con Sentry dentro.
+          VITE_SENTRY_DSN: https://prueba@o1.ingest.de.sentry.io/1
       - name: Reject loopback origins in the production bundle
         run: node scripts/check-dist-loopback.mjs dist
 
