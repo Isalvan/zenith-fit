@@ -1,6 +1,6 @@
 name: Zenith Android
 
-# Construye la app Android desde la misma build web que Hosting (la config de Firebase va en src/firebase.js).
+# Construye la app Android desde la misma build web que se publica en zenith.aetherhub.es.
 # - Pull requests that touch the app: compile check only (no secrets needed).
 # - main and manual runs: a signed APK published as the "android" pre-release, so the
 #   phone can download <repo>/releases/tag/android and install it.
@@ -9,6 +9,7 @@ name: Zenith Android
 #   GOOGLE_SERVICES_JSON        contents of google-services.json for androidAppId (com.isalvan.zenithfit)
 #   ANDROID_KEYSTORE_BASE64     the signing keystore, base64-encoded
 #   ANDROID_KEYSTORE_PASSWORD   its password (also used for the key)
+# Repository variable ANDROID_KEY_ALIAS: the key alias, if it is not "zenith".
 
 on:
   push:
@@ -38,6 +39,15 @@ jobs:
     permissions:
       contents: write
     env:
+      # Valores públicos (acaban en el bundle), los mismos que deploy-vps.yml.
+      VITE_API_BASE_URL: https://api.aetherhub.es
+      VITE_REVERB_APP_KEY: ${{ vars.VITE_REVERB_APP_KEY }}
+      VITE_REVERB_HOST: api.aetherhub.es
+      VITE_REVERB_PORT: '443'
+      VITE_REVERB_SCHEME: https
+      # Solo la APK que se publica avisa de sus errores.
+      VITE_SENTRY_DSN: ${{ github.event_name != 'pull_request' && github.ref == 'refs/heads/main' && vars.VITE_SENTRY_DSN || '' }}
+      VITE_RELEASE: ${{ github.sha }}
       # Publish only from main (pushes or manual runs), and only once the signing secrets exist (see docs/ANDROID.md).
       # A manual run on any other branch only checks that it builds: it never replaces the public APK.
       PUBLISH: ${{ github.event_name != 'pull_request' && github.ref == 'refs/heads/main' && secrets.ANDROID_KEYSTORE_BASE64 != '' && secrets.GOOGLE_SERVICES_JSON != '' }}
@@ -84,18 +94,22 @@ jobs:
         working-directory: android
         env:
           ZENITH_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
-          ZENITH_VERSION_CODE: ${{ github.run_number }}
-          ZENITH_VERSION_NAME: 1.0.${{ github.run_number }}
+          ZENITH_KEY_ALIAS: ${{ vars.ANDROID_KEY_ALIAS || 'zenith' }}
         run: |
+          # Las APK hechas a mano llevan el 1: las publicadas empiezan en 2.
+          export ZENITH_VERSION_CODE=$((GITHUB_RUN_NUMBER + 1))
+          export ZENITH_VERSION_NAME="1.0.$ZENITH_VERSION_CODE"
           ./gradlew --no-daemon assembleRelease
           cp app/build/outputs/apk/release/app-release.apk "$RUNNER_TEMP/zenith.apk"
+          # La app instalada lo lee para saber si hay una versión nueva (AutoUpdate.java).
+          echo "{\"versionCode\": $ZENITH_VERSION_CODE}" > "$RUNNER_TEMP/version.json"
       - name: Publish the "android" pre-release
         if: env.PUBLISH == 'true'
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           gh release delete android --cleanup-tag --yes || true
-          gh release create android "$RUNNER_TEMP/zenith.apk" \
+          gh release create android "$RUNNER_TEMP/zenith.apk" "$RUNNER_TEMP/version.json" \
             --target "$GITHUB_SHA" --prerelease \
             --title "Zenith para Android (build ${{ github.run_number }})" \
-            --notes "APK de Zenith generado desde ${GITHUB_SHA::7}. Ábrelo desde el móvil, descarga zenith.apk e instálalo encima de la versión anterior."
+            --notes "APK de Zenith generado desde ${GITHUB_SHA::7}. La app instalada se actualiza sola; la primera vez descarga zenith.apk desde el móvil e instálalo encima."

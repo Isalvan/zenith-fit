@@ -8,7 +8,7 @@ Entrenamientos y salud. Instrucciones para cualquier agente; lo que pida Alvaro 
 - Los logros son los nuevos, calculados igual aquí (`src/stat-logic.ts`) y en el backend. Si cambias uno, cambia el otro.
 - Las recompensas del árbol (temas, títulos, ventajas) no se hacen.
 - Las multas viven en el backend, no aquí.
-- El APK se compila en el PC de Alvaro, nunca en el VPS.
+- El APK que se publica lo compila GitHub (`android-apk.yml`) y la app instalada se actualiza sola desde él. Las de prueba, en el PC de Alvaro. Nunca en el VPS.
 - Los errores se avisan a Sentry solo desde la versión publicada, sin importes, correos ni datos de salud (AETHER-ERRORES-1 y 2).
 
 ## Cómo se programa aquí
