@@ -84,6 +84,13 @@ function Native({ data, patch, toast, reload }: Props & { reload: () => void }) 
     }
   }
   if (!status) return null
+  if (status.state === 'standalone')
+    return (
+      <div className="panel row">
+        <Smartphone />
+        La salud la lee tu app de Zenith, que está instalada en este móvil. Ábrela para traer los últimos datos.
+      </div>
+    )
   if (status.state === 'unsupported')
     return (
       <div className="panel stack">

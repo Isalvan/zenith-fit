@@ -64,7 +64,7 @@ import { ApiError, isNetworkError } from './api/client'
 import { type User, LAST_USER, START_TIMEOUT, closing, finishLogout, lastUser, whoAmI, ensureZenith, loginWithGoogle, loginReturn, resumeAfterLogin, hubUrl, zenithRemoved, logout as serverLogout } from './api/session'
 import { ConflictChoice, ServerLogin, ServerSync, ServerConnected, ServerConsent } from './Server'
 import { Health } from './health/Health'
-import { isNativeApp } from './native/platform'
+import { insideAether, isNativeApp } from './native/platform'
 import { captureException } from '@sentry/browser'
 import { startErrors } from './errors'
 import './refinements.css'
@@ -1036,9 +1036,10 @@ function App({
 }
 if (isNativeApp()) void import('./native/shell').then((m) => m.startNativeShell())
 // La PWA guarda la versión en caché; dentro de la app Android eso servía la web de la APK
-// anterior tras actualizar. Allí se quita el service worker; en el navegador se registra.
+// anterior tras actualizar. Allí se quita el service worker; en el navegador se registra, y también
+// dentro de la app Aether, que carga la web publicada: sin él no abriría sin conexión.
 if ('serviceWorker' in navigator) {
-  if (isNativeApp()) {
+  if (isNativeApp() && !insideAether()) {
     void navigator.serviceWorker.getRegistrations().then((regs) => regs.forEach((r) => void r.unregister()))
     if ('caches' in window) void caches.keys().then((keys) => keys.forEach((k) => void caches.delete(k)))
   } else if (import.meta.env.PROD && document.querySelector('link[rel="manifest"]')) {

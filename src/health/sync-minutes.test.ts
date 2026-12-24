@@ -7,7 +7,7 @@ const read = vi.fn()
 const sent = new Map<string, number>()
 let store: Map<string, string>
 
-vi.mock('../native/platform', () => ({ isNativeApp: () => true }))
+vi.mock('../native/platform', () => ({ isNativeApp: () => true, insideAether: () => false }))
 vi.mock('../api/client', () => ({
   allPages: vi.fn(),
   api: {
