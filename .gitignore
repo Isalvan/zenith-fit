@@ -61,3 +61,6 @@ firebase-debug.log
 firestore-debug.log
 ui-debug.log
 .pytest_cache/
+
+# Configuración de Firebase de la app Android: se copia a mano al compilar
+android/app/google-services.json
