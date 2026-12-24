@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { sleepStages, toMinutePoints } from './minutes'
+import { hourTotals, sleepStages, toMinutePoints, toMinuteTotals, type Point } from './minutes'
 
 describe('series por minuto', () => {
   it('promedia el pulso por minuto con mínimo, máximo y muestras', () => {
@@ -40,5 +40,40 @@ describe('series por minuto', () => {
       { start: '2026-12-17T23:00:00.000Z', end: '2026-12-18T00:00:00.000Z', stage: 'deep' },
       { start: '2026-12-18T00:00:00.000Z', end: '2026-12-18T00:30:00.000Z', stage: 'in_bed' },
     ])
+  })
+})
+
+describe('pasos y kcal contados por varias apps a la vez', () => {
+  const at = (t: string) => `2026-12-23T${t}Z`
+  const rec = (sourceId: string, from: string, to: string, value: number) => ({ sourceId, startDate: at(from), endDate: at(to), value })
+  // La misma caminata contada por el reloj, el móvil y una app que copia de los dos.
+  const samples = [
+    rec('reloj', '11:00:00', '11:02:00', 200),
+    rec('movil', '11:00:00', '11:01:00', 100),
+    rec('movil', '11:01:00', '11:02:00', 90),
+    rec('copia', '11:00:00', '11:02:00', 200),
+    rec('movil', '12:10:00', '12:11:00', 40),
+  ]
+  const total = (points: Point[]) => points.reduce((s, p) => s + p[1], 0)
+
+  it('no suma la misma caminata tres veces', () => {
+    expect(toMinuteTotals(samples, null, [0, 5000]).map((p) => [p[0], p[1]])).toEqual([
+      ['2026-12-23T11:00:00Z', 100],
+      ['2026-12-23T11:01:00Z', 100],
+      ['2026-12-23T12:10:00Z', 40],
+    ])
+  })
+  it('cada hora suma lo que dice Health Connect, que es lo que usa el total del día', () => {
+    const hours = hourTotals([
+      { startDate: at('11:00:00'), value: 190 },
+      { startDate: at('12:00:00'), value: 40 },
+    ])
+    const points = toMinuteTotals(samples, hours, [0, 5000])
+    expect(total(points.filter((p) => p[0] < '2026-12-23T12'))).toBeCloseTo(190)
+    expect(total(points)).toBeCloseTo(230)
+  })
+  it('un minuto que ya no cuenta va a cero, para corregir el que se subió de más', () => {
+    const points = toMinuteTotals(samples, hourTotals([{ startDate: at('11:00:00'), value: 200 }]), [0, 5000])
+    expect(points[2].slice(0, 2)).toEqual(['2026-12-23T12:10:00Z', 0])
   })
 })
