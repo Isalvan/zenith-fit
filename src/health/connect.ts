@@ -4,7 +4,8 @@
  * (/zenith/health/minutes) y fases del sueño (/zenith/health/sleep-stages).
  * Health Connect no tiene API web: estos datos solo se pueden leer desde una app instalada.
  */
-import { isNativeApp } from '../native/platform'
+import { insideAether, isNativeApp } from '../native/platform'
+import { standaloneInstalled } from '../native/standalone'
 import { api, allPages } from '../api/client'
 import { type Workout, uid } from '../model'
 import {
@@ -50,10 +51,12 @@ const SAMPLE_LIMIT = 10000
 // .then(), el proxy lo manda al nativo y falla ("Health.then() is not implemented on android").
 const plugin = async (): Promise<{ Health: Any }> => ({ Health: (await import('@capgo/capacitor-health')).Health as never })
 
-export type Status = { state: 'unsupported' | 'needs-permission' | 'ready'; reason?: string }
+/** `standalone`: abierta dentro de Aether, pero la salud la lleva la app de Zenith que hay en el móvil. */
+export type Status = { state: 'unsupported' | 'standalone' | 'needs-permission' | 'ready'; reason?: string }
 
 export async function healthStatus(): Promise<Status> {
   if (!isNativeApp()) return { state: 'unsupported', reason: 'web' }
+  if (insideAether() && (await standaloneInstalled())) return { state: 'standalone' }
   const { Health } = await plugin()
   const available = await Health.isAvailable().catch((e: Error) => ({ available: false, reason: e?.message }))
   if (!available.available) return { state: 'unsupported', reason: available.reason || 'Health Connect no está disponible' }
