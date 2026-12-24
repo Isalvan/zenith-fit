@@ -61,6 +61,8 @@ import { Remote, RESOURCES, normalizeIds, type Resource } from './api/sync'
 import { listen } from './api/realtime'
 import { onAccessLost } from './api/access'
 import { ApiError, isNetworkError } from './api/client'
+import { syncStatus } from './sync-status-logic'
+import { SyncPill } from './sync-pill'
 import { type User, LAST_USER, START_TIMEOUT, closing, finishLogout, lastUser, whoAmI, ensureZenith, loginWithGoogle, loginReturn, resumeAfterLogin, hubUrl, zenithRemoved, logout as serverLogout } from './api/session'
 import { ConflictChoice, ServerLogin, ServerSync, ServerConnected, ServerConsent } from './Server'
 import { Health } from './health/Health'
@@ -403,7 +405,9 @@ function App({
       if (pulling.current) return pulling.current
       pulling.current = (async () => {
         try {
+          syncStatus.step(remote.pending ? 'Enviando tus cambios…' : 'Conectando con el servidor…')
           await remote.flush()
+          syncStatus.step('Trayendo tus datos…')
           const snap = await remote.pull(resources)
           commit({ ...ref.current, data: remote.merge(ref.current.data, snap, resources) }, undefined, true)
         } finally {
@@ -414,11 +418,35 @@ function App({
     },
     [remote, commit],
   )
+  /** Enseña la animación mientras dura `run`; el resultado sale de cómo quede la cola. */
+  const shown = useCallback(
+    async (run: () => Promise<unknown>, step?: string) => {
+      const finish = syncStatus.start(step)
+      try {
+        await run()
+        const left = remote?.unsent
+        finish(!left ? 'done' : navigator.onLine ? 'pending' : 'offline')
+      } catch (error) {
+        finish(isNetworkError(error) ? 'offline' : 'error')
+        throw error
+      }
+    },
+    [remote],
+  )
   useEffect(() => {
     if (!remote || !user) return
+    // Al guardar una sesión también se ve cómo sube.
+    const sessions = () => remote.state.ops.filter((k) => k.startsWith('workout:'))
+    let before = new Set(sessions())
     const off = remote.subscribe(() => {
       countOps(remote.pending)
       setConflicts(remote.state.conflicts)
+      const now = sessions()
+      if (now.some((k) => !before.has(k))) {
+        // Fuera de este aviso de la cola, para no lanzar dos envíos a la vez.
+        queueMicrotask(() => void shown(() => remote.flush(), 'Guardando tu sesión…'))
+      }
+      before = new Set(now)
       const restored = remote.takeRestored()
       if (!restored.length) return
       const { data } = ref.current
@@ -430,7 +458,7 @@ function App({
         true,
       )
     })
-    void pull().catch((e) => {
+    void shown(pull).catch((e) => {
       if (!isNetworkError(e)) toast('No se pudieron leer tus datos del servidor.')
     })
     let timer = 0
@@ -472,7 +500,7 @@ function App({
     const back = () => {
       if (document.visibilityState === 'visible' && Date.now() - last > 30000) {
         last = Date.now()
-        void pull().catch(() => {})
+        void shown(pull).catch(() => {})
       }
     }
     const expired = () => expire(true)
@@ -490,27 +518,14 @@ function App({
   function recover(manual = true) {
     if (remote) {
       const queued = remote.pending
-      void pull()
-        .then(() => {
-          if (manual) toast(remote.pending ? 'Quedan cambios por enviar' : 'Sincronización completada')
-          else if (queued && !remote.pending) toast('Cambios sincronizados')
-        })
-        .catch(() => manual && toast('Sin conexión con el servidor. Se reintentará solo.'))
+      void (manual || queued ? shown(pull) : pull()).catch(() => {})
       return
     }
     const before = ref.current,
       after = retry(before, manual, !navigator.onLine)
+    if (manual) syncStatus.start()(after.queue.length ? (navigator.onLine ? 'pending' : 'offline') : 'done')
     if (before.queue.length || after.data !== before.data || manual)
-      commit(
-        after,
-        manual
-          ? after.queue.length
-            ? 'Quedan envíos por confirmar'
-            : 'Sincronización completada'
-          : before.queue.length > after.queue.length
-            ? 'Sesión sincronizada'
-            : undefined,
-      )
+      commit(after, !manual && before.queue.length > after.queue.length ? 'Sesión sincronizada' : undefined)
   }
   useEffect(() => {
     let hidden = 0
@@ -790,11 +805,7 @@ function App({
               remote={remote}
               go={go}
               recover={() => recover()}
-              reload={() =>
-                void pull()
-                  .then(() => toast('Datos actualizados'))
-                  .catch(() => toast('Sin conexión con el servidor.'))
-              }
+              reload={() => void shown(pull).catch(() => {})}
             />
           )}
           {page === 'sync' && !remote && (
@@ -1026,6 +1037,7 @@ function App({
           </div>
         </Modal>
       )}
+      <SyncPill />
       {message && (
         <div className="toast" role="status">
           {message}

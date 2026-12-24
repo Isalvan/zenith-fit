@@ -10,7 +10,7 @@ test.use({ serviceWorkers: 'allow' })
 const preview = Boolean(process.env.CI || process.env.E2E_PREVIEW)
 
 async function servidor(context: BrowserContext, baseURL: string) {
-  const red = { hay: true, cuelga: false, sesion: true, version: 1, notes: 'Suave' }
+  const red = { hay: true, cuelga: false, tarda: 0, sesion: true, version: 1, notes: 'Suave' }
   const row = () => ({
     id: ID,
     version: red.version,
@@ -32,6 +32,7 @@ async function servidor(context: BrowserContext, baseURL: string) {
     async (route) => {
       if (!red.hay) return route.abort('internetdisconnected')
       if (red.cuelga) return
+      if (red.tarda) await new Promise((r) => setTimeout(r, red.tarda))
       const request = route.request()
       const path = new URL(request.url()).pathname.replace('/api/v1', '')
       const json = (body: unknown, status = 200) => route.fulfill({ status, json: body })
@@ -128,4 +129,20 @@ test('se abre sin conexión con los datos del dispositivo, y sin esperar a una r
   red.cuelga = true
   await page.reload()
   await expect(page.getByText('Paseo largo').first()).toBeVisible({ timeout: 9000 })
+})
+
+test('la animación de sincronizar sigue al servidor: gira mientras no contesta y luego dice cómo acabó', async ({ page, context, baseURL }) => {
+  const red = await servidor(context, baseURL!)
+  red.tarda = 1500
+  await page.goto('/#history')
+  const aviso = page.locator('.sync-pill')
+  await expect(aviso).toContainText('Sincronizando')
+  await expect(aviso).toContainText('Todo al día', { timeout: 15_000 })
+  await expect(aviso).toHaveCount(0)
+
+  red.tarda = 0
+  await page.goto('/#sync')
+  await cortar(context, red, false)
+  await page.getByRole('button', { name: 'Sincronizar ahora' }).click()
+  await expect(aviso).toContainText('Sin conexión')
 })
