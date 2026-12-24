@@ -44,13 +44,17 @@ export function readXsrfToken(cookie = globalThis.document?.cookie || '', name =
 }
 
 let csrf: Promise<void> | null = null
-export function ensureCsrfCookie(force = false) {
+export function ensureCsrfCookie(force = false, timeout = TIMEOUT) {
   if (!force && readXsrfToken()) return Promise.resolve()
   if (!csrf || force) {
     csrf = fetch(`${API_BASE}/sanctum/csrf-cookie`, {
       credentials: 'include',
       headers: { Accept: 'application/json' },
+      signal: AbortSignal.timeout(timeout),
     })
+      .catch((e) => {
+        throw e instanceof DOMException ? new ApiError(0, null, 'El servidor no responde.') : e
+      })
       .then((res) => {
         if (!res.ok && res.status !== 204) throw new ApiError(res.status, null, 'No se pudo preparar la sesión.')
       })
@@ -82,7 +86,11 @@ async function parse(res: Response) {
   }
 }
 
+/** Sin respuesta en este tiempo la petición se corta y cuenta como falta de red. */
+export const TIMEOUT = 60_000
+
 export interface Options {
+  timeout?: number
   body?: Body
   query?: Record<string, unknown>
   keepalive?: boolean
@@ -95,23 +103,32 @@ export async function request(method: string, path: string, opts: Options = {}):
   const upper = method.toUpperCase()
   const headers: Record<string, string> = { Accept: 'application/json' }
   if (upper !== 'GET') {
-    await ensureCsrfCookie()
+    await ensureCsrfCookie(false, opts.timeout)
     const token = readXsrfToken()
     if (token) headers['X-XSRF-TOKEN'] = token
   }
   if (opts.body !== undefined) headers['Content-Type'] = 'application/json'
-  const res = await fetch(url(path, opts.query), {
-    method: upper,
-    credentials: 'include',
-    headers,
-    body: opts.body !== undefined ? JSON.stringify(opts.body) : undefined,
-    ...(opts.keepalive ? { keepalive: true } : {}),
-  })
+  const abort = new AbortController()
+  const timer = setTimeout(() => abort.abort(new ApiError(0, null, 'El servidor no responde.')), opts.timeout ?? TIMEOUT)
+  let res: Response
+  let parsed
+  try {
+    res = await fetch(url(path, opts.query), {
+      method: upper,
+      credentials: 'include',
+      headers,
+      body: opts.body !== undefined ? JSON.stringify(opts.body) : undefined,
+      signal: abort.signal,
+      ...(opts.keepalive ? { keepalive: true } : {}),
+    })
+    if (res.status !== 419 || opts.retryCsrf === false) parsed = await parse(res)
+  } finally {
+    clearTimeout(timer)
+  }
   if (res.status === 419 && opts.retryCsrf !== false) {
     await ensureCsrfCookie(true)
     return request(method, path, { ...opts, retryCsrf: false })
   }
-  const parsed = await parse(res)
   if (!res.ok) {
     const error = new ApiError(res.status, parsed)
     error.path = path
@@ -125,8 +142,8 @@ export async function request(method: string, path: string, opts: Options = {}):
 }
 
 export const api = {
-  get: (path: string, query?: Record<string, unknown>) => request('GET', path, { query }),
-  post: (path: string, body?: Body) => request('POST', path, { body }),
+  get: (path: string, query?: Record<string, unknown>, timeout?: number) => request('GET', path, { query, timeout }),
+  post: (path: string, body?: Body, timeout?: number) => request('POST', path, { body, timeout }),
   put: (path: string, body?: Body, keepalive = false) => request('PUT', path, { body, keepalive }),
   patch: (path: string, body?: Body) => request('PATCH', path, { body }),
   delete: (path: string, body?: Body, keepalive = false) => request('DELETE', path, { body, keepalive }),

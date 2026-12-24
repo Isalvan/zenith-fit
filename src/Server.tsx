@@ -4,14 +4,25 @@
  */
 import { useEffect, useState } from 'react'
 import { AlertTriangle, ArrowRight, Check, Copy, ExternalLink, KeyRound, RefreshCw, ShieldCheck } from 'lucide-react'
-import { fmt, today, type Nav } from './model'
+import { fmt, today, type Data, type Nav, type Workout } from './model'
+import { differences } from './conflict-logic'
 import { api, errorMessage } from './api/client'
-import type { Remote } from './api/sync'
+import type { Conflict, Remote } from './api/sync'
 import { Brand } from './Access'
 import { Confirm, Header, Modal } from './ui'
 import { torso } from './photos'
 
-export function ServerLogin({ error, hub, login }: { error?: string; hub?: string; login: () => Promise<void> }) {
+export function ServerLogin({
+  error,
+  note,
+  hub,
+  login,
+}: {
+  error?: string
+  note?: string
+  hub?: string
+  login: () => Promise<void>
+}) {
   const [busy, wait] = useState(false),
     [problem, fail] = useState(error || '')
   return (
@@ -26,6 +37,7 @@ export function ServerLogin({ error, hub, login }: { error?: string; hub?: strin
             {problem}
           </p>
         )}
+        {!problem && note && <p role="status">{note}</p>}
         {problem && hub && (
           <a className="btn" href={hub}>
             Abrir el Hub <ExternalLink />
@@ -54,12 +66,72 @@ export function ServerLogin({ error, hub, login }: { error?: string; hub?: strin
   )
 }
 
+/** La versión de este dispositivo que choca con `conflict`. */
+export const localVersion = (data: Data, { key, theirs }: Conflict) =>
+  key.startsWith('routine:') ? data.routines.find((r) => r.id === theirs.id) : data.workouts.find((w) => w.id === theirs.id)
+
+/** Cambiada aquí sin conexión y también en otro sitio: enseña lo que cambia y deja elegir (ZENITH-SIN-CONEXION-1). */
+export function ConflictChoice({
+  data,
+  conflict,
+  choose,
+  close,
+}: {
+  data: Data
+  conflict: Conflict
+  choose: (keep: 'mine' | 'theirs') => void
+  close: () => void
+}) {
+  const { theirs } = conflict
+  const mine = localVersion(data, conflict)
+  if (!mine) return null
+  const rows = differences(mine, theirs)
+  const what = conflict.key.startsWith('routine:') ? 'rutina' : 'sesión'
+  return (
+    <Modal title="¿Con cuál te quedas?" onClose={close}>
+      <div className="stack">
+        <p>
+          La {what} «{mine.name}»{'date' in mine && ` del ${fmt((mine as Workout).date, { day: 'numeric', month: 'long' })}`} se cambió
+          en este dispositivo sin conexión y también en otro sitio.
+        </p>
+        {rows.map((r) => (
+          <dl key={r.label} className="rule versions">
+            <dt>{r.label}</dt>
+            <dd>
+              <small className="muted">Este dispositivo</small>
+              {r.mine}
+            </dd>
+            <dd>
+              <small className="muted">La otra</small>
+              {r.theirs}
+            </dd>
+          </dl>
+        ))}
+        {!rows.length && <p>Solo cambian detalles, como los descansos o la hora de las series.</p>}
+        <button className="btn dark" onClick={() => choose('mine')}>
+          Quedarme con la de este dispositivo
+        </button>
+        <button className="btn" onClick={() => choose('theirs')}>
+          Quedarme con la otra
+        </button>
+        <button className="btn" onClick={close}>
+          Decidir más tarde
+        </button>
+      </div>
+    </Modal>
+  )
+}
+
 export function ServerSync({
+  data,
+  decide,
   remote,
   go,
   recover,
   reload,
 }: {
+  data: Data
+  decide: (key: string) => void
   remote: Remote
   go: Nav
   recover: () => void
@@ -68,7 +140,7 @@ export function ServerSync({
   const [, rerender] = useState(0)
   useEffect(() => remote.subscribe(() => rerender((v) => v + 1)), [remote])
   const pending = remote.pendingLabels()
-  const failed = remote.state.failed
+  const { failed, conflicts } = remote.state
   const pulled = remote.state.pulledAt
   return (
     <div className="slim">
@@ -77,7 +149,9 @@ export function ServerSync({
         <h2>
           {pending.length
             ? pending.length + (pending.length === 1 ? ' cambio pendiente' : ' cambios pendientes')
-            : 'Todo sincronizado'}
+            : conflicts.length || failed.length
+              ? 'Falta algo por resolver'
+              : 'Todo sincronizado'}
         </h2>
         {pending.map((q) => (
           <div key={q.key} className="rule stack">
@@ -95,6 +169,22 @@ export function ServerSync({
           Sincronizar ahora
         </button>
       </div>
+      {!!conflicts.length && (
+        <div className="panel mt stack">
+          <div className="row">
+            <AlertTriangle />
+            <h2>Cambiado en dos sitios</h2>
+          </div>
+          {conflicts.map((c) => (
+            <div key={c.key} className="rule between">
+              <b>{(localVersion(data, c) || c.theirs).name}</b>
+              <button className="btn" onClick={() => decide(c.key)}>
+                Elegir versión
+              </button>
+            </div>
+          ))}
+        </div>
+      )}
       {!!failed.length && (
         <div className="panel mt stack">
           <div className="row">
