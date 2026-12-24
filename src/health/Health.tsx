@@ -4,6 +4,7 @@
  */
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { HeartPulse, Plus, RefreshCw, Settings2, Smartphone, Watch } from 'lucide-react'
+import { syncStatus } from '../sync-status-logic'
 import { type Props, type Weight, fmt, num, today, uid } from '../model'
 import { Header, Empty } from '../ui'
 import { Chart } from '../stat-chart'
@@ -66,8 +67,10 @@ function Native({ data, patch, toast, reload }: Props & { reload: () => void }) 
   useEffect(() => void refresh(), [])
   const sync = async (force = false) => {
     wait(true)
+    const finish = syncStatus.start('Leyendo Health Connect…')
     try {
       const r = await syncHealth(userId, force)
+      finish('done')
       const weights = newWeights(data.weights, r.weights)
       if (weights.length) patch({ weights: [...data.weights, ...weights] })
       toast(
@@ -78,6 +81,7 @@ function Native({ data, patch, toast, reload }: Props & { reload: () => void }) 
       reload()
       await refresh()
     } catch {
+      finish('error')
       toast('No se ha podido sincronizar con Health Connect')
     } finally {
       wait(false)
@@ -126,7 +130,7 @@ function Native({ data, patch, toast, reload }: Props & { reload: () => void }) 
     <div className="stack">
       <div className="row wrap">
         <button className="btn dark" disabled={busy} onClick={() => sync()}>
-          <RefreshCw /> {busy ? 'Sincronizando…' : 'Sincronizar'}
+          <RefreshCw className={busy ? 'spinning' : ''} /> {busy ? 'Sincronizando…' : 'Sincronizar'}
         </button>
         <button className="btn" onClick={() => void openHealthSettings()}>
           <Settings2 /> Permisos
