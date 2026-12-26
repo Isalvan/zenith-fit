@@ -44,6 +44,12 @@
         <receiver
             android:name=".AutoUpdate$Result"
             android:exported="false" />
+        <!-- Al actualizarse la app Android borra las alarmas: se vuelven a poner los avisos (creatina). -->
+        <receiver android:name="com.capacitorjs.plugins.localnotifications.LocalNotificationRestoreReceiver">
+            <intent-filter>
+                <action android:name="android.intent.action.MY_PACKAGE_REPLACED" />
+            </intent-filter>
+        </receiver>
     </application>
 
     <!-- Permissions -->

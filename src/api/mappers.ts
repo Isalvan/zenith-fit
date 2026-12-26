@@ -3,6 +3,7 @@
  * Reglas: pesos en kg; fechas YYYY-MM-DD y horas HH:mm de Madrid en la app; instantes ISO UTC en la API.
  * La app genera los ids (UUID) y el backend los conserva, así que no hay que traducir ids.
  */
+import { DEFAULT_CREATINE } from '../creatine-logic'
 import {
   type Cardio,
   type Cycle,
@@ -181,6 +182,17 @@ export function profileFromApi(s: Row, name: string, local?: Profile): Profile {
     notify: !!s.internal_reminders_enabled,
     notifyDays: daysFromApi(s.reminder_days),
     notifyTime: s.reminder_time || '',
+    // Sin el campo (servidor anterior) se conserva lo del dispositivo.
+    ...('creatine_enabled' in s
+      ? {
+          creatine: {
+            on: !!s.creatine_enabled,
+            time: s.creatine_time || DEFAULT_CREATINE.time,
+            last: s.creatine_last_time || DEFAULT_CREATINE.last,
+            periods: Array.isArray(s.creatine_periods) ? s.creatine_periods : [],
+          },
+        }
+      : {}),
   }
 }
 
@@ -199,6 +211,14 @@ export const settingsToApi = (p: Profile, favorites: string[] = [], reportConfig
   reminder_time: /^\d{2}:\d{2}$/.test(p.notifyTime || '') ? p.notifyTime : null,
   favorite_exercises: [...new Set(favorites)].slice(0, 500),
   report_configs: (reportConfigs || []).slice(0, 50),
+  ...(p.creatine
+    ? {
+        creatine_enabled: p.creatine.on,
+        creatine_time: p.creatine.time,
+        creatine_last_time: p.creatine.last,
+        creatine_periods: p.creatine.periods.slice(-200),
+      }
+    : {}),
 })
 
 /* ─── Peso y justificantes ─────────────────────────────────────────── */

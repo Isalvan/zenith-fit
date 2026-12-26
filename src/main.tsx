@@ -47,6 +47,7 @@ import {
 import { blankWorkout } from './seed'
 import { Modal } from './ui'
 import { Home } from './Home'
+import { useCreatine } from './creatine'
 import { History, Session, Protect } from './History'
 import { Weight } from './Weight'
 import { Settings, ProfilePage, Sync, Alerts, Exit } from './Settings'
@@ -334,6 +335,7 @@ function App({
     },
     [update, toast],
   )
+  useCreatine(data, patch)
   const draftReady = !!initial.data.draft?.moves.length
   const first = route() === 'consent' ? 'consent' : draftReady ? 'strength' : route()
   const [page, show] = useState<Page>(first),
@@ -615,12 +617,17 @@ function App({
     complete({ w, conflicts: c, milestones, pending })
   }
   async function logout(clear: boolean) {
+    // Los avisos de creatina son de esta cuenta.
+    const quiet = async () => {
+      if (isNativeApp()) await (await import('./native/creatine')).cancelCreatine()
+    }
     if (remote && user) {
       try {
         await serverLogout()
       } catch (e) {
         if (!isNetworkError(e)) return toast('No se pudo cerrar la sesión.')
       }
+      await quiet()
       if (clear) {
         forgetAccount(user.id)
         remote.clear()
@@ -629,6 +636,7 @@ function App({
       location.reload()
       return
     }
+    await quiet()
     if (clear) commit(clearDevice(ref.current))
     remember(false, false)
     auth(false)

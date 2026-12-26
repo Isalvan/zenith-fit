@@ -1,3 +1,4 @@
+import type { Creatine, CreatineIntake } from './creatine-logic'
 export type Kind = 'R' | 'F' | 'W'
 export type Effort = 'RPE' | 'RIR'
 export type Rest = Partial<Record<Kind | 'D', number>>
@@ -119,6 +120,7 @@ export interface Profile {
   notifyDays: number[]
   notifyTime: string
   notify: boolean
+  creatine?: Creatine
 }
 export interface Data {
   workouts: Workout[]
@@ -126,6 +128,8 @@ export interface Data {
   custom: Exercise[]
   weights: Weight[]
   protections: Protection[]
+  /** Días en que se tomó la creatina. */
+  creatine?: CreatineIntake[]
   templates: Template[]
   plan: Plan
   profile: Profile

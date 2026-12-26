@@ -1,4 +1,7 @@
 import { personal, mode } from './repository'
+import { DEFAULT_CREATINE, setCreatineOn, type Creatine } from './creatine-logic'
+import { CreatineLog } from './creatine'
+import { isNativeApp } from './native/platform'
 import { permission as pushPermission, subscribe, unsubscribe, sendTest } from './api/push'
 import { errorMessage } from './api/client'
 import { useState } from 'react'
@@ -24,7 +27,7 @@ import { Header, Modal, Confirm } from './ui'
 const links: [Page, LucideIcon, string, string][] = [
   ['profile', UserRound, 'Perfil deportivo', 'Objetivo, disponibilidad y escala de esfuerzo'],
   ['library', Dumbbell, 'Biblioteca', 'Catálogo y ejercicios propios'],
-  ['alerts', Bell, 'Recordatorios', 'Entrenamientos y avisos de descanso'],
+  ['alerts', Bell, 'Recordatorios', 'Entrenamientos, descanso y creatina'],
   ['reports', FileText, 'Informes', 'Personaliza, copia o descarga tus datos'],
   ['backup', Database, 'Copia de seguridad', 'Exportación y recuperación de documentos'],
   ['access', Link2, 'Aplicaciones y tokens', 'Acceso MCP y credenciales'],
@@ -188,6 +191,10 @@ export function Alerts({ data, patch, go }: Props) {
   const [permission, allow] = useState<string>(real ? pushPermission() : 'Concedido'),
     [result, test] = useState(''),
     [busy, wait] = useState(false)
+  const creatine = p.creatine ?? DEFAULT_CREATINE,
+    setCreatine = (delta: Partial<Creatine>) => set({ ...p, creatine: { ...creatine, ...delta } }),
+    [log, showLog] = useState(false)
+  const late = creatine.on && !(creatine.time && creatine.last > creatine.time)
   const invalid = p.notify && (!p.notifyDays.length || permission !== 'Concedido')
   return (
     <div className="slim">
@@ -256,6 +263,30 @@ export function Alerts({ data, patch, go }: Props) {
           />
           Aviso al terminar cada descanso
         </label>
+        <label className="row rule">
+          <input type="checkbox" checked={creatine.on} onChange={(e) => setCreatine({ on: e.target.checked })} />
+          Recordatorio de creatina
+        </label>
+        {creatine.on && (
+          <>
+            <label>
+              Primer aviso
+              <input type="time" value={creatine.time} onChange={(e) => setCreatine({ time: e.target.value })} />
+            </label>
+            <label>
+              Si no la has marcado, otro a las
+              <input type="time" value={creatine.last} onChange={(e) => setCreatine({ last: e.target.value })} />
+            </label>
+            {late && <p className="error">El segundo aviso tiene que ser más tarde que el primero.</p>}
+            <p className="small muted">Todos los días. Los avisos llegan en la app Android de Zenith.</p>
+          </>
+        )}
+        {(data.profile.creatine?.periods.length || !!data.creatine?.length) && (
+          <button type="button" className="btn" onClick={() => showLog(true)}>
+            Ver registro de creatina
+          </button>
+        )}
+        {log && <CreatineLog data={data} patch={patch} close={() => showLog(false)} />}
         <p className="small muted">
           {real
             ? 'En iPhone, añade la aplicación a la pantalla de inicio. Los recordatorios llegan a los navegadores donde actives el permiso.'
@@ -263,7 +294,7 @@ export function Alerts({ data, patch, go }: Props) {
         </p>
         <button
           className="btn primary"
-          disabled={invalid || (p.notify && !p.notifyTime) || busy}
+          disabled={invalid || late || (p.notify && !p.notifyTime) || busy}
           onClick={async () => {
             if (real && (p.notify || p.notifyRest)) {
               wait(true)
@@ -275,6 +306,11 @@ export function Alerts({ data, patch, go }: Props) {
               allow(pushPermission())
               wait(false)
             } else if (real && !p.notify && !p.notifyRest) await unsubscribe().catch(() => {})
+            if (real && creatine.on && isNativeApp()) {
+              const { requestCreatinePermission } = await import('./native/creatine')
+              if (!(await requestCreatinePermission().catch(() => false)))
+                test('Sin permiso de notificaciones no llegarán los avisos de creatina.')
+            }
             patch(
               {
                 profile: {
@@ -283,6 +319,16 @@ export function Alerts({ data, patch, go }: Props) {
                   notifyDays: p.notifyDays,
                   notifyTime: p.notifyTime,
                   notifyRest: p.notifyRest,
+                  creatine: p.creatine && {
+                    ...setCreatineOn(
+                      data.profile.creatine ?? DEFAULT_CREATINE,
+                      p.creatine.on,
+                      today(),
+                      !!data.creatine?.some((x) => x.date === today()),
+                    ),
+                    time: p.creatine.time,
+                    last: p.creatine.last,
+                  },
                 },
               },
               'Recordatorios guardados',
