@@ -48,6 +48,7 @@ export type Kind =
   | 'workout'
   | 'weight'
   | 'protection'
+  | 'creatine'
   | 'settings'
   | 'name'
   | 'seen'
@@ -59,6 +60,7 @@ const ORDER: Kind[] = [
   'workout',
   'weight',
   'protection',
+  'creatine',
   'settings',
   'name',
   'seen',
@@ -121,6 +123,11 @@ export function changes(prev: Data, next: Data): string[] {
     for (const [id, item] of after) if (!same(before.get(id), item)) out.push(`${kind}:${id}`)
     for (const id of before.keys()) if (!after.has(id)) out.push(`${kind}:${id}`)
   }
+  // La creatina se identifica por el día, no por un id.
+  const days = (d: Data) => new Map((d.creatine ?? []).map((x) => [x.date, x]))
+  const [was, is] = [days(prev), days(next)]
+  for (const date of new Set([...was.keys(), ...is.keys()]))
+    if (!same(was.get(date), is.get(date))) out.push(`creatine:${date}`)
   const pick = ({ plan }: Data) => ({ weeks: plan.weeks, start: plan.start, manual: plan.manual, pending: plan.pending })
   if (!same(pick(prev), pick(next))) out.push('plan')
   const settings = ({ profile, favorites, reportConfigs }: Data) => {
@@ -215,6 +222,8 @@ function label(key: string, data: Data) {
       return `Peso del ${data.weights.find((x) => x.id === id)?.date ?? 'día borrado'}`
     case 'protection':
       return `Día protegido ${data.protections.find((x) => x.id === id)?.date ?? 'borrado'}`
+    case 'creatine':
+      return `Creatina del ${id}`
     case 'plan':
       return 'Plan semanal'
     case 'seen':
@@ -239,6 +248,7 @@ export type Resource =
   | 'workouts'
   | 'body_weight'
   | 'streak_protections'
+  | 'creatine'
   | 'plan'
   | 'plan_templates'
   | 'achievements'
@@ -249,6 +259,7 @@ export const RESOURCES: Resource[] = [
   'workouts',
   'body_weight',
   'streak_protections',
+  'creatine',
   'plan',
   'plan_templates',
   'achievements',
@@ -611,6 +622,12 @@ export class Remote {
         this.remember(key, 0, item.date)
         return
       }
+      case 'creatine': {
+        const item = data.creatine?.find((x) => x.date === id)
+        if (item) await api.put(`/zenith/creatine/${id}`, { time: item.time ?? null })
+        else await api.delete(`/zenith/creatine/${id}`)
+        return
+      }
       case 'settings':
         await api.put('/zenith/settings', settingsToApi(data.profile, data.favorites, data.reportConfigs))
         return
@@ -761,6 +778,17 @@ export class Remote {
           })
         }),
       )
+    if (want.has('creatine'))
+      tasks.push(
+        allPages<Row>('/zenith/creatine')
+          .then((rows) => {
+            data.creatine = rows.map((r) => ({ date: r.date, ...(r.time ? { time: r.time } : {}) }))
+          })
+          // Un servidor anterior no tiene el registro: el resto se lee igual.
+          .catch((e) => {
+            if (!(e instanceof ApiError) || e.status !== 404) throw e
+          }),
+      )
     if (want.has('plan'))
       tasks.push(
         Promise.all([api.get('/zenith/plan'), allPages<Row>('/zenith/plan/versions').catch(() => [] as Row[])]).then(
@@ -813,6 +841,10 @@ export class Remote {
       const keep = new Map(mine.filter((x) => pending.has(`${kind}:${x.id}`)).map((x) => [x.id, x]))
       const merged = remote.filter((x) => !pending.has(`${kind}:${x.id}`))
       ;(out[col] as unknown) = [...merged, ...keep.values()]
+    }
+    if (snap.data.creatine) {
+      const unsent = (x: { date: string }) => pending.has(`creatine:${x.date}`)
+      out.creatine = [...snap.data.creatine.filter((x) => !unsent(x)), ...(local.creatine ?? []).filter(unsent)]
     }
     if (snap.data.plan && !pending.has('plan')) {
       out.plan = snap.data.plan

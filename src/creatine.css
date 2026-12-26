@@ -1,0 +1,6 @@
+.creatine-card { display: flex; align-items: center; gap: 12px; padding: 10px 12px; margin-bottom: 16px; border: 1px solid var(--line); border-radius: 16px; background: var(--paper); }
+.creatine-info { flex: 1; min-width: 0; display: flex; align-items: center; gap: 12px; text-align: left; background: none; border: 0; padding: 0; color: inherit; font: inherit; cursor: pointer; }
+.creatine-info span { flex: 1; display: grid; }
+.creatine-info small, .creatine-state { color: var(--muted); }
+.creatine-state { margin-left: auto; font-size: 0.85em; }
+.creatine-none { width: 24px; height: 24px; border: 2px dashed var(--muted); border-radius: 50%; }

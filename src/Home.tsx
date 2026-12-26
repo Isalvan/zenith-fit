@@ -46,6 +46,7 @@ import { torso } from './photos'
 import { SingleImport } from './routines'
 import { Chart } from './chart'
 import { WorkoutRow } from './History'
+import { CreatineCard } from './creatine'
 import './home.css'
 type HomeProps = RoutineProps & {
   resume: () => void
@@ -140,6 +141,7 @@ export function Home(props: HomeProps) {
           <ArrowRight />
         </button>
       )}
+      <CreatineCard data={data} patch={props.patch} />
       <div className="home-grid">
         <div className="today-group">
           <section className="hero" style={{ backgroundImage: 'url(' + torso + ')' }}>
